@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>MWT save harness</title>
+</head>
+<body>
+  <!-- Test fixture for the cross-session save check. Not the game UI. -->
+  <button id="stamp" type="button">Stamp Italy capital</button>
+  <button id="visit" type="button">Visit Italy</button>
+  <button id="save" type="button">Unlock Europe</button>
+  <p id="passport">none</p>
+  <p id="visits">none</p>
+  <script type="module">
+    import { awardStamp, loadSave, recordVisit, saveState } from "../src/storage.js";
+
+    function render() {
+      const save = loadSave();
+      document.querySelector("#passport").textContent = save.passportStamps.join(" ") || "none";
+      document.querySelector("#visits").textContent = save.visitedCountries.join(" ") || "none";
+      document.body.dataset.ready = "1";
+      document.body.dataset.passport = save.passportStamps.join(",");
+      document.body.dataset.visits = save.visitedCountries.join(",");
+      document.body.dataset.continents = save.unlockedContinents.join(",");
+    }
+
+    document.querySelector("#stamp").addEventListener("click", () => {
+      awardStamp("IT:capital");
+      render();
+    });
+    document.querySelector("#visit").addEventListener("click", () => {
+      recordVisit("country", "IT");
+      render();
+    });
+    document.querySelector("#save").addEventListener("click", () => {
+      saveState({ unlockedContinents: ["Europe"], unlockedCountries: ["IT"] });
+      render();
+    });
+    render();
+  </script>
+</body>
+</html>
