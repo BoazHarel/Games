@@ -1,0 +1,569 @@
+/**
+ * DOM-free simulation for Chunk 3 Globe & Stadium driving gameplay.
+ * Pose uses { x, y, z, heading } with y up (aligned with Epic #2 contract).
+ */
+
+export const FIREWORK_POOL_SIZE = 180;
+export const ARENA_RADIUS = 20.2;
+export const MIN_ZOOM = 0.72;
+export const MAX_ZOOM = 1.55;
+export const BENCH_GLOBE_SEC = 3.0;
+
+export const STADIUM_RAMPS = Object.freeze([
+  { x: -7.5, z: 0, width: 3.8, length: 5.0, height: 2.05, dir: 1 },
+  { x: 7.5, z: 0, width: 3.8, length: 5.0, height: 2.05, dir: -1 },
+]);
+
+const CRUSH_CARS_INITIAL = Object.freeze([
+  { x: -3.2, z: -3.0, color: '#38bdf8' },
+  { x: 0.2, z: 3.4, color: '#facc15' },
+  { x: 3.4, z: -2.6, color: '#a855f7' },
+  { x: -1.8, z: 7.0, color: '#fb923c' },
+  { x: 2.4, z: -6.8, color: '#22c55e' },
+  { x: 11.2, z: 4.5, color: '#f43f5e' },
+]);
+
+function createFireworkPool() {
+  const pool = new Array(FIREWORK_POOL_SIZE);
+  for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
+    pool[i] = {
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      life: 0,
+      maxLife: 1,
+      colorIdx: 0,
+    };
+  }
+  return pool;
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+function wrapAngle(rad) {
+  let a = rad;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+
+/**
+ * Creates the Chunk 3 interactive driving & globe simulation.
+ * @param {object} [options]
+ * @param {function(string, object=): void} [options.onEvent]
+ */
+export function createDrivingSim({ onEvent } = {}) {
+  const emit = typeof onEvent === 'function' ? onEvent : () => {};
+
+  const inputs = {
+    left: false,
+    right: false,
+    go: false,
+    jump: false,
+    nitro: false,
+    horn: false,
+  };
+
+  const state = {
+    activeScene: 'globe', // 'globe' | 'stadium'
+    activeCountry: null,
+    elapsedSec: 0,
+    benchMode: false,
+    benchCountry: null,
+    globe: {
+      // Positioned at 72E so Europe (IT, SE), Africa, Asia (JP), and Australia edge all show cleanly with all 3 labels
+      lonDeg: 72,
+      latDeg: 22,
+      zoom: 1.0,
+      velLon: 0,
+      velLat: 0,
+      idlePauseTimer: 0,
+      planeAngle: 0,
+      pulsePhase: 0,
+      spectaclePulse: 0,
+    },
+    stadium: {
+      time: 0,
+      crowdPhase: 0,
+      crowdBoostTimer: 0,
+      hornPulse: 0,
+      crushCount: 0,
+      jumpCooldown: 0,
+      nitroFxCooldown: 0,
+      ramps: STADIUM_RAMPS,
+      cars: CRUSH_CARS_INITIAL.map((c) => ({
+        x: c.x,
+        z: c.z,
+        color: c.color,
+        crush: 0,
+        respawnTimer: 0,
+      })),
+      truck: {
+        x: -11.5,
+        y: 0,
+        z: 3.5,
+        heading: -0.25,
+        speed: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        pitch: 0,
+        roll: 0,
+        wheelAngle: 0,
+        springOffset: 0,
+        springVel: 0,
+        onGround: true,
+        nitro: 0.15,
+      },
+      fireworks: createFireworkPool(),
+      nextFireworkIdx: 0,
+    },
+  };
+
+  function spawnFireworkBurst(cx, cy, cz, count) {
+    const fw = state.stadium.fireworks;
+    for (let i = 0; i < count; i++) {
+      const p = fw[state.stadium.nextFireworkIdx];
+      state.stadium.nextFireworkIdx = (state.stadium.nextFireworkIdx + 1) % FIREWORK_POOL_SIZE;
+      const theta = (i / count) * Math.PI * 2 + (i % 3) * 0.21;
+      const phi = (((i * 7) % 11) / 11) * Math.PI * 0.72 + 0.15;
+      const speed = 5.2 + ((i * 13) % 9) * 0.72;
+      p.active = true;
+      p.x = cx;
+      p.y = cy;
+      p.z = cz;
+      p.vx = Math.cos(theta) * Math.sin(phi) * speed;
+      p.vy = Math.cos(phi) * speed + 3.4;
+      p.vz = Math.sin(theta) * Math.sin(phi) * speed;
+      p.life = 0;
+      p.maxLife = 0.85 + ((i * 5) % 5) * 0.12;
+      p.colorIdx = i % 4;
+    }
+  }
+
+  function resetTruck() {
+    const t = state.stadium.truck;
+    t.x = -11.5;
+    t.y = 0;
+    t.z = 3.5;
+    t.heading = -0.25;
+    t.speed = 0;
+    t.vx = 0;
+    t.vy = 0;
+    t.vz = 0;
+    t.pitch = 0;
+    t.roll = 0;
+    t.wheelAngle = 0;
+    t.springOffset = 0;
+    t.springVel = 0;
+    t.onGround = true;
+    t.nitro = 0.18;
+  }
+
+  function clearInputs() {
+    inputs.left = false;
+    inputs.right = false;
+    inputs.go = false;
+    inputs.jump = false;
+    inputs.nitro = false;
+    inputs.horn = false;
+  }
+
+  function dragGlobe(deltaLonDeg, deltaLatDeg) {
+    state.globe.lonDeg = (state.globe.lonDeg + deltaLonDeg + 360) % 360;
+    state.globe.latDeg = clamp(state.globe.latDeg + deltaLatDeg, -62, 62);
+    state.globe.velLon = clamp(deltaLonDeg * 14, -180, 180);
+    state.globe.velLat = clamp(deltaLatDeg * 10, -90, 90);
+    state.globe.idlePauseTimer = 4.0;
+  }
+
+  function zoomGlobe(factor) {
+    state.globe.zoom = clamp(state.globe.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+  }
+
+  function setZoom(zoomValue) {
+    state.globe.zoom = clamp(zoomValue, MIN_ZOOM, MAX_ZOOM);
+  }
+
+  function focusCountry(country) {
+    if (!country) return;
+    state.globe.lonDeg = (country.lon + 360) % 360;
+    state.globe.latDeg = clamp(country.lat, -58, 58);
+    state.globe.velLon = 0;
+    state.globe.velLat = 0;
+    state.globe.idlePauseTimer = 4.0;
+  }
+
+  function setGlobeView(lonDeg, latDeg) {
+    state.globe.lonDeg = ((lonDeg % 360) + 360) % 360;
+    state.globe.latDeg = clamp(latDeg, -62, 62);
+    state.globe.velLon = 0;
+    state.globe.velLat = 0;
+    state.globe.idlePauseTimer = 4.0;
+  }
+
+  function triggerSpectacle() {
+    if (state.activeScene === 'globe') {
+      state.globe.spectaclePulse = 1.0;
+      state.globe.pulsePhase += 1.4;
+      state.globe.planeAngle += 0.45;
+      emit('firework', { scene: 'globe' });
+      return;
+    }
+    const t = state.stadium.truck;
+    t.nitro = 1.0;
+    t.springVel = Math.max(t.springVel, 4.5);
+    spawnFireworkBurst(t.x, t.y + 6.5, t.z - 3.0, 34);
+    emit('firework', { scene: 'stadium' });
+  }
+
+  function enterCountry(country) {
+    if (!country) return;
+    state.activeScene = 'stadium';
+    state.activeCountry = country;
+    state.stadium.time = 0;
+    state.stadium.crowdBoostTimer = 2.0;
+    state.stadium.hornPulse = 0;
+    state.stadium.jumpCooldown = 0;
+    state.stadium.nitroFxCooldown = 0;
+    for (let i = 0; i < state.stadium.cars.length; i++) {
+      state.stadium.cars[i].crush = 0;
+      state.stadium.cars[i].respawnTimer = 0;
+    }
+    for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
+      state.stadium.fireworks[i].active = false;
+    }
+    resetTruck();
+    clearInputs();
+    spawnFireworkBurst(-5, 8.2, -5.5, 36);
+    spawnFireworkBurst(5, 8.2, -5.5, 36);
+    emit('enterCountry', { countryId: country.id });
+  }
+
+  function returnToGlobe() {
+    clearInputs();
+    state.activeScene = 'globe';
+    state.globe.spectaclePulse = 0.6;
+    emit('returnToGlobe', {});
+  }
+
+  function setInputs(patch) {
+    if (!patch) return;
+    if ('left' in patch) inputs.left = Boolean(patch.left);
+    if ('right' in patch) inputs.right = Boolean(patch.right);
+    if ('go' in patch) inputs.go = Boolean(patch.go);
+    if ('jump' in patch) {
+      const next = Boolean(patch.jump);
+      if (next && !inputs.jump) triggerJump();
+      inputs.jump = next;
+    }
+    if ('nitro' in patch) {
+      const next = Boolean(patch.nitro);
+      if (next && !inputs.nitro) triggerNitroBurst();
+      inputs.nitro = next;
+    }
+    if ('horn' in patch) {
+      const next = Boolean(patch.horn);
+      if (next && !inputs.horn) triggerHorn();
+      inputs.horn = next;
+    }
+  }
+
+  function triggerJump() {
+    if (state.activeScene !== 'stadium') return false;
+    const st = state.stadium;
+    const t = st.truck;
+    if (st.jumpCooldown > 0 && !t.onGround) return false;
+    if (t.onGround || t.y < 1.2) {
+      t.vy = 11.0;
+      t.onGround = false;
+      t.springVel = -4.5;
+      t.nitro = Math.max(t.nitro, 0.72);
+      st.jumpCooldown = 0.35;
+      spawnFireworkBurst(t.x, t.y + 5.8, t.z - 2.5, 20);
+      emit('jump', { x: t.x, y: t.y, z: t.z });
+      return true;
+    }
+    return false;
+  }
+
+  function triggerNitroBurst() {
+    if (state.activeScene !== 'stadium') return;
+    const t = state.stadium.truck;
+    t.nitro = 1.0;
+    t.speed = Math.max(t.speed, 16.5);
+    spawnFireworkBurst(t.x, t.y + 6.4, t.z - 3.0, 26);
+    emit('nitro', { x: t.x, y: t.y, z: t.z });
+  }
+
+  function triggerHorn() {
+    if (state.activeScene === 'globe') {
+      triggerSpectacle();
+      emit('horn', { scene: 'globe' });
+      return;
+    }
+    const st = state.stadium;
+    const t = st.truck;
+    st.hornPulse = 1.0;
+    st.crowdBoostTimer = 2.5;
+    if (t.onGround) {
+      t.vy = 4.6;
+      t.onGround = false;
+      t.springVel = -3.4;
+    }
+    spawnFireworkBurst(t.x, t.y + 7.2, t.z - 3.0, 28);
+    emit('horn', { scene: 'stadium' });
+  }
+
+  function startBenchRun(country) {
+    state.benchMode = true;
+    state.benchCountry = country || null;
+    state.elapsedSec = 0;
+    state.activeScene = 'globe';
+    state.globe.lonDeg = 72;
+    state.globe.latDeg = 22;
+    state.globe.zoom = 1.0;
+    state.globe.velLon = 24;
+    state.globe.velLat = 0;
+    state.globe.idlePauseTimer = 0;
+    clearInputs();
+  }
+
+  function computeRampHeight(x, z, heading) {
+    let rampSurfaceY = 0;
+    let rampSlopePitch = 0;
+    for (let i = 0; i < STADIUM_RAMPS.length; i++) {
+      const r = STADIUM_RAMPS[i];
+      const dx = x - r.x;
+      const dz = z - r.z;
+      if (Math.abs(dz) <= r.width * 0.72 && Math.abs(dx) <= r.length * 0.54) {
+        const u = (dx * r.dir + r.length * 0.5) / r.length;
+        const clamped = clamp(u, 0, 1);
+        rampSurfaceY = clamped * r.height;
+        rampSlopePitch = -0.36 * r.dir * Math.cos(heading);
+      }
+    }
+    return { rampSurfaceY, rampSlopePitch };
+  }
+
+  function stepGlobe(dt) {
+    const g = state.globe;
+    g.planeAngle += dt * 1.45;
+    g.pulsePhase += dt * 4.2;
+    if (g.spectaclePulse > 0) {
+      g.spectaclePulse = Math.max(0, g.spectaclePulse - dt * 1.6);
+    }
+
+    if (Math.abs(g.velLon) > 0.2 || Math.abs(g.velLat) > 0.2) {
+      g.lonDeg = (g.lonDeg + g.velLon * dt + 360) % 360;
+      g.latDeg = clamp(g.latDeg + g.velLat * dt, -62, 62);
+      const damping = Math.exp(-5.5 * dt);
+      g.velLon *= damping;
+      g.velLat *= damping;
+    } else if (g.idlePauseTimer > 0) {
+      g.idlePauseTimer = Math.max(0, g.idlePauseTimer - dt);
+    } else {
+      g.lonDeg = (g.lonDeg + dt * 4.5) % 360;
+    }
+  }
+
+  function stepStadium(dt) {
+    const st = state.stadium;
+    const t = st.truck;
+    st.time += dt;
+    st.jumpCooldown = Math.max(0, st.jumpCooldown - dt);
+    st.crowdBoostTimer = Math.max(0, st.crowdBoostTimer - dt);
+    st.hornPulse = Math.max(0, st.hornPulse - dt * 2.2);
+
+    const crowdSpeed = st.crowdBoostTimer > 0 ? 11.5 : 6.2;
+    st.crowdPhase += dt * crowdSpeed;
+
+    // Periodic celebratory bursts while nitro or crowd boost active
+    if (inputs.nitro) {
+      t.nitro = 1.0;
+      st.nitroFxCooldown -= dt;
+      if (st.nitroFxCooldown <= 0) {
+        st.nitroFxCooldown = 0.45;
+        spawnFireworkBurst(t.x, t.y + 7.2, t.z - 4.0, 22);
+      }
+    } else {
+      t.nitro = Math.max(0.15, t.nitro - dt * 0.65);
+    }
+
+    // Steering & throttle
+    const steerInput = (inputs.right ? 1 : 0) - (inputs.left ? 1 : 0);
+    const turnRate = (inputs.go || Math.abs(t.speed) > 1.5) ? 2.15 : 1.45;
+    t.heading = wrapAngle(t.heading + steerInput * turnRate * dt);
+
+    const targetSpeed = inputs.nitro ? 21.5 : inputs.go ? 13.8 : 0;
+    if (targetSpeed > t.speed) {
+      t.speed = Math.min(targetSpeed, t.speed + 26.0 * dt);
+    } else {
+      t.speed = Math.max(targetSpeed, t.speed - 16.0 * dt);
+    }
+
+    t.vx = Math.cos(t.heading) * t.speed;
+    t.vz = Math.sin(t.heading) * t.speed;
+    t.x += t.vx * dt;
+    t.z += t.vz * dt;
+    t.wheelAngle += (Math.abs(t.speed) * dt) / 0.95;
+
+    // Gentle bowl guidance near rim so a 4-year-old holding only GO never gets stuck
+    const distFromCenter = Math.hypot(t.x, t.z);
+    if (distFromCenter > ARENA_RADIUS - 2.4 && t.speed > 1.0) {
+      const radialAngle = Math.atan2(t.z, t.x);
+      const inwardAngle = wrapAngle(radialAngle + Math.PI);
+      const diff = wrapAngle(inwardAngle - t.heading);
+      const pull = clamp((distFromCenter - (ARENA_RADIUS - 2.4)) / 2.4, 0, 1);
+      t.heading = wrapAngle(t.heading + diff * pull * 3.4 * dt);
+    }
+    if (distFromCenter > ARENA_RADIUS) {
+      const scale = ARENA_RADIUS / distFromCenter;
+      t.x *= scale;
+      t.z *= scale;
+      t.springVel = Math.max(t.springVel, 2.4);
+    }
+
+    // Ramp check & launch
+    const prevY = t.y;
+    const { rampSurfaceY, rampSlopePitch } = computeRampHeight(t.x, t.z, t.heading);
+    if (t.onGround && rampSurfaceY > 1.45 && Math.abs(t.speed) > 5.0) {
+      t.vy = 10.2;
+      t.onGround = false;
+      t.nitro = 1.0;
+      t.springVel = -3.8;
+      spawnFireworkBurst(t.x, t.y + 6.8, t.z - 3.5, 28);
+      emit('rampLaunch', { x: t.x, y: t.y, z: t.z });
+    }
+
+    // Vertical physics + gravity
+    if (!t.onGround) {
+      t.vy -= 22.0 * dt;
+      t.y += t.vy * dt;
+      if (t.y <= rampSurfaceY) {
+        t.y = rampSurfaceY;
+        t.springVel = Math.min(-2.8, t.vy * 0.48);
+        t.vy = 0;
+        t.onGround = true;
+      }
+    } else {
+      if (prevY > 0.3 && rampSurfaceY === 0 && Math.abs(t.speed) > 5.0) {
+        t.vy = 6.2;
+        t.onGround = false;
+      } else {
+        t.y = rampSurfaceY;
+      }
+    }
+
+    // Spring-damper suspension bounce
+    const springK = 140;
+    const springDamp = 13.5;
+    const springAcc = -springK * t.springOffset - springDamp * t.springVel;
+    t.springVel += springAcc * dt;
+    t.springOffset += t.springVel * dt;
+
+    // Body pitch & roll
+    const airPitch = t.onGround
+      ? rampSlopePitch
+      : clamp(t.vy * 0.042, -0.42, 0.42);
+    t.pitch += (airPitch - t.pitch) * Math.min(1, dt * 10);
+    const targetRoll = -steerInput * clamp(t.speed / 15, 0, 1) * 0.16;
+    t.roll += (targetRoll - t.roll) * Math.min(1, dt * 8);
+
+    // Crushable cars interaction + auto-reset
+    for (let i = 0; i < st.cars.length; i++) {
+      const c = st.cars[i];
+      if (c.crush > 0) {
+        c.respawnTimer -= dt;
+        if (c.respawnTimer <= 0) {
+          c.crush = 0;
+        }
+      } else {
+        const dist = Math.hypot(t.x - c.x, t.z - c.z);
+        if (dist < 2.45 && t.y < 2.6) {
+          c.crush = 1;
+          c.respawnTimer = 3.5;
+          st.crushCount += 1;
+          t.springVel = 4.6;
+          spawnFireworkBurst(c.x, 5.4, c.z - 2.0, 26);
+          emit('crush', { carIndex: i, crushCount: st.crushCount });
+        }
+      }
+    }
+
+    // Pooled fireworks update
+    const fw = st.fireworks;
+    for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
+      const p = fw[i];
+      if (!p.active) continue;
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.active = false;
+        continue;
+      }
+      p.vy -= 9.8 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+    }
+  }
+
+  function stepBenchAutopilot(dt) {
+    if (!state.benchMode) return;
+    if (state.activeScene === 'globe') {
+      state.globe.zoom = 1.0 + Math.sin(state.elapsedSec * 1.4) * 0.14;
+      if (state.elapsedSec >= BENCH_GLOBE_SEC && state.benchCountry) {
+        enterCountry(state.benchCountry);
+      }
+      return;
+    }
+    const st = state.stadium;
+    inputs.go = true;
+    inputs.nitro = Math.sin(st.time * 1.6) > 0.35;
+    inputs.left = Math.sin(st.time * 0.85) > 0.25;
+    inputs.right = !inputs.left && Math.sin(st.time * 0.85) < -0.25;
+    if (Math.floor(st.time * 0.8) !== Math.floor((st.time - dt) * 0.8)) {
+      triggerJump();
+    }
+  }
+
+  function step(rawDtSec) {
+    const dt = clamp(rawDtSec, 0.0001, 0.05);
+    state.elapsedSec += dt;
+    if (state.benchMode) {
+      stepBenchAutopilot(dt);
+    }
+    if (state.activeScene === 'globe') {
+      stepGlobe(dt);
+    } else {
+      stepStadium(dt);
+    }
+    return state;
+  }
+
+  return {
+    state,
+    inputs,
+    dragGlobe,
+    zoomGlobe,
+    setZoom,
+    setGlobeView,
+    focusCountry,
+    triggerSpectacle,
+    enterCountry,
+    returnToGlobe,
+    setInputs,
+    triggerJump,
+    triggerNitroBurst,
+    triggerHorn,
+    spawnFireworkBurst,
+    startBenchRun,
+    step,
+  };
+}

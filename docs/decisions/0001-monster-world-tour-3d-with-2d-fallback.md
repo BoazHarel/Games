@@ -1,6 +1,6 @@
 # 0001 — Monster World Tour: 3D Three.js Engine with 2D Canvas Fallback
 
-- **Status**: Proposed
+- **Status**: Accepted (3D Primary; 2D No-WebGL Fallback)
 - **Date**: 2026-12-07
 - **Deciders**: Boaz, Eng Manager, Gemini Dev, Grok Dev
 
@@ -14,14 +14,12 @@ Prior art in *Rocket Rodeo* and *Rug Siege* demonstrates that vendored Three.js 
 
 1. **Primary Engine (3D):** Target vendored Three.js (`three.module.min.js`, no build step) with strict budgets: `DPR <= 1.5`, `< 1,500` triangles per truck, blob shadows only (no real-time shadow maps), instanced crowds and debris, `<= 60` draw calls per frame, and **one reusable stadium** themed dynamically per country.
 2. **Pass / Fail Rule (3D & 2D, Desktop & Tablet):** Over a 10-second active run across globe and stadium at `1340x800`, `DPR 1.5`, passing requires average **>= 58 fps**, p95 frame time **<= 20 ms**, **no 500 ms rolling window under 55 fps** (the definition of "sustained"), and zero WebGL or console errors.
-3. **Provisional Desktop Spike (Chunk 1):** Run both the 3D spike and a **shippable 2D Canvas fallback spike** in headless Chromium at `1340x800`, `DPR 1.5`, with **4x CPU throttling** via CDP (`< 2 MB` spike size). Because CDP throttling does not replicate the Helio G85 / Mali-G52 MC2, this desktop run is **provisional only**:
-   - If 3D fails after in-spike tuning, **stop 3D immediately** and ship the 2D fallback.
-   - If 3D passes, **keep the 2D fallback path shippable** until the real-tablet check passes.
-4. **Real-Tablet Lock Gate:** Chunk 1 publishes a **public test URL** with a tiny on-page FPS meter (reporting average FPS, p95 frame time, and whether any 500 ms window dropped under 55 fps) for Eng Manager to ask Boaz to open once on a Lenovo Tab One. If the tablet passes, update this ADR to **Accepted (3D)**; if it fails, switch immediately to **Accepted (2D Fallback)**.
-5. **2D Fallback Engine & Criteria:** On fallback, use a **2D Canvas arena** (side/angled "Planet Stunt Park" style) with an explicit scene list—rotatable 2D projected globe with country pins plus one reusable 2D themed stadium (parallax landmarks, 2 ramps, crushable cars, 1 spring-physics truck, pooled crowd & fireworks)—meeting the **same FPS bar** (`>= 58 avg`, `p95 <= 20 ms`, `no 500 ms window < 55 fps`) and explicit byte caps (`< 2 MB` spike, `< 3 MB` boot, `<= 14 MB` total offline), while **keeping the exact same World Tour loop** (globe -> country -> brand trucks -> stadium), data graph, modes, audio, and progression.
-6. **Decoupled Architecture:** Keep simulation, physics, scoring, and world-graph data strictly DOM-free and renderer-agnostic from Chunk 1 so 2D stays shippable with low overhead until tablet sign-off.
+3. **Provisional Desktop Spike (Chunk 1):** Both the 3D spike and a 2D Canvas fallback spike ran in headless Chromium at `1340x800`, `DPR 1.5`, with **4x CPU throttling** via CDP (`< 2 MB` spike size) as a provisional check before real-tablet testing.
+4. **Real-Tablet Lock Outcome (PASSED -> 3D Locked):** Boaz ran the Chunk 1 public FPS test page on the real Lenovo Tab One 8.7" (posted on epic #2): **3D PASSED** with **60.3 avg fps**, **p95 16.7 ms**, **worst 500 ms rolling window 60.2 fps**, **47 draw calls**, **6,024 triangles**, **DPR 1.13**, **0 errors**. Based on this result, EM locked **3D as the main path**, and **2D Canvas remains only as the no-WebGL fallback with no further feature-parity work**.
+5. **2D No-WebGL Fallback Scope:** The existing 2D Canvas spike (`spike-2d.html` / `renderer-2d.js`) stays in place strictly as a graceful fallback when WebGL is unavailable (`< 2 MB` spike, `< 3 MB` boot, `<= 14 MB` total offline). No ongoing 2D feature-parity work is required for Chunks 3–7.
+6. **Decoupled Architecture:** Keep simulation, physics, scoring, and world-graph data strictly DOM-free and renderer-agnostic from Chunk 1 so game logic stays fast and directly testable in Node.
 
 ## Consequences
 
-- **Positive:** Prevents the SwiftShader blind spot from locking in an unplayable 3D build; keeps a 60 fps 2D fallback shippable until verified on real Tab One hardware; keeps simulation fast and testable in Node.
-- **Negative / Trade-offs:** Requires maintaining both the 3D spike and a minimal shippable 2D fallback path until Boaz completes the one-time public-URL Tab One check; if 2D fallback triggers, stadium gameplay uses a locked 2D stunt-park perspective instead of free 3D camera angles.
+- **Positive:** Real Tab One hardware confirmed sustained 60 fps in Three.js (`60.3 avg`, `60.2 worst 500 ms`), avoiding unnecessary dual-renderer maintenance for Chunks 3–7 while keeping a working no-WebGL 2D fallback and fast Node-testable simulation.
+- **Negative / Trade-offs:** Chunks 3–7 still require verifying the Chunk 1 FPS bar (`>= 58 avg`, `p95 <= 20 ms`, `no 500 ms < 55 fps`, `<= 60` draw calls) on headless CDP 4x regressions; devices without WebGL receive only the minimal fallback experience rather than parity with 3D stadiums.

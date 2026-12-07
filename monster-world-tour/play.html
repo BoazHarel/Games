@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link rel="icon" href="data:,">
+  <title>Monster World Tour</title>
+  <link rel="stylesheet" href="src/styles.css">
+  <link rel="stylesheet" href="src/tour-styles.css">
+</head>
+<body class="tour-body">
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Instant <100ms visual tap ripple on first tap (zero decorative shapes) -->
+  <div id="spectacle-flash" class="spectacle-flash" aria-hidden="true"></div>
+
+  <!-- GLOBE UI -->
+  <section id="globe-ui" class="hud-layer" aria-label="World Globe">
+    <div class="top-bar">
+      <div class="counter-pill" id="globe-counters" aria-label="Unexplored countries and car makers">
+        <span class="counter-item">
+          <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2"/>
+            <path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" fill="none" stroke="#0369a1" stroke-width="1.6"/>
+          </svg>
+          <span class="counter-num" data-role="unseen-countries">3</span>
+        </span>
+        <span class="counter-sep"></span>
+        <span class="counter-item">
+          <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
+            <path d="M3 14l2-5h14l2 5v4h-2a2 2 0 1 1-4 0H9a2 2 0 1 1-4 0H3v-4z" fill="#fde047"/>
+          </svg>
+          <span class="counter-num" data-role="unseen-makers">6</span>
+        </span>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-zoom-in" class="icon-btn" type="button" aria-label="Zoom in">
+          <svg viewBox="0 0 24 24" class="ico-btn" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+            <path d="M10.5 7.5v6M7.5 10.5h6M15.5 15.5L20 20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="btn-zoom-out" class="icon-btn" type="button" aria-label="Zoom out">
+          <svg viewBox="0 0 24 24" class="ico-btn" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
+            <path d="M7.5 10.5h6M15.5 15.5L20 20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="btn-mute-globe" class="icon-btn sound-btn" type="button" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" class="ico-btn ico-sound-on" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+            <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          <svg viewBox="0 0 24 24" class="ico-btn ico-sound-off" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+            <path d="M16 9l5 6M21 9l-5 6" stroke="#fca5a5" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="globe-pin-layer" class="pin-layer"></div>
+    <div id="globe-dock-wrap" class="globe-dock-wrap">
+      <div id="continent-bar" class="continent-bar" aria-label="Continents"></div>
+      <div id="globe-dock" class="globe-dock" aria-label="Countries"></div>
+    </div>
+  </section>
+
+  <!-- STADIUM UI (all driving & navigation controls are icon-only, zero letters) -->
+  <section id="stadium-ui" class="hud-layer is-hidden" aria-label="Monster Stadium">
+    <div class="top-bar">
+      <div class="stadium-top-left">
+        <button id="btn-back-globe" class="back-globe-btn" type="button" aria-label="Back to Globe">
+          <svg viewBox="0 0 48 48" class="ico-back" aria-hidden="true">
+            <circle cx="29" cy="24" r="13" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2.5"/>
+            <path d="M16 24h26M29 11a16 16 0 0 1 0 26M29 11a16 16 0 0 0 0 26" fill="none" stroke="#0369a1" stroke-width="2"/>
+            <path d="M15 16L6 24l9 8" fill="none" stroke="#fde047" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <div id="stadium-country-pill" class="country-pill">
+          <img id="stadium-flag-img" class="pill-flag" src="assets/flags/IT.svg" alt="Country Flag">
+          <span id="stadium-country-name" class="pill-name">Italy</span>
+        </div>
+
+        <div class="crush-pill" aria-label="Crushed cars">
+          <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
+            <polygon points="12,2 15,9 22,9 16.5,13.5 18.5,21 12,16.5 5.5,21 7.5,13.5 2,9 9,9" fill="#fde047"/>
+          </svg>
+          <span id="crush-count" class="counter-num">0</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-mute-stadium" class="icon-btn sound-btn" type="button" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" class="ico-btn ico-sound-on" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+            <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          <svg viewBox="0 0 24 24" class="ico-btn ico-sound-off" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+            <path d="M16 9l5 6M21 9l-5 6" stroke="#fca5a5" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom-left steering pedals: pure arrows, zero letters -->
+    <div class="pedals-left">
+      <button id="pedal-left" class="pedal pedal-steer" type="button" data-pedal="left" aria-label="Steer left">
+        <svg viewBox="0 0 64 64" class="pedal-svg" aria-hidden="true">
+          <path d="M40 12L16 32l24 20V39h12V25H40V12z" fill="#ffffff"/>
+        </svg>
+      </button>
+      <button id="pedal-right" class="pedal pedal-steer" type="button" data-pedal="right" aria-label="Steer right">
+        <svg viewBox="0 0 64 64" class="pedal-svg" aria-hidden="true">
+          <path d="M24 12l24 20-24 20V39H12V25h12V12z" fill="#ffffff"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Bottom-right action pedals: pure symbols (Horn, Nitro flame, Jump ramp arc, Go arrow), zero letters -->
+    <div class="pedals-right">
+      <button id="pedal-horn" class="pedal pedal-horn" type="button" data-pedal="horn" aria-label="Horn">
+        <svg viewBox="0 0 64 64" class="pedal-svg" aria-hidden="true">
+          <path d="M10 26h11l19-11v34L21 38H10V26z" fill="#ffffff"/>
+          <path d="M46 21a12 12 0 0 1 0 22M52 15a20 20 0 0 1 0 34" fill="none" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button id="pedal-nitro" class="pedal pedal-nitro" type="button" data-pedal="nitro" aria-label="Nitro boost">
+        <svg viewBox="0 0 64 64" class="pedal-svg" aria-hidden="true">
+          <path d="M35 8c3 10-4 14-4 21 0 4 3 7 6 7 4 0 7-4 6-10 7 6 10 13 10 20 0 10-8 16-21 16S11 55 11 43c0-11 8-19 16-27 4-4 6-5 8-8z" fill="#ffffff"/>
+          <path d="M32 34c4 4 7 8 7 13 0 5-4 9-8 9s-8-4-8-9c0-5 4-9 9-13z" fill="#fde047"/>
+        </svg>
+      </button>
+      <button id="pedal-jump" class="pedal pedal-jump" type="button" data-pedal="jump" aria-label="Jump">
+        <svg viewBox="0 0 64 64" class="pedal-svg" aria-hidden="true">
+          <path d="M8 52h48v-4L22 36 8 52z" fill="#fde047"/>
+          <path d="M16 32c8-16 24-18 32-8" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
+          <path d="M40 24l10 2-2-10" fill="none" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <button id="pedal-go" class="pedal pedal-go" type="button" data-pedal="go" aria-label="Drive forward">
+        <svg viewBox="0 0 64 64" class="pedal-svg" aria-hidden="true">
+          <path d="M32 10L54 34H41v20H23V34H10L32 10z" fill="#ffffff"/>
+        </svg>
+      </button>
+    </div>
+  </section>
+
+  <!-- Optional FPS HUD container when ?bench=1 or ?fps=1 -->
+  <div id="fps-root"></div>
+
+  <script type="module" src="src/tour-main.js"></script>
+</body>
+</html>
