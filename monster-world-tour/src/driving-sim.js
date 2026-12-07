@@ -77,9 +77,9 @@ export function createDrivingSim({ onEvent } = {}) {
     benchMode: false,
     benchCountry: null,
     globe: {
-      // Positioned mid-way between Europe (12-19E) and Japan (138E) so all 3 pins face front
-      lonDeg: 78,
-      latDeg: 24,
+      // Positioned at 72E so Europe (IT, SE), Africa, Asia (JP), and Australia edge all show cleanly with all 3 labels
+      lonDeg: 72,
+      latDeg: 22,
       zoom: 1.0,
       velLon: 0,
       velLat: 0,
@@ -195,6 +195,14 @@ export function createDrivingSim({ onEvent } = {}) {
     if (!country) return;
     state.globe.lonDeg = (country.lon + 360) % 360;
     state.globe.latDeg = clamp(country.lat, -58, 58);
+    state.globe.velLon = 0;
+    state.globe.velLat = 0;
+    state.globe.idlePauseTimer = 4.0;
+  }
+
+  function setGlobeView(lonDeg, latDeg) {
+    state.globe.lonDeg = ((lonDeg % 360) + 360) % 360;
+    state.globe.latDeg = clamp(latDeg, -62, 62);
     state.globe.velLon = 0;
     state.globe.velLat = 0;
     state.globe.idlePauseTimer = 4.0;
@@ -318,8 +326,8 @@ export function createDrivingSim({ onEvent } = {}) {
     state.benchCountry = country || null;
     state.elapsedSec = 0;
     state.activeScene = 'globe';
-    state.globe.lonDeg = 78;
-    state.globe.latDeg = 24;
+    state.globe.lonDeg = 72;
+    state.globe.latDeg = 22;
     state.globe.zoom = 1.0;
     state.globe.velLon = 24;
     state.globe.velLat = 0;
@@ -545,6 +553,7 @@ export function createDrivingSim({ onEvent } = {}) {
     dragGlobe,
     zoomGlobe,
     setZoom,
+    setGlobeView,
     focusCountry,
     triggerSpectacle,
     enterCountry,

@@ -1,5 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { CONTINENTS, FIREWORK_POOL_SIZE, GLOBE_PINS, SAMPLE_THEME } from './spike-sim.js';
+import { FIREWORK_POOL_SIZE, GLOBE_PINS, SAMPLE_THEME } from './spike-sim.js';
+import { paintEarthCanvas } from './world-map.js';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -25,55 +26,7 @@ function createEarthTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
   c.height = 256;
-  const ctx = c.getContext('2d');
-
-  // Bright ocean gradient
-  const grad = ctx.createLinearGradient(0, 0, 0, 256);
-  grad.addColorStop(0, '#38bdf8');
-  grad.addColorStop(0.5, '#0284c7');
-  grad.addColorStop(1, '#1d4ed8');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 512, 256);
-
-  // Polar caps
-  ctx.fillStyle = '#e0f2fe';
-  ctx.fillRect(0, 0, 512, 16);
-  ctx.fillRect(0, 240, 512, 16);
-
-  // Subtle lat/lon lines
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = 1;
-  for (let lon = -150; lon <= 150; lon += 30) {
-    const x = ((lon + 180) / 360) * 512;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, 256);
-    ctx.stroke();
-  }
-  for (let lat = -60; lat <= 60; lat += 30) {
-    const y = ((90 - lat) / 180) * 256;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(512, y);
-    ctx.stroke();
-  }
-
-  // Continents
-  for (const cont of CONTINENTS) {
-    ctx.fillStyle = cont.color;
-    ctx.strokeStyle = '#15803d';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    cont.poly.forEach(([lon, lat], idx) => {
-      const x = ((lon + 180) / 360) * 512;
-      const y = ((90 - lat) / 180) * 256;
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
+  paintEarthCanvas(c);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;

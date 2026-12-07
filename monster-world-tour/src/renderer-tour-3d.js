@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { CONTINENTS } from './spike-sim.js';
 import { FIREWORK_POOL_SIZE, STADIUM_RAMPS } from './driving-sim.js';
+import { paintEarthCanvas } from './world-map.js';
 
 const DEG2RAD = Math.PI / 180;
 
@@ -26,62 +26,7 @@ function createEarthTexture() {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 512;
-  const ctx = c.getContext('2d');
-
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0, '#38bdf8');
-  grad.addColorStop(0.5, '#0284c7');
-  grad.addColorStop(1, '#1d4ed8');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 1024, 512);
-
-  // Polar ice caps
-  ctx.fillStyle = '#e0f2fe';
-  ctx.fillRect(0, 0, 1024, 28);
-  ctx.fillRect(0, 484, 1024, 28);
-
-  // Subtle lat/lon grid
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = 1.5;
-  for (let lon = -150; lon <= 150; lon += 30) {
-    const x = ((lon + 180) / 360) * 1024;
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, 512);
-    ctx.stroke();
-  }
-  for (let lat = -60; lat <= 60; lat += 30) {
-    const y = ((90 - lat) / 180) * 512;
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(1024, y);
-    ctx.stroke();
-  }
-
-  const extraRegions = [
-    // Italy peninsula
-    { color: '#86efac', poly: [[7, 45], [14, 46], [16, 42], [18, 40], [16, 38], [13, 38], [12, 42], [9, 44]] },
-    // Scandinavia
-    { color: '#86efac', poly: [[5, 58], [11, 56], [19, 59], [24, 66], [28, 70], [20, 70], [13, 66], [7, 62]] },
-    // Japan islands
-    { color: '#34d399', poly: [[130, 31], [136, 34], [141, 38], [145, 44], [141, 45], [139, 41], [136, 36], [131, 33]] },
-  ];
-
-  for (const cont of [...CONTINENTS, ...extraRegions]) {
-    ctx.fillStyle = cont.color;
-    ctx.strokeStyle = '#15803d';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    cont.poly.forEach(([lon, lat], idx) => {
-      const x = ((lon + 180) / 360) * 1024;
-      const y = ((90 - lat) / 180) * 512;
-      if (idx === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    });
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  }
+  paintEarthCanvas(c);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -580,13 +525,6 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   if (pinHeads.instanceColor) pinHeads.instanceColor.needsUpdate = true;
   earthMesh.add(pinStems, pinRings, pinHeads);
 
-  // First-tap spectacle ring on globe
-  const spectacleRing = new THREE.Mesh(
-    new THREE.RingGeometry(3.48, 3.64, 28),
-    new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0, side: THREE.DoubleSide })
-  );
-  globeGroup.add(spectacleRing);
-
   // Orbiting tour plane
   const planeGroup = new THREE.Group();
   const planeFuselage = new THREE.Mesh(
@@ -897,17 +835,6 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       const pa = simState.globe.planeAngle;
       planeGroup.position.set(Math.cos(pa) * 4.35, Math.sin(pa * 2) * 0.75, Math.sin(pa) * 4.35);
       planeGroup.rotation.y = -pa;
-
-      const sp = simState.globe.spectaclePulse || 0;
-      if (sp > 0.01) {
-        spectacleRing.visible = true;
-        const scale = 1.0 + (1.0 - sp) * 0.48;
-        spectacleRing.scale.setScalar(scale);
-        spectacleRing.material.opacity = sp * 0.55;
-        spectacleRing.lookAt(camera.position);
-      } else {
-        spectacleRing.visible = false;
-      }
 
       // Pulse pin halos smoothly
       const pulse = 1.0 + Math.sin(simState.globe.pulsePhase) * 0.22;

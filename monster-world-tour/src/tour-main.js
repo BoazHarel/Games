@@ -457,6 +457,7 @@ async function init() {
       if (c) openCountryStadium(c);
     },
     returnToGlobe: () => goBackToGlobe(),
+    setGlobeView: (lonDeg, latDeg) => sim.setGlobeView(lonDeg, latDeg),
     stepInputsForTest: (patch) => sim.setInputs(patch),
   };
 

@@ -254,11 +254,30 @@ async function main() {
         `tapToSpectacle=${desktopAudio.spectacle.tapToSpectacleMs.toFixed(2)}ms`
     );
 
+    // Verify no decorative star polygon exists over the globe
+    const starPolyCount = await page.locator('#spectacle-flash polygon').count();
+    assert.equal(starPolyCount, 0, 'Decorative star polygon must not exist over globe');
+
     if (opts.screenshotsDir) {
+      await page.waitForTimeout(380);
       await page.screenshot({
         path: path.join(opts.screenshotsDir, 'globe-1340x800.png'),
         scale: 'css',
       });
+      await page.evaluate(() => window.__mwtGame.setGlobeView(-85, 14));
+      await page.waitForTimeout(200);
+      await page.screenshot({
+        path: path.join(opts.screenshotsDir, 'globe-americas-1340x800.png'),
+        scale: 'css',
+      });
+      await page.evaluate(() => window.__mwtGame.setGlobeView(134, -12));
+      await page.waitForTimeout(200);
+      await page.screenshot({
+        path: path.join(opts.screenshotsDir, 'globe-oceania-1340x800.png'),
+        scale: 'css',
+      });
+      await page.evaluate(() => window.__mwtGame.setGlobeView(72, 22));
+      await page.waitForTimeout(180);
     }
 
     // Spin & zoom globe
@@ -385,6 +404,7 @@ async function main() {
     // Capture 1024x600 & 1280x800 views
     if (opts.screenshotsDir) {
       await page.setViewportSize({ width: 1024, height: 600 });
+      await page.evaluate(() => window.__mwtGame.setGlobeView(72, 22));
       await page.waitForTimeout(250);
       await page.screenshot({
         path: path.join(opts.screenshotsDir, 'globe-1024x600.png'),
@@ -402,8 +422,14 @@ async function main() {
         await page.waitForFunction(() => window.__mwtGame.getState().activeScene === 'globe');
       }
 
-      // Desktop ~1280x800 shot in Japan stadium
+      // Desktop ~1280x800 shots: globe + Japan stadium
       await page.setViewportSize({ width: 1280, height: 800 });
+      await page.evaluate(() => window.__mwtGame.setGlobeView(72, 22));
+      await page.waitForTimeout(220);
+      await page.screenshot({
+        path: path.join(opts.screenshotsDir, 'globe-desktop-1280x800.png'),
+        scale: 'css',
+      });
       await page.click('.dock-card[data-country-id="JP"]');
       await page.waitForFunction(() => window.__mwtGame.getState().activeCountryId === 'JP');
       await page.waitForTimeout(350);

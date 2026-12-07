@@ -19,6 +19,7 @@ import {
   MAX_ZOOM,
   MIN_ZOOM,
 } from '../src/driving-sim.js';
+import { findContinentAt, WORLD_CONTINENTS } from '../src/world-map.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURE_PATH = path.resolve(__dirname, '../data/world.fixture.temp.json');
@@ -140,4 +141,37 @@ test('driving sim handles globe spin/zoom, country theming, pedals, crushes, and
   // Back to globe
   sim.returnToGlobe();
   assert.equal(sim.state.activeScene, 'globe');
+});
+
+test('globe atlas renders 6 distinct colour-coded continents with ocean gaps and no decorative star', () => {
+  assert.equal(WORLD_CONTINENTS.length, 6);
+  assert.deepEqual(
+    WORLD_CONTINENTS.map((c) => c.id),
+    ['north_america', 'south_america', 'europe', 'africa', 'asia', 'oceania']
+  );
+
+  // All 6 continents have distinct colours so Europe, Africa, and Asia never merge visually
+  const uniqueColors = new Set(WORLD_CONTINENTS.map((c) => c.color.toLowerCase()));
+  assert.equal(uniqueColors.size, 6);
+
+  // Country pin coordinates land on the right continents
+  assert.equal(findContinentAt(12.5, 41.9), 'europe'); // Italy
+  assert.equal(findContinentAt(18.6, 60.1), 'europe'); // Sweden
+  assert.equal(findContinentAt(138.2, 36.2), 'asia'); // Japan
+  assert.equal(findContinentAt(-98.0, 39.0), 'north_america'); // USA
+  assert.equal(findContinentAt(-51.9, -14.2), 'south_america'); // Brazil
+  assert.equal(findContinentAt(20.0, 5.0), 'africa'); // Central Africa
+  assert.equal(findContinentAt(134.0, -25.0), 'oceania'); // Australia
+
+  // Ocean & inland-sea gaps keep continents visibly separated
+  assert.equal(findContinentAt(16.0, 35.5), null); // Mediterranean Sea
+  assert.equal(findContinentAt(38.0, 20.0), null); // Red Sea
+  assert.equal(findContinentAt(-35.0, 25.0), null); // Atlantic Ocean
+  assert.equal(findContinentAt(126.0, -12.0), null); // Timor Sea
+  assert.equal(findContinentAt(51.0, 41.0), null); // Caspian Sea
+  assert.equal(findContinentAt(34.0, 43.0), null); // Black Sea
+
+  // Guardrail: no decorative star polygon in play.html
+  const playHtml = fs.readFileSync(path.resolve(__dirname, '../play.html'), 'utf8');
+  assert.equal(playHtml.includes('spectacle-star'), false);
 });
