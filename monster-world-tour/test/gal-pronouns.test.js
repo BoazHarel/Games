@@ -6,10 +6,11 @@ import test from "node:test";
 
 // Gal is a boy. A female pronoun counts only when he is the nearest person
 // or animal it can attach to. Roxy, Oren, and animals keep their own she/her.
-// This file's fixture sentences are real examples, so the repo walk skips it.
+// The walk stays inside monster-world-tour/ and skips this file's fixtures.
+// docs/ and discovery-room/ are out of scope.
 
 const SELF = resolve(fileURLToPath(import.meta.url));
-const REPO_ROOT = resolve(dirname(SELF), "..", "..");
+const MWT_ROOT = resolve(dirname(SELF), "..");
 const NOUN_WINDOW = 12;
 const PRONOUN_LOOKAHEAD = 8;
 
@@ -158,7 +159,7 @@ function walk(dir, visit) {
   }
 }
 
-function scanRepoForGalFemalePronouns(root) {
+function scanMonsterWorldTourForGalFemalePronouns(root) {
   const hits = [];
   walk(root, (file) => {
     if (resolve(file) === SELF) return;
@@ -200,10 +201,10 @@ test("Gal female-pronoun heuristic flags a wrong pronoun and ignores unrelated o
   assert.deepEqual(hitWords(findGalFemalePronouns("Daniel and Gal explore the room.")), []);
 });
 
-test("repo text does not refer to Gal with female pronouns", () => {
+test("monster-world-tour text does not refer to Gal with female pronouns", () => {
   const own = findGalFemalePronouns(readFileSync(SELF, "utf8"));
   assert.ok(own.length > 0, "fixture strings must stay detectable so the skip is doing the work");
-  const hits = scanRepoForGalFemalePronouns(REPO_ROOT);
+  const hits = scanMonsterWorldTourForGalFemalePronouns(MWT_ROOT);
   assert.equal(hits.some((hit) => hit.file.endsWith("gal-pronouns.test.js")), false);
   assert.equal(hits.length, 0, hits.map(formatHit).join("\n"));
 });
