@@ -447,10 +447,10 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
   // Interactive country pins attached to earthMesh so they spin with Earth (compact for 46 countries)
   const pinCount = Math.max(1, countries.length);
-  const pinStemGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.32, 5);
-  pinStemGeo.translate(0, 0.16, 0);
-  const pinHeadGeo = new THREE.OctahedronGeometry(0.125, 0);
-  const pinRingGeo = new THREE.RingGeometry(0.08, 0.13, 10);
+  const pinStemGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.20, 5);
+  pinStemGeo.translate(0, 0.10, 0);
+  const pinHeadGeo = new THREE.OctahedronGeometry(0.105, 0);
+  const pinRingGeo = new THREE.RingGeometry(0.075, 0.125, 10);
   pinRingGeo.rotateX(-Math.PI / 2);
 
   const pinStems = new THREE.InstancedMesh(
@@ -469,9 +469,13 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     pinCount
   );
 
+  const pinRadii = new Float32Array(pinCount);
   countries.forEach((c, idx) => {
     const isPriority = SPOTLIGHT_IDS.has(c.id) || (c.makerIds && c.makerIds.length > 0);
-    const sc = isPriority ? 1.12 : 0.78;
+    const sc = isPriority ? 0.98 : 0.56;
+    const headRadius = 3.2 + 0.22 * sc;
+    pinRadii[idx] = headRadius;
+
     latLonToVec3(c.lat, c.lon, 3.2, tmpVec);
     tmpNormal.copy(tmpVec).normalize();
     dummy.position.copy(tmpVec);
@@ -480,14 +484,14 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     dummy.updateMatrix();
     pinStems.setMatrixAt(idx, dummy.matrix);
 
-    latLonToVec3(c.lat, c.lon, 3.23, tmpVec);
+    latLonToVec3(c.lat, c.lon, 3.225, tmpVec);
     dummy.position.copy(tmpVec);
     dummy.quaternion.setFromUnitVectors(upVec, tmpNormal);
-    dummy.scale.setScalar(isPriority ? 1.0 : 0.001);
+    dummy.scale.setScalar(isPriority ? 0.95 : 0.001);
     dummy.updateMatrix();
     pinRings.setMatrixAt(idx, dummy.matrix);
 
-    latLonToVec3(c.lat, c.lon, 3.2 + 0.34 * sc, tmpVec);
+    latLonToVec3(c.lat, c.lon, headRadius, tmpVec);
     dummy.position.copy(tmpVec);
     dummy.quaternion.identity();
     dummy.scale.setScalar(sc);
@@ -500,10 +504,6 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     pinHeads.setColorAt(idx, tmpColor);
   });
   pinStems.instanceMatrix.needsUpdate = true;
-  pinHeads.instanceMatrix.needsUpdate = true;
-  pinRings.instanceMatrix.needsUpdate = true;
-  if (pinHeads.instanceColor) pinHeads.instanceColor.needsUpdate = true;
-  earthMesh.add(pinStems, pinRings, pinHeads);
   pinHeads.instanceMatrix.needsUpdate = true;
   pinRings.instanceMatrix.needsUpdate = true;
   if (pinHeads.instanceColor) pinHeads.instanceColor.needsUpdate = true;
@@ -945,7 +945,8 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
     for (let i = 0; i < countryList.length; i++) {
       const c = countryList[i];
-      latLonToVec3(c.lat, c.lon, 3.58, tmpVec);
+      const radius = i < pinRadii.length ? pinRadii[i] : 3.4;
+      latLonToVec3(c.lat, c.lon, radius, tmpVec);
       tmpVec.applyMatrix4(earthMesh.matrixWorld);
       tmpNormal.copy(tmpVec).sub(earthWorldPos).normalize();
       toCamVec.copy(camera.position).sub(tmpVec).normalize();

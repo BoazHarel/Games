@@ -23,7 +23,7 @@ const CONTINENT_VIEWS = [
   { id: 'Oceania', color: '#f87171', lon: 136, lat: -22 },
 ];
 
-const MAX_FLOATING_LABELS = 6;
+const MAX_FLOATING_LABELS = 4;
 
 const canvas = document.getElementById('game-canvas');
 const globeUi = document.getElementById('globe-ui');
@@ -283,15 +283,16 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
     lastPinSyncMs = nowMs;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const minY = 90;
-    const maxY = h - 148;
-    const minX = 95;
-    const maxX = w - 95;
+    const minY = 108;
+    const maxY = h - 156;
+    const minX = 110;
+    const maxX = w - 110;
 
     const candidates = [];
     for (let i = 0; i < projected.length; i++) {
       const p = projected[i];
-      if (!p.visible || p.facing < 0.08) continue;
+      // Hide edge/limb and backside labels so markers never crowd the rim and always point at a landmass
+      if (!p.visible || p.facing < 0.42) continue;
       if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
       const c = world.countries[i];
       const contMatch = activeContinent !== 'ALL' && c.continent === activeContinent ? 2.5 : 0;
@@ -309,8 +310,8 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
       let overlaps = false;
       for (let j = 0; j < activeChosenCountries.length; j++) {
         if (
-          Math.abs(cand.x - activeChosenCountries[j].x) < 168 &&
-          Math.abs(cand.y - activeChosenCountries[j].y) < 54
+          Math.abs(cand.x - activeChosenCountries[j].x) < 196 &&
+          Math.abs(cand.y - activeChosenCountries[j].y) < 66
         ) {
           overlaps = true;
           break;
@@ -334,7 +335,7 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
 
     const c = item.c;
     const p = projected[item.index];
-    if (!p || !p.visible) {
+    if (!p || !p.visible || p.facing < 0.34) {
       if (slot.lastCountryId !== null) {
         slot.el.style.display = 'none';
         slot.lastCountryId = null;
@@ -369,7 +370,7 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
     if (Math.abs(p.x - slot.lastX) >= 0.8 || Math.abs(p.y - slot.lastY) >= 0.8) {
       slot.lastX = p.x;
       slot.lastY = p.y;
-      slot.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -108%)`;
+      slot.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, calc(-100% - 10px))`;
     }
   }
 }
@@ -615,6 +616,24 @@ async function init() {
     setGlobeView: (lonDeg, latDeg) => {
       sim.setGlobeView(lonDeg, latDeg);
       lastPinSyncMs = -999;
+    },
+    getVisibleFloatingLabels: () => {
+      if (!world || !renderer) return [];
+      const projected = renderer.projectCountries(world.countries);
+      const out = [];
+      for (const slot of floatingChips) {
+        const cid = slot.lastCountryId;
+        if (!cid || slot.el.style.display === 'none') continue;
+        const idx = world.countries.findIndex((c) => c.id === cid);
+        const p = idx >= 0 ? projected[idx] : null;
+        out.push({
+          id: cid,
+          x: p ? p.x : slot.lastX,
+          y: p ? p.y : slot.lastY,
+          facing: p ? p.facing : 0,
+        });
+      }
+      return out;
     },
     stepInputsForTest: (patch) => sim.setInputs(patch),
     themeAllCountriesForTest: () => {
