@@ -7,7 +7,7 @@ import {
   SAMPLE_THEME,
   computePerfMetrics,
   createSim,
-} from '../src/sim.js';
+} from '../src/spike-sim.js';
 
 test('sim module exports theme, continents, and pins without DOM', () => {
   assert.equal(SAMPLE_THEME.countryId, 'IT');

@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { CONTINENTS, FIREWORK_POOL_SIZE, GLOBE_PINS, SAMPLE_THEME } from './sim.js';
+import { CONTINENTS, FIREWORK_POOL_SIZE, GLOBE_PINS, SAMPLE_THEME } from './spike-sim.js';
 
 const DEG2RAD = Math.PI / 180;
 

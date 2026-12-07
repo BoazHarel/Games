@@ -1,4 +1,4 @@
-import { computePerfMetrics } from './sim.js';
+import { computePerfMetrics } from './spike-sim.js';
 
 const WARMUP_MS = 500;
 const WARMUP_MIN_FRAMES = 15;

@@ -1,0 +1,524 @@
+body.tour-body {
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  background: #091326;
+}
+
+.hud-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.hud-layer.is-hidden {
+  display: none;
+}
+
+.top-bar {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.stadium-top-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+
+.counter-pill,
+.country-pill,
+.crush-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(10, 16, 30, 0.84);
+  border: 2.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+
+.counter-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.counter-sep {
+  width: 2px;
+  height: 22px;
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.counter-num {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fde047;
+  line-height: 1;
+}
+
+.ico-sm {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+.icon-btn {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.34);
+  background: rgba(15, 23, 42, 0.88);
+  color: #f8fafc;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.ico-btn {
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+
+.sound-btn .ico-sound-off {
+  display: none;
+}
+
+.sound-btn.is-muted {
+  background: rgba(127, 29, 29, 0.9);
+  border-color: #fca5a5;
+}
+
+.sound-btn.is-muted .ico-sound-on {
+  display: none;
+}
+
+.sound-btn.is-muted .ico-sound-off {
+  display: block;
+}
+
+/* Floating globe pin chips */
+.pin-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.globe-pin-chip {
+  position: absolute;
+  transform: translate(-50%, -125%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: rgba(10, 16, 30, 0.9);
+  border: 2.5px solid #fde047;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.globe-pin-chip.is-visited {
+  border-color: #4ade80;
+}
+
+.globe-pin-chip:active {
+  transform: translate(-50%, -125%) scale(0.94);
+}
+
+.pin-flag {
+  width: 28px;
+  height: 19px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  object-fit: cover;
+}
+
+.pin-badge {
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #facc15;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.globe-pin-chip.is-visited .pin-badge {
+  background: #4ade80;
+}
+
+/* Bottom country dock on Globe */
+.globe-dock {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 26px;
+  background: rgba(10, 16, 30, 0.86);
+  border: 2.5px solid rgba(255, 255, 255, 0.25);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  pointer-events: auto;
+}
+
+.dock-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+  padding: 10px 18px;
+  border-radius: 20px;
+  border: 2.5px solid rgba(255, 255, 255, 0.26);
+  background: rgba(30, 41, 59, 0.9);
+  color: #ffffff;
+  cursor: pointer;
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.dock-card:hover {
+  transform: translateY(-2px);
+}
+
+.dock-card:active {
+  transform: scale(0.95);
+}
+
+.dock-card.is-visited {
+  border-color: #4ade80;
+}
+
+.dock-flag {
+  width: 48px;
+  height: 32px;
+  border-radius: 6px;
+  border: 1.5px solid rgba(255, 255, 255, 0.65);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.dock-name {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+}
+
+.dock-count {
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #fde047;
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dock-card.is-visited .dock-count {
+  background: #4ade80;
+}
+
+/* Stadium top bar */
+.back-globe-btn {
+  width: 74px;
+  height: 74px;
+  border-radius: 22px;
+  border: 3px solid #fde047;
+  background: rgba(15, 23, 42, 0.92);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  transition: transform 0.08s ease;
+}
+
+.back-globe-btn:active {
+  transform: scale(0.93);
+}
+
+.ico-back {
+  width: 48px;
+  height: 48px;
+  display: block;
+}
+
+.pill-flag {
+  width: 40px;
+  height: 27px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  object-fit: cover;
+}
+
+.pill-name {
+  font-size: 22px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+/* HUGE icon-only pedals */
+.pedals-left {
+  position: absolute;
+  left: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.pedals-right {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  pointer-events: auto;
+}
+
+.pedal {
+  border-radius: 28px;
+  border: 4px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.42), inset 0 -6px 0 rgba(0, 0, 0, 0.24);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  touch-action: none;
+  transition: transform 0.06s ease, filter 0.08s ease;
+}
+
+.pedal.is-pressed,
+.pedal:active {
+  transform: translateY(4px) scale(0.94);
+  filter: brightness(1.14);
+}
+
+.pedal-svg {
+  width: 56%;
+  height: 56%;
+  display: block;
+  pointer-events: none;
+}
+
+.pedal-steer {
+  width: 96px;
+  height: 96px;
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+}
+
+.pedal-horn {
+  width: 88px;
+  height: 88px;
+  background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
+}
+
+.pedal-nitro {
+  width: 96px;
+  height: 96px;
+  background: linear-gradient(180deg, #fb923c 0%, #dc2626 100%);
+}
+
+.pedal-jump {
+  width: 96px;
+  height: 96px;
+  background: linear-gradient(180deg, #06b6d4 0%, #0284c7 100%);
+}
+
+.pedal-go {
+  width: 116px;
+  height: 116px;
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+}
+
+/* First-tap <100ms spectacle flash */
+.spectacle-flash {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 150px;
+  height: 150px;
+  margin-left: -75px;
+  margin-top: -75px;
+  pointer-events: none;
+  z-index: 30;
+  opacity: 0;
+  transform: scale(0.25) rotate(-18deg);
+  transition: opacity 0.24s ease-out, transform 0.24s ease-out;
+}
+
+.spectacle-flash.is-active {
+  opacity: 1;
+  transform: scale(1.35) rotate(12deg);
+  transition: none;
+}
+
+.spectacle-star {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 18px rgba(253, 224, 71, 0.95));
+}
+
+/* Compact responsiveness for 1024x600 floor */
+@media (max-width: 1120px), (max-height: 650px) {
+  .top-bar {
+    top: 10px;
+    left: 10px;
+    right: 10px;
+  }
+
+  .back-globe-btn {
+    width: 66px;
+    height: 66px;
+    border-radius: 18px;
+  }
+
+  .ico-back {
+    width: 42px;
+    height: 42px;
+  }
+
+  .globe-dock {
+    bottom: 10px;
+    gap: 10px;
+    padding: 8px 10px;
+  }
+
+  .dock-card {
+    min-height: 58px;
+    padding: 8px 14px;
+    gap: 9px;
+  }
+
+  .dock-flag {
+    width: 40px;
+    height: 27px;
+  }
+
+  .dock-name {
+    font-size: 17px;
+  }
+
+  .pedals-left {
+    left: 12px;
+    bottom: 12px;
+    gap: 10px;
+  }
+
+  .pedals-right {
+    right: 12px;
+    bottom: 12px;
+    gap: 10px;
+  }
+
+  .pedal-steer {
+    width: 82px;
+    height: 82px;
+    border-radius: 22px;
+  }
+
+  .pedal-horn {
+    width: 76px;
+    height: 76px;
+    border-radius: 22px;
+  }
+
+  .pedal-nitro,
+  .pedal-jump {
+    width: 84px;
+    height: 84px;
+    border-radius: 22px;
+  }
+
+  .pedal-go {
+    width: 98px;
+    height: 98px;
+    border-radius: 26px;
+  }
+}
+
+/* Optional launch link on Chunk 1 landing page */
+.play-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 20px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #f59e0b 0%, #ea580c 100%);
+  border: 3px solid #fde047;
+  color: #ffffff;
+  text-decoration: none;
+  margin-bottom: 18px;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+}
+
+.play-banner:hover {
+  transform: translateY(-2px);
+}
+
+.play-banner-title {
+  display: block;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.play-banner-sub {
+  display: block;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.play-banner-cta {
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #fde047;
+  font-size: 16px;
+  font-weight: 900;
+  white-space: nowrap;
+}
