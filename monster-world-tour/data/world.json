@@ -1,0 +1,2331 @@
+{
+  "schemaVersion": 1,
+  "continents": [
+    "Africa",
+    "Asia",
+    "Europe",
+    "North America",
+    "Oceania",
+    "South America"
+  ],
+  "countries": [
+    {
+      "id": "AD",
+      "name": "Andorra",
+      "flagEmoji": "🇦🇩",
+      "flagAsset": "AD",
+      "capital": "Andorra la Vella",
+      "continent": "Europe",
+      "lat": 42.5,
+      "lon": 1.5,
+      "borders": [
+        "ES",
+        "FR"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#0018A8",
+          "#FCE300",
+          "#D0103A"
+        ],
+        "groundTint": "#4C6B3A",
+        "crowdPalette": [
+          "#0018A8",
+          "#FCE300",
+          "#D0103A"
+        ],
+        "landmarks": [
+          "Pyrenees",
+          "Casa de la Vall"
+        ]
+      },
+      "fact": "Andorra la Vella is the capital of Andorra, a tiny country in the Pyrenees between France and Spain.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/an.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "AR",
+      "name": "Argentina",
+      "flagEmoji": "🇦🇷",
+      "flagAsset": "AR",
+      "capital": "Buenos Aires",
+      "continent": "South America",
+      "lat": -34.0,
+      "lon": -64.0,
+      "borders": [
+        "BR",
+        "CL",
+        "UY"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#74ACDF",
+          "#FFFFFF",
+          "#F6B40E"
+        ],
+        "groundTint": "#C4A46A",
+        "crowdPalette": [
+          "#74ACDF",
+          "#FFFFFF",
+          "#F6B40E"
+        ],
+        "landmarks": [
+          "Obelisco",
+          "Perito Moreno Glacier"
+        ]
+      },
+      "fact": "Buenos Aires is the capital of Argentina, the country of the tango and the Andes.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/ar.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "AT",
+      "name": "Austria",
+      "flagEmoji": "🇦🇹",
+      "flagAsset": "AT",
+      "capital": "Vienna",
+      "continent": "Europe",
+      "lat": 47.3333,
+      "lon": 13.3333,
+      "borders": [
+        "CH",
+        "CZ",
+        "DE",
+        "HU",
+        "IT",
+        "SI",
+        "SK"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#ED2939",
+          "#FFFFFF",
+          "#ED2939"
+        ],
+        "groundTint": "#7D8B5A",
+        "crowdPalette": [
+          "#ED2939",
+          "#FFFFFF",
+          "#000000"
+        ],
+        "landmarks": [
+          "Schönbrunn Palace",
+          "Hohensalzburg"
+        ]
+      },
+      "fact": "Vienna is the capital of Austria, in the Alps.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/au.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "AU",
+      "name": "Australia",
+      "flagEmoji": "🇦🇺",
+      "flagAsset": "AU",
+      "capital": "Canberra",
+      "continent": "Oceania",
+      "lat": -27.0,
+      "lon": 133.0,
+      "borders": [],
+      "makerIds": [
+        "holden"
+      ],
+      "theme": {
+        "colors": [
+          "#012169",
+          "#E4002B",
+          "#FFFFFF"
+        ],
+        "groundTint": "#C47A3A",
+        "crowdPalette": [
+          "#012169",
+          "#E4002B",
+          "#FFFFFF"
+        ],
+        "landmarks": [
+          "Sydney Opera House",
+          "Uluru"
+        ]
+      },
+      "fact": "Canberra is Australia's capital, not Sydney, and Holden cars were built in Adelaide.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/australia-oceania/as.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "BE",
+      "name": "Belgium",
+      "flagEmoji": "🇧🇪",
+      "flagAsset": "BE",
+      "capital": "Brussels",
+      "continent": "Europe",
+      "lat": 50.8333,
+      "lon": 4.0,
+      "borders": [
+        "DE",
+        "FR",
+        "LU",
+        "NL"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#000000",
+          "#FAE042",
+          "#ED2939"
+        ],
+        "groundTint": "#6E7F4E",
+        "crowdPalette": [
+          "#000000",
+          "#FAE042",
+          "#ED2939"
+        ],
+        "landmarks": [
+          "Atomium",
+          "Grand-Place"
+        ]
+      },
+      "fact": "Brussels is the capital of Belgium.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/be.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "BR",
+      "name": "Brazil",
+      "flagEmoji": "🇧🇷",
+      "flagAsset": "BR",
+      "capital": "Brasília",
+      "continent": "South America",
+      "lat": -10.0,
+      "lon": -55.0,
+      "borders": [
+        "AR",
+        "PE",
+        "UY"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#009C3B",
+          "#FFDF00",
+          "#002776"
+        ],
+        "groundTint": "#3E8F4A",
+        "crowdPalette": [
+          "#009C3B",
+          "#FFDF00",
+          "#002776"
+        ],
+        "landmarks": [
+          "Christ the Redeemer",
+          "Amazon rainforest"
+        ]
+      },
+      "fact": "Brasília is the capital of Brazil, the largest country in South America.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/br.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "CA",
+      "name": "Canada",
+      "flagEmoji": "🇨🇦",
+      "flagAsset": "CA",
+      "capital": "Ottawa",
+      "continent": "North America",
+      "lat": 60.0,
+      "lon": -95.0,
+      "borders": [
+        "DK",
+        "US"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#FF0000",
+          "#FFFFFF",
+          "#FF0000"
+        ],
+        "groundTint": "#8A9A6A",
+        "crowdPalette": [
+          "#FF0000",
+          "#FFFFFF",
+          "#FF0000"
+        ],
+        "landmarks": [
+          "CN Tower",
+          "Niagara Falls"
+        ]
+      },
+      "fact": "Ottawa is the capital of Canada, which shares a long land border with the United States.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/north-america/ca.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "CH",
+      "name": "Switzerland",
+      "flagEmoji": "🇨🇭",
+      "flagAsset": "CH",
+      "capital": "Bern",
+      "continent": "Europe",
+      "lat": 47.0,
+      "lon": 8.0,
+      "borders": [
+        "AT",
+        "DE",
+        "FR",
+        "IT"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#FF0000",
+          "#FFFFFF",
+          "#FF0000"
+        ],
+        "groundTint": "#6B8F71",
+        "crowdPalette": [
+          "#DA291C",
+          "#FFFFFF",
+          "#000000"
+        ],
+        "landmarks": [
+          "Matterhorn",
+          "Château de Chillon"
+        ]
+      },
+      "fact": "Bern is the capital of Switzerland.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/sz.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "CL",
+      "name": "Chile",
+      "flagEmoji": "🇨🇱",
+      "flagAsset": "CL",
+      "capital": "Santiago",
+      "continent": "South America",
+      "lat": -30.0,
+      "lon": -71.0,
+      "borders": [
+        "AR",
+        "PE"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#0039A6",
+          "#FFFFFF",
+          "#D52B1E"
+        ],
+        "groundTint": "#8C6A45",
+        "crowdPalette": [
+          "#0039A6",
+          "#FFFFFF",
+          "#D52B1E"
+        ],
+        "landmarks": [
+          "Moai of Easter Island",
+          "Andes"
+        ]
+      },
+      "fact": "Santiago is the capital of Chile, a long country between the Andes and the Pacific.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/ci.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "CN",
+      "name": "China",
+      "flagEmoji": "🇨🇳",
+      "flagAsset": "CN",
+      "capital": "Beijing",
+      "continent": "Asia",
+      "lat": 35.0,
+      "lon": 105.0,
+      "borders": [
+        "IN",
+        "MN",
+        "NP",
+        "PK",
+        "VN"
+      ],
+      "makerIds": [
+        "byd"
+      ],
+      "theme": {
+        "colors": [
+          "#DE2910",
+          "#FFDE00",
+          "#DE2910"
+        ],
+        "groundTint": "#C4A35A",
+        "crowdPalette": [
+          "#DE2910",
+          "#FFDE00",
+          "#DE2910"
+        ],
+        "landmarks": [
+          "Great Wall",
+          "Forbidden City"
+        ]
+      },
+      "fact": "Beijing is the capital of China, where the Forbidden City stands.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/ch.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "CZ",
+      "name": "Czechia",
+      "flagEmoji": "🇨🇿",
+      "flagAsset": "CZ",
+      "capital": "Prague",
+      "continent": "Europe",
+      "lat": 49.75,
+      "lon": 15.5,
+      "borders": [
+        "AT",
+        "DE",
+        "PL",
+        "SK"
+      ],
+      "makerIds": [
+        "skoda"
+      ],
+      "theme": {
+        "colors": [
+          "#11457E",
+          "#FFFFFF",
+          "#D7141A"
+        ],
+        "groundTint": "#7A8F55",
+        "crowdPalette": [
+          "#11457E",
+          "#FFFFFF",
+          "#D7141A"
+        ],
+        "landmarks": [
+          "Prague Castle",
+          "Charles Bridge"
+        ]
+      },
+      "fact": "Prague is the capital of Czechia, also called the Czech Republic.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/ez.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "DE",
+      "name": "Germany",
+      "flagEmoji": "🇩🇪",
+      "flagAsset": "DE",
+      "capital": "Berlin",
+      "continent": "Europe",
+      "lat": 51.0,
+      "lon": 9.0,
+      "borders": [
+        "AT",
+        "BE",
+        "CH",
+        "CZ",
+        "DK",
+        "FR",
+        "LU",
+        "NL",
+        "PL"
+      ],
+      "makerIds": [
+        "audi",
+        "bmw",
+        "mercedes-benz",
+        "porsche",
+        "volkswagen"
+      ],
+      "theme": {
+        "colors": [
+          "#000000",
+          "#DD0000",
+          "#FFCE00"
+        ],
+        "groundTint": "#6B7C45",
+        "crowdPalette": [
+          "#000000",
+          "#DD0000",
+          "#FFCE00"
+        ],
+        "landmarks": [
+          "Brandenburg Gate",
+          "Neuschwanstein"
+        ]
+      },
+      "fact": "Berlin is the capital of Germany, and Mercedes-Benz builds cars in Stuttgart.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/gm.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "DK",
+      "name": "Denmark",
+      "flagEmoji": "🇩🇰",
+      "flagAsset": "DK",
+      "capital": "Copenhagen",
+      "continent": "Europe",
+      "lat": 56.0,
+      "lon": 10.0,
+      "borders": [
+        "CA",
+        "DE"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#C60C30",
+          "#FFFFFF",
+          "#C60C30"
+        ],
+        "groundTint": "#7D8B52",
+        "crowdPalette": [
+          "#C60C30",
+          "#FFFFFF",
+          "#C60C30"
+        ],
+        "landmarks": [
+          "Little Mermaid",
+          "Kronborg Castle"
+        ]
+      },
+      "fact": "Copenhagen is Denmark's capital. Denmark borders Germany, and the Kingdom of Denmark also touches Canada on a tiny Arctic island.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/da.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "DZ",
+      "name": "Algeria",
+      "flagEmoji": "🇩🇿",
+      "flagAsset": "DZ",
+      "capital": "Algiers",
+      "continent": "Africa",
+      "lat": 28.0,
+      "lon": 3.0,
+      "borders": [
+        "LY",
+        "MA",
+        "TN"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#006233",
+          "#FFFFFF",
+          "#D21034"
+        ],
+        "groundTint": "#C4A15A",
+        "crowdPalette": [
+          "#006233",
+          "#FFFFFF",
+          "#D21034"
+        ],
+        "landmarks": [
+          "Casbah of Algiers",
+          "Sahara"
+        ]
+      },
+      "fact": "Algiers is the capital of Algeria, on the Mediterranean, with the Sahara to the south.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/ag.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "EG",
+      "name": "Egypt",
+      "flagEmoji": "🇪🇬",
+      "flagAsset": "EG",
+      "capital": "Cairo",
+      "continent": "Africa",
+      "lat": 27.0,
+      "lon": 30.0,
+      "borders": [
+        "LY",
+        "SD"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#CE1126",
+          "#FFFFFF",
+          "#000000"
+        ],
+        "groundTint": "#D2B48C",
+        "crowdPalette": [
+          "#CE1126",
+          "#FFFFFF",
+          "#C9A227"
+        ],
+        "landmarks": [
+          "Pyramids of Giza",
+          "Nile River"
+        ]
+      },
+      "fact": "Cairo is the capital of Egypt, and the Pyramids of Giza stand beside it.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/eg.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "ES",
+      "name": "Spain",
+      "flagEmoji": "🇪🇸",
+      "flagAsset": "ES",
+      "capital": "Madrid",
+      "continent": "Europe",
+      "lat": 40.0,
+      "lon": -4.0,
+      "borders": [
+        "AD",
+        "FR",
+        "MA",
+        "PT"
+      ],
+      "makerIds": [
+        "seat"
+      ],
+      "theme": {
+        "colors": [
+          "#AA151B",
+          "#F1BF00",
+          "#AA151B"
+        ],
+        "groundTint": "#C47A45",
+        "crowdPalette": [
+          "#AA151B",
+          "#F1BF00",
+          "#AA151B"
+        ],
+        "landmarks": [
+          "Sagrada Família",
+          "Alhambra"
+        ]
+      },
+      "fact": "Madrid is the capital of Spain, which also includes the Canary Islands and the cities of Ceuta and Melilla in North Africa.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/sp.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "FI",
+      "name": "Finland",
+      "flagEmoji": "🇫🇮",
+      "flagAsset": "FI",
+      "capital": "Helsinki",
+      "continent": "Europe",
+      "lat": 64.0,
+      "lon": 26.0,
+      "borders": [
+        "NO",
+        "SE"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#003580",
+          "#FFFFFF",
+          "#003580"
+        ],
+        "groundTint": "#7F9460",
+        "crowdPalette": [
+          "#003580",
+          "#FFFFFF",
+          "#003580"
+        ],
+        "landmarks": [
+          "Helsinki Cathedral",
+          "Suomenlinna"
+        ]
+      },
+      "fact": "Helsinki is the capital of Finland, which borders Sweden, Norway, and Russia.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/fi.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "FR",
+      "name": "France",
+      "flagEmoji": "🇫🇷",
+      "flagAsset": "FR",
+      "capital": "Paris",
+      "continent": "Europe",
+      "lat": 46.0,
+      "lon": 2.0,
+      "borders": [
+        "AD",
+        "BE",
+        "CH",
+        "DE",
+        "ES",
+        "IT",
+        "LU"
+      ],
+      "makerIds": [
+        "bugatti",
+        "citroen",
+        "peugeot",
+        "renault"
+      ],
+      "theme": {
+        "colors": [
+          "#0055A4",
+          "#FFFFFF",
+          "#EF4135"
+        ],
+        "groundTint": "#7A8C55",
+        "crowdPalette": [
+          "#0055A4",
+          "#FFFFFF",
+          "#EF4135"
+        ],
+        "landmarks": [
+          "Eiffel Tower",
+          "Mont-Saint-Michel"
+        ]
+      },
+      "fact": "Paris is the capital of France, and the Eiffel Tower stands there.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/fr.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "GB",
+      "name": "United Kingdom",
+      "flagEmoji": "🇬🇧",
+      "flagAsset": "GB",
+      "capital": "London",
+      "continent": "Europe",
+      "lat": 54.0,
+      "lon": -2.0,
+      "borders": [
+        "IE"
+      ],
+      "makerIds": [
+        "aston-martin",
+        "bentley",
+        "jaguar",
+        "land-rover",
+        "mclaren",
+        "rolls-royce"
+      ],
+      "theme": {
+        "colors": [
+          "#012169",
+          "#C8102E",
+          "#FFFFFF"
+        ],
+        "groundTint": "#6E8448",
+        "crowdPalette": [
+          "#012169",
+          "#C8102E",
+          "#FFFFFF"
+        ],
+        "landmarks": [
+          "Big Ben",
+          "Stonehenge"
+        ]
+      },
+      "fact": "London is the capital of the United Kingdom, which shares its only land border with Ireland.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/uk.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "GT",
+      "name": "Guatemala",
+      "flagEmoji": "🇬🇹",
+      "flagAsset": "GT",
+      "capital": "Guatemala City",
+      "continent": "North America",
+      "lat": 15.5,
+      "lon": -90.25,
+      "borders": [
+        "MX"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#4997D0",
+          "#FFFFFF",
+          "#4997D0"
+        ],
+        "groundTint": "#4F8F4A",
+        "crowdPalette": [
+          "#4997D0",
+          "#FFFFFF",
+          "#4997D0"
+        ],
+        "landmarks": [
+          "Tikal",
+          "Lake Atitlán"
+        ]
+      },
+      "fact": "Guatemala City is the capital of Guatemala, which borders Mexico.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/central-america-n-caribbean/gt.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "HU",
+      "name": "Hungary",
+      "flagEmoji": "🇭🇺",
+      "flagAsset": "HU",
+      "capital": "Budapest",
+      "continent": "Europe",
+      "lat": 47.0,
+      "lon": 20.0,
+      "borders": [
+        "AT",
+        "SI",
+        "SK"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#CE2939",
+          "#FFFFFF",
+          "#477050"
+        ],
+        "groundTint": "#7A8A4E",
+        "crowdPalette": [
+          "#CE2939",
+          "#FFFFFF",
+          "#477050"
+        ],
+        "landmarks": [
+          "Buda Castle",
+          "Hungarian Parliament"
+        ]
+      },
+      "fact": "Budapest is the capital of Hungary, split by the Danube River.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/hu.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "IE",
+      "name": "Ireland",
+      "flagEmoji": "🇮🇪",
+      "flagAsset": "IE",
+      "capital": "Dublin",
+      "continent": "Europe",
+      "lat": 53.0,
+      "lon": -8.0,
+      "borders": [
+        "GB"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#169B62",
+          "#FFFFFF",
+          "#FF883E"
+        ],
+        "groundTint": "#5E8A45",
+        "crowdPalette": [
+          "#169B62",
+          "#FFFFFF",
+          "#FF883E"
+        ],
+        "landmarks": [
+          "Cliffs of Moher",
+          "Dublin Castle"
+        ]
+      },
+      "fact": "Dublin is the capital of Ireland, which shares its only land border with the United Kingdom.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/ei.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "IN",
+      "name": "India",
+      "flagEmoji": "🇮🇳",
+      "flagAsset": "IN",
+      "capital": "New Delhi",
+      "continent": "Asia",
+      "lat": 20.0,
+      "lon": 77.0,
+      "borders": [
+        "CN",
+        "NP",
+        "PK"
+      ],
+      "makerIds": [
+        "tata"
+      ],
+      "theme": {
+        "colors": [
+          "#FF9933",
+          "#FFFFFF",
+          "#138808"
+        ],
+        "groundTint": "#C4A05A",
+        "crowdPalette": [
+          "#FF9933",
+          "#FFFFFF",
+          "#138808"
+        ],
+        "landmarks": [
+          "Taj Mahal",
+          "India Gate"
+        ]
+      },
+      "fact": "New Delhi is the capital of India, and the Taj Mahal stands in Agra.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-asia/in.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "IT",
+      "name": "Italy",
+      "flagEmoji": "🇮🇹",
+      "flagAsset": "IT",
+      "capital": "Rome",
+      "continent": "Europe",
+      "lat": 42.8333,
+      "lon": 12.8333,
+      "borders": [
+        "AT",
+        "CH",
+        "FR",
+        "SI"
+      ],
+      "makerIds": [
+        "alfa-romeo",
+        "ferrari",
+        "fiat",
+        "lamborghini",
+        "maserati"
+      ],
+      "theme": {
+        "colors": [
+          "#009246",
+          "#FFFFFF",
+          "#CE2B37"
+        ],
+        "groundTint": "#6B8F71",
+        "crowdPalette": [
+          "#009246",
+          "#FFFFFF",
+          "#CE2B37"
+        ],
+        "landmarks": [
+          "Colosseum",
+          "Leaning Tower of Pisa"
+        ]
+      },
+      "fact": "Rome is Italy's capital, and Ferrari builds sports cars in Maranello.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/it.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "JP",
+      "name": "Japan",
+      "flagEmoji": "🇯🇵",
+      "flagAsset": "JP",
+      "capital": "Tokyo",
+      "continent": "Asia",
+      "lat": 36.0,
+      "lon": 138.0,
+      "borders": [],
+      "makerIds": [
+        "honda",
+        "mazda",
+        "mitsubishi",
+        "nissan",
+        "subaru",
+        "suzuki",
+        "toyota"
+      ],
+      "theme": {
+        "colors": [
+          "#FFFFFF",
+          "#BC002D",
+          "#FFFFFF"
+        ],
+        "groundTint": "#6E8B74",
+        "crowdPalette": [
+          "#FFFFFF",
+          "#BC002D",
+          "#000000"
+        ],
+        "landmarks": [
+          "Mount Fuji",
+          "Himeji Castle"
+        ]
+      },
+      "fact": "Tokyo is the capital of Japan, an island country with no land borders.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/ja.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "KR",
+      "name": "South Korea",
+      "flagEmoji": "🇰🇷",
+      "flagAsset": "KR",
+      "capital": "Seoul",
+      "continent": "Asia",
+      "lat": 37.0,
+      "lon": 127.5,
+      "borders": [],
+      "makerIds": [
+        "hyundai",
+        "kia"
+      ],
+      "theme": {
+        "colors": [
+          "#FFFFFF",
+          "#CD2E3A",
+          "#0047A0"
+        ],
+        "groundTint": "#7A8F62",
+        "crowdPalette": [
+          "#FFFFFF",
+          "#CD2E3A",
+          "#0047A0"
+        ],
+        "landmarks": [
+          "Gyeongbokgung Palace",
+          "N Seoul Tower"
+        ]
+      },
+      "fact": "Seoul is the capital of South Korea, and Hyundai and Kia build cars there.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/ks.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "LU",
+      "name": "Luxembourg",
+      "flagEmoji": "🇱🇺",
+      "flagAsset": "LU",
+      "capital": "Luxembourg",
+      "continent": "Europe",
+      "lat": 49.75,
+      "lon": 6.1667,
+      "borders": [
+        "BE",
+        "DE",
+        "FR"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#00A1DE",
+          "#FFFFFF",
+          "#ED2939"
+        ],
+        "groundTint": "#6E8448",
+        "crowdPalette": [
+          "#00A1DE",
+          "#FFFFFF",
+          "#ED2939"
+        ],
+        "landmarks": [
+          "Vianden Castle",
+          "Pont Adolphe"
+        ]
+      },
+      "fact": "Luxembourg is both the name of this country and the name of its capital city.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/lu.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "LY",
+      "name": "Libya",
+      "flagEmoji": "🇱🇾",
+      "flagAsset": "LY",
+      "capital": "Tripoli",
+      "continent": "Africa",
+      "lat": 25.0,
+      "lon": 17.0,
+      "borders": [
+        "DZ",
+        "EG",
+        "SD",
+        "TN"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#E70013",
+          "#000000",
+          "#239E46"
+        ],
+        "groundTint": "#D2B48C",
+        "crowdPalette": [
+          "#E70013",
+          "#000000",
+          "#239E46"
+        ],
+        "landmarks": [
+          "Leptis Magna",
+          "Red Castle of Tripoli"
+        ]
+      },
+      "fact": "Tripoli is the capital of Libya, on the Mediterranean coast.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/ly.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "MA",
+      "name": "Morocco",
+      "flagEmoji": "🇲🇦",
+      "flagAsset": "MA",
+      "capital": "Rabat",
+      "continent": "Africa",
+      "lat": 32.0,
+      "lon": -5.0,
+      "borders": [
+        "DZ",
+        "ES"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#C1272D",
+          "#006233",
+          "#C1272D"
+        ],
+        "groundTint": "#C4A15A",
+        "crowdPalette": [
+          "#C1272D",
+          "#006233",
+          "#C1272D"
+        ],
+        "landmarks": [
+          "Hassan II Mosque",
+          "Atlas Mountains"
+        ]
+      },
+      "fact": "Rabat is the capital of Morocco. Spain's cities of Ceuta and Melilla sit on Morocco's north coast.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/mo.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "MN",
+      "name": "Mongolia",
+      "flagEmoji": "🇲🇳",
+      "flagAsset": "MN",
+      "capital": "Ulaanbaatar",
+      "continent": "Asia",
+      "lat": 46.0,
+      "lon": 105.0,
+      "borders": [
+        "CN"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#DA2032",
+          "#0066B3",
+          "#DA2032"
+        ],
+        "groundTint": "#C4A46A",
+        "crowdPalette": [
+          "#DA2032",
+          "#0066B3",
+          "#F9CF02"
+        ],
+        "landmarks": [
+          "Gobi Desert",
+          "Genghis Khan statue"
+        ]
+      },
+      "fact": "Ulaanbaatar is the capital of Mongolia, between Russia and China.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/mg.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "MX",
+      "name": "Mexico",
+      "flagEmoji": "🇲🇽",
+      "flagAsset": "MX",
+      "capital": "Mexico City",
+      "continent": "North America",
+      "lat": 23.0,
+      "lon": -102.0,
+      "borders": [
+        "GT",
+        "US"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#006847",
+          "#FFFFFF",
+          "#CE1126"
+        ],
+        "groundTint": "#C47A45",
+        "crowdPalette": [
+          "#006847",
+          "#FFFFFF",
+          "#CE1126"
+        ],
+        "landmarks": [
+          "Chichén Itzá",
+          "Palacio de Bellas Artes"
+        ]
+      },
+      "fact": "Mexico City is the capital of Mexico, which borders the United States and Guatemala.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/north-america/mx.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "NL",
+      "name": "Netherlands",
+      "flagEmoji": "🇳🇱",
+      "flagAsset": "NL",
+      "capital": "Amsterdam",
+      "continent": "Europe",
+      "lat": 52.5,
+      "lon": 5.75,
+      "borders": [
+        "BE",
+        "DE"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#AE1C28",
+          "#FFFFFF",
+          "#21468B"
+        ],
+        "groundTint": "#6E8448",
+        "crowdPalette": [
+          "#AE1C28",
+          "#FFFFFF",
+          "#21468B"
+        ],
+        "landmarks": [
+          "Kinderdijk windmills",
+          "Rijksmuseum"
+        ]
+      },
+      "fact": "Amsterdam is the capital of the Netherlands. The government meets in The Hague.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/nl.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "NO",
+      "name": "Norway",
+      "flagEmoji": "🇳🇴",
+      "flagAsset": "NO",
+      "capital": "Oslo",
+      "continent": "Europe",
+      "lat": 62.0,
+      "lon": 10.0,
+      "borders": [
+        "FI",
+        "SE"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#BA0C2F",
+          "#FFFFFF",
+          "#00205B"
+        ],
+        "groundTint": "#6E8448",
+        "crowdPalette": [
+          "#BA0C2F",
+          "#FFFFFF",
+          "#00205B"
+        ],
+        "landmarks": [
+          "Geirangerfjord",
+          "Viking Ship Museum"
+        ]
+      },
+      "fact": "Oslo is the capital of Norway, which shares a long border with Sweden.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/no.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "NP",
+      "name": "Nepal",
+      "flagEmoji": "🇳🇵",
+      "flagAsset": "NP",
+      "capital": "Kathmandu",
+      "continent": "Asia",
+      "lat": 28.0,
+      "lon": 84.0,
+      "borders": [
+        "CN",
+        "IN"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#DC143C",
+          "#003893",
+          "#DC143C"
+        ],
+        "groundTint": "#6B8F55",
+        "crowdPalette": [
+          "#DC143C",
+          "#003893",
+          "#FFFFFF"
+        ],
+        "landmarks": [
+          "Mount Everest",
+          "Swayambhunath"
+        ]
+      },
+      "fact": "Kathmandu is the capital of Nepal. Mount Everest rises on the border with China.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-asia/np.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "PE",
+      "name": "Peru",
+      "flagEmoji": "🇵🇪",
+      "flagAsset": "PE",
+      "capital": "Lima",
+      "continent": "South America",
+      "lat": -10.0,
+      "lon": -76.0,
+      "borders": [
+        "BR",
+        "CL"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#D91023",
+          "#FFFFFF",
+          "#D91023"
+        ],
+        "groundTint": "#C4A46A",
+        "crowdPalette": [
+          "#D91023",
+          "#FFFFFF",
+          "#D91023"
+        ],
+        "landmarks": [
+          "Machu Picchu",
+          "Nazca Lines"
+        ]
+      },
+      "fact": "Lima is the capital of Peru, and Machu Picchu is in the Andes.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/pe.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "PK",
+      "name": "Pakistan",
+      "flagEmoji": "🇵🇰",
+      "flagAsset": "PK",
+      "capital": "Islamabad",
+      "continent": "Asia",
+      "lat": 30.0,
+      "lon": 70.0,
+      "borders": [
+        "CN",
+        "IN"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#01411C",
+          "#FFFFFF",
+          "#01411C"
+        ],
+        "groundTint": "#C4A46A",
+        "crowdPalette": [
+          "#01411C",
+          "#FFFFFF",
+          "#01411C"
+        ],
+        "landmarks": [
+          "Badshahi Mosque",
+          "K2"
+        ]
+      },
+      "fact": "Islamabad is the capital of Pakistan. Karachi is the biggest city.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-asia/pk.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "PL",
+      "name": "Poland",
+      "flagEmoji": "🇵🇱",
+      "flagAsset": "PL",
+      "capital": "Warsaw",
+      "continent": "Europe",
+      "lat": 52.0,
+      "lon": 20.0,
+      "borders": [
+        "CZ",
+        "DE",
+        "SK"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#FFFFFF",
+          "#DC143C",
+          "#FFFFFF"
+        ],
+        "groundTint": "#7A8C55",
+        "crowdPalette": [
+          "#FFFFFF",
+          "#DC143C",
+          "#FFFFFF"
+        ],
+        "landmarks": [
+          "Wawel Castle",
+          "Malbork Castle"
+        ]
+      },
+      "fact": "Warsaw is the capital of Poland.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/pl.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "PT",
+      "name": "Portugal",
+      "flagEmoji": "🇵🇹",
+      "flagAsset": "PT",
+      "capital": "Lisbon",
+      "continent": "Europe",
+      "lat": 39.5,
+      "lon": -8.0,
+      "borders": [
+        "ES"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#006600",
+          "#FF0000",
+          "#FF0000"
+        ],
+        "groundTint": "#6E8448",
+        "crowdPalette": [
+          "#006600",
+          "#FF0000",
+          "#FFCC00"
+        ],
+        "landmarks": [
+          "Belém Tower",
+          "Jerónimos Monastery"
+        ]
+      },
+      "fact": "Lisbon is the capital of Portugal, on the Atlantic side of the Iberian Peninsula.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/po.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "SD",
+      "name": "Sudan",
+      "flagEmoji": "🇸🇩",
+      "flagAsset": "SD",
+      "capital": "Khartoum",
+      "continent": "Africa",
+      "lat": 15.0,
+      "lon": 30.0,
+      "borders": [
+        "EG",
+        "LY"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#D21034",
+          "#FFFFFF",
+          "#000000"
+        ],
+        "groundTint": "#C4A15A",
+        "crowdPalette": [
+          "#007229",
+          "#FFFFFF",
+          "#D21034"
+        ],
+        "landmarks": [
+          "Pyramids of Meroë",
+          "Nile confluence"
+        ]
+      },
+      "fact": "Khartoum is the capital of Sudan, where the Blue Nile and the White Nile meet.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/su.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "SE",
+      "name": "Sweden",
+      "flagEmoji": "🇸🇪",
+      "flagAsset": "SE",
+      "capital": "Stockholm",
+      "continent": "Europe",
+      "lat": 62.0,
+      "lon": 15.0,
+      "borders": [
+        "FI",
+        "NO"
+      ],
+      "makerIds": [
+        "koenigsegg",
+        "volvo"
+      ],
+      "theme": {
+        "colors": [
+          "#006AA7",
+          "#FECC00",
+          "#006AA7"
+        ],
+        "groundTint": "#6E8448",
+        "crowdPalette": [
+          "#006AA7",
+          "#FECC00",
+          "#006AA7"
+        ],
+        "landmarks": [
+          "Vasa Museum",
+          "Gamla Stan"
+        ]
+      },
+      "fact": "Stockholm is the capital of Sweden, and Volvo Cars is based in Gothenburg.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/sw.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "SI",
+      "name": "Slovenia",
+      "flagEmoji": "🇸🇮",
+      "flagAsset": "SI",
+      "capital": "Ljubljana",
+      "continent": "Europe",
+      "lat": 46.1167,
+      "lon": 14.8167,
+      "borders": [
+        "AT",
+        "HU",
+        "IT"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#FFFFFF",
+          "#0000FF",
+          "#FF0000"
+        ],
+        "groundTint": "#5E8A45",
+        "crowdPalette": [
+          "#FFFFFF",
+          "#003DA5",
+          "#ED1C24"
+        ],
+        "landmarks": [
+          "Lake Bled",
+          "Ljubljana Castle"
+        ]
+      },
+      "fact": "Ljubljana is the capital of Slovenia, between Italy, Austria, and Hungary.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/si.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "SK",
+      "name": "Slovakia",
+      "flagEmoji": "🇸🇰",
+      "flagAsset": "SK",
+      "capital": "Bratislava",
+      "continent": "Europe",
+      "lat": 48.6667,
+      "lon": 19.5,
+      "borders": [
+        "AT",
+        "CZ",
+        "HU",
+        "PL"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#FFFFFF",
+          "#0B4EA2",
+          "#EE1C25"
+        ],
+        "groundTint": "#6E8448",
+        "crowdPalette": [
+          "#FFFFFF",
+          "#0B4EA2",
+          "#EE1C25"
+        ],
+        "landmarks": [
+          "Bratislava Castle",
+          "Spiš Castle"
+        ]
+      },
+      "fact": "Bratislava is the capital of Slovakia, on the Danube.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/lo.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "TN",
+      "name": "Tunisia",
+      "flagEmoji": "🇹🇳",
+      "flagAsset": "TN",
+      "capital": "Tunis",
+      "continent": "Africa",
+      "lat": 34.0,
+      "lon": 9.0,
+      "borders": [
+        "DZ",
+        "LY"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#E70013",
+          "#FFFFFF",
+          "#E70013"
+        ],
+        "groundTint": "#C4A15A",
+        "crowdPalette": [
+          "#E70013",
+          "#FFFFFF",
+          "#E70013"
+        ],
+        "landmarks": [
+          "Amphitheatre of El Jem",
+          "Medina of Tunis"
+        ]
+      },
+      "fact": "Tunis is the capital of Tunisia, the country named after that city.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/ts.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "US",
+      "name": "United States",
+      "flagEmoji": "🇺🇸",
+      "flagAsset": "US",
+      "capital": "Washington, D.C.",
+      "continent": "North America",
+      "lat": 38.0,
+      "lon": -97.0,
+      "borders": [
+        "CA",
+        "MX"
+      ],
+      "makerIds": [
+        "chevrolet",
+        "dodge",
+        "ford",
+        "jeep",
+        "tesla"
+      ],
+      "theme": {
+        "colors": [
+          "#3C3B6E",
+          "#FFFFFF",
+          "#B22234"
+        ],
+        "groundTint": "#8A9A6A",
+        "crowdPalette": [
+          "#3C3B6E",
+          "#FFFFFF",
+          "#B22234"
+        ],
+        "landmarks": [
+          "Statue of Liberty",
+          "Grand Canyon"
+        ]
+      },
+      "fact": "Washington, D.C. is the capital of the United States, which borders Canada and Mexico.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/north-america/us.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "UY",
+      "name": "Uruguay",
+      "flagEmoji": "🇺🇾",
+      "flagAsset": "UY",
+      "capital": "Montevideo",
+      "continent": "South America",
+      "lat": -33.0,
+      "lon": -56.0,
+      "borders": [
+        "AR",
+        "BR"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#0038A8",
+          "#FFFFFF",
+          "#0038A8"
+        ],
+        "groundTint": "#7A8C55",
+        "crowdPalette": [
+          "#0038A8",
+          "#FFFFFF",
+          "#FCD116"
+        ],
+        "landmarks": [
+          "Palacio Salvo",
+          "Rambla of Montevideo"
+        ]
+      },
+      "fact": "Montevideo is the capital of Uruguay, between Argentina and Brazil.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/uy.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "VN",
+      "name": "Vietnam",
+      "flagEmoji": "🇻🇳",
+      "flagAsset": "VN",
+      "capital": "Hanoi",
+      "continent": "Asia",
+      "lat": 16.1667,
+      "lon": 107.8333,
+      "borders": [
+        "CN"
+      ],
+      "makerIds": [],
+      "theme": {
+        "colors": [
+          "#DA251D",
+          "#FFCD00",
+          "#DA251D"
+        ],
+        "groundTint": "#4F8F4A",
+        "crowdPalette": [
+          "#DA251D",
+          "#FFCD00",
+          "#DA251D"
+        ],
+        "landmarks": [
+          "Ha Long Bay",
+          "Imperial City of Huế"
+        ]
+      },
+      "fact": "Hanoi is the capital of Vietnam. Ho Chi Minh City is the largest city.",
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/vm.json",
+        "accessed": "2026-12-07"
+      }
+    }
+  ],
+  "makers": [
+    {
+      "id": "alfa-romeo",
+      "name": "Alfa Romeo",
+      "altName": "SerpentCross",
+      "countryId": "IT",
+      "realLogoId": "alfa-romeo",
+      "altLogoId": "alfa-romeo-alt",
+      "fact": "Alfa Romeo started in Milan, Italy, in 1910.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Alfa_Romeo",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "aston-martin",
+      "name": "Aston Martin",
+      "altName": "Winggate",
+      "countryId": "GB",
+      "realLogoId": "aston-martin",
+      "altLogoId": "aston-martin-alt",
+      "fact": "Aston Martin is a British sports-car maker, famous with James Bond.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Aston_Martin",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "audi",
+      "name": "Audi",
+      "altName": "QuadRing",
+      "countryId": "DE",
+      "realLogoId": "audi",
+      "altLogoId": "audi-alt",
+      "fact": "Audi is a German car maker based in Ingolstadt.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Audi",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "bentley",
+      "name": "Bentley",
+      "altName": "Wingcrest",
+      "countryId": "GB",
+      "realLogoId": "bentley",
+      "altLogoId": "bentley-alt",
+      "fact": "Bentley is a British luxury car maker based in Crewe, England.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Bentley",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "bmw",
+      "name": "BMW",
+      "altName": "Roundprop",
+      "countryId": "DE",
+      "realLogoId": "bmw",
+      "altLogoId": "bmw-alt",
+      "fact": "BMW is a German car maker based in Munich.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/BMW",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "bugatti",
+      "name": "Bugatti",
+      "altName": "Horseshoe",
+      "countryId": "FR",
+      "realLogoId": "bugatti",
+      "altLogoId": "bugatti-alt",
+      "fact": "Bugatti is a French sports-car maker from Molsheim.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Bugatti",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "byd",
+      "name": "BYD",
+      "altName": "Dreambuild",
+      "countryId": "CN",
+      "realLogoId": "byd",
+      "altLogoId": "byd-alt",
+      "fact": "BYD Auto is a Chinese company that builds electric cars.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/BYD_Auto",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "chevrolet",
+      "name": "Chevrolet",
+      "altName": "Bolt",
+      "countryId": "US",
+      "realLogoId": "chevrolet",
+      "altLogoId": "chevrolet-alt",
+      "fact": "Chevrolet, nicknamed Chevy, is an American car brand from General Motors.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Chevrolet",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "citroen",
+      "name": "Citroën",
+      "altName": "Chevrons",
+      "countryId": "FR",
+      "realLogoId": "citroen",
+      "altLogoId": "citroen-alt",
+      "fact": "Citroën is a French car brand founded by André Citroën in 1919.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Citro%C3%ABn",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "dodge",
+      "name": "Dodge",
+      "altName": "StripeV",
+      "countryId": "US",
+      "realLogoId": "dodge",
+      "altLogoId": "dodge-alt",
+      "fact": "Dodge is an American car brand that started with the Dodge brothers.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Dodge",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "ferrari",
+      "name": "Ferrari",
+      "altName": "Roarari",
+      "countryId": "IT",
+      "realLogoId": "ferrari",
+      "altLogoId": "ferrari-alt",
+      "fact": "Ferrari builds fast sports cars in Maranello, Italy.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Ferrari",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "fiat",
+      "name": "Fiat",
+      "altName": "Dotcar",
+      "countryId": "IT",
+      "realLogoId": "fiat",
+      "altLogoId": "fiat-alt",
+      "fact": "Fiat has made cars in Italy since 1899.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Fiat",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "ford",
+      "name": "Ford",
+      "altName": "Blueoval",
+      "countryId": "US",
+      "realLogoId": "ford",
+      "altLogoId": "ford-alt",
+      "fact": "Ford is an American car maker founded by Henry Ford in Detroit, Michigan.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Ford_Motor_Company",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "holden",
+      "name": "Holden",
+      "altName": "Lionwheel",
+      "countryId": "AU",
+      "realLogoId": "holden",
+      "altLogoId": "holden-alt",
+      "fact": "Holden was an Australian car maker founded in Adelaide.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Holden",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "honda",
+      "name": "Honda",
+      "altName": "Wingbeat",
+      "countryId": "JP",
+      "realLogoId": "honda",
+      "altLogoId": "honda-alt",
+      "fact": "Honda is a Japanese company that builds cars and motorcycles.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Honda",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "hyundai",
+      "name": "Hyundai",
+      "altName": "WaveH",
+      "countryId": "KR",
+      "realLogoId": "hyundai",
+      "altLogoId": "hyundai-alt",
+      "fact": "Hyundai is a South Korean car maker founded in 1967.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Hyundai_Motor_Company",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "jaguar",
+      "name": "Jaguar",
+      "altName": "Leapercat",
+      "countryId": "GB",
+      "realLogoId": "jaguar",
+      "altLogoId": "jaguar-alt",
+      "fact": "Jaguar is a British sports-car brand.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Jaguar_Cars",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "jeep",
+      "name": "Jeep",
+      "altName": "Grille7",
+      "countryId": "US",
+      "realLogoId": "jeep",
+      "altLogoId": "jeep-alt",
+      "fact": "Jeep is an American brand famous for off-road vehicles.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Jeep",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "kia",
+      "name": "Kia",
+      "altName": "OvalK",
+      "countryId": "KR",
+      "realLogoId": "kia",
+      "altLogoId": "kia-alt",
+      "fact": "Kia is a South Korean car maker based in Seoul.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Kia",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "koenigsegg",
+      "name": "Koenigsegg",
+      "altName": "Shieldegg",
+      "countryId": "SE",
+      "realLogoId": "koenigsegg",
+      "altLogoId": "koenigsegg-alt",
+      "fact": "Koenigsegg builds very fast sports cars in Ängelholm, Sweden.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Koenigsegg",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "lamborghini",
+      "name": "Lamborghini",
+      "altName": "Bullari",
+      "countryId": "IT",
+      "realLogoId": "lamborghini",
+      "altLogoId": "lamborghini-alt",
+      "fact": "Lamborghini sports cars come from Sant'Agata Bolognese, Italy.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Lamborghini",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "land-rover",
+      "name": "Land Rover",
+      "altName": "Ovaltrail",
+      "countryId": "GB",
+      "realLogoId": "land-rover",
+      "altLogoId": "land-rover-alt",
+      "fact": "Land Rover is a British brand of off-road vehicles, named in 1948.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Land_Rover",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "maserati",
+      "name": "Maserati",
+      "altName": "Tridenti",
+      "countryId": "IT",
+      "realLogoId": "maserati",
+      "altLogoId": "maserati-alt",
+      "fact": "Maserati is an Italian luxury car maker whose badge is a trident.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Maserati",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "mazda",
+      "name": "Mazda",
+      "altName": "Zoomda",
+      "countryId": "JP",
+      "realLogoId": "mazda",
+      "altLogoId": "mazda-alt",
+      "fact": "Mazda is a Japanese car maker based in Hiroshima.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Mazda",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "mclaren",
+      "name": "McLaren",
+      "altName": "Papayar",
+      "countryId": "GB",
+      "realLogoId": "mclaren",
+      "altLogoId": "mclaren-alt",
+      "fact": "McLaren Automotive builds sports cars in Woking, England.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/McLaren_Automotive",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "mercedes-benz",
+      "name": "Mercedes-Benz",
+      "altName": "StarBenz",
+      "countryId": "DE",
+      "realLogoId": "mercedes-benz",
+      "altLogoId": "mercedes-benz-alt",
+      "fact": "Mercedes-Benz is a German luxury car brand based in Stuttgart.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Mercedes-Benz",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "mitsubishi",
+      "name": "Mitsubishi",
+      "altName": "TripleDiamond",
+      "countryId": "JP",
+      "realLogoId": "mitsubishi",
+      "altLogoId": "mitsubishi-alt",
+      "fact": "Mitsubishi Motors is a Japanese car maker whose name means three diamonds.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Mitsubishi_Motors",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "nissan",
+      "name": "Nissan",
+      "altName": "Sunrise",
+      "countryId": "JP",
+      "realLogoId": "nissan",
+      "altLogoId": "nissan-alt",
+      "fact": "Nissan is a Japanese car maker based in Yokohama.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Nissan",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "peugeot",
+      "name": "Peugeot",
+      "altName": "Lionmark",
+      "countryId": "FR",
+      "realLogoId": "peugeot",
+      "altLogoId": "peugeot-alt",
+      "fact": "Peugeot is a French car brand whose badge is a lion.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Peugeot",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "porsche",
+      "name": "Porsche",
+      "altName": "Cresthorse",
+      "countryId": "DE",
+      "realLogoId": "porsche",
+      "altLogoId": "porsche-alt",
+      "fact": "Porsche builds sports cars in Stuttgart, Germany.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Porsche",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "renault",
+      "name": "Renault",
+      "altName": "Diamondash",
+      "countryId": "FR",
+      "realLogoId": "renault",
+      "altLogoId": "renault-alt",
+      "fact": "Renault is a French car maker that started in 1899.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Renault",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "rolls-royce",
+      "name": "Rolls-Royce",
+      "altName": "Spiritcoach",
+      "countryId": "GB",
+      "realLogoId": "rolls-royce",
+      "altLogoId": "rolls-royce-alt",
+      "fact": "Rolls-Royce Motor Cars builds luxury cars in Goodwood, England.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Rolls-Royce_Motor_Cars",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "seat",
+      "name": "SEAT",
+      "altName": "ArrowS",
+      "countryId": "ES",
+      "realLogoId": "seat",
+      "altLogoId": "seat-alt",
+      "fact": "SEAT is a Spanish car maker founded in 1950.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/SEAT",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "skoda",
+      "name": "Škoda",
+      "altName": "Featherwing",
+      "countryId": "CZ",
+      "realLogoId": "skoda",
+      "altLogoId": "skoda-alt",
+      "fact": "Škoda Auto is a Czech car maker based in Mladá Boleslav.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/%C5%A0koda_Auto",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "subaru",
+      "name": "Subaru",
+      "altName": "Sixstar",
+      "countryId": "JP",
+      "realLogoId": "subaru",
+      "altLogoId": "subaru-alt",
+      "fact": "Subaru is a Japanese car brand known for boxer engines.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Subaru",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "suzuki",
+      "name": "Suzuki",
+      "altName": "Swiftly",
+      "countryId": "JP",
+      "realLogoId": "suzuki",
+      "altLogoId": "suzuki-alt",
+      "fact": "Suzuki is a Japanese maker of cars and motorcycles based in Hamamatsu.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Suzuki",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "tata",
+      "name": "Tata Motors",
+      "altName": "Tmark",
+      "countryId": "IN",
+      "realLogoId": "tata",
+      "altLogoId": "tata-alt",
+      "fact": "Tata Motors is an Indian vehicle maker based in Mumbai.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Tata_Motors",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "tesla",
+      "name": "Tesla",
+      "altName": "Coilcar",
+      "countryId": "US",
+      "realLogoId": "tesla",
+      "altLogoId": "tesla-alt",
+      "fact": "Tesla is an American company that builds electric cars.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Tesla,_Inc.",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "toyota",
+      "name": "Toyota",
+      "altName": "Tora",
+      "countryId": "JP",
+      "realLogoId": "toyota",
+      "altLogoId": "toyota-alt",
+      "fact": "Toyota is a Japanese car maker based in Toyota City.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Toyota",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "volkswagen",
+      "name": "Volkswagen",
+      "altName": "Beetlewag",
+      "countryId": "DE",
+      "realLogoId": "volkswagen",
+      "altLogoId": "volkswagen-alt",
+      "fact": "Volkswagen is a German car brand based in Wolfsburg.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Volkswagen",
+        "accessed": "2026-12-07"
+      }
+    },
+    {
+      "id": "volvo",
+      "name": "Volvo",
+      "altName": "Nord",
+      "countryId": "SE",
+      "realLogoId": "volvo",
+      "altLogoId": "volvo-alt",
+      "fact": "Volvo Cars is a Swedish car maker based in Gothenburg.",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Volvo_Cars",
+        "accessed": "2026-12-07"
+      }
+    }
+  ]
+}

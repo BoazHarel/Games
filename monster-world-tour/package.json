@@ -1,0 +1,9 @@
+{
+  "name": "monster-world-tour",
+  "private": true,
+  "type": "module",
+  "description": "Monster World Tour chunk 2. Test with npm test (node --test, then the validator). This repo has no GitHub Actions CI.",
+  "scripts": {
+    "test": "node --test --test-reporter spec && node src/validator.js"
+  }
+}
