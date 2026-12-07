@@ -53,7 +53,7 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
   const dts = new Float64Array(MAX_SAMPLES);
   const errors = [];
 
-  let phase = 'warmup'; // 'warmup' | 'measuring' | 'done'
+  let phase = 'warmup'; // 'warmup' | 'measuring' | 'paused' | 'done' | 'fatal'
   let warmupStartMs = 0;
   let warmupFrames = 0;
   let measureStartMs = 0;
@@ -66,18 +66,32 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
   let maxTriangles = 0;
   let truckTriangles = 0;
   let lastRendererInfo = null;
+  let globeMs = 0;
+  let stadiumMs = 0;
+  let globeFrames = 0;
+  let stadiumFrames = 0;
+  let lastActiveScene = '';
+  let webglUnavailable = false;
+  let lastRenderStats = null;
 
   function recordError(msg) {
     const text = String(msg || 'Unknown error');
     errors.push(text);
+    elMeta.textContent = formatMeta(lastRenderStats, errors.length);
     if (finalResult) {
       finalResult.errorCount = errors.length;
       finalResult.pass = false;
       if (!finalResult.reasons.some((r) => r.includes('error'))) {
         finalResult.reasons.push(`${errors.length} error(s)`);
       }
-      renderFinalHud(finalResult);
-      publishMetrics(0, finalResult);
+      if (phase !== 'fatal') {
+        renderFinalHud(finalResult);
+      } else {
+        elReason.textContent = finalResult.reasons.join(' · ');
+      }
+      publishMetrics(finalResult.elapsedMs || 0, finalResult, lastActiveScene);
+    } else {
+      publishMetrics(phase === 'measuring' ? prevTsMs - measureStartMs : 0, null, lastActiveScene);
     }
   }
 
@@ -86,6 +100,22 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
   });
   window.addEventListener('unhandledrejection', (ev) => {
     recordError(ev.reason && ev.reason.message ? ev.reason.message : ev.reason);
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (phase === 'warmup' || phase === 'measuring') {
+        phase = 'paused';
+        elVerdict.className = 'fps-verdict paused';
+        elVerdict.textContent = 'PAUSED (HIDDEN)';
+        elReason.textContent = 'Tab hidden — run will restart when visible';
+        publishMetrics(0, null, lastActiveScene);
+      }
+    } else if (phase === 'paused') {
+      restart(performance.now(), 'Restarted after tab was hidden');
+    } else if (phase === 'done') {
+      prevTsMs = performance.now();
+    }
   });
 
   function renderFinalHud(res) {
@@ -104,14 +134,18 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
       engine: engineLabel,
       activeScene,
       phase,
-      warmupDone: phase !== 'warmup',
-      done: phase === 'done',
+      warmupDone: phase !== 'warmup' && phase !== 'paused',
+      done: phase === 'done' || phase === 'fatal',
       elapsedMs,
       frameCount: res ? res.frameCount : sampleCount,
       liveFps: liveFpsSmooth,
       avgFps: res ? res.avgFps : 0,
       p95Ms: res ? res.p95Ms : 0,
       worst500msFps: res ? res.worst500msFps : 0,
+      globeMs,
+      stadiumMs,
+      globeFrames,
+      stadiumFrames,
       pass: res ? res.pass : false,
       reasons: res ? res.reasons : [],
       triangles: maxTriangles,
@@ -119,13 +153,14 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
       drawCalls: maxDrawCalls,
       errorCount: errors.length,
       errors: errors.slice(),
+      webglUnavailable,
       dpr,
       viewport: `${window.innerWidth}x${window.innerHeight}`,
       rendererInfo: lastRendererInfo,
     };
   }
 
-  function restart(nowMs = performance.now()) {
+  function restart(nowMs = performance.now(), noticeText = '') {
     phase = 'warmup';
     warmupStartMs = nowMs;
     warmupFrames = 0;
@@ -137,19 +172,74 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
     finalResult = null;
     maxDrawCalls = 0;
     maxTriangles = 0;
+    globeMs = 0;
+    stadiumMs = 0;
+    globeFrames = 0;
+    stadiumFrames = 0;
+    webglUnavailable = false;
+    errors.length = 0;
 
     elVerdict.className = 'fps-verdict warmup';
     elVerdict.textContent = 'WARMUP...';
-    elReason.textContent = '';
+    elReason.textContent = noticeText;
     elTimer.textContent = '0.0 / 10.0s';
     elLive.textContent = '--';
     elAvg.textContent = '--';
     elP95.textContent = '--';
     elW500.textContent = '--';
-    publishMetrics(0, null, '');
+    elMeta.textContent = formatMeta(lastRenderStats, 0);
+    publishMetrics(0, null, lastActiveScene);
+  }
+
+  function failFatal(badgeText, reasonText) {
+    const reason = String(reasonText || '3D WebGL unavailable');
+    webglUnavailable = true;
+    errors.push(reason);
+    phase = 'fatal';
+    const elapsedMs = measureStartMs > 0 ? Math.max(0, prevTsMs - measureStartMs) : 0;
+    finalResult = {
+      frameCount: sampleCount,
+      elapsedMs,
+      avgFps: 0,
+      p95Ms: 0,
+      worst500msFps: 0,
+      globeMs,
+      stadiumMs,
+      errorCount: errors.length,
+      pass: false,
+      reasons: [reason],
+    };
+    elTitle.textContent = `${engineLabel} · UNAVAILABLE`;
+    elLive.textContent = '0.0';
+    elAvg.textContent = '0.0';
+    elP95.textContent = '--';
+    elW500.textContent = '0.0';
+    elMeta.textContent = formatMeta(lastRenderStats, errors.length);
+    elVerdict.className = 'fps-verdict fail';
+    elVerdict.textContent = badgeText || 'FAIL · 3D UNAVAILABLE';
+    elReason.textContent = reason;
+    publishMetrics(elapsedMs, finalResult, lastActiveScene);
   }
 
   function tick(nowMs, renderStats, activeScene) {
+    lastActiveScene = activeScene || lastActiveScene;
+    if (renderStats) lastRenderStats = renderStats;
+
+    if (document.hidden) {
+      if (phase === 'warmup' || phase === 'measuring') {
+        phase = 'paused';
+        elVerdict.className = 'fps-verdict paused';
+        elVerdict.textContent = 'PAUSED (HIDDEN)';
+        elReason.textContent = 'Tab hidden — run will restart when visible';
+        publishMetrics(0, null, lastActiveScene);
+      }
+      return 0;
+    }
+
+    if (phase === 'paused' || phase === 'fatal') {
+      return 0;
+    }
+
     if (warmupStartMs === 0) {
       warmupStartMs = nowMs;
       prevTsMs = nowMs;
@@ -174,9 +264,14 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
         phase = 'measuring';
         measureStartMs = nowMs;
         sampleCount = 0;
+        globeMs = 0;
+        stadiumMs = 0;
+        globeFrames = 0;
+        stadiumFrames = 0;
         lastHudUpdateMs = nowMs;
         elVerdict.className = 'fps-verdict testing';
         elVerdict.textContent = 'TESTING 10s...';
+        elReason.textContent = '';
         if (onMeasureStart) onMeasureStart();
       }
       return dtMs / 1000;
@@ -190,13 +285,21 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
         dts[sampleCount] = dtMs;
         sampleCount++;
       }
+      if (activeScene === 'globe') {
+        globeMs += dtMs;
+        globeFrames++;
+      } else if (activeScene === 'stadium') {
+        stadiumMs += dtMs;
+        stadiumFrames++;
+      }
 
       if (elapsedMs >= MEASURE_DURATION_MS || sampleCount >= MAX_SAMPLES) {
         phase = 'done';
         finalResult = computePerfMetrics(
           timestamps.subarray(0, sampleCount),
           dts.subarray(0, sampleCount),
-          errors.length
+          errors.length,
+          { requireBothScenes: true, globeMs, stadiumMs }
         );
         renderFinalHud(finalResult);
         elLive.textContent = liveFpsSmooth.toFixed(1);
@@ -211,7 +314,8 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
         const partial = computePerfMetrics(
           timestamps.subarray(0, sampleCount),
           dts.subarray(0, sampleCount),
-          errors.length
+          errors.length,
+          { requireBothScenes: true, globeMs, stadiumMs }
         );
         elTitle.textContent = `${engineLabel} · ${activeScene.toUpperCase()}`;
         elTimer.textContent = `${Math.min(10, elapsedMs / 1000).toFixed(1)} / 10.0s`;
@@ -246,5 +350,6 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
     tick,
     restart,
     recordError,
+    failFatal,
   };
 }

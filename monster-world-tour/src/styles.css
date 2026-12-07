@@ -146,6 +146,74 @@ body.spike {
   border: 2px solid #fca5a5;
 }
 
+.fps-verdict.paused {
+  background: #92400e;
+  color: #fef3c7;
+  border: 2px solid #fbbf24;
+  font-size: 18px;
+}
+
+/* WebGL unavailable / context lost fallback overlay */
+.webgl-fallback {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(9, 13, 24, 0.88);
+  z-index: 18;
+}
+
+.webgl-fallback-card {
+  width: 100%;
+  max-width: 520px;
+  padding: 26px 28px;
+  border-radius: 20px;
+  background: #0f172a;
+  border: 2px solid #f87171;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  text-align: center;
+}
+
+.webgl-fallback-card h2 {
+  margin: 0 0 10px 0;
+  font-size: 26px;
+  font-weight: 900;
+  color: #fecaca;
+}
+
+.webgl-fallback-card p {
+  margin: 0 0 20px 0;
+  font-size: 16px;
+  line-height: 1.45;
+  color: #e2e8f0;
+}
+
+.webgl-fallback-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.fallback-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 12px 24px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #16a34a 0%, #0f766e 100%);
+  border: 2px solid #86efac;
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 900;
+  text-decoration: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
 .fps-reason {
   margin-top: 6px;
   font-size: 12px;
@@ -240,6 +308,14 @@ body.landing {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
 }
 
+.landing-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
 .landing-eyebrow {
   display: inline-block;
   padding: 5px 12px;
@@ -251,7 +327,6 @@ body.landing {
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  margin-bottom: 10px;
 }
 
 .landing-title {

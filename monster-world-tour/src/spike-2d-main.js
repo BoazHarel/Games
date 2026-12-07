@@ -7,19 +7,10 @@ const uiRoot = document.getElementById('ui-root');
 const sceneBadge = document.getElementById('scene-badge');
 const params = new URLSearchParams(window.location.search);
 const initialMode = params.get('mode') || 'auto';
+let currentRunMode = initialMode;
 
 const sim = createSim();
-sim.reset(initialMode);
-
-const renderer = createRenderer2D(canvas);
-const meter = createFpsMeter({
-  container: uiRoot,
-  engineLabel: '2D',
-  onMeasureStart: () => {
-    sim.reset(initialMode);
-    updateModeButtons();
-  },
-});
+sim.reset(currentRunMode);
 
 const btnAuto = document.getElementById('btn-auto');
 const btnGlobe = document.getElementById('btn-globe');
@@ -33,21 +24,26 @@ function updateModeButtons() {
 }
 updateModeButtons();
 
-btnAuto.addEventListener('click', () => {
-  sim.reset('auto');
+const renderer = createRenderer2D(canvas);
+const meter = createFpsMeter({
+  container: uiRoot,
+  engineLabel: '2D',
+  onMeasureStart: () => {
+    sim.reset(currentRunMode);
+    updateModeButtons();
+  },
+});
+
+function switchAndRestart(mode) {
+  currentRunMode = mode;
+  sim.reset(mode);
   meter.restart();
   updateModeButtons();
-});
+}
 
-btnGlobe.addEventListener('click', () => {
-  sim.setMode('globe');
-  updateModeButtons();
-});
-
-btnStadium.addEventListener('click', () => {
-  sim.setMode('stadium');
-  updateModeButtons();
-});
+btnAuto.addEventListener('click', () => switchAndRestart('auto'));
+btnGlobe.addEventListener('click', () => switchAndRestart('globe'));
+btnStadium.addEventListener('click', () => switchAndRestart('stadium'));
 
 btnBoost.addEventListener('click', () => {
   sim.triggerBoost();
@@ -92,8 +88,10 @@ let lastSceneLabel = '';
 function frame(nowMs) {
   const stats = renderer.getStats();
   const dtSec = meter.tick(nowMs, stats, sim.state.activeScene);
-  sim.step(dtSec);
-  renderer.render(sim.state);
+  if (dtSec > 0) {
+    sim.step(dtSec);
+    renderer.render(sim.state);
+  }
 
   const label = sim.state.activeScene === 'globe'
     ? '2D · 🌍 World Globe'

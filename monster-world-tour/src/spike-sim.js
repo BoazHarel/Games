@@ -417,11 +417,16 @@ export function createSim() {
  * Pure performance verdict calculation matching Chunk 1 ADR 0001 pass bar:
  * - avgFps >= 58
  * - p95Ms <= 20
- * - worst500msFps >= 55 (no 500 ms rolling window under 55 fps)
+ * - worst500msFps >= 55 (no 500 ms rolling window under 55 fps, including first measured frame)
  * - errorCount === 0
+ * - optional requireBothScenes: both globeMs >= 2000 and stadiumMs >= 5000 measured
  */
-export function computePerfMetrics(timestampsMs, dtsMs, errorCount = 0) {
+export function computePerfMetrics(timestampsMs, dtsMs, errorCount = 0, options = {}) {
   const count = dtsMs.length;
+  const globeMs = options.globeMs ?? 0;
+  const stadiumMs = options.stadiumMs ?? 0;
+  const requireBothScenes = Boolean(options.requireBothScenes);
+
   if (count < 2) {
     return {
       frameCount: count,
@@ -429,31 +434,32 @@ export function computePerfMetrics(timestampsMs, dtsMs, errorCount = 0) {
       avgFps: 0,
       p95Ms: 999,
       worst500msFps: 0,
+      globeMs,
+      stadiumMs,
       errorCount,
       pass: false,
       reasons: ['Insufficient frames recorded'],
     };
   }
 
-  let totalDt = 0;
+  // Build cumulative edge times starting at 0 so the first measured frame dtsMs[0]
+  // is included in all 500 ms rolling windows [left, right).
+  const edges = new Float64Array(count + 1);
   for (let i = 0; i < count; i++) {
-    totalDt += dtsMs[i];
+    edges[i + 1] = edges[i] + dtsMs[i];
   }
 
-  const spanMs = Math.max(totalDt, timestampsMs[count - 1] - timestampsMs[0], 1);
+  const spanMs = Math.max(edges[count], 1);
   const avgFps = (count * 1000) / spanMs;
 
   const sortedDts = Array.from(dtsMs).sort((a, b) => a - b);
   const p95Idx = Math.min(count - 1, Math.max(0, Math.ceil(0.95 * count) - 1));
   const p95Ms = sortedDts[p95Idx];
 
-  // Exact worst 500 ms rolling window FPS:
-  // If any single frame delta itself >= 500 ms, that frame's FPS is 1000 / dt.
-  // Otherwise, for each window [i..j] where timestampsMs[j] - timestampsMs[i] >= 500 ms
-  // (shrinking i as far right as possible while keeping span >= 500 ms), compute frames * 1000 / span.
   let worst500msFps = avgFps;
   let foundWindow = false;
 
+  // Handle any single frame >= 500 ms explicitly as well
   for (let k = 0; k < count; k++) {
     if (dtsMs[k] >= 500) {
       const f = 1000 / dtsMs[k];
@@ -465,11 +471,11 @@ export function computePerfMetrics(timestampsMs, dtsMs, errorCount = 0) {
   }
 
   let left = 0;
-  for (let right = 1; right < count; right++) {
-    while (left + 1 < right && timestampsMs[right] - timestampsMs[left + 1] >= 500) {
+  for (let right = 1; right <= count; right++) {
+    while (left + 1 < right && edges[right] - edges[left + 1] >= 500) {
       left++;
     }
-    const winSpan = timestampsMs[right] - timestampsMs[left];
+    const winSpan = edges[right] - edges[left];
     if (winSpan >= 500) {
       const winFrames = right - left;
       const winFps = (winFrames * 1000) / winSpan;
@@ -484,6 +490,10 @@ export function computePerfMetrics(timestampsMs, dtsMs, errorCount = 0) {
   if (avgFps < 58) reasons.push(`avg ${avgFps.toFixed(1)} < 58 fps`);
   if (p95Ms > 20) reasons.push(`p95 ${p95Ms.toFixed(1)} > 20 ms`);
   if (worst500msFps < 55) reasons.push(`worst 500ms ${worst500msFps.toFixed(1)} < 55 fps`);
+  if (requireBothScenes) {
+    if (globeMs < 2000) reasons.push('Globe not measured — tap Re-run 10s');
+    if (stadiumMs < 5000) reasons.push('Stadium not measured — tap Re-run 10s');
+  }
   if (errorCount > 0) reasons.push(`${errorCount} error(s)`);
 
   return {
@@ -492,6 +502,8 @@ export function computePerfMetrics(timestampsMs, dtsMs, errorCount = 0) {
     avgFps,
     p95Ms,
     worst500msFps,
+    globeMs,
+    stadiumMs,
     errorCount,
     pass: reasons.length === 0,
     reasons,
