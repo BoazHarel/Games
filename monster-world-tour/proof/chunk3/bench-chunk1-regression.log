@@ -1,26 +1,26 @@
-=== Monster World Tour Chunk 1 Benchmark (2026-12-07T21:17:49.395Z) ===
-Server: http://127.0.0.1:36659 | Viewport: 1340x800 | DPR: 1.5 | CDP CPU Throttle: 4x
+=== Monster World Tour Chunk 1 Benchmark (2026-12-07T21:40:43.623Z) ===
+Server: http://127.0.0.1:32913 | Viewport: 1340x800 | DPR: 1.5 | CDP CPU Throttle: 4x
 3D Chrome args: ["--use-gl=angle","--enable-webgl","--ignore-gpu-blocklist"]
 2D Chrome args: []
 
 [3D] VERDICT: PASS
   avgFps:        60.00 (bar >= 58.0)
-  p95Ms:         16.80 (bar <= 20.0)
+  p95Ms:         16.70 (bar <= 20.0)
   worst500msFps: 59.99 (bar >= 55.0)
   frames/ms:     601 frames over 10016 ms
   drawCalls:     47 (budget <= 60)
   triangles:     6024 (budget < 25000) | truckTriangles: 608 (budget < 1500)
-  payloadBytes:  802168 (783.4 KB, budget < 2048 KB)
+  payloadBytes:  809496 (790.5 KB, budget < 2048 KB)
   errors:        0 | externalRequests: 0
   renderer:      WebGL2 | ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5) | softwareGL=true
 
 [2D] VERDICT: PASS
   avgFps:        60.00 (bar >= 58.0)
-  p95Ms:         16.70 (bar <= 20.0)
+  p95Ms:         16.80 (bar <= 20.0)
   worst500msFps: 59.99 (bar >= 55.0)
   frames/ms:     601 frames over 10016 ms
   drawCalls:     55 (budget <= 60)
   triangles:     0 (budget < 25000) | truckTriangles: 0 (budget < 1500)
-  payloadBytes:  48319 (47.2 KB, budget < 2048 KB)
+  payloadBytes:  53803 (52.5 KB, budget < 2048 KB)
   errors:        0 | externalRequests: 0
   renderer:      Canvas2D | HTML5 Canvas 2D | softwareGL=false

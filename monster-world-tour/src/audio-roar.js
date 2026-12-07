@@ -307,7 +307,12 @@ export function createAudioRoar() {
     return { ...telemetry, muted };
   }
 
+  function prepare() {
+    ensureContext();
+  }
+
   return {
+    prepare,
     unlockAndRoar,
     playRoar,
     playJump,

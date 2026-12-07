@@ -58,7 +58,16 @@ function createEarthTexture() {
     ctx.stroke();
   }
 
-  for (const cont of CONTINENTS) {
+  const extraRegions = [
+    // Italy peninsula
+    { color: '#86efac', poly: [[7, 45], [14, 46], [16, 42], [18, 40], [16, 38], [13, 38], [12, 42], [9, 44]] },
+    // Scandinavia
+    { color: '#86efac', poly: [[5, 58], [11, 56], [19, 59], [24, 66], [28, 70], [20, 70], [13, 66], [7, 62]] },
+    // Japan islands
+    { color: '#34d399', poly: [[130, 31], [136, 34], [141, 38], [145, 44], [141, 45], [139, 41], [136, 36], [131, 33]] },
+  ];
+
+  for (const cont of [...CONTINENTS, ...extraRegions]) {
     ctx.fillStyle = cont.color;
     ctx.strokeStyle = '#15803d';
     ctx.lineWidth = 3;
@@ -573,7 +582,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
   // First-tap spectacle ring on globe
   const spectacleRing = new THREE.Mesh(
-    new THREE.RingGeometry(3.45, 3.85, 28),
+    new THREE.RingGeometry(3.48, 3.64, 28),
     new THREE.MeshBasicMaterial({ color: '#fde047', transparent: true, opacity: 0, side: THREE.DoubleSide })
   );
   globeGroup.add(spectacleRing);
@@ -726,6 +735,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   if (truckRig.truckTriangles >= 1500) {
     throw new Error(`Truck triangle budget exceeded: ${truckRig.truckTriangles}`);
   }
+  truckRig.truckGroup.scale.setScalar(1.22);
   stadiumGroup.add(truckRig.truckGroup);
 
   // Horn shockwave ring under truck
@@ -859,8 +869,8 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   landmarksJP.group.visible = true;
   landmarksSE.group.visible = true;
   scene.background = bgStadium;
-  camera.position.set(0, 12.0, 24.5);
-  camera.lookAt(0, 2.0, 0);
+  camera.position.set(0, 10.8, 22.0);
+  camera.lookAt(0, 2.2, 0);
   renderer.compile(scene, camera);
   renderer.render(scene, camera);
   if (countries.length > 0) {
@@ -882,7 +892,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       camera.lookAt(0, 0, 0);
 
       earthMesh.rotation.y = -simState.globe.lonDeg * DEG2RAD - Math.PI / 2;
-      earthMesh.rotation.x = simState.globe.latDeg * DEG2RAD * 0.65;
+      earthMesh.rotation.x = simState.globe.latDeg * DEG2RAD * 0.42;
 
       const pa = simState.globe.planeAngle;
       planeGroup.position.set(Math.cos(pa) * 4.35, Math.sin(pa * 2) * 0.75, Math.sin(pa) * 4.35);
@@ -891,9 +901,9 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       const sp = simState.globe.spectaclePulse || 0;
       if (sp > 0.01) {
         spectacleRing.visible = true;
-        const scale = 1.0 + (1.0 - sp) * 0.55;
+        const scale = 1.0 + (1.0 - sp) * 0.48;
         spectacleRing.scale.setScalar(scale);
-        spectacleRing.material.opacity = sp * 0.85;
+        spectacleRing.material.opacity = sp * 0.55;
         spectacleRing.lookAt(camera.position);
       } else {
         spectacleRing.visible = false;
@@ -925,9 +935,9 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       const t = st.truck;
 
       const camX = t.x * 0.42;
-      const camZ = 24.5 + t.z * 0.28;
-      camera.position.set(camX, 12.0, camZ);
-      camera.lookAt(t.x * 0.55, 2.3 + t.y * 0.35, t.z * 0.4);
+      const camZ = 22.0 + t.z * 0.28;
+      camera.position.set(camX, 10.8, camZ);
+      camera.lookAt(t.x * 0.55, 2.2 + t.y * 0.35, t.z * 0.4);
 
       truckRig.truckGroup.position.set(t.x, t.y, t.z);
       truckRig.truckGroup.rotation.y = -t.heading;
@@ -1033,7 +1043,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     earthMesh.getWorldPosition(earthWorldPos);
 
     return countryList.map((c) => {
-      latLonToVec3(c.lat, c.lon, 3.82, tmpVec);
+      latLonToVec3(c.lat, c.lon, 3.58, tmpVec);
       tmpVec.applyMatrix4(earthMesh.matrixWorld);
       tmpNormal.copy(tmpVec).sub(earthWorldPos).normalize();
       const toCam = new THREE.Vector3().copy(camera.position).sub(tmpVec).normalize();
@@ -1047,7 +1057,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
         id: c.id,
         x,
         y,
-        visible: facing > 0.12 && projected.z < 1,
+        visible: facing > 0.0 && projected.z < 1,
         facing,
       };
     });

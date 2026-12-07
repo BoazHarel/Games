@@ -77,9 +77,9 @@ export function createDrivingSim({ onEvent } = {}) {
     benchMode: false,
     benchCountry: null,
     globe: {
-      // Positioned so Italy, Sweden, and Japan all face front on initial load
-      lonDeg: 70,
-      latDeg: 34,
+      // Positioned mid-way between Europe (12-19E) and Japan (138E) so all 3 pins face front
+      lonDeg: 78,
+      latDeg: 24,
       zoom: 1.0,
       velLon: 0,
       velLat: 0,
@@ -318,8 +318,8 @@ export function createDrivingSim({ onEvent } = {}) {
     state.benchCountry = country || null;
     state.elapsedSec = 0;
     state.activeScene = 'globe';
-    state.globe.lonDeg = 70;
-    state.globe.latDeg = 34;
+    state.globe.lonDeg = 78;
+    state.globe.latDeg = 24;
     state.globe.zoom = 1.0;
     state.globe.velLon = 24;
     state.globe.velLat = 0;

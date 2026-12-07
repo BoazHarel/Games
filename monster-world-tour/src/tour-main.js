@@ -107,6 +107,12 @@ for (const btn of soundButtons) {
   });
 }
 
+const TINY_CAR_ICO = `<svg viewBox="0 0 24 24" class="ico-badge-car" aria-hidden="true"><path d="M3 14l2-5h14l2 5v4h-2a2 2 0 1 1-4 0H9a2 2 0 1 1-4 0H3v-4z" fill="currentColor"/></svg>`;
+
+function renderMakerBadgeContent(visited, unseenCount) {
+  return visited ? '✓' : `${TINY_CAR_ICO}<span>${unseenCount}</span>`;
+}
+
 function updateCountersUI() {
   if (!world) return;
   const summary = countGlobeSummary(world, seen);
@@ -120,7 +126,7 @@ function updateCountersUI() {
     card.classList.toggle('is-visited', visited);
     const badge = card.querySelector('.dock-count');
     if (badge) {
-      badge.textContent = visited ? '✓' : String(behind.makers.length);
+      badge.innerHTML = renderMakerBadgeContent(visited, behind.makers.length);
     }
   }
 
@@ -131,7 +137,7 @@ function updateCountersUI() {
     chip.classList.toggle('is-visited', visited);
     const badge = chip.querySelector('.pin-badge');
     if (badge) {
-      badge.textContent = visited ? '✓' : String(behind.makers.length);
+      badge.innerHTML = renderMakerBadgeContent(visited, behind.makers.length);
     }
   }
 }
@@ -175,7 +181,7 @@ function buildCountryUI(countries) {
     card.innerHTML = `
       <img class="dock-flag" src="assets/flags/${country.flagAsset || country.id}.svg" alt="${country.name} flag">
       <span class="dock-name">${country.name}</span>
-      <span class="dock-count">${(country.makerIds || []).length}</span>
+      <span class="dock-count">${renderMakerBadgeContent(false, (country.makerIds || []).length)}</span>
     `;
     card.addEventListener('click', () => openCountryStadium(country));
     globeDock.appendChild(card);
@@ -189,7 +195,7 @@ function buildCountryUI(countries) {
     chip.innerHTML = `
       <img class="pin-flag" src="assets/flags/${country.flagAsset || country.id}.svg" alt="">
       <span>${country.name}</span>
-      <span class="pin-badge">${(country.makerIds || []).length}</span>
+      <span class="pin-badge">${renderMakerBadgeContent(false, (country.makerIds || []).length)}</span>
     `;
     chip.addEventListener('click', () => openCountryStadium(country));
     globePinLayer.appendChild(chip);
@@ -385,6 +391,7 @@ function setupControls() {
 }
 
 async function init() {
+  audio.prepare();
   world = await loadWorldData();
 
   sim = createDrivingSim({
