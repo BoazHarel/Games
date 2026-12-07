@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link rel="icon" href="data:,">
+  <title>Monster World Tour — 3D Perf Spike</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body class="spike">
+  <canvas id="game-canvas"></canvas>
+  <div id="scene-badge" class="scene-badge">3D · 🌍 World Globe</div>
+  <div id="ui-root"></div>
+
+  <div class="controls-bar">
+    <a id="link-hub" class="ctrl-btn" href="../index.html">← Hub</a>
+    <a id="link-tests" class="ctrl-btn" href="index.html">📋 Tests</a>
+    <button id="btn-globe" class="ctrl-btn" type="button">🌍 Globe</button>
+    <button id="btn-stadium" class="ctrl-btn" type="button">🏟️ Stadium</button>
+    <button id="btn-auto" class="ctrl-btn rerun" type="button">▶ Re-run 10s</button>
+    <button id="btn-boost" class="ctrl-btn boost" type="button">🚀 Boost</button>
+  </div>
+
+  <script type="module" src="src/spike-3d-main.js"></script>
+</body>
+</html>
