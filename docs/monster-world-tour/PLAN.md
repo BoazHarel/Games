@@ -10,11 +10,11 @@
 
 ## 2. Fixed Engineering Decisions & Guardrails
 
-- **Chunk 1 Two-Stage Perf Gate (Provisional + Real-Tablet):**
-  - **Pass Bar (3D & 2D, desktop & tablet):** 10 s active run (globe + stadium, `1340x800`, DPR 1.5) holds **>= 58 avg fps**, **p95 <= 20 ms**, **no 500 ms rolling window under 55 fps** (sustained rule), zero WebGL/console errors.
-  - **Provisional Desktop Spike:** CDP 4x CPU throttle in headless Chromium (often SwiftShader, not Helio G85 / Mali-G52 MC2) is **provisional only**. If 3D fails, drop to 2D Canvas; if 3D passes, **keep 2D shippable** until the real-tablet check passes.
-  - **Real-Tablet Lock Gate:** Devs have no Tab One on the build box, so Chunk 1 publishes a **public test URL** with a tiny on-page FPS meter (avg, p95, any 500 ms window < 55 fps) for Boaz to open once on a Tab One. Pass locks ADR 0001 to 3D; fail drops immediately to **2D Canvas ("Planet Stunt Park" style)** keeping the **same world-tour loop** (globe -> country -> brand trucks -> stadium).
-  - **2D Fallback Parity:** Meets the same FPS bar (>= 58 avg, p95 <= 20 ms, no 500 ms window < 55 fps), explicit scene list (rotatable 2D projected globe + 1 reusable 2D themed stadium with parallax landmarks, 2 ramps, crush cars, 1 spring truck, pooled crowd/fireworks), and byte caps (< 2 MB spike, < 3 MB boot, <= 14 MB total).
+- **Chunk 1 Two-Stage Perf Gate (Completed — 3D Locked):**
+  - **Pass Bar (desktop & tablet):** 10 s active run (globe + stadium, `1340x800`, DPR 1.5) holds **>= 58 avg fps**, **p95 <= 20 ms**, **no 500 ms rolling window under 55 fps** (sustained rule), zero WebGL/console errors.
+  - **Real-Tablet Result (Lenovo Tab One 8.7"):** Boaz ran the Chunk 1 FPS page on the real Tab One (epic #2): **3D PASSED** with **60.3 avg fps**, **p95 16.7 ms**, **worst 500 ms window 60.2 fps**, **47 draw calls**, **6,024 triangles**, **DPR 1.13**, **0 errors**.
+  - **EM Decision:** **3D is locked as the main path** (ADR 0001). Headless CDP 4x CPU throttling remains a CI regression check.
+  - **2D No-WebGL Fallback:** 2D Canvas remains strictly as the **no-WebGL fallback** (`spike-2d.html` / `renderer-2d.js`, `< 2 MB` spike, `< 3 MB` boot, `<= 14 MB` total), with **no further feature-parity work**.
 - **One Reusable Stadium:** One arena themed per country (colors, flags, 2–3 landmarks, crowd palette, ground tint)—never 20 unique stadiums.
 - **Audio, Early Roar & License Gate:** Music/SFX are **Web Audio API synthesized only** (no Suno). Gesture-scoped `AudioContext.resume()` and 1 roar synth land in **Chunk 3** (Android Chrome only; **iOS audio unlock out of scope**). Pre-baked voice clips use **$0 Piper TTS or parent recordings**, gated by a checked-in **audio license manifest and CI check** allowing only redistributable licenses (MIT, CC0, CC-BY, Apache-2.0, parent release); fallback is parent clips or stingers + icons.
 - **Logos:** Default **real logos** behind one flag (`USE_REAL_LOGOS`) swapping badges/names to look-alikes.
@@ -39,7 +39,7 @@
 
 | Chunk & Owner | Scope | Acceptance Criteria | Proof Required |
 |---|---|---|---|
-| **1. Perf Spike (Provisional + Tablet Gate)**<br>*Gemini Dev* + *Grok Dev* (harness/verdict) | Three.js 3D spike (1 globe + 1 stadium: 2 ramps, crush cars, truck < 1,500 tris, instanced crowd, fireworks, blob shadows) + **shippable 2D Canvas spike** + public URL with on-page FPS meter. | Provisional CDP 4x run (`1340x800`, DPR 1.5, 10 s): >= 58 avg fps, p95 <= 20 ms, no 500 ms < 55 fps, < 2 MB spike, zero errors (else drop to 2D). 2D meets same bar & stays shippable until Tab One locks ADR 0001. | CDP logs (avg, p95, worst 500 ms) for 3D & 2D; `1340x800` screenshots; public test URL ready for Boaz's Tab One run. |
+| **1. Perf Spike (3D Locked via Tab One)**<br>*Gemini Dev* + *Grok Dev* (harness/verdict) | Three.js 3D spike (1 globe + 1 stadium: 2 ramps, crush cars, truck < 1,500 tris, instanced crowd, fireworks, blob shadows) + **2D Canvas no-WebGL fallback spike** + public URL with on-page FPS meter. | CDP 4x (`1340x800`, DPR 1.5, 10 s): >= 58 avg fps, p95 <= 20 ms, no 500 ms < 55 fps, < 2 MB spike, zero errors. **Real Tab One passed (`60.3 avg fps`, `p95 16.7 ms`, `worst 500 ms 60.2 fps`) -> 3D locked; 2D = no-WebGL fallback only (no further parity work).** | CDP logs for 3D & 2D; `1340x800` screenshots; Boaz Tab One result recorded on epic #2 & ADR 0001. |
 | **2. Data Graph, Cited Truth Table & Sim**<br>*Grok Dev* | 40+ countries / 6 continents + 35+ brands with **cited truth table** (capitals, symmetric borders, homelands). Loop-safe counters. DOM-free physics/scoring sim. | CI validator fails on counts, dead ends, uncited entries, or **mismatches vs. cited capitals/borders/homelands**; `USE_REAL_LOGOS` flips names/keys; Node tests pass. | Passing Node validator & unit-test log (counts, cited truth-table, graph, deduplication, flag toggle, sim). |
 | **3. Globe, Stadium, Driving & First Roar**<br>*Gemini Dev*; *Review:* *Grok Dev* | Globe spin/zoom with honest counters. Per-country stadium theming. Icon-only pedals, ramps, crushes, fireworks, **gesture-scoped `AudioContext.resume()` + 1 roar synth**. | First tap unlocks audio & fires spectacle + roar < 100 ms (verified on Android Chrome on the **Chunk 3 build**); 3 countries re-theme one stadium; holds FPS bar at `1340x800` & `1024x600`. | Playwright smoke + audio-resume/roar test + FPS log; Chunk 3 Android Chrome audio-unlock note; both-viewport screenshots; art hash/contact sheet; tap note. |
 | **4. Garage, Dual Logos & Gal Modes**<br>*Gemini Dev*; *Review/Tests:* *Grok Dev* | 35+ real + 35+ look-alike SVGs via `USE_REAL_LOGOS`. Tap-to-Rev Garage. Icon-only Free-Smash & Logo Hunt (glow cue, auto-righting, zero text controls/prompts, no timer/fail). | `USE_REAL_LOGOS` swaps badges/names cleanly; **automated check fails on letter glyphs in Gal controls/prompts (badge art wordmarks, SVG titles, and alt text allowed), fail states, or timers**; Gal finishes Garage, Free-Smash, and 3 Logo Hunt rounds via icons/glow alone. | Logo-toggle & Gal control/prompt zero-glyph/fail/timer test log; `1340x800` screenshots; SVG audit; tap note. |
@@ -51,14 +51,14 @@
 
 | Metric | Hard Budget |
 |---|---|
-| Frame rate (3D & 2D) | **60 fps** target (**>= 58 avg, p95 <= 20 ms, no 500 ms window < 55 fps**) at `1340x800`, DPR 1.5 — **provisional** on CDP 4x throttle, **final lock** on Lenovo Tab One (Helio G85 / Mali-G52 MC2, 60 Hz) |
+| Frame rate (3D primary) | **60 fps** target (**>= 58 avg, p95 <= 20 ms, no 500 ms window < 55 fps**) at `1340x800`, DPR 1.5 — **locked to 3D** by Boaz's Lenovo Tab One run (**60.3 avg fps, p95 16.7 ms, worst 500 ms 60.2 fps**); CDP 4x kept for CI regressions |
 | Geometry & DPR | **DPR <= 1.5x**; **< 1,500 tris/truck** (< 25,000 tris/scene); **instanced** crowds/debris/sparks; **blob shadows only**; <= 60 draw calls/frame |
-| 2D fallback parity | Rotatable 2D globe + 1 reusable 2D themed stadium (parallax landmarks, 2 ramps, crush cars, spring truck, pooled crowd/fireworks); same FPS bar; **< 2 MB** spike / **< 3 MB** boot / **<= 14 MB** total |
+| 2D fallback (no-WebGL only) | Existing 2D Canvas spike kept strictly as the **no-WebGL fallback** (no further feature-parity work); **< 2 MB** spike / **< 3 MB** boot / **<= 14 MB** total |
 | Boot & offline (`./` scope) | **< 3 MB** boot / **<= 14 MB** total offline (**app shell + visited countries**, SW scoped strictly to `./`) |
 
 ## 6. Asset, Audio & Logo Plans ($0)
 
-- **Art:** Code-built trucks (< 1,500 tris, vertex colors, or layered 2D sprites in fallback). ~35 real + ~35 alt SVGs (~220 KB) and ~40+ local flag SVGs (~60 KB). One globe WebP (`2048x1024`, ~200 KB) and 2–3 landmark WebP sheets (~150–200 KB each) on Gemini Flash, checked by size, hash, and contact sheet.
+- **Art:** Code-built trucks (< 1,500 tris, vertex colors). ~35 real + ~35 alt SVGs (~220 KB) and ~40+ local flag SVGs (~60 KB). One globe texture/atlas and procedural/cached landmark assets kept within boot/total size caps.
 - **Audio:** 100% Web Audio API music/SFX (**no Suno**); `AudioContext.resume()` + roar synth in **Chunk 3** (Android Chrome only; **iOS out of scope**). Optional Piper TTS or parent clips (~1.5–2.5 MB, lazy-cached) require a verified entry in the checked-in **audio license manifest**; otherwise parent clips or stingers + glowing icons.
 - **Logos:** Default `USE_REAL_LOGOS = true`. Real SVGs live in one isolated folder; flipping the flag swaps to look-alikes (*Roarari*, *StarBenz*, *Tora*, *Bolt*, *Nord*). Takedown fix (< 5 min): flip flag, delete folder, redeploy.
 
@@ -82,14 +82,14 @@ Every tap shows something new, teaches 1 line of real knowledge, goes multi-leve
 
 - **Node Unit, Truth-Table & License Tests:** Physics, scoring, unlocks, `USE_REAL_LOGOS`, schema + **cited truth-table check for capitals, symmetric borders, and homelands (fails CI on mismatch)**, graph reachability, loop-safe counters, missed-gate retry/skip with no bump, and **audio license manifest check (fails CI on unlisted/non-redistributable voice models or clips)**.
 - **Playwright + Chromium (`1340x800` & `1024x600`, isolated server):** Provisional CDP 4x FPS gate (avg, p95, worst 500 ms window); Chunk 3 first-tap `< 100 ms` visual + `AudioContext.resume()`/roar check; **Chunk 4 Gal gate** (fails on letter glyphs in Gal controls/prompts, fail state, or timer; badge art wordmarks, SVG titles, and alt text allowed); **Chunk 5 durable storage check** (survives new session + SW update, never `sessionStorage`); **Chunk 6 `./` SW offline check** (shell + visited countries <= 14 MB) and **`.grid-container` hub tile HTTP 200 assertion**; plus screenshots.
-- **Real-Tablet URL Check:** Boaz's one tablet visit is the **Chunk 1 public FPS test page** (which has no engine roar yet) to lock 3D vs. 2D; the **Android Chrome tap-to-roar audio-unlock check** happens separately on the **Chunk 3 build**.
+- **Real-Tablet URL Check:** Boaz's Chunk 1 real-tablet FPS visit on the Lenovo Tab One **passed** (`60.3 avg fps`, `p95 16.7 ms`, `worst 500 ms 60.2 fps`) and locked 3D as the main path; the **Android Chrome tap-to-roar audio-unlock check** happens separately on the **Chunk 3 build**.
 - **Mistake-to-Guardrail Rule:** Every `[blocking]` review fix adds a regression test or one-line rule in the same PR.
 
 ## 9. Assumptions, Risks & Mitigations
 
 | Risk / Assumption | Mitigation |
 |---|---|
-| *Assumption:* No Tab One on build box; CDP 4x throttle (often SwiftShader) cannot prove Helio G85 / Mali-G52 MC2 GPU speed | Treat CDP as provisional; keep 2D fallback shippable until Boaz runs the public-URL FPS meter on a real tablet. |
+| *Resolved Assumption:* CDP 4x throttle (SwiftShader) differed from Helio G85 / Mali-G52 MC2 GPU speed | Boaz tested Chunk 1 on the real Lenovo Tab One (**60.3 avg fps**, **0 errors**), locking **3D** as the main path; 2D stays strictly as the no-WebGL fallback and CDP 4x remains a CI regression gate. |
 | *Assumption:* Android 14 Chrome only; iOS audio unlock is out of scope | Gesture-scoped `AudioContext.resume()` + roar synth land in Chunk 3 and are verified on Android Chrome on the **Chunk 3 build** (separate from Boaz's Chunk 1 FPS-only visit). |
 | Public-repo trademark complaint | Real SVGs isolated behind `USE_REAL_LOGOS`; 5-minute flip-and-redeploy. |
 | Unlicensed Piper model or non-redistributable clip | Checked-in audio license manifest + CI gate rejects unlisted/non-redistributable audio; fallback to parent clips or stingers + icons. |

@@ -1,10 +1,10 @@
-=== Monster World Tour Chunk 3 Smoke & Audio Verification (2026-12-07T22:24:02.499Z) ===
+=== Monster World Tour Chunk 3 Smoke & Audio Verification (2026-12-07T22:43:11.223Z) ===
 Globe loaded from data/world.json: unseenCountries=46, unseenMakers=41
-[Desktop/Tablet 1340x800 Audio] contextState=running, tapToRoar=3.00ms, tapToRunning=12.20ms, tapToSpectacle=3.20ms
+[Desktop/Tablet 1340x800 Audio] contextState=running, tapToRoar=3.90ms, tapToRunning=13.20ms, tapToSpectacle=4.00ms
 Verified all 46 countries theme & render cleanly in WebGL (max drawCalls=54)
 Globe floating labels (6 non-overlapping visible) & 6 spotlight themes verified: IT(colosseum+tower, rgb=78/184/255) | JP(mountain+castle_palace, rgb=255/200/221) | SE(opera_sails+castle_palace, rgb=22/50/91) | BR(statue+water_oasis, rgb=56/189/248) | US(statue+mountain, rgb=125/211/252) | AU(opera_sails+mountain, rgb=96/165/250)
 Boot payload: 962.4 KB (< 3072 KB) | Console/page errors: 0
-[Android 14 Chrome EMULATION (not a real device)] contextState=running, tapToRoar=3.30ms, tapToRunning=18.40ms, tapToSpectacle=3.30ms
-Contact sheet written: /workspace/dev-team/gemini/wt-games-mwt-c3/monster-world-tour/proof/chunk3/contact-sheet-themes.png (119497 bytes)
+[Android 14 Chrome EMULATION (not a real device)] contextState=running, tapToRoar=2.70ms, tapToRunning=21.60ms, tapToSpectacle=2.80ms
+Contact sheet written: /workspace/dev-team/gemini/wt-games-mwt-c3/monster-world-tour/proof/chunk3/contact-sheet-themes.png (118896 bytes)
 Art hashes written: /workspace/dev-team/gemini/wt-games-mwt-c3/monster-world-tour/proof/chunk3/art-hashes.txt (21 files)
 ALL CHUNK 3 SMOKE & AUDIO CHECKS PASSED
