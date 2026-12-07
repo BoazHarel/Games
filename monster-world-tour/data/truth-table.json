@@ -1,0 +1,827 @@
+{
+  "schemaVersion": 1,
+  "countries": {
+    "AD": {
+      "capital": "Andorra la Vella",
+      "borders": [
+        "ES",
+        "FR"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/an.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "AR": {
+      "capital": "Buenos Aires",
+      "borders": [
+        "BR",
+        "CL",
+        "UY"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/ar.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "AT": {
+      "capital": "Vienna",
+      "borders": [
+        "CH",
+        "CZ",
+        "DE",
+        "HU",
+        "IT",
+        "SI",
+        "SK"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/au.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "AU": {
+      "capital": "Canberra",
+      "borders": [],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/australia-oceania/as.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "BE": {
+      "capital": "Brussels",
+      "borders": [
+        "DE",
+        "FR",
+        "LU",
+        "NL"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/be.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "BR": {
+      "capital": "Brasília",
+      "borders": [
+        "AR",
+        "PE",
+        "UY"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/br.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "CA": {
+      "capital": "Ottawa",
+      "borders": [
+        "DK",
+        "US"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/north-america/ca.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "CH": {
+      "capital": "Bern",
+      "borders": [
+        "AT",
+        "DE",
+        "FR",
+        "IT"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/sz.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "CL": {
+      "capital": "Santiago",
+      "borders": [
+        "AR",
+        "PE"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/ci.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "CN": {
+      "capital": "Beijing",
+      "borders": [
+        "IN",
+        "MN",
+        "NP",
+        "PK",
+        "VN"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/ch.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "CZ": {
+      "capital": "Prague",
+      "borders": [
+        "AT",
+        "DE",
+        "PL",
+        "SK"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/ez.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "DE": {
+      "capital": "Berlin",
+      "borders": [
+        "AT",
+        "BE",
+        "CH",
+        "CZ",
+        "DK",
+        "FR",
+        "LU",
+        "NL",
+        "PL"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/gm.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "DK": {
+      "capital": "Copenhagen",
+      "borders": [
+        "CA",
+        "DE"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/da.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "DZ": {
+      "capital": "Algiers",
+      "borders": [
+        "LY",
+        "MA",
+        "TN"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/ag.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "EG": {
+      "capital": "Cairo",
+      "borders": [
+        "LY",
+        "SD"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/eg.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "ES": {
+      "capital": "Madrid",
+      "borders": [
+        "AD",
+        "FR",
+        "MA",
+        "PT"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/sp.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "FI": {
+      "capital": "Helsinki",
+      "borders": [
+        "NO",
+        "SE"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/fi.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "FR": {
+      "capital": "Paris",
+      "borders": [
+        "AD",
+        "BE",
+        "CH",
+        "DE",
+        "ES",
+        "IT",
+        "LU"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/fr.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "GB": {
+      "capital": "London",
+      "borders": [
+        "IE"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/uk.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "GT": {
+      "capital": "Guatemala City",
+      "borders": [
+        "MX"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/central-america-n-caribbean/gt.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "HU": {
+      "capital": "Budapest",
+      "borders": [
+        "AT",
+        "SI",
+        "SK"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/hu.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "IE": {
+      "capital": "Dublin",
+      "borders": [
+        "GB"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/ei.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "IN": {
+      "capital": "New Delhi",
+      "borders": [
+        "CN",
+        "NP",
+        "PK"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-asia/in.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "IT": {
+      "capital": "Rome",
+      "borders": [
+        "AT",
+        "CH",
+        "FR",
+        "SI"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/it.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "JP": {
+      "capital": "Tokyo",
+      "borders": [],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/ja.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "KR": {
+      "capital": "Seoul",
+      "borders": [],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/ks.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "LU": {
+      "capital": "Luxembourg",
+      "borders": [
+        "BE",
+        "DE",
+        "FR"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/lu.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "LY": {
+      "capital": "Tripoli",
+      "borders": [
+        "DZ",
+        "EG",
+        "SD",
+        "TN"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/ly.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "MA": {
+      "capital": "Rabat",
+      "borders": [
+        "DZ",
+        "ES"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/mo.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "MN": {
+      "capital": "Ulaanbaatar",
+      "borders": [
+        "CN"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/mg.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "MX": {
+      "capital": "Mexico City",
+      "borders": [
+        "GT",
+        "US"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/north-america/mx.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "NL": {
+      "capital": "Amsterdam",
+      "borders": [
+        "BE",
+        "DE"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/nl.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "NO": {
+      "capital": "Oslo",
+      "borders": [
+        "FI",
+        "SE"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/no.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "NP": {
+      "capital": "Kathmandu",
+      "borders": [
+        "CN",
+        "IN"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-asia/np.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "PE": {
+      "capital": "Lima",
+      "borders": [
+        "BR",
+        "CL"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/pe.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "PK": {
+      "capital": "Islamabad",
+      "borders": [
+        "CN",
+        "IN"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-asia/pk.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "PL": {
+      "capital": "Warsaw",
+      "borders": [
+        "CZ",
+        "DE",
+        "SK"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/pl.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "PT": {
+      "capital": "Lisbon",
+      "borders": [
+        "ES"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/po.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "SD": {
+      "capital": "Khartoum",
+      "borders": [
+        "EG",
+        "LY"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/su.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "SE": {
+      "capital": "Stockholm",
+      "borders": [
+        "FI",
+        "NO"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/sw.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "SI": {
+      "capital": "Ljubljana",
+      "borders": [
+        "AT",
+        "HU",
+        "IT"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/si.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "SK": {
+      "capital": "Bratislava",
+      "borders": [
+        "AT",
+        "CZ",
+        "HU",
+        "PL"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/europe/lo.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "TN": {
+      "capital": "Tunis",
+      "borders": [
+        "DZ",
+        "LY"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/africa/ts.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "US": {
+      "capital": "Washington, D.C.",
+      "borders": [
+        "CA",
+        "MX"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/north-america/us.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "UY": {
+      "capital": "Montevideo",
+      "borders": [
+        "AR",
+        "BR"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/south-america/uy.json",
+        "accessed": "2026-12-07"
+      }
+    },
+    "VN": {
+      "capital": "Hanoi",
+      "borders": [
+        "CN"
+      ],
+      "source": {
+        "url": "https://github.com/factbook/factbook.json/blob/master/east-n-southeast-asia/vm.json",
+        "accessed": "2026-12-07"
+      }
+    }
+  },
+  "makers": {
+    "alfa-romeo": {
+      "countryId": "IT",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Alfa_Romeo",
+        "accessed": "2026-12-07"
+      }
+    },
+    "aston-martin": {
+      "countryId": "GB",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Aston_Martin",
+        "accessed": "2026-12-07"
+      }
+    },
+    "audi": {
+      "countryId": "DE",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Audi",
+        "accessed": "2026-12-07"
+      }
+    },
+    "bentley": {
+      "countryId": "GB",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Bentley",
+        "accessed": "2026-12-07"
+      }
+    },
+    "bmw": {
+      "countryId": "DE",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/BMW",
+        "accessed": "2026-12-07"
+      }
+    },
+    "bugatti": {
+      "countryId": "FR",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Bugatti",
+        "accessed": "2026-12-07"
+      }
+    },
+    "byd": {
+      "countryId": "CN",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/BYD_Auto",
+        "accessed": "2026-12-07"
+      }
+    },
+    "chevrolet": {
+      "countryId": "US",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Chevrolet",
+        "accessed": "2026-12-07"
+      }
+    },
+    "citroen": {
+      "countryId": "FR",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Citro%C3%ABn",
+        "accessed": "2026-12-07"
+      }
+    },
+    "dodge": {
+      "countryId": "US",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Dodge",
+        "accessed": "2026-12-07"
+      }
+    },
+    "ferrari": {
+      "countryId": "IT",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Ferrari",
+        "accessed": "2026-12-07"
+      }
+    },
+    "fiat": {
+      "countryId": "IT",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Fiat",
+        "accessed": "2026-12-07"
+      }
+    },
+    "ford": {
+      "countryId": "US",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Ford_Motor_Company",
+        "accessed": "2026-12-07"
+      }
+    },
+    "holden": {
+      "countryId": "AU",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Holden",
+        "accessed": "2026-12-07"
+      }
+    },
+    "honda": {
+      "countryId": "JP",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Honda",
+        "accessed": "2026-12-07"
+      }
+    },
+    "hyundai": {
+      "countryId": "KR",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Hyundai_Motor_Company",
+        "accessed": "2026-12-07"
+      }
+    },
+    "jaguar": {
+      "countryId": "GB",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Jaguar_Cars",
+        "accessed": "2026-12-07"
+      }
+    },
+    "jeep": {
+      "countryId": "US",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Jeep",
+        "accessed": "2026-12-07"
+      }
+    },
+    "kia": {
+      "countryId": "KR",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Kia",
+        "accessed": "2026-12-07"
+      }
+    },
+    "koenigsegg": {
+      "countryId": "SE",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Koenigsegg",
+        "accessed": "2026-12-07"
+      }
+    },
+    "lamborghini": {
+      "countryId": "IT",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Lamborghini",
+        "accessed": "2026-12-07"
+      }
+    },
+    "land-rover": {
+      "countryId": "GB",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Land_Rover",
+        "accessed": "2026-12-07"
+      }
+    },
+    "maserati": {
+      "countryId": "IT",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Maserati",
+        "accessed": "2026-12-07"
+      }
+    },
+    "mazda": {
+      "countryId": "JP",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Mazda",
+        "accessed": "2026-12-07"
+      }
+    },
+    "mclaren": {
+      "countryId": "GB",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/McLaren_Automotive",
+        "accessed": "2026-12-07"
+      }
+    },
+    "mercedes-benz": {
+      "countryId": "DE",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Mercedes-Benz",
+        "accessed": "2026-12-07"
+      }
+    },
+    "mitsubishi": {
+      "countryId": "JP",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Mitsubishi_Motors",
+        "accessed": "2026-12-07"
+      }
+    },
+    "nissan": {
+      "countryId": "JP",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Nissan",
+        "accessed": "2026-12-07"
+      }
+    },
+    "peugeot": {
+      "countryId": "FR",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Peugeot",
+        "accessed": "2026-12-07"
+      }
+    },
+    "porsche": {
+      "countryId": "DE",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Porsche",
+        "accessed": "2026-12-07"
+      }
+    },
+    "renault": {
+      "countryId": "FR",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Renault",
+        "accessed": "2026-12-07"
+      }
+    },
+    "rolls-royce": {
+      "countryId": "GB",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Rolls-Royce_Motor_Cars",
+        "accessed": "2026-12-07"
+      }
+    },
+    "seat": {
+      "countryId": "ES",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/SEAT",
+        "accessed": "2026-12-07"
+      }
+    },
+    "skoda": {
+      "countryId": "CZ",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/%C5%A0koda_Auto",
+        "accessed": "2026-12-07"
+      }
+    },
+    "subaru": {
+      "countryId": "JP",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Subaru",
+        "accessed": "2026-12-07"
+      }
+    },
+    "suzuki": {
+      "countryId": "JP",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Suzuki",
+        "accessed": "2026-12-07"
+      }
+    },
+    "tata": {
+      "countryId": "IN",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Tata_Motors",
+        "accessed": "2026-12-07"
+      }
+    },
+    "tesla": {
+      "countryId": "US",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Tesla,_Inc.",
+        "accessed": "2026-12-07"
+      }
+    },
+    "toyota": {
+      "countryId": "JP",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Toyota",
+        "accessed": "2026-12-07"
+      }
+    },
+    "volkswagen": {
+      "countryId": "DE",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Volkswagen",
+        "accessed": "2026-12-07"
+      }
+    },
+    "volvo": {
+      "countryId": "SE",
+      "source": {
+        "url": "https://en.wikipedia.org/wiki/Volvo_Cars",
+        "accessed": "2026-12-07"
+      }
+    }
+  }
+}
