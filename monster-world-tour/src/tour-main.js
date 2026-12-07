@@ -1,17 +1,35 @@
-import { loadWorldData } from './world-loader.js';
+import { getCountryMakerViews, loadWorldData } from './world-loader.js';
 import { countBehind, countGlobeSummary, createSessionSeen, markCountryVisited } from './tour-counters.js';
 import { createDrivingSim } from './driving-sim.js';
 import { createAudioRoar } from './audio-roar.js';
 import { createTourRenderer3D } from './renderer-tour-3d.js';
 import { createFpsMeter } from './fps-meter.js';
+import { renderFlagDataUrl } from './flag-art.js';
+import { USE_REAL_LOGOS } from './flags.js';
 
 const params = new URLSearchParams(window.location.search);
 const isBenchMode = params.get('bench') === '1' || params.get('fps') === '1';
+
+const SPOTLIGHT_IDS = ['IT', 'JP', 'SE', 'US', 'BR', 'AU'];
+const SPOTLIGHT_SET = new Set(SPOTLIGHT_IDS);
+
+const CONTINENT_VIEWS = [
+  { id: 'ALL', color: null, lon: 72, lat: 22 },
+  { id: 'Europe', color: '#a78bfa', lon: 14, lat: 48 },
+  { id: 'Africa', color: '#22c55e', lon: 18, lat: 8 },
+  { id: 'Asia', color: '#facc15', lon: 96, lat: 30 },
+  { id: 'North America', color: '#fb923c', lon: -96, lat: 36 },
+  { id: 'South America', color: '#f472b6', lon: -62, lat: -16 },
+  { id: 'Oceania', color: '#f87171', lon: 136, lat: -22 },
+];
+
+const MAX_FLOATING_LABELS = 6;
 
 const canvas = document.getElementById('game-canvas');
 const globeUi = document.getElementById('globe-ui');
 const stadiumUi = document.getElementById('stadium-ui');
 const globePinLayer = document.getElementById('globe-pin-layer');
+const continentBar = document.getElementById('continent-bar');
 const globeDock = document.getElementById('globe-dock');
 const elUnseenCountries = document.querySelector('[data-role="unseen-countries"]');
 const elUnseenMakers = document.querySelector('[data-role="unseen-makers"]');
@@ -36,6 +54,8 @@ let world = null;
 let sim = null;
 let renderer = null;
 let fpsMeter = null;
+let activeContinent = 'ALL';
+const floatingChips = [];
 
 let firstTapHandled = false;
 const spectacleMetrics = {
@@ -73,7 +93,6 @@ function triggerFirstTapSpectacle(clientX, clientY, tapTimestampMs) {
   }
 }
 
-// Capture-phase listener guarantees audio unlock + roar + spectacle run immediately on the very first gesture
 function handleFirstGesture(ev) {
   if (firstTapHandled) return;
   const tapTs = performance.now();
@@ -109,8 +128,102 @@ for (const btn of soundButtons) {
 
 const TINY_CAR_ICO = `<svg viewBox="0 0 24 24" class="ico-badge-car" aria-hidden="true"><path d="M3 14l2-5h14l2 5v4h-2a2 2 0 1 1-4 0H9a2 2 0 1 1-4 0H3v-4z" fill="currentColor"/></svg>`;
 
-function renderMakerBadgeContent(visited, unseenCount) {
-  return visited ? '✓' : `${TINY_CAR_ICO}<span>${unseenCount}</span>`;
+function renderBadgeMarkup(visited, makerCount) {
+  if (visited) return '✓';
+  if (makerCount > 0) return `${TINY_CAR_ICO}<span>${makerCount}</span>`;
+  return '';
+}
+
+function getDockCountries() {
+  if (!world) return [];
+  if (activeContinent === 'ALL') {
+    const spotlight = SPOTLIGHT_IDS.map((id) => world.countriesById.get(id)).filter(Boolean);
+    return spotlight.length > 0 ? spotlight : world.countries.slice(0, 8);
+  }
+  return world.countriesByContinent.get(activeContinent) || [];
+}
+
+function renderContinentBar() {
+  continentBar.innerHTML = '';
+  for (const view of CONTINENT_VIEWS) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `cont-btn${activeContinent === view.id ? ' is-active' : ''}`;
+    btn.dataset.continent = view.id;
+    btn.setAttribute('aria-label', view.id === 'ALL' ? 'All continents' : view.id);
+    if (view.color) {
+      btn.innerHTML = `<span class="cont-dot" style="background:${view.color}"></span>`;
+    } else {
+      btn.innerHTML = `<svg viewBox="0 0 24 24" class="cont-dot" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#38bdf8" stroke="#e0f2fe" stroke-width="1.8"/><path d="M2 12h20M12 2a14 14 0 0 1 0 20M12 2a14 14 0 0 0 0 20" fill="none" stroke="#0369a1" stroke-width="1.5"/></svg>`;
+    }
+    btn.addEventListener('click', () => {
+      activeContinent = view.id;
+      lastPinSyncMs = -999;
+      if (sim) sim.setGlobeView(view.lon, view.lat);
+      renderContinentBar();
+      renderDockCards();
+      updateCountersUI();
+    });
+    continentBar.appendChild(btn);
+  }
+}
+
+function renderDockCards() {
+  globeDock.innerHTML = '';
+  const list = getDockCountries();
+
+  for (const country of list) {
+    const behind = countBehind(world, seen, { kind: 'country', id: country.id });
+    const visited = seen.countries.has(country.id);
+    const makerCount = behind.makers.length;
+    const badgeHtml = renderBadgeMarkup(visited, makerCount);
+
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = `dock-card${visited ? ' is-visited' : ''}`;
+    card.dataset.countryId = country.id;
+    card.setAttribute('aria-label', `Visit ${country.name}`);
+    card.innerHTML = `
+      <img class="dock-flag" src="${renderFlagDataUrl(country)}" alt="${country.name} flag">
+      <span class="dock-name">${country.name}</span>
+      <span class="dock-count"${badgeHtml ? '' : ' style="display:none"'}>${badgeHtml}</span>
+    `;
+    card.addEventListener('click', () => openCountryStadium(country));
+    globeDock.appendChild(card);
+  }
+}
+
+function buildFloatingChipPool() {
+  globePinLayer.innerHTML = '';
+  floatingChips.length = 0;
+
+  for (let i = 0; i < MAX_FLOATING_LABELS; i++) {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'globe-pin-chip';
+    chip.style.display = 'none';
+    chip.innerHTML = `
+      <img class="pin-flag" src="" alt="">
+      <span class="pin-label-name"></span>
+      <span class="pin-badge"></span>
+    `;
+    chip.addEventListener('click', () => {
+      const cid = chip.dataset.countryId;
+      const country = cid && world ? world.countriesById.get(cid) : null;
+      if (country) openCountryStadium(country);
+    });
+    globePinLayer.appendChild(chip);
+    floatingChips.push({
+      el: chip,
+      flagImg: chip.querySelector('.pin-flag'),
+      nameEl: chip.querySelector('.pin-label-name'),
+      badgeEl: chip.querySelector('.pin-badge'),
+      lastCountryId: null,
+      lastBadgeKey: null,
+      lastX: -9999,
+      lastY: -9999,
+    });
+  }
 }
 
 function updateCountersUI() {
@@ -126,18 +239,9 @@ function updateCountersUI() {
     card.classList.toggle('is-visited', visited);
     const badge = card.querySelector('.dock-count');
     if (badge) {
-      badge.innerHTML = renderMakerBadgeContent(visited, behind.makers.length);
-    }
-  }
-
-  for (const chip of globePinLayer.querySelectorAll('.globe-pin-chip')) {
-    const cid = chip.dataset.countryId;
-    const behind = countBehind(world, seen, { kind: 'country', id: cid });
-    const visited = seen.countries.has(cid);
-    chip.classList.toggle('is-visited', visited);
-    const badge = chip.querySelector('.pin-badge');
-    if (badge) {
-      badge.innerHTML = renderMakerBadgeContent(visited, behind.makers.length);
+      const markup = renderBadgeMarkup(visited, behind.makers.length);
+      badge.innerHTML = markup;
+      badge.style.display = markup ? 'inline-flex' : 'none';
     }
   }
 }
@@ -148,7 +252,7 @@ function openCountryStadium(country) {
   renderer.applyCountryTheme(country);
   sim.enterCountry(country);
 
-  stadiumFlagImg.src = `assets/flags/${country.flagAsset || country.id}.svg`;
+  stadiumFlagImg.src = renderFlagDataUrl(country);
   stadiumFlagImg.alt = `${country.name} flag`;
   stadiumCountryName.textContent = country.name;
   crushCountEl.textContent = String(sim.state.stadium.crushCount);
@@ -162,65 +266,111 @@ function openCountryStadium(country) {
 function goBackToGlobe() {
   if (!sim) return;
   sim.returnToGlobe();
+  lastPinSyncMs = -999;
   stadiumUi.classList.add('is-hidden');
   globeUi.classList.remove('is-hidden');
   updateCountersUI();
 }
 
-function buildCountryUI(countries) {
-  globeDock.innerHTML = '';
-  globePinLayer.innerHTML = '';
+let lastPinSyncMs = -999;
+let activeChosenCountries = [];
 
-  for (const country of countries) {
-    // Bottom quick-pick flag card
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = 'dock-card';
-    card.dataset.countryId = country.id;
-    card.setAttribute('aria-label', `Visit ${country.name}`);
-    card.innerHTML = `
-      <img class="dock-flag" src="assets/flags/${country.flagAsset || country.id}.svg" alt="${country.name} flag">
-      <span class="dock-name">${country.name}</span>
-      <span class="dock-count">${renderMakerBadgeContent(false, (country.makerIds || []).length)}</span>
-    `;
-    card.addEventListener('click', () => openCountryStadium(country));
-    globeDock.appendChild(card);
-
-    // Floating 3D pin chip
-    const chip = document.createElement('button');
-    chip.type = 'button';
-    chip.className = 'globe-pin-chip';
-    chip.dataset.countryId = country.id;
-    chip.setAttribute('aria-label', `${country.name} pin`);
-    chip.innerHTML = `
-      <img class="pin-flag" src="assets/flags/${country.flagAsset || country.id}.svg" alt="">
-      <span>${country.name}</span>
-      <span class="pin-badge">${renderMakerBadgeContent(false, (country.makerIds || []).length)}</span>
-    `;
-    chip.addEventListener('click', () => openCountryStadium(country));
-    globePinLayer.appendChild(chip);
-  }
-}
-
-function syncFloatingPins() {
+function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
   if (!world || !renderer || !sim || sim.state.activeScene !== 'globe') return;
   const projected = renderer.projectCountries(world.countries);
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  const chips = globePinLayer.children;
 
-  for (let i = 0; i < projected.length && i < chips.length; i++) {
-    const p = projected[i];
-    const chip = chips[i];
-    if (!p.visible) {
-      chip.style.display = 'none';
+  if (forceSync || nowMs - lastPinSyncMs >= 150) {
+    lastPinSyncMs = nowMs;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const minY = 90;
+    const maxY = h - 148;
+    const minX = 95;
+    const maxX = w - 95;
+
+    const candidates = [];
+    for (let i = 0; i < projected.length; i++) {
+      const p = projected[i];
+      if (!p.visible || p.facing < 0.08) continue;
+      if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+      const c = world.countries[i];
+      const contMatch = activeContinent !== 'ALL' && c.continent === activeContinent ? 2.5 : 0;
+      const hasMakers = c.makerIds && c.makerIds.length > 0 ? 0.65 : 0;
+      const spotlightBoost = SPOTLIGHT_SET.has(c.id) ? 0.55 : 0;
+      const score = contMatch + hasMakers + spotlightBoost + p.facing;
+      candidates.push({ index: i, c, x: p.x, y: p.y, score });
+    }
+
+    candidates.sort((a, b) => b.score - a.score);
+
+    activeChosenCountries = [];
+    for (let i = 0; i < candidates.length && activeChosenCountries.length < MAX_FLOATING_LABELS; i++) {
+      const cand = candidates[i];
+      let overlaps = false;
+      for (let j = 0; j < activeChosenCountries.length; j++) {
+        if (
+          Math.abs(cand.x - activeChosenCountries[j].x) < 168 &&
+          Math.abs(cand.y - activeChosenCountries[j].y) < 54
+        ) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (!overlaps) activeChosenCountries.push({ index: cand.index, c: cand.c, x: cand.x, y: cand.y });
+    }
+  }
+
+  for (let i = 0; i < floatingChips.length; i++) {
+    const slot = floatingChips[i];
+    const item = activeChosenCountries[i];
+    if (!item) {
+      if (slot.lastCountryId !== null) {
+        slot.el.style.display = 'none';
+        slot.lastCountryId = null;
+        slot.lastBadgeKey = null;
+      }
       continue;
     }
-    const clampedX = Math.max(85, Math.min(w - 85, p.x));
-    const clampedY = Math.max(92, Math.min(h - 110, p.y));
-    chip.style.display = 'inline-flex';
-    chip.style.left = `${clampedX.toFixed(1)}px`;
-    chip.style.top = `${clampedY.toFixed(1)}px`;
+
+    const c = item.c;
+    const p = projected[item.index];
+    if (!p || !p.visible) {
+      if (slot.lastCountryId !== null) {
+        slot.el.style.display = 'none';
+        slot.lastCountryId = null;
+        slot.lastBadgeKey = null;
+      }
+      continue;
+    }
+
+    const visited = seen.countries.has(c.id);
+    if (slot.lastCountryId !== c.id) {
+      slot.lastCountryId = c.id;
+      slot.el.dataset.countryId = c.id;
+      slot.el.setAttribute('aria-label', `${c.name} pin`);
+      slot.flagImg.src = renderFlagDataUrl(c);
+      slot.nameEl.textContent = c.name;
+      slot.el.style.display = 'inline-flex';
+      slot.lastBadgeKey = null;
+      slot.lastX = -9999;
+      slot.lastY = -9999;
+    }
+
+    const badgeKey = `${visited ? 1 : 0}:${c.makerIds ? c.makerIds.length : 0}:${seen.makers.size}`;
+    if (slot.lastBadgeKey !== badgeKey) {
+      slot.lastBadgeKey = badgeKey;
+      const behind = countBehind(world, seen, { kind: 'country', id: c.id });
+      const markup = renderBadgeMarkup(visited, behind.makers.length);
+      slot.badgeEl.innerHTML = markup;
+      slot.badgeEl.style.display = markup ? 'inline-flex' : 'none';
+      slot.el.classList.toggle('is-visited', visited);
+    }
+
+    if (Math.abs(p.x - slot.lastX) >= 0.8 || Math.abs(p.y - slot.lastY) >= 0.8) {
+      slot.lastX = p.x;
+      slot.lastY = p.y;
+      slot.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -108%)`;
+    }
   }
 }
 
@@ -286,7 +436,6 @@ function setupControls() {
     if (sim) sim.triggerHorn();
   });
 
-  // Keyboard support for desktop testing
   const keyMap = {
     ArrowLeft: 'left',
     KeyA: 'left',
@@ -315,7 +464,6 @@ function setupControls() {
     }
   });
 
-  // Canvas multi-touch: 1-finger spin & tap country pin; 2-finger pinch zoom; wheel zoom
   const pointers = new Map();
   let prevPinchDist = null;
   let dragStart = null;
@@ -366,7 +514,7 @@ function setupControls() {
     if (pointers.size < 2) prevPinchDist = null;
 
     if (wasSingle && !dragMoved && sim && sim.state.activeScene === 'globe' && world && renderer) {
-      const hit = renderer.pickCountryAt(e.clientX, e.clientY, world.countries, 64);
+      const hit = renderer.pickCountryAt(e.clientX, e.clientY, world.countries, 48);
       if (hit) {
         openCountryStadium(hit);
       } else {
@@ -412,7 +560,9 @@ async function init() {
     if (fpsMeter) fpsMeter.recordError(msg);
   });
 
-  buildCountryUI(world.countries);
+  renderContinentBar();
+  renderDockCards();
+  buildFloatingChipPool();
   updateCountersUI();
   setupControls();
   syncSoundButtons();
@@ -428,6 +578,7 @@ async function init() {
       engineLabel: 'MWT-C3',
       onMeasureStart: () => {
         const startCountry = world.countriesById.get('IT') || world.countries[0];
+        stadiumFlagImg.src = renderFlagDataUrl(startCountry);
         sim.startBenchRun(startCountry);
         globeUi.classList.remove('is-hidden');
         stadiumUi.classList.add('is-hidden');
@@ -435,14 +586,18 @@ async function init() {
     });
   }
 
-  // Expose lightweight debug & test inspection hooks
   window.__mwtAudio = {
     getTelemetry: () => audio.getTelemetry(),
     getSpectacleTelemetry: () => ({ ...spectacleMetrics }),
   };
 
   window.__mwtGame = {
+    USE_REAL_LOGOS,
     getWorld: () => world,
+    getMakerViews: (countryId, useReal) => {
+      const c = world.countriesById.get(countryId);
+      return c ? getCountryMakerViews(world, c, useReal) : [];
+    },
     getState: () => ({
       activeScene: sim.state.activeScene,
       activeCountryId: sim.state.activeCountry?.id || null,
@@ -457,8 +612,28 @@ async function init() {
       if (c) openCountryStadium(c);
     },
     returnToGlobe: () => goBackToGlobe(),
-    setGlobeView: (lonDeg, latDeg) => sim.setGlobeView(lonDeg, latDeg),
+    setGlobeView: (lonDeg, latDeg) => {
+      sim.setGlobeView(lonDeg, latDeg);
+      lastPinSyncMs = -999;
+    },
     stepInputsForTest: (patch) => sim.setInputs(patch),
+    themeAllCountriesForTest: () => {
+      const prevScene = sim.state.activeScene;
+      const prevCountry = sim.state.activeCountry;
+      sim.state.activeScene = 'stadium';
+      const results = [];
+      for (const c of world.countries) {
+        sim.state.activeCountry = c;
+        renderer.applyCountryTheme(c);
+        renderer.render(sim.state);
+        results.push(renderer.getThemeState());
+      }
+      sim.state.activeScene = prevScene;
+      sim.state.activeCountry = prevCountry;
+      if (prevCountry) renderer.applyCountryTheme(prevCountry);
+      renderer.render(sim.state);
+      return results;
+    },
   };
 
   let prevMs = performance.now();
@@ -475,7 +650,6 @@ async function init() {
 
     sim.step(dtSec);
 
-    // Sync bench autopilot scene switch to UI
     if (sim.state.activeScene !== lastScene) {
       lastScene = sim.state.activeScene;
       const isGlobe = lastScene === 'globe';
@@ -483,14 +657,14 @@ async function init() {
       stadiumUi.classList.toggle('is-hidden', isGlobe);
       if (!isGlobe && sim.state.activeCountry) {
         renderer.applyCountryTheme(sim.state.activeCountry);
-        stadiumFlagImg.src = `assets/flags/${sim.state.activeCountry.flagAsset || sim.state.activeCountry.id}.svg`;
+        stadiumFlagImg.src = renderFlagDataUrl(sim.state.activeCountry);
         stadiumCountryName.textContent = sim.state.activeCountry.name;
       }
     }
 
     renderer.render(sim.state);
     if (sim.state.activeScene === 'globe') {
-      syncFloatingPins();
+      syncFloatingPins(nowMs);
     } else {
       crushCountEl.textContent = String(sim.state.stadium.crushCount);
     }

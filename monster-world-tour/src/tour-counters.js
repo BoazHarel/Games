@@ -1,9 +1,10 @@
 /**
- * Pure, DOM-free counter helpers aligned with the Epic #2 shared interface.
- * Computes deduplicated unseen country, maker, and stamp counts behind a tap.
+ * Thin UI counter wrappers over Grok Dev's DOM-free src/sim.js graph helpers
+ * (countBehind, unionIds, stampIdsFor).
  */
+import { countBehind, stampIdsFor, unionIds } from './sim.js';
 
-const STAMP_KINDS = Object.freeze(['flag', 'capital', 'neighbor', 'logo']);
+export { countBehind, stampIdsFor, unionIds };
 
 function toSet(collection) {
   if (!collection) return new Set();
@@ -12,97 +13,36 @@ function toSet(collection) {
 }
 
 /**
- * Combines multiple ID lists/sets into a single deduplicated array of non-empty IDs.
- * @param  {...(Iterable<string>|null|undefined)} lists
- * @returns {string[]}
- */
-export function unionIds(...lists) {
-  const seen = new Set();
-  const out = [];
-  for (const list of lists) {
-    if (!list) continue;
-    for (const id of list) {
-      if (typeof id === 'string' && id.length > 0 && !seen.has(id)) {
-        seen.add(id);
-        out.push(id);
-      }
-    }
-  }
-  return out;
-}
-
-function stampsForCountry(countryId) {
-  return STAMP_KINDS.map((kind) => `${countryId}:${kind}`);
-}
-
-/**
- * Computes deduplicated one-hop unseen { countries, makers, stamps } behind a tap.
- * Matches the Epic #2 agreed signature: countBehind(world, seen, { kind, id }).
- */
-export function countBehind(world, seen, { kind, id } = {}) {
-  const seenCountries = toSet(seen && seen.countries);
-  const seenMakers = toSet(seen && seen.makers);
-  const seenStamps = toSet(seen && seen.stamps);
-
-  const countriesList = Array.isArray(world?.countries) ? world.countries : [];
-  const countriesById = new Map(countriesList.map((c) => [c.id, c]));
-
-  let candidateCountries = [];
-  let candidateMakers = [];
-  let candidateStamps = [];
-
-  if (kind === 'country') {
-    const c = countriesById.get(id);
-    if (c) {
-      const neighbors = unionIds(c.borders, c.rivalCountryIds).filter((nid) => countriesById.has(nid));
-      candidateCountries = unionIds([c.id], neighbors);
-      candidateMakers = unionIds(c.makerIds);
-      candidateStamps = stampsForCountry(c.id);
-    }
-  } else if (kind === 'continent') {
-    const inCont = countriesList.filter((c) => c.continentId === id);
-    candidateCountries = unionIds(inCont.map((c) => c.id));
-    candidateMakers = unionIds(...inCont.map((c) => c.makerIds));
-    candidateStamps = unionIds(...inCont.map((c) => stampsForCountry(c.id)));
-  } else {
-    candidateCountries = unionIds(countriesList.map((c) => c.id));
-    candidateMakers = unionIds(...countriesList.map((c) => c.makerIds));
-    candidateStamps = unionIds(...countriesList.map((c) => stampsForCountry(c.id)));
-  }
-
-  return {
-    countries: candidateCountries.filter((cid) => !seenCountries.has(cid)),
-    makers: candidateMakers.filter((mid) => !seenMakers.has(mid)),
-    stamps: candidateStamps.filter((sid) => !seenStamps.has(sid)),
-  };
-}
-
-/**
- * Computes globe-wide deduplicated unseen & total counts.
+ * Computes globe-wide deduplicated unseen & total counts across all countries and makers.
  */
 export function countGlobeSummary(world, seen) {
   const countriesList = Array.isArray(world?.countries) ? world.countries : [];
-  const allCountryIds = unionIds(countriesList.map((c) => c.id));
-  const allMakerIds = unionIds(
-    ...countriesList.map((c) => c.makerIds),
-    Array.isArray(world?.makers) ? world.makers.map((m) => m.id) : []
-  );
+  const makersList = Array.isArray(world?.makers) ? world.makers : [];
 
-  const behindAll = countBehind(world, seen, { kind: 'globe', id: 'world' });
+  const allCountryIds = [...new Set(countriesList.map((c) => c.id).filter(Boolean))];
+  const allMakerIds = [...new Set([
+    ...countriesList.flatMap((c) => c.makerIds || []),
+    ...makersList.map((m) => m.id),
+  ].filter(Boolean))];
+
   const seenCountries = toSet(seen && seen.countries);
-  const visitedCount = allCountryIds.filter((cid) => seenCountries.has(cid)).length;
+  const seenMakers = toSet(seen && seen.makers);
+
+  const visitedCountries = allCountryIds.filter((cid) => seenCountries.has(cid)).length;
+  const unseenCountries = allCountryIds.length - visitedCountries;
+  const unseenMakers = allMakerIds.filter((mid) => !seenMakers.has(mid)).length;
 
   return {
-    unseenCountries: behindAll.countries.length,
+    unseenCountries,
     totalCountries: allCountryIds.length,
-    unseenMakers: behindAll.makers.length,
+    unseenMakers,
     totalMakers: allMakerIds.length,
-    visitedCountries: visitedCount,
+    visitedCountries,
   };
 }
 
 /**
- * Creates an in-memory session tracker (replaced/backed by Grok's storage.js in Chunk 5).
+ * Creates an in-memory session tracker (backed by Grok's storage.js in Chunk 5).
  */
 export function createSessionSeen() {
   return {

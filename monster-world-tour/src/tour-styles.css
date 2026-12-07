@@ -132,7 +132,10 @@ body.tour-body {
 
 .globe-pin-chip {
   position: absolute;
-  transform: translate(-50%, -108%);
+  left: 0;
+  top: 0;
+  will-change: transform;
+  transform: translate3d(0, 0, 0) translate(-50%, -108%);
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -146,7 +149,7 @@ body.tour-body {
   cursor: pointer;
   pointer-events: auto;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
-  transition: transform 0.1s ease, border-color 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
 .globe-pin-chip::after {
@@ -169,7 +172,7 @@ body.tour-body {
 }
 
 .globe-pin-chip:active {
-  transform: translate(-50%, -108%) scale(0.94);
+  filter: brightness(1.15);
 }
 
 .pin-flag {
@@ -205,34 +208,90 @@ body.tour-body {
   background: #4ade80;
 }
 
-/* Bottom country dock on Globe */
-.globe-dock {
+/* Bottom continent tabs + scrollable country dock on Globe */
+.globe-dock-wrap {
   position: absolute;
-  bottom: 16px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.continent-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(10, 16, 30, 0.88);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  pointer-events: auto;
+}
+
+.cont-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.42);
+  background: rgba(30, 41, 59, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.1s ease, border-color 0.12s ease;
+}
+
+.cont-btn.is-active {
+  border-color: #fde047;
+  transform: scale(1.1);
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.35);
+}
+
+.cont-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: block;
+}
+
+.globe-dock {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 10px 14px;
-  border-radius: 26px;
-  background: rgba(10, 16, 30, 0.86);
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 8px 12px;
+  border-radius: 24px;
+  background: rgba(10, 16, 30, 0.88);
   border: 2.5px solid rgba(255, 255, 255, 0.25);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
   pointer-events: auto;
 }
 
+.globe-dock::-webkit-scrollbar {
+  display: none;
+}
+
 .dock-card {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 66px;
-  padding: 10px 18px;
-  border-radius: 20px;
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 14px;
+  border-radius: 18px;
   border: 2.5px solid rgba(255, 255, 255, 0.26);
-  background: rgba(30, 41, 59, 0.9);
+  background: rgba(30, 41, 59, 0.92);
   color: #ffffff;
   cursor: pointer;
+  flex-shrink: 0;
   transition: transform 0.1s ease, border-color 0.15s ease;
 }
 
@@ -249,8 +308,8 @@ body.tour-body {
 }
 
 .dock-flag {
-  width: 48px;
-  height: 32px;
+  width: 42px;
+  height: 28px;
   border-radius: 6px;
   border: 1.5px solid rgba(255, 255, 255, 0.65);
   object-fit: cover;
@@ -258,9 +317,10 @@ body.tour-body {
 }
 
 .dock-name {
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 900;
   letter-spacing: 0.01em;
+  white-space: nowrap;
 }
 
 .dock-count {
@@ -442,25 +502,39 @@ body.tour-body {
     height: 42px;
   }
 
+  .globe-dock-wrap {
+    bottom: 8px;
+    gap: 6px;
+  }
+
+  .cont-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .cont-dot {
+    width: 20px;
+    height: 20px;
+  }
+
   .globe-dock {
-    bottom: 10px;
-    gap: 10px;
-    padding: 8px 10px;
+    gap: 8px;
+    padding: 6px 10px;
   }
 
   .dock-card {
-    min-height: 58px;
-    padding: 8px 14px;
-    gap: 9px;
+    min-height: 50px;
+    padding: 6px 11px;
+    gap: 8px;
   }
 
   .dock-flag {
-    width: 40px;
-    height: 27px;
+    width: 34px;
+    height: 23px;
   }
 
   .dock-name {
-    font-size: 17px;
+    font-size: 16px;
   }
 
   .pedals-left {

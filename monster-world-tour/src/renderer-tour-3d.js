@@ -1,6 +1,10 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { FIREWORK_POOL_SIZE, STADIUM_RAMPS } from './driving-sim.js';
 import { paintEarthCanvas } from './world-map.js';
+import { paintFlagBannerCanvas } from './flag-art.js';
+import { buildStadiumTheme } from './stadium-theme.js';
+
+const SPOTLIGHT_IDS = new Set(['IT', 'JP', 'SE', 'US', 'BR', 'AU']);
 
 const DEG2RAD = Math.PI / 180;
 
@@ -59,42 +63,6 @@ function createRampGeometry(width, length, height) {
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geo.computeVertexNormals();
   return geo;
-}
-
-function paintFlagCanvas(ctx, country) {
-  const w = ctx.canvas.width;
-  const h = ctx.canvas.height;
-  const id = country?.id || 'IT';
-  const colors = country?.theme?.colors || ['#009246', '#ffffff', '#ce2b37'];
-
-  if (id === 'JP') {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#bc002d';
-    ctx.beginPath();
-    ctx.arc(w * 0.5, h * 0.5, h * 0.3, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (id === 'SE') {
-    ctx.fillStyle = '#006aa7';
-    ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#fecc00';
-    ctx.fillRect(w * 0.29, 0, w * 0.14, h);
-    ctx.fillRect(0, h * 0.4, w, h * 0.2);
-  } else if (id === 'IT') {
-    ctx.fillStyle = '#009246';
-    ctx.fillRect(0, 0, w / 3, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(w / 3, 0, w / 3, h);
-    ctx.fillStyle = '#ce2b37';
-    ctx.fillRect((w * 2) / 3, 0, w / 3, h);
-  } else {
-    ctx.fillStyle = colors[0] || '#0284c7';
-    ctx.fillRect(0, 0, w, h / 3);
-    ctx.fillStyle = colors[1] || '#ffffff';
-    ctx.fillRect(0, h / 3, w, h / 3);
-    ctx.fillStyle = colors[2] || '#facc15';
-    ctx.fillRect(0, (h * 2) / 3, w, h / 3);
-  }
 }
 
 function buildMonsterTruck() {
@@ -202,191 +170,198 @@ function buildMonsterTruck() {
   };
 }
 
-function buildItalyLandmarks(dummy) {
-  const group = new THREE.Group();
-
-  const colosseumGroup = new THREE.Group();
-  colosseumGroup.position.set(-11.5, 4.9, -23.5);
-  const colMat = new THREE.MeshLambertMaterial({ color: '#e7d3b0' });
-  const colArchMat = new THREE.MeshBasicMaterial({ color: '#4eb8ff' });
-  const colBase = new THREE.Mesh(new THREE.BoxGeometry(10.8, 4.6, 2.0), colMat);
-  const colTop = new THREE.Mesh(new THREE.BoxGeometry(8.4, 2.0, 1.8), colMat);
-  colTop.position.set(-0.7, 3.2, 0);
-  const archInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.25, 2.1, 2.15), colArchMat, 4);
-  for (let a = 0; a < 4; a++) {
-    dummy.position.set(-3.4 + a * 2.25, -0.35, 0);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.setScalar(1);
-    dummy.updateMatrix();
-    archInst.setMatrixAt(a, dummy.matrix);
-  }
-  archInst.instanceMatrix.needsUpdate = true;
-  colosseumGroup.add(colBase, colTop, archInst);
-  group.add(colosseumGroup);
-
-  const pisaGroup = new THREE.Group();
-  pisaGroup.position.set(10.8, 4.5, -23.0);
-  pisaGroup.rotation.z = -0.15;
-  const pisaTower = new THREE.Mesh(
-    new THREE.CylinderGeometry(1.2, 1.4, 6.0, 10),
-    new THREE.MeshLambertMaterial({ color: '#f8fafc' })
-  );
-  pisaTower.position.y = 2.9;
-  const pisaBell = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.88, 1.0, 1.3, 10),
-    new THREE.MeshLambertMaterial({ color: '#cbd5e1' })
-  );
-  pisaBell.position.y = 6.4;
-  pisaGroup.add(pisaTower, pisaBell);
-  group.add(pisaGroup);
-
-  return { group, colArchMat };
+function createSharedLandmarkPalette() {
+  return {
+    stone: new THREE.MeshLambertMaterial({ color: '#e7d3b0' }),
+    marble: new THREE.MeshLambertMaterial({ color: '#f8fafc' }),
+    slate: new THREE.MeshLambertMaterial({ color: '#334155' }),
+    mountainCap: new THREE.MeshLambertMaterial({ color: '#ffffff' }),
+    sand: new THREE.MeshLambertMaterial({ color: '#eab308' }),
+    terracotta: new THREE.MeshLambertMaterial({ color: '#dc2626' }),
+    wood: new THREE.MeshLambertMaterial({ color: '#92400e' }),
+    green: new THREE.MeshLambertMaterial({ color: '#16a34a' }),
+    pine: new THREE.MeshLambertMaterial({ color: '#0f766e' }),
+    water: new THREE.MeshBasicMaterial({ color: '#38bdf8' }),
+    accent: new THREE.MeshLambertMaterial({ color: '#0284c7' }),
+    gold: new THREE.MeshLambertMaterial({ color: '#facc15' }),
+    skyVoid: new THREE.MeshBasicMaterial({ color: '#4eb8ff' }),
+    auroraA: new THREE.MeshBasicMaterial({ color: '#34d399', transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
+    auroraB: new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.62, side: THREE.DoubleSide }),
+  };
 }
 
-function buildJapanLandmarks(dummy) {
-  const group = new THREE.Group();
+function buildLandmarkSlot(dummy, mat, xPos, zPos) {
+  const slotRoot = new THREE.Group();
+  slotRoot.position.set(xPos, 4.6, zPos);
 
-  // Mount Fuji with snow cap (positioned behind the stadium rim so base never floats over crowd)
-  const fujiGroup = new THREE.Group();
-  fujiGroup.position.set(-8.5, 4.0, -31.8);
-  const mountainMesh = new THREE.Mesh(
-    new THREE.ConeGeometry(9.8, 9.2, 14),
-    new THREE.MeshLambertMaterial({ color: '#334155' })
-  );
-  mountainMesh.position.y = 4.4;
-  const snowCap = new THREE.Mesh(
-    new THREE.ConeGeometry(3.6, 3.4, 14),
-    new THREE.MeshLambertMaterial({ color: '#ffffff' })
-  );
-  snowCap.position.y = 7.4;
-  fujiGroup.add(mountainMesh, snowCap);
-  group.add(fujiGroup);
+  const archetypes = {};
+  const addArch = (name, fn) => {
+    const g = new THREE.Group();
+    fn(g);
+    archetypes[name] = g;
+    slotRoot.add(g);
+  };
 
-  // Vermilion Torii Gate
-  const toriiGroup = new THREE.Group();
-  toriiGroup.position.set(10.2, 4.6, -22.5);
-  const toriiMat = new THREE.MeshLambertMaterial({ color: '#dc2626' });
-  const pillarGeo = new THREE.CylinderGeometry(0.32, 0.38, 6.2, 8);
-  const pillarL = new THREE.Mesh(pillarGeo, toriiMat);
-  pillarL.position.set(-2.1, 3.0, 0);
-  const pillarR = new THREE.Mesh(pillarGeo, toriiMat);
-  pillarR.position.set(2.1, 3.0, 0);
-  const topBeam = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.65, 0.9), toriiMat);
-  topBeam.position.set(0, 6.25, 0);
-  const subBeam = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.45, 0.6), toriiMat);
-  subBeam.position.set(0, 4.9, 0);
-  toriiGroup.add(pillarL, pillarR, topBeam, subBeam);
-  group.add(toriiGroup);
+  addArch('colosseum', (g) => {
+    const base = new THREE.Mesh(new THREE.BoxGeometry(9.6, 4.2, 1.9), mat.stone);
+    base.position.y = 2.0;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.8, 1.7), mat.stone);
+    top.position.set(-0.6, 5.0, 0);
+    const arches = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 2.0, 2.05), mat.skyVoid, 4);
+    for (let a = 0; a < 4; a++) {
+      dummy.position.set(-3.1 + a * 2.05, 1.7, 0);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.setScalar(1);
+      dummy.updateMatrix();
+      arches.setMatrixAt(a, dummy.matrix);
+    }
+    arches.instanceMatrix.needsUpdate = true;
+    g.add(base, top, arches);
+  });
 
-  // Sakura blossom clusters (1 InstancedMesh)
-  const sakuraInst = new THREE.InstancedMesh(
-    new THREE.DodecahedronGeometry(1.15, 0),
-    new THREE.MeshLambertMaterial({ color: '#f9a8d4' }),
-    6
-  );
-  const sakuraCoords = [
-    [5.2, 6.6, -22.2, 1.0],
-    [6.4, 7.3, -22.4, 0.85],
-    [14.8, 6.8, -22.0, 1.05],
-    [16.0, 7.5, -22.2, 0.85],
-    [-16.4, 6.5, -22.4, 1.0],
-    [-15.2, 7.2, -22.6, 0.82],
-  ];
-  for (let i = 0; i < sakuraCoords.length; i++) {
-    const [x, y, z, s] = sakuraCoords[i];
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(0, i * 0.7, 0);
-    dummy.scale.setScalar(s);
-    dummy.updateMatrix();
-    sakuraInst.setMatrixAt(i, dummy.matrix);
+  addArch('tower', (g) => {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.45, 5.8, 10), mat.marble);
+    base.position.y = 2.8;
+    base.rotation.z = -0.12;
+    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.05, 1.4, 10), mat.gold);
+    bell.position.set(0.45, 6.3, 0);
+    bell.rotation.z = -0.12;
+    const spire = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.0, 8), mat.accent);
+    spire.position.set(0.65, 7.9, 0);
+    spire.rotation.z = -0.12;
+    g.add(base, bell, spire);
+  });
+
+  addArch('mountain', (g) => {
+    // Set back behind the arena rim so wide base never floats over crowd
+    g.position.set(0, -0.5, -7.8);
+    const peak = new THREE.Mesh(new THREE.ConeGeometry(8.8, 8.8, 12), mat.slate);
+    peak.position.y = 4.2;
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(3.4, 3.4, 12), mat.mountainCap);
+    cap.position.y = 7.0;
+    g.add(peak, cap);
+  });
+
+  addArch('arch_gate', (g) => {
+    const pGeo = new THREE.CylinderGeometry(0.32, 0.38, 6.0, 8);
+    const pL = new THREE.Mesh(pGeo, mat.terracotta);
+    pL.position.set(-2.2, 2.9, 0);
+    const pR = new THREE.Mesh(pGeo, mat.terracotta);
+    pR.position.set(2.2, 2.9, 0);
+    const topB = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.72, 0.9), mat.terracotta);
+    topB.position.y = 6.1;
+    const subB = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.45, 0.65), mat.gold);
+    subB.position.y = 4.8;
+    g.add(pL, pR, topB, subB);
+  });
+
+  addArch('pyramid', (g) => {
+    g.position.set(0, -0.3, -4.0);
+    const big = new THREE.Mesh(new THREE.ConeGeometry(5.2, 6.2, 4), mat.sand);
+    big.position.set(-0.9, 3.0, 0);
+    big.rotation.y = Math.PI / 4;
+    const small = new THREE.Mesh(new THREE.ConeGeometry(3.4, 4.1, 4), mat.stone);
+    small.position.set(3.1, 2.0, 1.0);
+    small.rotation.y = Math.PI / 4;
+    g.add(big, small);
+  });
+
+  addArch('castle_palace', (g) => {
+    const keep = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4.2, 2.2), mat.stone);
+    keep.position.y = 2.0;
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(1.75, 10, 8), mat.gold);
+    dome.position.set(0, 4.5, 0);
+    const turGeo = new THREE.CylinderGeometry(0.65, 0.72, 5.2, 8);
+    const tL = new THREE.Mesh(turGeo, mat.marble);
+    tL.position.set(-3.1, 2.6, 0);
+    const tR = new THREE.Mesh(turGeo, mat.marble);
+    tR.position.set(3.1, 2.6, 0);
+    const roofGeo = new THREE.ConeGeometry(0.9, 1.6, 8);
+    const rL = new THREE.Mesh(roofGeo, mat.accent);
+    rL.position.set(-3.1, 5.9, 0);
+    const rR = new THREE.Mesh(roofGeo, mat.accent);
+    rR.position.set(3.1, 5.9, 0);
+    g.add(keep, dome, tL, tR, rL, rR);
+  });
+
+  addArch('statue', (g) => {
+    const ped = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.6, 2.4), mat.stone);
+    ped.position.y = 1.2;
+    const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1.15, 3.8, 8), mat.marble);
+    robe.position.y = 4.3;
+    const arms = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.6, 0.7), mat.marble);
+    arms.position.y = 5.4;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 8), mat.gold);
+    head.position.y = 6.7;
+    g.add(ped, robe, arms, head);
+  });
+
+  addArch('opera_sails', (g) => {
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(8.0, 1.1, 2.2), mat.wood);
+    deck.position.y = 0.6;
+    const s1 = new THREE.Mesh(new THREE.ConeGeometry(2.1, 4.8, 5), mat.marble);
+    s1.position.set(-2.0, 3.2, 0);
+    s1.rotation.z = -0.22;
+    const s2 = new THREE.Mesh(new THREE.ConeGeometry(2.4, 5.6, 5), mat.marble);
+    s2.position.set(0.5, 3.6, 0);
+    s2.rotation.z = -0.18;
+    const s3 = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.9, 5), mat.accent);
+    s3.position.set(2.6, 2.8, 0);
+    s3.rotation.z = -0.14;
+    g.add(deck, s1, s2, s3);
+  });
+
+  addArch('water_oasis', (g) => {
+    const pool = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.0, 2.4), mat.water);
+    pool.position.y = 0.6;
+    const falls = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.4, 1.2), mat.water);
+    falls.position.set(-1.4, 2.8, -0.4);
+    const treeInst = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.35, 0), mat.green, 3);
+    const coords = [[2.2, 3.4, 0, 1.15], [0.9, 4.4, -0.4, 0.9], [3.4, 2.8, 0.2, 0.95]];
+    for (let i = 0; i < coords.length; i++) {
+      dummy.position.set(coords[i][0], coords[i][1], coords[i][2]);
+      dummy.rotation.set(0, i * 0.5, 0);
+      dummy.scale.setScalar(coords[i][3]);
+      dummy.updateMatrix();
+      treeInst.setMatrixAt(i, dummy.matrix);
+    }
+    treeInst.instanceMatrix.needsUpdate = true;
+    g.add(pool, falls, treeInst);
+  });
+
+  addArch('aurora_pines', (g) => {
+    const ribbonA = new THREE.Mesh(new THREE.PlaneGeometry(14, 2.6, 6, 1), mat.auroraA);
+    ribbonA.position.set(0, 8.2, -2.0);
+    ribbonA.rotation.z = 0.14;
+    const ribbonB = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.0, 6, 1), mat.auroraB);
+    ribbonB.position.set(1.2, 6.8, -1.6);
+    ribbonB.rotation.z = -0.12;
+    const pineInst = new THREE.InstancedMesh(new THREE.ConeGeometry(1.25, 4.5, 7), mat.pine, 3);
+    const coords = [[-2.6, 2.2, 0, 1.0], [0, 2.6, -0.4, 1.2], [2.6, 2.1, 0, 0.95]];
+    for (let i = 0; i < coords.length; i++) {
+      dummy.position.set(coords[i][0], coords[i][1], coords[i][2]);
+      dummy.rotation.set(0, i * 0.4, 0);
+      dummy.scale.setScalar(coords[i][3]);
+      dummy.updateMatrix();
+      pineInst.setMatrixAt(i, dummy.matrix);
+    }
+    pineInst.instanceMatrix.needsUpdate = true;
+    g.add(ribbonA, ribbonB, pineInst);
+  });
+
+  function setActive(archetypeName) {
+    for (const [key, grp] of Object.entries(archetypes)) {
+      grp.visible = key === archetypeName;
+    }
   }
-  sakuraInst.instanceMatrix.needsUpdate = true;
-  group.add(sakuraInst);
 
-  return { group };
-}
-
-function buildSwedenLandmarks(dummy) {
-  const group = new THREE.Group();
-
-  // Aurora Borealis ribbons in Nordic sky
-  const auroraA = new THREE.Mesh(
-    new THREE.PlaneGeometry(24, 3.2, 8, 1),
-    new THREE.MeshBasicMaterial({
-      color: '#34d399',
-      transparent: true,
-      opacity: 0.72,
-      side: THREE.DoubleSide,
-    })
-  );
-  auroraA.position.set(-2.5, 13.5, -24.5);
-  auroraA.rotation.z = 0.12;
-  const auroraB = new THREE.Mesh(
-    new THREE.PlaneGeometry(20, 2.4, 8, 1),
-    new THREE.MeshBasicMaterial({
-      color: '#38bdf8',
-      transparent: true,
-      opacity: 0.62,
-      side: THREE.DoubleSide,
-    })
-  );
-  auroraB.position.set(4.5, 11.6, -24.0);
-  auroraB.rotation.z = -0.1;
-  group.add(auroraA, auroraB);
-
-  // Nordic pine forest cluster (1 InstancedMesh)
-  const pineInst = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(1.35, 4.8, 7),
-    new THREE.MeshLambertMaterial({ color: '#0f766e' }),
-    6
-  );
-  const pineCoords = [
-    [-15.2, 6.6, -22.5, 1.1],
-    [-12.6, 7.0, -23.0, 1.25],
-    [-10.1, 6.5, -22.5, 0.95],
-    [11.8, 6.7, -22.6, 1.0],
-    [14.2, 7.2, -23.0, 1.25],
-    [16.5, 6.6, -22.4, 1.0],
-  ];
-  for (let i = 0; i < pineCoords.length; i++) {
-    const [x, y, z, s] = pineCoords[i];
-    dummy.position.set(x, y, z);
-    dummy.rotation.set(0, i * 0.4, 0);
-    dummy.scale.setScalar(s);
-    dummy.updateMatrix();
-    pineInst.setMatrixAt(i, dummy.matrix);
+  function setAllVisible(visible) {
+    for (const grp of Object.values(archetypes)) {
+      grp.visible = visible;
+    }
   }
-  pineInst.instanceMatrix.needsUpdate = true;
-  group.add(pineInst);
 
-  // Viking Longship silhouette with blue/gold sail
-  const shipGroup = new THREE.Group();
-  shipGroup.position.set(0.5, 5.2, -23.0);
-  const hull = new THREE.Mesh(
-    new THREE.BoxGeometry(9.2, 1.5, 2.0),
-    new THREE.MeshLambertMaterial({ color: '#92400e' })
-  );
-  hull.position.y = 0.8;
-  const prow = new THREE.Mesh(
-    new THREE.ConeGeometry(0.75, 2.5, 6),
-    new THREE.MeshLambertMaterial({ color: '#facc15' })
-  );
-  prow.position.set(-4.8, 2.2, 0);
-  prow.rotation.z = 0.45;
-  const sailBlue = new THREE.Mesh(
-    new THREE.BoxGeometry(4.2, 4.0, 0.35),
-    new THREE.MeshLambertMaterial({ color: '#0284c7' })
-  );
-  sailBlue.position.set(0, 4.0, 0);
-  const sailGold = new THREE.Mesh(
-    new THREE.BoxGeometry(1.4, 4.02, 0.42),
-    new THREE.MeshLambertMaterial({ color: '#fecc00' })
-  );
-  sailGold.position.set(0, 4.0, 0);
-  shipGroup.add(hull, prow, sailBlue, sailGold);
-  group.add(shipGroup);
-
-  return { group };
+  return { slotRoot, setActive, setAllVisible };
 }
 
 export function createTourRenderer3D(canvas, countries = [], onContextLost) {
@@ -470,12 +445,12 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
   globeGroup.add(new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#f8fafc', size: 0.24 })));
 
-  // Interactive country pins attached to earthMesh so they spin with Earth
+  // Interactive country pins attached to earthMesh so they spin with Earth (compact for 46 countries)
   const pinCount = Math.max(1, countries.length);
-  const pinStemGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.48, 6);
-  pinStemGeo.translate(0, 0.24, 0);
-  const pinHeadGeo = new THREE.OctahedronGeometry(0.22, 0);
-  const pinRingGeo = new THREE.RingGeometry(0.18, 0.31, 14);
+  const pinStemGeo = new THREE.CylinderGeometry(0.024, 0.024, 0.32, 5);
+  pinStemGeo.translate(0, 0.16, 0);
+  const pinHeadGeo = new THREE.OctahedronGeometry(0.125, 0);
+  const pinRingGeo = new THREE.RingGeometry(0.08, 0.13, 10);
   pinRingGeo.rotateX(-Math.PI / 2);
 
   const pinStems = new THREE.InstancedMesh(
@@ -490,36 +465,45 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   );
   const pinRings = new THREE.InstancedMesh(
     pinRingGeo,
-    new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, transparent: true, opacity: 0.9 }),
+    new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide, transparent: true, opacity: 0.86 }),
     pinCount
   );
 
   countries.forEach((c, idx) => {
+    const isPriority = SPOTLIGHT_IDS.has(c.id) || (c.makerIds && c.makerIds.length > 0);
+    const sc = isPriority ? 1.12 : 0.78;
     latLonToVec3(c.lat, c.lon, 3.2, tmpVec);
     tmpNormal.copy(tmpVec).normalize();
     dummy.position.copy(tmpVec);
     dummy.quaternion.setFromUnitVectors(upVec, tmpNormal);
-    dummy.scale.setScalar(1.0);
+    dummy.scale.setScalar(sc);
     dummy.updateMatrix();
     pinStems.setMatrixAt(idx, dummy.matrix);
 
-    latLonToVec3(c.lat, c.lon, 3.24, tmpVec);
+    latLonToVec3(c.lat, c.lon, 3.23, tmpVec);
     dummy.position.copy(tmpVec);
     dummy.quaternion.setFromUnitVectors(upVec, tmpNormal);
-    dummy.scale.setScalar(1.1);
+    dummy.scale.setScalar(isPriority ? 1.0 : 0.001);
     dummy.updateMatrix();
     pinRings.setMatrixAt(idx, dummy.matrix);
 
-    latLonToVec3(c.lat, c.lon, 3.74, tmpVec);
+    latLonToVec3(c.lat, c.lon, 3.2 + 0.34 * sc, tmpVec);
     dummy.position.copy(tmpVec);
     dummy.quaternion.identity();
-    dummy.scale.setScalar(1.25);
+    dummy.scale.setScalar(sc);
     dummy.updateMatrix();
     pinHeads.setMatrixAt(idx, dummy.matrix);
-    tmpColor.set(c.theme?.colors?.[0] || '#facc15');
+
+    const c0 = (c.theme?.colors?.[0] || '#facc15').toUpperCase();
+    const c1 = (c.theme?.colors?.[1] || '#ef4444').toUpperCase();
+    tmpColor.set(c0 === '#FFFFFF' ? c1 : c0);
     pinHeads.setColorAt(idx, tmpColor);
   });
   pinStems.instanceMatrix.needsUpdate = true;
+  pinHeads.instanceMatrix.needsUpdate = true;
+  pinRings.instanceMatrix.needsUpdate = true;
+  if (pinHeads.instanceColor) pinHeads.instanceColor.needsUpdate = true;
+  earthMesh.add(pinStems, pinRings, pinHeads);
   pinHeads.instanceMatrix.needsUpdate = true;
   pinRings.instanceMatrix.needsUpdate = true;
   if (pinHeads.instanceColor) pinHeads.instanceColor.needsUpdate = true;
@@ -583,11 +567,11 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   bannerRight.rotation.y = -0.55;
   stadiumGroup.add(bannerLeft, bannerRight);
 
-  // Landmarks (3 country groups toggled via .visible)
-  const landmarksIT = buildItalyLandmarks(dummy);
-  const landmarksJP = buildJapanLandmarks(dummy);
-  const landmarksSE = buildSwedenLandmarks(dummy);
-  stadiumGroup.add(landmarksIT.group, landmarksJP.group, landmarksSE.group);
+  // Composable Landmarks: 2 slots x 10 archetypes toggled via .visible
+  const landmarkMats = createSharedLandmarkPalette();
+  const leftLandmarkSlot = buildLandmarkSlot(dummy, landmarkMats, -10.5, -23.5);
+  const rightLandmarkSlot = buildLandmarkSlot(dummy, landmarkMats, 10.5, -23.5);
+  stadiumGroup.add(leftLandmarkSlot.slotRoot, rightLandmarkSlot.slotRoot);
 
   // 12 Instanced rim flags (1 draw call)
   const flagsInst = new THREE.InstancedMesh(
@@ -721,64 +705,60 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
   function applyCountryTheme(country) {
     if (!country || !country.theme) return;
-    const th = country.theme;
+    if (country.id === activeCountryId) return;
+    const resolved = buildStadiumTheme(country);
     activeCountryId = country.id;
 
-    bgStadium.set(th.skyColor || '#4eb8ff');
-    floorMat.color.set(th.groundTint || '#d49552');
-    trackMat.color.set(th.groundTrackTint || '#b57332');
+    bgStadium.set(resolved.skyColor);
+    floorMat.color.set(resolved.groundTint);
+    trackMat.color.set(resolved.groundTrackTint);
 
-    const cols = th.colors || ['#009246', '#ffffff', '#ce2b37'];
-    wallLowerMat.color.set(cols[0] || '#009246');
-    wallMidMat.color.set(cols[1] || '#f8fafc');
-    wallTopMat.color.set(cols[2] || '#ce2b37');
+    wallLowerMat.color.set(resolved.wallColors[0]);
+    wallMidMat.color.set(resolved.wallColors[1]);
+    wallTopMat.color.set(resolved.wallColors[2]);
 
     // Tint truck livery to match country colors
-    truckRig.materials.matHood.color.set(cols[0] || '#16a34a');
-    truckRig.materials.matCab.color.set(cols[1] || '#f8fafc');
-    truckRig.materials.matBed.color.set(cols[2] || '#e11d48');
+    truckRig.materials.matHood.color.set(resolved.truckColors[0]);
+    truckRig.materials.matCab.color.set(resolved.truckColors[1]);
+    truckRig.materials.matBed.color.set(resolved.truckColors[2]);
 
     // Ramp & crowd palette
-    rampMat.color.set(cols[0] || '#ef4444');
-    const crowdPal = th.crowdPalette || cols;
+    rampMat.color.set(resolved.rampColor);
     for (let g = 0; g < 3; g++) {
-      crowdMats[g].color.set(crowdPal[g % crowdPal.length] || '#ffffff');
+      crowdMats[g].color.set(resolved.crowdPalette[g % resolved.crowdPalette.length]);
     }
 
     // Rim flags
     for (let i = 0; i < 12; i++) {
-      tmpColor.set(cols[i % cols.length] || '#ffffff');
+      tmpColor.set(resolved.wallColors[i % resolved.wallColors.length]);
       flagsInst.setColorAt(i, tmpColor);
     }
     if (flagsInst.instanceColor) flagsInst.instanceColor.needsUpdate = true;
 
-    // Fireworks palette (country colors + bright gold)
-    const fwPalette = [cols[0], cols[1], cols[2], '#fde047'];
+    // Fireworks palette
     for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
-      tmpColor.set(fwPalette[i % 4] || '#fde047');
+      tmpColor.set(resolved.fireworkColors[i % 4]);
       fwInst.setColorAt(i, tmpColor);
     }
     if (fwInst.instanceColor) fwInst.instanceColor.needsUpdate = true;
 
-    // Paint hero flag banner
-    paintFlagCanvas(flagBannerCtx, country);
+    // Paint hero flag banner via shared 46-country flag painter
+    paintFlagBannerCanvas(flagBannerCtx, country);
     flagBannerTex.needsUpdate = true;
 
-    // Toggle country-specific landmark group
-    const landmarkList = Array.isArray(th.landmarks) ? th.landmarks : [];
-    const showIT = landmarkList.includes('colosseum') || country.id === 'IT';
-    const showJP = landmarkList.includes('fuji') || country.id === 'JP';
-    const showSE = landmarkList.includes('aurora') || country.id === 'SE';
+    // Activate country's composable left & right landmarks
+    leftLandmarkSlot.setActive(resolved.leftLandmark);
+    rightLandmarkSlot.setActive(resolved.rightLandmark);
+    landmarkMats.skyVoid.color.set(resolved.skyColor);
+    landmarkMats.accent.color.set(resolved.rampColor);
+    landmarkMats.slate.color.set(resolved.mountainColors[0]);
+    landmarkMats.mountainCap.color.set(resolved.mountainColors[1]);
 
-    landmarksIT.group.visible = showIT;
-    landmarksJP.group.visible = showJP;
-    landmarksSE.group.visible = showSE;
-    landmarksIT.colArchMat.color.set(th.skyColor || '#4eb8ff');
-
-    activeLandmarkKey = landmarkList.join('+') || country.id;
+    activeLandmarkKey = resolved.landmarkKey;
   }
 
   if (countries.length > 0) {
+    activeCountryId = null;
     applyCountryTheme(countries[0]);
   }
 
@@ -803,15 +783,15 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
   globeGroup.visible = false;
   stadiumGroup.visible = true;
-  landmarksIT.group.visible = true;
-  landmarksJP.group.visible = true;
-  landmarksSE.group.visible = true;
+  leftLandmarkSlot.setAllVisible(true);
+  rightLandmarkSlot.setAllVisible(true);
   scene.background = bgStadium;
   camera.position.set(0, 10.8, 22.0);
   camera.lookAt(0, 2.2, 0);
   renderer.compile(scene, camera);
   renderer.render(scene, camera);
   if (countries.length > 0) {
+    activeCountryId = null;
     applyCountryTheme(countries[0]);
   }
 
@@ -835,20 +815,6 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       const pa = simState.globe.planeAngle;
       planeGroup.position.set(Math.cos(pa) * 4.35, Math.sin(pa * 2) * 0.75, Math.sin(pa) * 4.35);
       planeGroup.rotation.y = -pa;
-
-      // Pulse pin halos smoothly
-      const pulse = 1.0 + Math.sin(simState.globe.pulsePhase) * 0.22;
-      for (let idx = 0; idx < countries.length; idx++) {
-        const c = countries[idx];
-        latLonToVec3(c.lat, c.lon, 3.24, tmpVec);
-        tmpNormal.copy(tmpVec).normalize();
-        dummy.position.copy(tmpVec);
-        dummy.quaternion.setFromUnitVectors(upVec, tmpNormal);
-        dummy.scale.setScalar(pulse);
-        dummy.updateMatrix();
-        pinRings.setMatrixAt(idx, dummy.matrix);
-      }
-      pinRings.instanceMatrix.needsUpdate = true;
 
       // Ensure matrices updated for accurate screen-space pin projection
       earthMesh.updateMatrixWorld(true);
@@ -963,31 +929,38 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     lastTriangles = renderer.info.render.triangles;
   }
 
+  const earthWorldPos = new THREE.Vector3();
+  const toCamVec = new THREE.Vector3();
+  const projVec = new THREE.Vector3();
+  const projectionCache = [];
+
   function projectCountries(countryList) {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const earthWorldPos = new THREE.Vector3();
     earthMesh.getWorldPosition(earthWorldPos);
 
-    return countryList.map((c) => {
+    while (projectionCache.length < countryList.length) {
+      projectionCache.push({ id: '', x: 0, y: 0, visible: false, facing: 0 });
+    }
+
+    for (let i = 0; i < countryList.length; i++) {
+      const c = countryList[i];
       latLonToVec3(c.lat, c.lon, 3.58, tmpVec);
       tmpVec.applyMatrix4(earthMesh.matrixWorld);
       tmpNormal.copy(tmpVec).sub(earthWorldPos).normalize();
-      const toCam = new THREE.Vector3().copy(camera.position).sub(tmpVec).normalize();
-      const facing = tmpNormal.dot(toCam);
+      toCamVec.copy(camera.position).sub(tmpVec).normalize();
+      const facing = tmpNormal.dot(toCamVec);
 
-      const projected = tmpVec.clone().project(camera);
-      const x = (projected.x * 0.5 + 0.5) * w;
-      const y = (-projected.y * 0.5 + 0.5) * h;
-
-      return {
-        id: c.id,
-        x,
-        y,
-        visible: facing > 0.0 && projected.z < 1,
-        facing,
-      };
-    });
+      projVec.copy(tmpVec).project(camera);
+      const entry = projectionCache[i];
+      entry.id = c.id;
+      entry.x = (projVec.x * 0.5 + 0.5) * w;
+      entry.y = (-projVec.y * 0.5 + 0.5) * h;
+      entry.visible = facing > 0.0 && projVec.z < 1;
+      entry.facing = facing;
+    }
+    projectionCache.length = countryList.length;
+    return projectionCache;
   }
 
   function pickCountryAt(clientX, clientY, countryList, maxRadiusPx = 64) {

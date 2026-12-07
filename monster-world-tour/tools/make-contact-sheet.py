@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate a labeled 3-theme stadium contact sheet and SHA-256 art hash log."""
+"""Generate a labeled multi-country stadium contact sheet (2x3 grid) and SHA-256 art hash log."""
 import hashlib
 import os
 import sys
@@ -9,9 +9,12 @@ PROOF_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join("monster-world-to
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 THEMES = [
-    ("stadium-it-1340x800.png", "ITALY - Monza Mega Bowl (Colosseum & Pisa)"),
-    ("stadium-jp-1340x800.png", "JAPAN - Fuji Thunder Dome (Mt. Fuji, Torii & Sakura)"),
-    ("stadium-se-1340x800.png", "SWEDEN - Nordic Aurora Arena (Aurora, Longship & Pines)"),
+    ("stadium-br-1340x800.png", "BRAZIL (Statue + Rainforest)"),
+    ("stadium-us-1340x800.png", "UNITED STATES (Statue + Canyon)"),
+    ("stadium-au-1340x800.png", "AUSTRALIA (Opera House + Uluru)"),
+    ("stadium-it-1340x800.png", "ITALY (Colosseum + Leaning Tower)"),
+    ("stadium-jp-1340x800.png", "JAPAN (Mt. Fuji + Castle)"),
+    ("stadium-se-1340x800.png", "SWEDEN (Vasa Ship + Gamla Stan)"),
 ]
 
 
@@ -24,11 +27,12 @@ def compress_png_under_limit(img: Image.Image, out_path: str, max_bytes: int = 2
 
 
 def main() -> None:
-    tile_w, tile_h = 620, 370
-    pad = 16
-    header_h = 34
-    sheet_w = pad * 4 + tile_w * 3
-    sheet_h = pad * 2 + tile_h + header_h
+    tile_w, tile_h = 480, 286
+    cols, rows = 3, 2
+    pad = 12
+    header_h = 28
+    sheet_w = pad * (cols + 1) + tile_w * cols
+    sheet_h = pad * (rows + 1) + (tile_h + header_h) * rows
 
     sheet = Image.new("RGB", (sheet_w, sheet_h), (11, 19, 38))
     draw = ImageDraw.Draw(sheet)
@@ -38,16 +42,17 @@ def main() -> None:
         if not os.path.exists(src):
             raise FileNotFoundError(f"Missing theme screenshot: {src}")
         im = Image.open(src).convert("RGB").resize((tile_w, tile_h), Image.Resampling.LANCZOS)
-        x = pad + idx * (tile_w + pad)
-        y = pad + header_h
-        sheet.paste(im, (x, y))
-        draw.rectangle([x, pad, x + tile_w, pad + header_h - 4], fill=(22, 35, 64))
-        draw.text((x + 10, pad + 9), title, fill=(253, 224, 71))
+        r = idx // cols
+        c = idx % cols
+        x = pad + c * (tile_w + pad)
+        y = pad + r * (tile_h + header_h + pad)
+        draw.rectangle([x, y, x + tile_w, y + header_h - 3], fill=(22, 35, 64))
+        draw.text((x + 10, y + 7), title, fill=(253, 224, 71))
+        sheet.paste(im, (x, y + header_h))
 
     out_sheet = os.path.join(PROOF_DIR, "contact-sheet-themes.png")
     compress_png_under_limit(sheet, out_sheet, max_bytes=295_000)
 
-    # Also ensure every PNG in PROOF_DIR stays < 300 KB
     hash_lines = []
     for root_dir in [
         os.path.join(REPO_ROOT, "monster-world-tour", "assets"),

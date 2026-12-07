@@ -1,25 +1,25 @@
-=== Monster World Tour Chunk 3 Benchmark (2026-12-07T21:53:03.812Z) ===
+=== Monster World Tour Chunk 3 Benchmark (2026-12-07T22:24:19.576Z) ===
 Page: monster-world-tour/play.html?bench=1 | DPR: 1.5 | CDP CPU Throttle: 4x
 Chrome args: ["--use-gl=angle","--enable-webgl","--ignore-gpu-blocklist"]
 
 [1340x800] VERDICT: PASS
-  avgFps:        60.00 (bar >= 58.0)
+  avgFps:        59.70 (bar >= 58.0)
   p95Ms:         16.70 (bar <= 20.0)
-  worst500msFps: 59.99 (bar >= 55.0)
-  frames/ms:     601 frames over 10016 ms
-  drawCalls:     49 (budget <= 60)
-  triangles:     6128 (budget < 25000) | truckTriangles: 608 (budget < 1500)
-  payloadBytes:  893801 (872.9 KB, budget < 3072 KB)
+  worst500msFps: 55.99 (bar >= 55.0)
+  frames/ms:     598 frames over 10016 ms
+  drawCalls:     50 (budget <= 60)
+  triangles:     6144 (budget < 25000) | truckTriangles: 608 (budget < 1500)
+  payloadBytes:  985456 (962.4 KB, budget < 3072 KB)
   errors:        0 | externalRequests: 0
   renderer:      WebGL2 | ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5) | softwareGL=true
 
 [1024x600] VERDICT: PASS
   avgFps:        60.00 (bar >= 58.0)
-  p95Ms:         16.70 (bar <= 20.0)
+  p95Ms:         16.80 (bar <= 20.0)
   worst500msFps: 59.99 (bar >= 55.0)
   frames/ms:     601 frames over 10016 ms
-  drawCalls:     49 (budget <= 60)
-  triangles:     6128 (budget < 25000) | truckTriangles: 608 (budget < 1500)
-  payloadBytes:  893801 (872.9 KB, budget < 3072 KB)
+  drawCalls:     50 (budget <= 60)
+  triangles:     6144 (budget < 25000) | truckTriangles: 608 (budget < 1500)
+  payloadBytes:  985456 (962.4 KB, budget < 3072 KB)
   errors:        0 | externalRequests: 0
   renderer:      WebGL2 | ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5) | softwareGL=true

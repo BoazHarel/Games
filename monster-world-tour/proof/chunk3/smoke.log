@@ -1,9 +1,10 @@
-=== Monster World Tour Chunk 3 Smoke & Audio Verification (2026-12-07T21:52:50.850Z) ===
-Globe loaded: unseenCountries=3, unseenMakers=6
-[Desktop/Tablet 1340x800 Audio] contextState=running, tapToRoar=3.00ms, tapToRunning=6.50ms, tapToSpectacle=3.10ms
-Themes verified distinct: IT(sky=#4eb8ff, landmarks=colosseum+pisa, rgb=78/184/255) | JP(sky=#ffc8dd, landmarks=fuji+torii, rgb=255/200/221) | SE(sky=#16325b, landmarks=aurora+viking-ship+nordic-pines, rgb=22/50/91)
-Boot payload: 872.9 KB (< 3072 KB) | Console/page errors: 0
-[Android 14 Chrome EMULATION (not a real device)] contextState=running, tapToRoar=2.70ms, tapToRunning=14.20ms, tapToSpectacle=2.70ms
-Contact sheet written: /workspace/dev-team/gemini/wt-games-mwt-c3/monster-world-tour/proof/chunk3/contact-sheet-themes.png (85390 bytes)
-Art hashes written: /workspace/dev-team/gemini/wt-games-mwt-c3/monster-world-tour/proof/chunk3/art-hashes.txt (16 files)
+=== Monster World Tour Chunk 3 Smoke & Audio Verification (2026-12-07T22:24:02.499Z) ===
+Globe loaded from data/world.json: unseenCountries=46, unseenMakers=41
+[Desktop/Tablet 1340x800 Audio] contextState=running, tapToRoar=3.00ms, tapToRunning=12.20ms, tapToSpectacle=3.20ms
+Verified all 46 countries theme & render cleanly in WebGL (max drawCalls=54)
+Globe floating labels (6 non-overlapping visible) & 6 spotlight themes verified: IT(colosseum+tower, rgb=78/184/255) | JP(mountain+castle_palace, rgb=255/200/221) | SE(opera_sails+castle_palace, rgb=22/50/91) | BR(statue+water_oasis, rgb=56/189/248) | US(statue+mountain, rgb=125/211/252) | AU(opera_sails+mountain, rgb=96/165/250)
+Boot payload: 962.4 KB (< 3072 KB) | Console/page errors: 0
+[Android 14 Chrome EMULATION (not a real device)] contextState=running, tapToRoar=3.30ms, tapToRunning=18.40ms, tapToSpectacle=3.30ms
+Contact sheet written: /workspace/dev-team/gemini/wt-games-mwt-c3/monster-world-tour/proof/chunk3/contact-sheet-themes.png (119497 bytes)
+Art hashes written: /workspace/dev-team/gemini/wt-games-mwt-c3/monster-world-tour/proof/chunk3/art-hashes.txt (21 files)
 ALL CHUNK 3 SMOKE & AUDIO CHECKS PASSED

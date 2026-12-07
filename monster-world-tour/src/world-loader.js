@@ -1,12 +1,9 @@
-/**
- * World data loader for Chunk 3.
- * TODO(Chunk 2 merge): Switch WORLD_DATA_URL to './data/world.json' once Grok Dev's
- * data/world.json merges into main. Do not probe missing paths at runtime (avoids 404 console errors).
- */
-export const WORLD_DATA_URL = './data/world.fixture.temp.json';
+import { USE_REAL_LOGOS, makerView } from './flags.js';
+
+export const WORLD_DATA_URL = './data/world.json';
 
 /**
- * Normalizes and validates loaded world JSON into indexed lookup maps.
+ * Normalizes and indexes Grok's data/world.json (46 countries, 41 makers, 6 continents).
  * @param {object} data
  */
 export function indexWorldData(data) {
@@ -14,11 +11,16 @@ export function indexWorldData(data) {
     throw new Error('World data must include a non-empty countries array');
   }
   const countriesById = new Map();
+  const countriesByContinent = new Map();
+
   for (const country of data.countries) {
     if (!country.id || !country.theme) {
       throw new Error(`Invalid country record: ${country?.id || 'unknown'}`);
     }
     countriesById.set(country.id, country);
+    const cont = country.continent || 'Other';
+    if (!countriesByContinent.has(cont)) countriesByContinent.set(cont, []);
+    countriesByContinent.get(cont).push(country);
   }
 
   const makers = Array.isArray(data.makers) ? data.makers : [];
@@ -31,11 +33,30 @@ export function indexWorldData(data) {
     ...data,
     countriesById,
     makersById,
+    countriesByContinent,
   };
 }
 
 /**
- * Fetches and indexes the world data JSON.
+ * Resolves a country's car makers through Grok's src/flags.js makerView / USE_REAL_LOGOS.
+ * @param {object} world
+ * @param {object} country
+ * @param {boolean | null | undefined} [useReal]
+ */
+export function getCountryMakerViews(world, country, useReal = USE_REAL_LOGOS) {
+  if (!world || !country || !Array.isArray(country.makerIds)) return [];
+  const out = [];
+  for (const makerId of country.makerIds) {
+    const maker = world.makersById?.get(makerId) || world.makers?.find((m) => m.id === makerId);
+    if (!maker) continue;
+    const view = makerView(maker, useReal);
+    out.push({ id: maker.id, name: view.name, logoId: view.logoId });
+  }
+  return out;
+}
+
+/**
+ * Fetches and indexes data/world.json.
  * @param {string} [url]
  */
 export async function loadWorldData(url = WORLD_DATA_URL) {
