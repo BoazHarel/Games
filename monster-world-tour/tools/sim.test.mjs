@@ -7,7 +7,7 @@ import {
   SAMPLE_THEME,
   computePerfMetrics,
   createSim,
-} from '../src/sim.js';
+} from '../src/spike-sim.js';
 import { getBenchmarkExitCode } from './bench.mjs';
 
 test('sim module exports theme, continents, and pins without DOM', () => {

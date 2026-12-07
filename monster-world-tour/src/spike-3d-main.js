@@ -1,4 +1,4 @@
-import { createSim } from './sim.js';
+import { createSim } from './spike-sim.js';
 import { createFpsMeter } from './fps-meter.js';
 import { createRenderer3D } from './renderer-3d.js';
 

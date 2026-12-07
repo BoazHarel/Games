@@ -1,4 +1,4 @@
-import { CONTINENTS, FIREWORK_POOL_SIZE, GLOBE_PINS, SAMPLE_THEME } from './sim.js';
+import { CONTINENTS, FIREWORK_POOL_SIZE, GLOBE_PINS, SAMPLE_THEME } from './spike-sim.js';
 
 const DEG2RAD = Math.PI / 180;
 const FW_COLORS = ['#fde047', '#ef4444', '#22c55e', '#38bdf8'];
