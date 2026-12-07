@@ -595,7 +595,7 @@
     "citroen": {
       "countryId": "FR",
       "source": {
-        "url": "https://en.wikipedia.org/wiki/Citroën",
+        "url": "https://en.wikipedia.org/wiki/Citro%C3%ABn",
         "accessed": "2026-12-07"
       }
     },
@@ -770,7 +770,7 @@
     "skoda": {
       "countryId": "CZ",
       "source": {
-        "url": "https://en.wikipedia.org/wiki/Škoda_Auto",
+        "url": "https://en.wikipedia.org/wiki/%C5%A0koda_Auto",
         "accessed": "2026-12-07"
       }
     },

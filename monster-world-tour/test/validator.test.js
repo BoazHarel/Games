@@ -122,6 +122,23 @@ test("validator fails when a maker homeland disagrees with the truth table", () 
   assert.ok(codes(result).includes("homeland-mismatch"));
 });
 
+test("ford fact cites Detroit as the founding city", () => {
+  const ford = world.makers.find((maker) => maker.id === "ford");
+  assert.equal(ford.fact, "Ford is an American car maker founded by Henry Ford in Detroit, Michigan.");
+  assert.equal(ford.source.url, "https://en.wikipedia.org/wiki/Ford_Motor_Company");
+  assert.equal(truth.makers.ford.source.url, ford.source.url);
+  assert.equal(truth.makers.ford.countryId, "US");
+});
+
+test("citroen and skoda source urls are percent-encoded", () => {
+  const citroen = world.makers.find((maker) => maker.id === "citroen");
+  const skoda = world.makers.find((maker) => maker.id === "skoda");
+  assert.equal(citroen.source.url, "https://en.wikipedia.org/wiki/Citro%C3%ABn");
+  assert.equal(skoda.source.url, "https://en.wikipedia.org/wiki/%C5%A0koda_Auto");
+  assert.equal(truth.makers.citroen.source.url, citroen.source.url);
+  assert.equal(truth.makers.skoda.source.url, skoda.source.url);
+});
+
 test("validator fails when makerIds do not point back at the maker", () => {
   const data = clone();
   const italy = data.world.countries.find((country) => country.id === "IT");
