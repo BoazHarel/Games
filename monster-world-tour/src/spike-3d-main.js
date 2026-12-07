@@ -7,23 +7,10 @@ const uiRoot = document.getElementById('ui-root');
 const sceneBadge = document.getElementById('scene-badge');
 const params = new URLSearchParams(window.location.search);
 const initialMode = params.get('mode') || 'auto';
+let currentRunMode = initialMode;
 
 const sim = createSim();
-sim.reset(initialMode);
-
-let meter = null;
-const renderer = createRenderer3D(canvas, (msg) => {
-  if (meter) meter.recordError(msg);
-});
-
-meter = createFpsMeter({
-  container: uiRoot,
-  engineLabel: '3D',
-  onMeasureStart: () => {
-    sim.reset(initialMode);
-    updateModeButtons();
-  },
-});
+sim.reset(currentRunMode);
 
 const btnAuto = document.getElementById('btn-auto');
 const btnGlobe = document.getElementById('btn-globe');
@@ -37,24 +24,76 @@ function updateModeButtons() {
 }
 updateModeButtons();
 
-btnAuto.addEventListener('click', () => {
-  sim.reset('auto');
+// Mount FPS meter BEFORE creating WebGL renderer so creation failures still display a badge.
+const meter = createFpsMeter({
+  container: uiRoot,
+  engineLabel: '3D',
+  onMeasureStart: () => {
+    sim.reset(currentRunMode);
+    updateModeButtons();
+  },
+});
+
+let fallbackOverlay = null;
+function showWebGLFallback(title, detail) {
+  if (fallbackOverlay) return;
+  fallbackOverlay = document.createElement('div');
+  fallbackOverlay.className = 'webgl-fallback';
+  fallbackOverlay.setAttribute('role', 'alert');
+  fallbackOverlay.innerHTML = `
+    <div class="webgl-fallback-card">
+      <h2></h2>
+      <p></p>
+      <div class="webgl-fallback-actions">
+        <a id="fallback-2d-link" class="fallback-cta" href="spike-2d.html">🎨 Open 2D Canvas Spike</a>
+        <a class="ctrl-btn" href="index.html">📋 Tests</a>
+        <a class="ctrl-btn" href="../index.html">← Hub</a>
+      </div>
+    </div>
+  `;
+  fallbackOverlay.querySelector('h2').textContent = title;
+  fallbackOverlay.querySelector('p').textContent = detail;
+  uiRoot.appendChild(fallbackOverlay);
+}
+
+let renderer = null;
+let rendererStopped = false;
+
+try {
+  renderer = createRenderer3D(canvas, (msg) => {
+    rendererStopped = true;
+    meter.failFatal('FAIL · WEBGL LOST', msg || 'WebGL context lost');
+    sceneBadge.textContent = '3D · WebGL Context Lost';
+    showWebGLFallback(
+      '3D Graphics Interrupted',
+      'WebGL context was lost during the test run. Switch to the 2D Canvas fallback or reload to retry.'
+    );
+  });
+} catch (err) {
+  rendererStopped = true;
+  const msg = err && err.message ? err.message : 'WebGL context unavailable';
+  meter.failFatal('FAIL · 3D UNAVAILABLE', msg);
+  sceneBadge.textContent = '3D · WebGL Unavailable';
+  showWebGLFallback(
+    '3D / WebGL Unavailable',
+    '3D graphics could not initialize on this browser or device. Use the 2D Canvas fallback to run the 60 fps test.'
+  );
+}
+
+function switchAndRestart(mode) {
+  if (rendererStopped) return;
+  currentRunMode = mode;
+  sim.reset(mode);
   meter.restart();
   updateModeButtons();
-});
+}
 
-btnGlobe.addEventListener('click', () => {
-  sim.setMode('globe');
-  updateModeButtons();
-});
-
-btnStadium.addEventListener('click', () => {
-  sim.setMode('stadium');
-  updateModeButtons();
-});
+btnAuto.addEventListener('click', () => switchAndRestart('auto'));
+btnGlobe.addEventListener('click', () => switchAndRestart('globe'));
+btnStadium.addEventListener('click', () => switchAndRestart('stadium'));
 
 btnBoost.addEventListener('click', () => {
-  sim.triggerBoost();
+  if (!rendererStopped) sim.triggerBoost();
 });
 
 // Pointer drag (spin globe) & tap (boost/fireworks)
@@ -71,7 +110,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
-  if (!dragging) return;
+  if (!dragging || rendererStopped) return;
   const dx = e.clientX - lastX;
   const dy = e.clientY - lastY;
   if (Math.hypot(dx, dy) > 4) moved = true;
@@ -83,22 +122,25 @@ window.addEventListener('pointermove', (e) => {
 });
 
 window.addEventListener('pointerup', () => {
-  if (dragging && !moved) {
+  if (dragging && !moved && !rendererStopped) {
     sim.triggerBoost();
   }
   dragging = false;
 });
 
 window.addEventListener('resize', () => {
-  renderer.resize();
+  if (renderer && !rendererStopped) renderer.resize();
 });
 
 let lastSceneLabel = '';
 function frame(nowMs) {
+  if (rendererStopped || !renderer) return;
   const stats = renderer.getStats();
   const dtSec = meter.tick(nowMs, stats, sim.state.activeScene);
-  sim.step(dtSec);
-  renderer.render(sim.state);
+  if (dtSec > 0) {
+    sim.step(dtSec);
+    renderer.render(sim.state);
+  }
 
   const label = sim.state.activeScene === 'globe'
     ? '3D · 🌍 World Globe'
@@ -110,4 +152,6 @@ function frame(nowMs) {
   requestAnimationFrame(frame);
 }
 
-requestAnimationFrame(frame);
+if (!rendererStopped && renderer) {
+  requestAnimationFrame(frame);
+}

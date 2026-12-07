@@ -32,7 +32,11 @@ function parseArgs(argv) {
   return opts;
 }
 
-function loadPlaywright() {
+export function getBenchmarkExitCode(r3dPass, r2dPass) {
+  return r3dPass && r2dPass ? 0 : 1;
+}
+
+export function loadPlaywright() {
   for (const candidate of ['playwright-core', '/node_modules/playwright-core']) {
     try {
       return require(candidate);
@@ -43,7 +47,7 @@ function loadPlaywright() {
   throw new Error('Could not load playwright-core');
 }
 
-function resolveChromeExecutable() {
+export function resolveChromeExecutable() {
   if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
     return process.env.CHROME_PATH;
   }
@@ -59,7 +63,7 @@ function resolveChromeExecutable() {
   return undefined;
 }
 
-function startStaticServer() {
+export function startStaticServer() {
   const server = http.createServer((req, res) => {
     const cleanUrl = (req.url || '/').split('?')[0];
     let relPath = decodeURIComponent(cleanUrl).replace(/^\/+/, '');
@@ -273,10 +277,7 @@ async function main() {
       fs.writeFileSync(opts.logPath, `${lines.join('\n')}\n`, 'utf8');
     }
 
-    // Exit non-zero only if the fallback 2D path itself fails or errors occur.
-    if (!r2d.pass) {
-      process.exitCode = 1;
-    }
+    process.exitCode = getBenchmarkExitCode(r3d.pass, r2d.pass);
   } finally {
     if (browser3d) await browser3d.close();
     if (browser2d) await browser2d.close();
@@ -284,7 +285,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });
+}
