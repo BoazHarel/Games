@@ -34,6 +34,31 @@
         </span>
       </div>
 
+      <!-- Icon-only Gal mode chooser (Garage, Free-Smash, Logo Hunt) — zero letters -->
+      <div id="gal-mode-bar" class="gal-mode-bar" aria-label="Play Modes">
+        <button id="btn-mode-garage" class="mode-btn mode-garage" type="button" aria-label="Garage">
+          <svg viewBox="0 0 48 48" class="mode-svg" aria-hidden="true">
+            <path d="M7 28l4-10h19l6 6h5v6h-4a5 5 0 1 1-10 0H19a5 5 0 1 1-10 0H7v-2z" fill="#ffffff"/>
+            <circle cx="14" cy="34" r="4.5" fill="#1e293b"/>
+            <circle cx="32" cy="34" r="4.5" fill="#1e293b"/>
+            <path d="M29 8a7 7 0 0 0-6 10l-9 9 3 3 9-9a7 7 0 0 0 10-6l-4 3-3-3 3-4z" fill="#fde047"/>
+          </svg>
+        </button>
+        <button id="btn-mode-free" class="mode-btn mode-free" type="button" aria-label="Free Smash">
+          <svg viewBox="0 0 48 48" class="mode-svg" aria-hidden="true">
+            <polygon points="24,4 29,15 41,11 35,22 45,28 34,33 38,44 26,38 20,46 17,35 6,37 13,26 4,18 16,16" fill="#fde047"/>
+            <path d="M12 28l3-7h14l5 4h3v4h-3a3.5 3.5 0 1 1-7 0h-6a3.5 3.5 0 1 1-7 0h-2v-1z" fill="#0f172a"/>
+          </svg>
+        </button>
+        <button id="btn-mode-hunt" class="mode-btn mode-hunt" type="button" aria-label="Logo Hunt">
+          <svg viewBox="0 0 48 48" class="mode-svg" aria-hidden="true">
+            <path d="M10 10h28v15c0 10-6 16-14 19-8-3-14-9-14-19V10z" fill="#fde047" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+            <circle cx="24" cy="23" r="8" fill="none" stroke="#1e1b4b" stroke-width="3"/>
+            <polygon points="24,17 26,22 31,22 27,25 28.5,30 24,27 19.5,30 21,25 17,22 22,22" fill="#dc2626"/>
+          </svg>
+        </button>
+      </div>
+
       <div class="top-actions">
         <button id="btn-zoom-in" class="icon-btn" type="button" aria-label="Zoom in">
           <svg viewBox="0 0 24 24" class="ico-btn" aria-hidden="true">
@@ -67,7 +92,71 @@
     </div>
   </section>
 
-  <!-- STADIUM UI (all driving & navigation controls are icon-only, zero letters) -->
+  <!-- TAP-TO-REV GARAGE UI (100% icon & badge art, zero letter glyphs in controls/prompts) -->
+  <section id="garage-ui" class="hud-layer is-hidden" aria-label="Monster Garage">
+    <div class="top-bar">
+      <div class="stadium-top-left">
+        <button id="btn-garage-back" class="back-globe-btn" type="button" aria-label="Back to Globe">
+          <svg viewBox="0 0 48 48" class="ico-back" aria-hidden="true">
+            <circle cx="29" cy="24" r="13" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2.5"/>
+            <path d="M16 24h26M29 11a16 16 0 0 1 0 26M29 11a16 16 0 0 0 0 26" fill="none" stroke="#0369a1" stroke-width="2"/>
+            <path d="M15 16L6 24l9 8" fill="none" stroke="#fde047" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button id="garage-equipped-pill" class="equipped-pill" type="button" aria-label="Visit brand homeland">
+          <img id="garage-equipped-logo" class="equipped-logo" src="assets/logos/real/ferrari.svg" alt="Ferrari">
+          <img id="garage-equipped-flag" class="pill-flag" src="assets/flags/IT.svg" alt="Italy flag">
+        </button>
+
+        <div class="crush-pill" aria-label="Engine revs">
+          <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
+            <path d="M13 2L4 14h7l-1 8 10-12h-7l0-8z" fill="#fde047"/>
+          </svg>
+          <span id="garage-rev-count" class="counter-num">0</span>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-garage-free" class="mode-btn mode-free" type="button" aria-label="Drive in Free Smash">
+          <svg viewBox="0 0 48 48" class="mode-svg" aria-hidden="true">
+            <polygon points="24,4 29,15 41,11 35,22 45,28 34,33 38,44 26,38 20,46 17,35 6,37 13,26 4,18 16,16" fill="#fde047"/>
+            <path d="M12 28l3-7h14l5 4h3v4h-3a3.5 3.5 0 1 1-7 0h-6a3.5 3.5 0 1 1-7 0h-2v-1z" fill="#0f172a"/>
+          </svg>
+        </button>
+        <button id="btn-garage-hunt" class="mode-btn mode-hunt" type="button" aria-label="Play Logo Hunt">
+          <svg viewBox="0 0 48 48" class="mode-svg" aria-hidden="true">
+            <path d="M10 10h28v15c0 10-6 16-14 19-8-3-14-9-14-19V10z" fill="#fde047" stroke="#ffffff" stroke-width="2.5" stroke-linejoin="round"/>
+            <circle cx="24" cy="23" r="8" fill="none" stroke="#1e1b4b" stroke-width="3"/>
+            <polygon points="24,17 26,22 31,22 27,25 28.5,30 24,27 19.5,30 21,25 17,22 22,22" fill="#dc2626"/>
+          </svg>
+        </button>
+        <button id="btn-mute-garage" class="icon-btn sound-btn" type="button" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" class="ico-btn ico-sound-on" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+            <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          <svg viewBox="0 0 24 24" class="ico-btn ico-sound-off" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
+            <path d="M16 9l5 6M21 9l-5 6" stroke="#fca5a5" stroke-width="2.4" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Big Tap-to-Rev action button right next to 3D turntable truck -->
+    <button id="btn-garage-rev" class="garage-rev-btn" type="button" aria-label="Rev engine">
+      <svg viewBox="0 0 64 64" class="pedal-svg" aria-hidden="true">
+        <path d="M35 8c3 10-4 14-4 21 0 4 3 7 6 7 4 0 7-4 6-10 7 6 10 13 10 20 0 10-8 16-21 16S11 55 11 43c0-11 8-19 16-27 4-4 6-5 8-8z" fill="#ffffff"/>
+        <path d="M32 34c4 4 7 8 7 13 0 5-4 9-8 9s-8-4-8-9c0-5 4-9 9-13z" fill="#fde047"/>
+      </svg>
+    </button>
+
+    <!-- Bottom 41-maker dual-logo picker tray (badge + home flag, zero text) -->
+    <div id="garage-logo-tray" class="garage-logo-tray" aria-label="Car Brand Badges"></div>
+  </section>
+
+  <!-- STADIUM / FREE-SMASH / LOGO HUNT UI (all driving & navigation controls are icon-only, zero letters) -->
   <section id="stadium-ui" class="hud-layer is-hidden" aria-label="Monster Stadium">
     <div class="top-bar">
       <div class="stadium-top-left">
@@ -79,8 +168,18 @@
           </svg>
         </button>
 
+        <button id="btn-stadium-garage" class="mode-btn mode-garage" type="button" aria-label="Open Garage">
+          <svg viewBox="0 0 48 48" class="mode-svg" aria-hidden="true">
+            <path d="M7 28l4-10h19l6 6h5v6h-4a5 5 0 1 1-10 0H19a5 5 0 1 1-10 0H7v-2z" fill="#ffffff"/>
+            <circle cx="14" cy="34" r="4.5" fill="#1e293b"/>
+            <circle cx="32" cy="34" r="4.5" fill="#1e293b"/>
+            <path d="M29 8a7 7 0 0 0-6 10l-9 9 3 3 9-9a7 7 0 0 0 10-6l-4 3-3-3 3-4z" fill="#fde047"/>
+          </svg>
+        </button>
+
         <div id="stadium-country-pill" class="country-pill">
           <img id="stadium-flag-img" class="pill-flag" src="assets/flags/IT.svg" alt="Country Flag">
+          <img id="stadium-equipped-logo" class="pill-badge-img is-hidden" src="assets/logos/real/ferrari.svg" alt="Equipped Badge">
           <span id="stadium-country-name" class="pill-name">Italy</span>
         </div>
 
@@ -91,6 +190,17 @@
           <span id="crush-count" class="counter-num">0</span>
         </div>
       </div>
+
+      <!-- Glowing Logo Hunt Target Cue (visible only in Logo Hunt; zero text, zero timer) -->
+      <button id="hunt-target-cue" class="hunt-target-cue is-hidden" type="button" aria-label="Find and smash this glowing logo">
+        <span class="hunt-cue-glow" aria-hidden="true"></span>
+        <img id="hunt-target-img" class="hunt-target-img" src="assets/logos/real/ferrari.svg" alt="Target Brand">
+        <span id="hunt-round-stars" class="hunt-round-stars" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="hunt-star" data-star="1"><polygon points="12,2 15,9 22,9 16.5,13.5 18.5,21 12,16.5 5.5,21 7.5,13.5 2,9 9,9"/></svg>
+          <svg viewBox="0 0 24 24" class="hunt-star" data-star="2"><polygon points="12,2 15,9 22,9 16.5,13.5 18.5,21 12,16.5 5.5,21 7.5,13.5 2,9 9,9"/></svg>
+          <svg viewBox="0 0 24 24" class="hunt-star" data-star="3"><polygon points="12,2 15,9 22,9 16.5,13.5 18.5,21 12,16.5 5.5,21 7.5,13.5 2,9 9,9"/></svg>
+        </span>
+      </button>
 
       <div class="top-actions">
         <button id="btn-mute-stadium" class="icon-btn sound-btn" type="button" aria-label="Toggle sound">

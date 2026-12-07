@@ -573,6 +573,283 @@ body.tour-body {
     height: 98px;
     border-radius: 26px;
   }
+
+  .mode-btn {
+    width: 58px;
+    height: 58px;
+    border-radius: 16px;
+  }
+
+  .garage-rev-btn {
+    width: 78px;
+    height: 78px;
+    right: 16px;
+    bottom: 200px;
+  }
+
+  .garage-logo-tray {
+    height: 176px;
+    grid-auto-columns: 92px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .hunt-target-cue {
+    padding: 6px 12px;
+  }
+
+  .hunt-target-img {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+/* Chunk 4: Icon-only Gal mode buttons, Garage UI & Logo Hunt cue */
+.is-hidden {
+  display: none !important;
+}
+
+.gal-mode-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 24px;
+  background: rgba(10, 16, 30, 0.86);
+  border: 2.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.42);
+  pointer-events: auto;
+}
+
+.mode-btn {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36), inset 0 -4px 0 rgba(0, 0, 0, 0.22);
+  transition: transform 0.08s ease, filter 0.12s ease;
+}
+
+.mode-btn:active {
+  transform: scale(0.92);
+}
+
+.mode-svg {
+  width: 68%;
+  height: 68%;
+  display: block;
+  pointer-events: none;
+}
+
+.mode-garage {
+  background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.45), inset 0 -4px 0 rgba(0, 0, 0, 0.24);
+}
+
+.mode-free {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  box-shadow: 0 0 18px rgba(74, 222, 128, 0.45), inset 0 -4px 0 rgba(0, 0, 0, 0.24);
+}
+
+.mode-hunt {
+  background: linear-gradient(180deg, #8b5cf6 0%, #5b21b6 100%);
+  box-shadow: 0 0 18px rgba(167, 139, 250, 0.5), inset 0 -4px 0 rgba(0, 0, 0, 0.24);
+}
+
+/* Garage UI */
+.equipped-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(10, 16, 30, 0.88);
+  border: 3px solid #fde047;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  transition: transform 0.08s ease;
+}
+
+.equipped-pill:active {
+  transform: scale(0.94);
+}
+
+.equipped-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  display: block;
+}
+
+.pill-badge-img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  display: block;
+}
+
+#stadium-ui.is-gal-mode #stadium-country-name {
+  display: none;
+}
+
+.garage-rev-btn {
+  position: absolute;
+  right: 26px;
+  bottom: 242px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 4px solid #fde047;
+  background: linear-gradient(180deg, #fb923c 0%, #dc2626 100%);
+  box-shadow: 0 0 28px rgba(251, 146, 60, 0.72), 0 12px 26px rgba(0, 0, 0, 0.45);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  animation: revPulseAnim 1.7s ease-in-out infinite;
+}
+
+.garage-rev-btn:active {
+  transform: scale(0.9);
+  animation: none;
+}
+
+@keyframes revPulseAnim {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.06); }
+}
+
+.garage-logo-tray {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 12px;
+  height: 204px;
+  display: grid;
+  grid-template-rows: repeat(2, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 108px;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 26px;
+  background: rgba(10, 16, 30, 0.9);
+  border: 2.5px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  pointer-events: auto;
+}
+
+.garage-logo-tray::-webkit-scrollbar {
+  display: none;
+}
+
+.garage-logo-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  border: 3px solid rgba(255, 255, 255, 0.24);
+  background: #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.garage-logo-tile:active {
+  transform: scale(0.92);
+}
+
+.garage-logo-tile.is-selected {
+  border-color: #fde047;
+  background: #0f172a;
+  box-shadow: 0 0 0 3px rgba(253, 224, 71, 0.4), 0 0 20px rgba(253, 224, 71, 0.5);
+}
+
+.tile-logo {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.tile-flag {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 24px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  object-fit: cover;
+  pointer-events: none;
+}
+
+/* Logo Hunt glowing target badge cue */
+.hunt-target-cue {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border-radius: 26px;
+  border: 4px solid #fde047;
+  background: rgba(15, 23, 42, 0.92);
+  box-shadow: 0 0 28px rgba(253, 224, 71, 0.7), 0 10px 26px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  pointer-events: auto;
+  animation: cuePulseAnim 1.5s ease-in-out infinite;
+}
+
+.hunt-target-cue:active {
+  transform: scale(0.94);
+}
+
+@keyframes cuePulseAnim {
+  0%, 100% { box-shadow: 0 0 20px rgba(253, 224, 71, 0.55), 0 10px 26px rgba(0, 0, 0, 0.45); }
+  50% { box-shadow: 0 0 38px rgba(253, 224, 71, 0.95), 0 10px 26px rgba(0, 0, 0, 0.45); }
+}
+
+.hunt-target-img {
+  width: 68px;
+  height: 68px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.hunt-round-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.hunt-star {
+  width: 24px;
+  height: 24px;
+  fill: rgba(255, 255, 255, 0.22);
+  stroke: rgba(255, 255, 255, 0.45);
+  stroke-width: 1.5;
+}
+
+.hunt-star.is-lit {
+  fill: #fde047;
+  stroke: #f59e0b;
 }
 
 /* Optional launch link on Chunk 1 landing page */

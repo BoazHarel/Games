@@ -1,5 +1,10 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { FIREWORK_POOL_SIZE, STADIUM_RAMPS } from './driving-sim.js';
+import {
+  FIREWORK_POOL_SIZE,
+  LOGO_HUNT_TARGET_COUNT,
+  SMOKE_POOL_SIZE,
+  STADIUM_RAMPS,
+} from './driving-sim.js';
 import { paintEarthCanvas } from './world-map.js';
 import { paintFlagBannerCanvas } from './flag-art.js';
 import { buildStadiumTheme } from './stadium-theme.js';
@@ -159,6 +164,34 @@ function buildMonsterTruck() {
     bodyGroup.add(strut);
   }
 
+  // Brand badge decals (1 shared CanvasTexture, 6 tris total)
+  const badgeCanvas = document.createElement('canvas');
+  badgeCanvas.width = 128;
+  badgeCanvas.height = 128;
+  const badgeCtx = badgeCanvas.getContext('2d');
+  badgeCtx.fillStyle = '#fde047';
+  badgeCtx.beginPath();
+  badgeCtx.roundRect(10, 10, 108, 108, 24);
+  badgeCtx.fill();
+  const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+  badgeTex.colorSpace = THREE.SRGBColorSpace;
+  const badgeMat = new THREE.MeshBasicMaterial({ map: badgeTex });
+
+  const hoodBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86), badgeMat);
+  hoodBadge.position.set(1.08, 2.00, 0);
+  hoodBadge.rotation.x = -Math.PI / 2;
+  hoodBadge.rotation.z = -Math.PI / 2;
+  bodyGroup.add(hoodBadge);
+
+  const doorBadgeL = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), badgeMat);
+  doorBadgeL.position.set(-0.08, 1.78, 0.93);
+  bodyGroup.add(doorBadgeL);
+
+  const doorBadgeR = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), badgeMat);
+  doorBadgeR.position.set(-0.08, 1.78, -0.93);
+  doorBadgeR.rotation.y = Math.PI;
+  bodyGroup.add(doorBadgeR);
+
   const truckTriangles = countGroupTriangles(truckGroup);
   return {
     truckGroup,
@@ -166,8 +199,88 @@ function buildMonsterTruck() {
     wheels,
     flames: [flameL, flameR],
     materials: { matHood, matCab, matBed },
+    badgeCanvas,
+    badgeCtx,
+    badgeTex,
     truckTriangles,
   };
+}
+
+function createGarageBackdropTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  grad.addColorStop(0, '#1e3a8a');
+  grad.addColorStop(0.65, '#1d4ed8');
+  grad.addColorStop(1, '#0f172a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 256);
+
+  // Checkered racing banner strip
+  const sq = 16;
+  for (let y = 18; y < 50; y += sq) {
+    for (let x = 0; x < 512; x += sq) {
+      ctx.fillStyle = ((x / sq + y / sq) % 2 === 0) ? '#f8fafc' : '#111827';
+      ctx.fillRect(x, y, sq, sq);
+    }
+  }
+  // Bold red & gold workshop stripes
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(0, 52, 512, 12);
+  ctx.fillStyle = '#facc15';
+  ctx.fillRect(0, 66, 512, 8);
+
+  // Subtle bay panels
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+  for (let x = 32; x < 512; x += 120) {
+    ctx.fillRect(x, 94, 88, 130);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(x, 94, 88, 130);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createTurntableTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.fillStyle = '#1e293b';
+  for (let i = 0; i < 12; i++) {
+    if (i % 2 === 0) {
+      ctx.beginPath();
+      ctx.moveTo(128, 128);
+      ctx.arc(128, 128, 126, (i / 12) * Math.PI * 2, ((i + 1) / 12) * Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.arc(128, 128, 118, 0, Math.PI * 2);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function sliceQuadUvs(planeGeo, slotIdx, slotCount) {
+  const uv = planeGeo.attributes.uv;
+  const u0 = slotIdx / slotCount;
+  const u1 = (slotIdx + 1) / slotCount;
+  for (let i = 0; i < uv.count; i++) {
+    const u = uv.getX(i);
+    uv.setX(i, u < 0.5 ? u0 : u1);
+  }
+  uv.needsUpdate = true;
 }
 
 function createSharedLandmarkPalette() {
@@ -652,13 +765,13 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   if (carRoofsInst.instanceColor) carRoofsInst.instanceColor.needsUpdate = true;
   stadiumGroup.add(carBodiesInst, carRoofsInst, carWheelsInst);
 
-  // Monster Truck (< 1,500 tris)
+  // Monster Truck (< 1,500 tris) shared across Stadium, Free-Smash, Logo Hunt & Garage
   const truckRig = buildMonsterTruck();
   if (truckRig.truckTriangles >= 1500) {
     throw new Error(`Truck triangle budget exceeded: ${truckRig.truckTriangles}`);
   }
   truckRig.truckGroup.scale.setScalar(1.22);
-  stadiumGroup.add(truckRig.truckGroup);
+  scene.add(truckRig.truckGroup);
 
   // Horn shockwave ring under truck
   const hornRingMat = new THREE.MeshBasicMaterial({
@@ -682,7 +795,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   );
   stadiumGroup.add(blobShadows);
 
-  // Pooled Fireworks (1 InstancedMesh)
+  // Pooled Fireworks (1 InstancedMesh shared across Stadium, Gal modes & Garage)
   const fwInst = new THREE.InstancedMesh(
     new THREE.OctahedronGeometry(0.25, 0),
     new THREE.MeshBasicMaterial({ color: '#ffffff' }),
@@ -695,10 +808,214 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     fwInst.setMatrixAt(i, dummy.matrix);
   }
   fwInst.instanceMatrix.needsUpdate = true;
-  stadiumGroup.add(fwInst);
+  scene.add(fwInst);
+
+  // ================= LOGO HUNT 3D BILLBOARDS & GLOWING BEACON =================
+  const logoHuntGroup = new THREE.Group();
+  logoHuntGroup.visible = false;
+  stadiumGroup.add(logoHuntGroup);
+
+  const logoAtlasCanvas = document.createElement('canvas');
+  logoAtlasCanvas.width = 512;
+  logoAtlasCanvas.height = 128;
+  const logoAtlasCtx = logoAtlasCanvas.getContext('2d');
+  const logoAtlasTex = new THREE.CanvasTexture(logoAtlasCanvas);
+  logoAtlasTex.colorSpace = THREE.SRGBColorSpace;
+  const logoBoardMat = new THREE.MeshBasicMaterial({ map: logoAtlasTex, side: THREE.DoubleSide });
+
+  const lhPedestalMat = new THREE.MeshLambertMaterial({ color: '#f8fafc' });
+  const lhPedestalGeo = new THREE.BoxGeometry(2.3, 0.95, 1.4);
+  const lhBeaconRingMat = new THREE.MeshBasicMaterial({
+    color: '#fde047',
+    transparent: true,
+    opacity: 0.9,
+    side: THREE.DoubleSide,
+  });
+  const lhBeaconRing = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.7, 24), lhBeaconRingMat);
+  lhBeaconRing.rotation.x = -Math.PI / 2;
+  lhBeaconRing.position.y = 0.06;
+  logoHuntGroup.add(lhBeaconRing);
+
+  const lhBeaconHaloMat = new THREE.MeshBasicMaterial({
+    color: '#fde047',
+    transparent: true,
+    opacity: 0.36,
+    side: THREE.DoubleSide,
+  });
+  const lhBeaconHalo = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), lhBeaconHaloMat);
+  logoHuntGroup.add(lhBeaconHalo);
+
+  const lhSlots = [];
+  for (let i = 0; i < LOGO_HUNT_TARGET_COUNT; i++) {
+    const slotGrp = new THREE.Group();
+    const base = new THREE.Mesh(lhPedestalGeo, lhPedestalMat);
+    base.position.y = 0.48;
+    const boardGeo = new THREE.PlaneGeometry(3.4, 3.4);
+    sliceQuadUvs(boardGeo, i, LOGO_HUNT_TARGET_COUNT);
+    const board = new THREE.Mesh(boardGeo, logoBoardMat);
+    board.position.y = 2.85;
+    slotGrp.add(base, board);
+    logoHuntGroup.add(slotGrp);
+    lhSlots.push({ slotGrp, base, board });
+  }
+
+  // ================= 3D TAP-TO-REV GARAGE BAY =================
+  const garageGroup = new THREE.Group();
+  garageGroup.visible = false;
+  scene.add(garageGroup);
+
+  const garageTurntableTex = createTurntableTexture();
+  const garageBackdropTex = createGarageBackdropTexture();
+
+  const garageFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(20, 24),
+    new THREE.MeshLambertMaterial({ color: '#1e293b' })
+  );
+  garageFloor.rotation.x = -Math.PI / 2;
+  garageGroup.add(garageFloor);
+
+  const turntablePlatform = new THREE.Mesh(
+    new THREE.CylinderGeometry(4.8, 5.0, 0.45, 28),
+    new THREE.MeshBasicMaterial({ map: garageTurntableTex })
+  );
+  turntablePlatform.position.y = 0.22;
+  garageGroup.add(turntablePlatform);
+
+  const turntableRim = new THREE.Mesh(
+    new THREE.RingGeometry(4.68, 5.12, 28),
+    new THREE.MeshBasicMaterial({ color: '#fde047', side: THREE.DoubleSide })
+  );
+  turntableRim.rotation.x = -Math.PI / 2;
+  turntableRim.position.y = 0.46;
+  garageGroup.add(turntableRim);
+
+  const garageWall = new THREE.Mesh(
+    new THREE.CylinderGeometry(16, 16, 9.2, 24, 1, true, Math.PI * 0.62, Math.PI * 0.76),
+    new THREE.MeshBasicMaterial({ map: garageBackdropTex, side: THREE.BackSide })
+  );
+  garageWall.position.set(0, 4.4, 0);
+  garageGroup.add(garageWall);
+
+  const lampConeMat = new THREE.MeshBasicMaterial({
+    color: '#fde047',
+    transparent: true,
+    opacity: 0.22,
+    side: THREE.DoubleSide,
+  });
+  const lampConeL = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.5, 12, 1, true), lampConeMat);
+  lampConeL.position.set(-3.2, 5.6, -0.5);
+  lampConeL.rotation.z = -0.18;
+  const lampConeR = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.5, 12, 1, true), lampConeMat);
+  lampConeR.position.set(3.2, 5.6, -0.5);
+  lampConeR.rotation.z = 0.18;
+  garageGroup.add(lampConeL, lampConeR);
+
+  const garageSmokeInst = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(0.35, 0),
+    new THREE.MeshBasicMaterial({ color: '#e2e8f0', transparent: true, opacity: 0.72 }),
+    SMOKE_POOL_SIZE
+  );
+  for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
+    dummy.position.set(0, -50, 0);
+    dummy.scale.setScalar(0.001);
+    dummy.updateMatrix();
+    garageSmokeInst.setMatrixAt(i, dummy.matrix);
+  }
+  garageSmokeInst.instanceMatrix.needsUpdate = true;
+  garageGroup.add(garageSmokeInst);
 
   const bgGlobe = new THREE.Color('#091326');
   const bgStadium = new THREE.Color('#4eb8ff');
+  const bgGarage = new THREE.Color('#0f1f48');
+
+  const imageCache = new Map();
+  let activeTruckBadgeUrl = '';
+  let activeTruckPalette = null;
+  let lastAtlasKey = '';
+
+  function loadSvgImage(url, onLoad) {
+    if (!url) return null;
+    const cached = imageCache.get(url);
+    if (cached) {
+      if (cached.complete && cached.naturalWidth > 0) {
+        onLoad(cached);
+      } else {
+        cached.addEventListener('load', () => onLoad(cached), { once: true });
+      }
+      return cached;
+    }
+    const img = new Image();
+    img.decoding = 'async';
+    img.addEventListener('load', () => onLoad(img), { once: true });
+    img.src = url;
+    imageCache.set(url, img);
+    return img;
+  }
+
+  function paintTruckBadgeFromImg(img) {
+    const ctx = truckRig.badgeCtx;
+    ctx.clearRect(0, 0, 128, 128);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(6, 6, 116, 116, 22);
+    ctx.fill();
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.drawImage(img, 14, 14, 100, 100);
+    truckRig.badgeTex.needsUpdate = true;
+  }
+
+  function setTruckBadge(svgUrl, paintColors = null, applyPaint = true) {
+    if (paintColors && paintColors.length >= 3) {
+      activeTruckPalette = paintColors;
+      if (applyPaint) {
+        truckRig.materials.matHood.color.set(paintColors[0]);
+        truckRig.materials.matCab.color.set(paintColors[1]);
+        truckRig.materials.matBed.color.set(paintColors[2]);
+      }
+    }
+    if (!svgUrl || svgUrl === activeTruckBadgeUrl) return;
+    activeTruckBadgeUrl = svgUrl;
+    loadSvgImage(svgUrl, (img) => {
+      if (activeTruckBadgeUrl === svgUrl) {
+        paintTruckBadgeFromImg(img);
+      }
+    });
+  }
+
+  function drawLogoAtlas(targets, logoUrlByMakerId) {
+    const key = targets.map((t) => `${t.makerId}:${t.isTarget ? 1 : 0}:${logoUrlByMakerId[t.makerId] || ''}`).join('|');
+    if (key === lastAtlasKey) return;
+    lastAtlasKey = key;
+
+    const ctx = logoAtlasCtx;
+    ctx.clearRect(0, 0, 512, 128);
+    for (let i = 0; i < LOGO_HUNT_TARGET_COUNT; i++) {
+      const tgt = targets[i];
+      if (!tgt) continue;
+      const x0 = i * 128;
+      ctx.fillStyle = tgt.isTarget ? '#fef08a' : '#f8fafc';
+      ctx.beginPath();
+      ctx.roundRect(x0 + 6, 6, 116, 116, 20);
+      ctx.fill();
+      ctx.strokeStyle = tgt.isTarget ? '#f59e0b' : '#334155';
+      ctx.lineWidth = tgt.isTarget ? 8 : 5;
+      ctx.stroke();
+
+      const url = logoUrlByMakerId[tgt.makerId];
+      if (url) {
+        const slotIndex = i;
+        loadSvgImage(url, (img) => {
+          if (lastAtlasKey !== key) return;
+          const sx = slotIndex * 128;
+          ctx.drawImage(img, sx + 14, 14, 100, 100);
+          logoAtlasTex.needsUpdate = true;
+        });
+      }
+    }
+    logoAtlasTex.needsUpdate = true;
+  }
 
   let activeCountryId = null;
   let activeLandmarkKey = 'colosseum+pisa';
@@ -772,9 +1089,12 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   }
   resize();
 
-  // Warm-up shader compile for globe + all 3 landmark groups once before frames run
+  // Warm-up shader compile for globe, stadium + logo hunt, and garage once before frames run
   globeGroup.visible = true;
   stadiumGroup.visible = false;
+  garageGroup.visible = false;
+  truckRig.truckGroup.visible = false;
+  fwInst.visible = false;
   scene.background = bgGlobe;
   camera.position.set(0, 1.0, 9.8);
   camera.lookAt(0, 0, 0);
@@ -783,6 +1103,9 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
   globeGroup.visible = false;
   stadiumGroup.visible = true;
+  logoHuntGroup.visible = true;
+  truckRig.truckGroup.visible = true;
+  fwInst.visible = true;
   leftLandmarkSlot.setAllVisible(true);
   rightLandmarkSlot.setAllVisible(true);
   scene.background = bgStadium;
@@ -790,6 +1113,17 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   camera.lookAt(0, 2.2, 0);
   renderer.compile(scene, camera);
   renderer.render(scene, camera);
+
+  stadiumGroup.visible = false;
+  logoHuntGroup.visible = false;
+  garageGroup.visible = true;
+  scene.background = bgGarage;
+  camera.position.set(0, 3.8, 9.2);
+  camera.lookAt(0, 1.8, 0);
+  renderer.compile(scene, camera);
+  renderer.render(scene, camera);
+
+  garageGroup.visible = false;
   if (countries.length > 0) {
     activeCountryId = null;
     applyCountryTheme(countries[0]);
@@ -798,10 +1132,36 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   let lastDrawCalls = 0;
   let lastTriangles = 0;
 
+  function renderFireworks(fwList) {
+    for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
+      const p = fwList[i];
+      if (!p.active) {
+        dummy.position.set(0, -50, 0);
+        dummy.scale.setScalar(0.001);
+      } else {
+        const s = Math.max(0.16, (1 - p.life / p.maxLife) * 1.45);
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(p.life * 4, p.life * 5, 0);
+        dummy.scale.setScalar(s);
+      }
+      dummy.updateMatrix();
+      fwInst.setMatrixAt(i, dummy.matrix);
+    }
+    fwInst.instanceMatrix.needsUpdate = true;
+  }
+
   function render(simState) {
-    const isGlobe = simState.activeScene === 'globe';
+    const sceneName = simState.activeScene;
+    const isGlobe = sceneName === 'globe';
+    const isGarage = sceneName === 'garage';
+    const isArena = !isGlobe && !isGarage;
+    const isLogoHunt = sceneName === 'logo-hunt';
+
     globeGroup.visible = isGlobe;
-    stadiumGroup.visible = !isGlobe;
+    garageGroup.visible = isGarage;
+    stadiumGroup.visible = isArena;
+    truckRig.truckGroup.visible = !isGlobe;
+    fwInst.visible = !isGlobe;
 
     if (isGlobe) {
       scene.background = bgGlobe;
@@ -819,9 +1179,62 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       // Ensure matrices updated for accurate screen-space pin projection
       earthMesh.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
+    } else if (isGarage) {
+      scene.background = bgGarage;
+      const g = simState.garage;
+
+      camera.position.set(0, 3.7, 9.4);
+      camera.lookAt(0, 1.35, 0);
+
+      if (activeTruckPalette) {
+        truckRig.materials.matHood.color.set(activeTruckPalette[0]);
+        truckRig.materials.matCab.color.set(activeTruckPalette[1]);
+        truckRig.materials.matBed.color.set(activeTruckPalette[2]);
+      }
+
+      turntablePlatform.rotation.y = g.turntableAngle;
+      truckRig.truckGroup.scale.setScalar(1.42);
+      truckRig.truckGroup.position.set(0, 0.45, 0);
+      truckRig.truckGroup.rotation.y = g.turntableAngle;
+      truckRig.bodyGroup.position.y = Math.max(-0.15, g.bounceOffset * 0.34);
+      truckRig.bodyGroup.rotation.z = g.pitchKick;
+      truckRig.bodyGroup.rotation.x = 0;
+
+      for (let i = 0; i < truckRig.wheels.length; i++) {
+        truckRig.wheels[i].rotation.z = 0;
+      }
+
+      const flameScale = g.revPulse > 0.03 ? 0.45 + g.revPulse * (1.0 + 0.35 * Math.sin(simState.elapsedSec * 45)) : 0.12;
+      truckRig.flames[0].scale.setScalar(flameScale);
+      truckRig.flames[1].scale.setScalar(flameScale);
+
+      // Pooled exhaust smoke
+      for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
+        const p = g.smoke[i];
+        if (!p.active) {
+          dummy.position.set(0, -50, 0);
+          dummy.scale.setScalar(0.001);
+        } else {
+          const u = p.life / p.maxLife;
+          const sc = p.scale * (0.6 + u * 2.1) * Math.max(0.05, 1 - u * 0.65);
+          dummy.position.set(p.x, p.y, p.z);
+          dummy.rotation.set(p.life * 2, p.life * 3, 0);
+          dummy.scale.setScalar(sc);
+        }
+        dummy.updateMatrix();
+        garageSmokeInst.setMatrixAt(i, dummy.matrix);
+      }
+      garageSmokeInst.instanceMatrix.needsUpdate = true;
+      renderFireworks(simState.stadium.fireworks);
+      camera.updateMatrixWorld(true);
     } else {
       if (simState.activeCountry && simState.activeCountry.id !== activeCountryId) {
         applyCountryTheme(simState.activeCountry);
+      }
+      if (sceneName !== 'stadium' && activeTruckPalette) {
+        truckRig.materials.matHood.color.set(activeTruckPalette[0]);
+        truckRig.materials.matCab.color.set(activeTruckPalette[1]);
+        truckRig.materials.matBed.color.set(activeTruckPalette[2]);
       }
       scene.background = bgStadium;
       const st = simState.stadium;
@@ -832,6 +1245,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       camera.position.set(camX, 10.8, camZ);
       camera.lookAt(t.x * 0.55, 2.2 + t.y * 0.35, t.z * 0.4);
 
+      truckRig.truckGroup.scale.setScalar(1.22);
       truckRig.truckGroup.position.set(t.x, t.y, t.z);
       truckRig.truckGroup.rotation.y = -t.heading;
       truckRig.bodyGroup.position.y = t.springOffset * 0.24;
@@ -862,66 +1276,120 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       dummy.updateMatrix();
       blobShadows.setMatrixAt(0, dummy.matrix);
 
-      // Crushable cars + their blob shadows
-      for (let i = 0; i < st.cars.length; i++) {
-        const c = st.cars[i];
-        const yaw = carYaws[i % carYaws.length];
-        const sx = c.crush ? 1.18 : 1.0;
-        const sy = c.crush ? 0.32 : 1.0;
-        const sz = c.crush ? 1.16 : 1.0;
+      logoHuntGroup.visible = isLogoHunt;
+      carBodiesInst.visible = !isLogoHunt;
+      carRoofsInst.visible = !isLogoHunt;
+      carWheelsInst.visible = !isLogoHunt;
 
-        dummy.position.set(c.x, 0.02, c.z);
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(sx, sy, sz);
-        dummy.updateMatrix();
-        carBodiesInst.setMatrixAt(i, dummy.matrix);
-        carRoofsInst.setMatrixAt(i, dummy.matrix);
+      if (isLogoHunt) {
+        const lh = simState.logoHunt;
+        let beaconFound = false;
+        for (let i = 0; i < LOGO_HUNT_TARGET_COUNT; i++) {
+          const tgt = lh.targets[i];
+          const slot = lhSlots[i];
+          if (!tgt || !slot) {
+            if (slot) slot.slotGrp.visible = false;
+            dummy.position.set(0, -50, 0);
+            dummy.scale.setScalar(0.001);
+            dummy.updateMatrix();
+            blobShadows.setMatrixAt(i + 1, dummy.matrix);
+            continue;
+          }
+          slot.slotGrp.visible = true;
+          slot.slotGrp.position.set(tgt.x, 0, tgt.z);
+          slot.board.lookAt(camera.position.x, slot.board.position.y + 0.8, camera.position.z);
 
-        const cosY = Math.cos(yaw);
-        const sinY = Math.sin(yaw);
-        dummy.position.set(c.x + 0.62 * cosY, 0.28 * sy + 0.02, c.z - 0.62 * sinY);
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(sx, sy, sz);
-        dummy.updateMatrix();
-        carWheelsInst.setMatrixAt(i * 2, dummy.matrix);
+          if (tgt.crushed) {
+            slot.base.scale.set(1.2, 0.32, 1.2);
+            slot.base.position.y = 0.16;
+            slot.board.scale.setScalar(0.72);
+            slot.board.position.y = 2.1;
+          } else {
+            const bob = tgt.isTarget ? Math.sin(st.time * 4.5) * 0.22 : 0;
+            slot.base.scale.setScalar(1.0);
+            slot.base.position.y = 0.48;
+            slot.board.scale.setScalar(tgt.isTarget ? 1.15 : 1.0);
+            slot.board.position.y = 2.95 + bob;
+          }
 
-        dummy.position.set(c.x - 0.62 * cosY, 0.28 * sy + 0.02, c.z + 0.62 * sinY);
-        dummy.updateMatrix();
-        carWheelsInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+          if (tgt.isTarget && !tgt.crushed) {
+            beaconFound = true;
+            const pulse = 1.0 + 0.16 * Math.sin(st.time * 6.0) + lh.hintPulse * 0.35;
+            lhBeaconRing.visible = true;
+            lhBeaconRing.position.set(tgt.x, 0.08, tgt.z);
+            lhBeaconRing.scale.setScalar(pulse);
+            lhBeaconRingMat.opacity = Math.min(1, 0.72 + 0.25 * Math.sin(st.time * 6.0) + lh.hintPulse * 0.28);
 
-        dummy.position.set(c.x, 0.04, c.z);
-        dummy.rotation.set(0, yaw, 0);
-        dummy.scale.set(1.25, 1, 0.85);
-        dummy.updateMatrix();
-        blobShadows.setMatrixAt(i + 1, dummy.matrix);
+            lhBeaconHalo.visible = true;
+            lhBeaconHalo.position.set(tgt.x, 2.95, tgt.z - 0.15);
+            lhBeaconHalo.lookAt(camera.position.x, 2.95, camera.position.z);
+            lhBeaconHalo.scale.setScalar(pulse);
+            lhBeaconHaloMat.opacity = Math.min(0.65, 0.28 + 0.14 * Math.sin(st.time * 6.0) + lh.hintPulse * 0.3);
+          }
+
+          dummy.position.set(tgt.x, 0.04, tgt.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1.45, 1, 1.05);
+          dummy.updateMatrix();
+          blobShadows.setMatrixAt(i + 1, dummy.matrix);
+        }
+        if (!beaconFound) {
+          lhBeaconRing.visible = false;
+          lhBeaconHalo.visible = false;
+        }
+        for (let i = LOGO_HUNT_TARGET_COUNT; i < carCount; i++) {
+          dummy.position.set(0, -50, 0);
+          dummy.scale.setScalar(0.001);
+          dummy.updateMatrix();
+          blobShadows.setMatrixAt(i + 1, dummy.matrix);
+        }
+        blobShadows.instanceMatrix.needsUpdate = true;
+      } else {
+        // Crushable cars + their blob shadows
+        for (let i = 0; i < st.cars.length; i++) {
+          const c = st.cars[i];
+          const yaw = carYaws[i % carYaws.length];
+          const sx = c.crush ? 1.18 : 1.0;
+          const sy = c.crush ? 0.32 : 1.0;
+          const sz = c.crush ? 1.16 : 1.0;
+
+          dummy.position.set(c.x, 0.02, c.z);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(sx, sy, sz);
+          dummy.updateMatrix();
+          carBodiesInst.setMatrixAt(i, dummy.matrix);
+          carRoofsInst.setMatrixAt(i, dummy.matrix);
+
+          const cosY = Math.cos(yaw);
+          const sinY = Math.sin(yaw);
+          dummy.position.set(c.x + 0.62 * cosY, 0.28 * sy + 0.02, c.z - 0.62 * sinY);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(sx, sy, sz);
+          dummy.updateMatrix();
+          carWheelsInst.setMatrixAt(i * 2, dummy.matrix);
+
+          dummy.position.set(c.x - 0.62 * cosY, 0.28 * sy + 0.02, c.z + 0.62 * sinY);
+          dummy.updateMatrix();
+          carWheelsInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+
+          dummy.position.set(c.x, 0.04, c.z);
+          dummy.rotation.set(0, yaw, 0);
+          dummy.scale.set(1.25, 1, 0.85);
+          dummy.updateMatrix();
+          blobShadows.setMatrixAt(i + 1, dummy.matrix);
+        }
+        carBodiesInst.instanceMatrix.needsUpdate = true;
+        carRoofsInst.instanceMatrix.needsUpdate = true;
+        carWheelsInst.instanceMatrix.needsUpdate = true;
+        blobShadows.instanceMatrix.needsUpdate = true;
       }
-      carBodiesInst.instanceMatrix.needsUpdate = true;
-      carRoofsInst.instanceMatrix.needsUpdate = true;
-      carWheelsInst.instanceMatrix.needsUpdate = true;
-      blobShadows.instanceMatrix.needsUpdate = true;
 
       // Crowd wave
       for (let g = 0; g < 3; g++) {
         crowdMeshes[g].position.y = Math.max(0, Math.sin(st.crowdPhase + g * 2.1)) * 0.45;
       }
 
-      // Fireworks
-      const fw = st.fireworks;
-      for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
-        const p = fw[i];
-        if (!p.active) {
-          dummy.position.set(0, -50, 0);
-          dummy.scale.setScalar(0.001);
-        } else {
-          const s = Math.max(0.16, (1 - p.life / p.maxLife) * 1.45);
-          dummy.position.set(p.x, p.y, p.z);
-          dummy.rotation.set(p.life * 4, p.life * 5, 0);
-          dummy.scale.setScalar(s);
-        }
-        dummy.updateMatrix();
-        fwInst.setMatrixAt(i, dummy.matrix);
-      }
-      fwInst.instanceMatrix.needsUpdate = true;
+      renderFireworks(st.fireworks);
     }
 
     renderer.render(scene, camera);
@@ -1006,9 +1474,23 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     };
   }
 
+  function isPointOnGarageTruck(clientX, clientY) {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    tmpVec.set(0, 2.2, 0).project(camera);
+    const sx = (tmpVec.x * 0.5 + 0.5) * w;
+    const sy = (-tmpVec.y * 0.5 + 0.5) * h;
+    const radiusPx = Math.min(w, h) * 0.27;
+    return Math.hypot(clientX - sx, clientY - sy) <= radiusPx;
+  }
+
   function dispose() {
     earthTex.dispose();
     flagBannerTex.dispose();
+    truckRig.badgeTex.dispose();
+    logoAtlasTex.dispose();
+    garageTurntableTex.dispose();
+    garageBackdropTex.dispose();
     renderer.dispose();
   }
 
@@ -1016,6 +1498,9 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     render,
     resize,
     applyCountryTheme,
+    setTruckBadge,
+    updateLogoHuntBillboards: drawLogoAtlas,
+    isPointOnGarageTruck,
     projectCountries,
     pickCountryAt,
     getStats,
