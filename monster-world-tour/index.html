@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" href="data:,">
+  <title>Monster World Tour — Chunk 1 Performance Test</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body class="landing">
+  <main class="landing-card">
+    <div class="landing-eyebrow">Chunk 1 · Performance Gate (ADR 0001)</div>
+    <h1 class="landing-title">Monster World Tour — 3D vs 2D Perf Spike</h1>
+    <p class="landing-sub">
+      Tap each button below on the Lenovo Tab One 8.7" (1340&times;800). Each page automatically runs
+      3s of spinning World Globe followed by 7s of Italy Monza Mega Bowl stadium action, then shows
+      a large green <strong>PASS</strong> or red <strong>FAIL</strong> badge in the top-right corner.
+    </p>
+
+    <div class="launch-grid">
+      <a class="launch-btn btn-3d" href="spike-3d.html">
+        <span class="launch-kicker">Primary Path · Vendored Three.js</span>
+        <span class="launch-name">🚀 Test 3D Spike</span>
+        <span class="launch-desc">
+          3D Globe + Italy Stadium, 2 ramps, 5 crush cars, &lt;1,500-tri monster truck,
+          instanced crowd &amp; fireworks, blob shadows only.
+        </span>
+      </a>
+
+      <a class="launch-btn btn-2d" href="spike-2d.html">
+        <span class="launch-kicker">Fallback Path · HTML5 2D Canvas</span>
+        <span class="launch-name">🎨 Test 2D Spike</span>
+        <span class="launch-desc">
+          Projected 2D Globe + Italy Stunt Park with parallax landmarks, 2 ramps,
+          crush cars, spring monster truck, pooled crowd &amp; fireworks.
+        </span>
+      </a>
+    </div>
+
+    <div class="spec-box">
+      <div class="spec-item">
+        <strong>Avg FPS Bar</strong>
+        <span>&ge; 58.0 fps</span>
+      </div>
+      <div class="spec-item">
+        <strong>p95 Frame Time</strong>
+        <span>&le; 20.0 ms</span>
+      </div>
+      <div class="spec-item">
+        <strong>Worst 500ms Window</strong>
+        <span>&ge; 55.0 fps</span>
+      </div>
+      <div class="spec-item">
+        <strong>Max DPR / Errors</strong>
+        <span>1.5x / 0 err</span>
+      </div>
+    </div>
+
+    <p class="landing-note">
+      <strong>Tablet test note:</strong> Wait ~11 seconds after tapping a test until the top-right badge switches
+      from <em>TESTING 10s...</em> to <em>PASS</em> or <em>FAIL</em>, then snap a photo of the corner meter.
+    </p>
+  </main>
+</body>
+</html>
