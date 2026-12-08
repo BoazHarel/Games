@@ -125,6 +125,7 @@ test("migrates mwt_save_v0 to mwt_save_v1 and keeps stamps and unlocks", () => {
     settings: { muted: true, useRealLogos: false },
     trophies: ["capital-rome", "bad trophy"],
     cup: { showsPlayed: 2, completedCountries: ["IT"], bestPoints: { IT: 1200, ZZ: 5 } },
+    crushCount: 4,
   }));
 
   const first = createSaveStore({ storage, world });
@@ -144,6 +145,8 @@ test("migrates mwt_save_v0 to mwt_save_v1 and keeps stamps and unlocks", () => {
   assert.equal(save.worldCup.showsPlayed, 2);
   assert.deepEqual(save.worldCup.completedCountries, ["IT"]);
   assert.equal(save.worldCup.bestPoints.IT, 1200);
+  assert.equal(save.crushCount, 4);
+  assert.deepEqual(save.crushEventIds, []);
   assert.equal(storage.getItem(SAVE_KEY)?.includes("IT:flag"), true);
   assert.equal(storage.getItem(saveKeyFor(0))?.includes("IT:flag"), true);
 
@@ -299,6 +302,8 @@ test("a partial save keeps valid stamps and unlocks and drops bad fields", () =>
     settings: { muted: "loud", useRealLogos: "yes" },
     trucks: { chassis: "NOT PART", badgeMakerId: "nope" },
     trophies: ["ok-trophy", "bad trophy"],
+    crushCount: "lots",
+    crushEventIds: ["stadium:IT:0:1", "bad id", "stadium:IT:0:1", 4],
     worldCup: {
       showsPlayed: -1,
       completedCountries: ["IT", "ZZ"],
@@ -318,6 +323,8 @@ test("a partial save keeps valid stamps and unlocks and drops bad fields", () =>
   assert.equal(save.trucks.chassis, "stock");
   assert.equal(save.trucks.badgeMakerId, null);
   assert.deepEqual(save.trophies, ["ok-trophy"]);
+  assert.equal(save.crushCount, 1);
+  assert.deepEqual(save.crushEventIds, ["stadium:IT:0:1"]);
   assert.equal(save.worldCup.showsPlayed, 0);
   assert.deepEqual(save.worldCup.completedCountries, ["IT"]);
   assert.deepEqual(save.worldCup.bestPoints, { IT: 10 });
@@ -510,4 +517,241 @@ test("a cache wipe leaves the versioned save in place", () => {
   assert.deepEqual(revived.loadSave().visitedCountries, ["DE"]);
   assert.equal(storage.length, 1);
   assert.equal(storage.key(0), "mwt_save_v1");
+});
+
+function quotaError() {
+  const error = new Error("The quota has been exceeded.");
+  error.name = "QuotaExceededError";
+  error.code = 22;
+  return error;
+}
+
+function withLocalStorage(storage, run) {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return storage;
+    },
+  });
+  try {
+    return run();
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  }
+}
+
+test("full storage at boot still loads a readable save and retries writes", () => {
+  const seeded = {
+    version: 1,
+    unlockedContinents: ["Europe"],
+    unlockedCountries: ["IT"],
+    visitedCountries: ["IT"],
+    visitedMakers: [],
+    passportStamps: ["IT:capital"],
+    trophies: ["geo:IT"],
+    worldCup: { showsPlayed: 3, completedCountries: ["IT"], bestPoints: { IT: 900 } },
+    settings: { muted: false, useRealLogos: null },
+    trucks: defaultSave().trucks,
+  };
+  const raw = JSON.stringify(seeded);
+  const backing = new Map([[SAVE_KEY, raw]]);
+  const setCalls = [];
+  let acceptWrites = false;
+  const localStorage = {
+    getItem(key) {
+      return backing.has(String(key)) ? backing.get(String(key)) : null;
+    },
+    setItem(key, value) {
+      setCalls.push(String(key));
+      if (!acceptWrites) throw quotaError();
+      backing.set(String(key), String(value));
+    },
+    removeItem(key) {
+      if (!acceptWrites) return;
+      backing.delete(String(key));
+    },
+  };
+
+  withLocalStorage(localStorage, () => {
+    const store = createSaveStore({ world });
+    const save = store.loadSave();
+    assert.ok(setCalls.includes("mwt_save_probe"));
+    assert.deepEqual(save.passportStamps, ["IT:capital"]);
+    assert.deepEqual(save.visitedCountries, ["IT"]);
+    assert.deepEqual(save.unlockedContinents, ["Europe"]);
+    assert.deepEqual(save.unlockedCountries, ["IT"]);
+    assert.deepEqual(save.trophies, ["geo:IT"]);
+    assert.equal(save.worldCup.showsPlayed, 3);
+    assert.equal(save.worldCup.bestPoints.IT, 900);
+    assert.equal(backing.get(SAVE_KEY), raw);
+    assert.equal(store.persistenceStatus().readable, true);
+    assert.equal(store.persistenceStatus().persistent, false);
+    assert.equal(store.persistenceStatus().lastSavePersisted, false);
+
+    const played = store.awardStamp("FR:flag");
+    assert.deepEqual(played.passportStamps, ["IT:capital", "FR:flag"]);
+    assert.equal(backing.get(SAVE_KEY), raw);
+    assert.equal(store.persistenceStatus().lastSavePersisted, false);
+    assert.equal(store.persistenceStatus().writable, false);
+
+    acceptWrites = true;
+    const again = store.recordVisit("country", "FR");
+    assert.ok(again.visitedCountries.includes("IT"));
+    assert.ok(again.visitedCountries.includes("FR"));
+    assert.ok(again.passportStamps.includes("IT:capital"));
+    const written = JSON.parse(backing.get(SAVE_KEY));
+    assert.ok(written.passportStamps.includes("IT:capital"));
+    assert.ok(written.passportStamps.includes("FR:flag"));
+    assert.ok(written.visitedCountries.includes("IT"));
+    assert.ok(written.visitedCountries.includes("FR"));
+    assert.ok(written.unlockedContinents.includes("Europe"));
+    assert.deepEqual(written.trophies, ["geo:IT"]);
+    assert.equal(written.worldCup.showsPlayed, 3);
+    assert.notDeepEqual(written.passportStamps, []);
+    assert.equal(store.persistenceStatus().lastSavePersisted, true);
+    assert.equal(store.persistenceStatus().persistent, true);
+    assert.equal(store.persistenceStatus().readable, true);
+
+    const revived = createSaveStore({
+      world,
+      storage: {
+        getItem: (key) => backing.get(String(key)) ?? null,
+        setItem: (key, value) => backing.set(String(key), String(value)),
+      },
+    });
+    const loaded = revived.loadSave();
+    assert.deepEqual(loaded.passportStamps, ["IT:capital", "FR:flag"]);
+    assert.deepEqual(loaded.visitedCountries, ["IT", "FR"]);
+    assert.equal(loaded.worldCup.showsPlayed, 3);
+  });
+});
+
+test("a full disk mid-session keeps the persisted save and the next write sticks", () => {
+  const backing = createMemoryStorage();
+  let fail = false;
+  const storage = {
+    getItem: (key) => backing.getItem(key),
+    setItem: (key, value) => {
+      if (fail) throw quotaError();
+      backing.setItem(key, value);
+    },
+  };
+  const store = createSaveStore({ storage, world });
+  store.awardStamp("IT:capital");
+  store.recordVisit("country", "IT");
+  const persisted = backing.getItem(SAVE_KEY);
+  assert.equal(store.persistenceStatus().lastSavePersisted, true);
+  fail = true;
+  const next = store.awardStamp("FR:flag");
+  assert.ok(next.passportStamps.includes("FR:flag"));
+  assert.ok(next.passportStamps.includes("IT:capital"));
+  assert.equal(backing.getItem(SAVE_KEY), persisted);
+  assert.equal(store.persistenceStatus().persistent, false);
+  assert.equal(store.persistenceStatus().lastSavePersisted, false);
+  fail = false;
+  store.unlock("continent", "Europe");
+  const revived = JSON.parse(backing.getItem(SAVE_KEY));
+  assert.ok(revived.passportStamps.includes("IT:capital"));
+  assert.ok(revived.passportStamps.includes("FR:flag"));
+  assert.deepEqual(revived.visitedCountries, ["IT"]);
+  assert.deepEqual(revived.unlockedContinents, ["Europe"]);
+  assert.equal(store.persistenceStatus().persistent, true);
+  assert.equal(store.persistenceStatus().lastSavePersisted, true);
+});
+
+test("unreadable localStorage plays on in memory and does not pretend the save stuck", () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      const error = new Error("storage disabled");
+      error.name = "SecurityError";
+      throw error;
+    },
+  });
+  try {
+    const store = createSaveStore({ world });
+    assert.equal(store.persistenceStatus().readable, false);
+    assert.equal(store.persistenceStatus().persistent, false);
+    const save = store.awardStamp("IT:capital");
+    assert.deepEqual(save.passportStamps, ["IT:capital"]);
+    store.recordVisit("country", "IT");
+    store.unlock("continent", "Europe");
+    assert.deepEqual(store.loadSave().visitedCountries, ["IT"]);
+    assert.deepEqual(store.loadSave().unlockedContinents, ["Europe"]);
+    assert.equal(store.persistenceStatus().lastSavePersisted, false);
+    const fresh = createSaveStore({ world });
+    assert.deepEqual(fresh.loadSave().passportStamps, []);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "localStorage", previous);
+    else delete globalThis.localStorage;
+  }
+});
+
+test("crush stars default to 0, persist, and ignore a replayed smash", () => {
+  const bare = createMemoryStorage();
+  bare.setItem(SAVE_KEY, JSON.stringify({
+    version: 1,
+    passportStamps: ["IT:capital"],
+    visitedCountries: ["IT"],
+  }));
+  const legacy = createSaveStore({ storage: bare, world });
+  assert.equal(legacy.loadSave().crushCount, 0);
+  assert.deepEqual(legacy.loadSave().crushEventIds, []);
+  assert.deepEqual(legacy.loadSave().passportStamps, ["IT:capital"]);
+
+  const { storage, store } = openStore();
+  assert.equal(store.loadSave().crushCount, 0);
+  const first = store.recordCrush({ scene: "stadium", countryId: "IT", carIndex: 0, seq: 1 });
+  assert.equal(first.crushCount, 1);
+  const replay = store.recordCrush({ scene: "stadium", countryId: "IT", carIndex: 0, seq: 1 });
+  assert.equal(replay.crushCount, 1);
+  assert.equal(store.recordCrush({ scene: "stadium", countryId: "IT", carIndex: 0 }).crushCount, 2);
+  assert.equal(store.recordCrush({ scene: "stadium", countryId: "IT", carIndex: 0 }).crushCount, 2);
+  assert.equal(store.recordCrush({ scene: "stadium", countryId: "IT", carIndex: 0, seq: 2 }).crushCount, 3);
+  assert.equal(store.recordCrush("stadium:IT:1:1").crushCount, 4);
+  assert.equal(store.recordCrush("stadium:IT:1:1").crushCount, 4);
+  assert.equal(store.recordCrush({ eventId: "stadium:IT:2:1", count: 2 }).crushCount, 6);
+  assert.equal(store.recordCrush({ eventId: "stadium:IT:2:1", count: 2 }).crushCount, 6);
+  assert.equal(store.recordCrush({ carIndex: 3, count: 0 }).crushCount, 6);
+  assert.equal(store.recordCrush({ count: 3 }).crushCount, 6);
+
+  const kept = store.loadSave();
+  assert.equal(kept.crushCount, 6);
+  assert.equal(kept.crushEventIds.length, 5);
+  const revived = createSaveStore({ storage, world });
+  assert.equal(revived.loadSave().crushCount, 6);
+  assert.equal(revived.recordCrush({ scene: "stadium", countryId: "IT", carIndex: 0, seq: 1 }).crushCount, 6);
+
+  const prior = createMemoryStorage();
+  prior.setItem(SAVE_KEY, JSON.stringify({ ...defaultSave(), crushCount: 12 }));
+  const carried = createSaveStore({ storage: prior, world });
+  assert.equal(carried.loadSave().crushCount, 12);
+  assert.equal(carried.recordCrush({ eventId: "stadium:IT:9:1" }).crushCount, 13);
+
+  const patched = store.saveState({ crushCount: 9 });
+  assert.equal(patched.crushCount, 9);
+  assert.equal(store.recordCrush({ eventId: "stadium:FR:0:1" }).crushCount, 10);
+});
+
+test("setTruckConfig merges plural unlocked and singular unlock", () => {
+  const { store } = openStore();
+  const saved = store.setTruckConfig({
+    unlocked: { chassis: ["spring"], badges: ["ferrari"] },
+  });
+  assert.ok(saved.trucks.unlocked.chassis.includes("stock"));
+  assert.ok(saved.trucks.unlocked.chassis.includes("spring"));
+  assert.ok(saved.trucks.unlocked.badges.includes("ferrari"));
+  assert.equal(saved.trucks.chassis, "stock");
+  const both = store.setTruckConfig({
+    unlock: { tires: ["knobby"] },
+    unlocked: { paint: ["rosso"] },
+  });
+  assert.ok(both.trucks.unlocked.tires.includes("knobby"));
+  assert.ok(both.trucks.unlocked.paint.includes("rosso"));
+  assert.ok(both.trucks.unlocked.chassis.includes("spring"));
+  assert.ok(both.trucks.unlocked.badges.includes("ferrari"));
 });

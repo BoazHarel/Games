@@ -14,7 +14,11 @@ The named functions share one store. Call `setWorld(world)` with `data/world.jso
 
 `applyGate(run, input)` calls sim `resolveGate`. A wrong answer returns `offers: ["retry", "skip"]`. Retry and skip do not lock the run and do not award a stamp. `progressCounters(taps)` is the loop-safe passport, visit, and behind-this-tap totals (`countBehind` / `unionIds`).
 
-Added on top of the shared field list: `trophies` and `worldCup` (`showsPlayed`, `completedCountries`, `bestPoints`), plus `awardTrophy`, `recordCupShow`, and `unlock`. Truck part updates that should merge go through `setTruckConfig`; `saveState` replaces a top-level field.
+Added on top of the shared field list: `trophies` and `worldCup` (`showsPlayed`, `completedCountries`, `bestPoints`), plus `awardTrophy`, `recordCupShow`, and `unlock`. Truck part updates that should merge go through `setTruckConfig`. `setTruckConfig` accepts new parts on `unlock` or `unlocked`. `saveState` replaces a top-level field.
+
+`crushCount` is the lifetime stadium star total (Chunk 3's `#crush-count`). Older saves load as `0`. `recordCrush` adds stars. The same event id does not add twice. Chunk 3 counts a car again after it respawns, so a new smash needs its own `seq` or `eventId`. Leaving `seq` off counts that car slot once. `crushEventIds` is the dedupe list stored with the count.
+
+`persistenceStatus()` reports `readable`, `writable`, `persistent`, and `lastSavePersisted`. A full disk still loads a save that `getItem` can read. Failed writes stay in the session and are tried again. `persistent` is false when storage cannot be read or the last write did not stick.
 
 ## Tests
 

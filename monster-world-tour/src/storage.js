@@ -11,6 +11,12 @@
  * then any later steps a caller registers). Corrupt JSON becomes clean
  * defaults. A parsed object keeps the fields that still validate.
  *
+ * A full disk must not hide a save that can still be read. The boot probe
+ * may throw QuotaExceededError; the store stays, the failed write is
+ * skipped, and the next save tries again. An empty memory store is used
+ * only when storage cannot be read at all. A failed write never replaces
+ * the persisted blob with defaults.
+ *
  * Geo gates go through `applyGate`, which calls sim `resolveGate` and
  * writes a passport stamp only when that result has `passportBump`.
  * Counters use sim `countBehind` and `unionIds`.
@@ -76,6 +82,11 @@ export function defaultSave(version = SAVE_VERSION) {
       completedCountries: [],
       bestPoints: {},
     },
+    // Lifetime stadium star total. Matches Chunk 3's `#crush-count` /
+    // `stadium.crushCount`: one star per smash, including a respawned car.
+    // `crushEventIds` stops the same smash event from adding twice.
+    crushCount: 0,
+    crushEventIds: [],
   };
 }
 
@@ -160,6 +171,8 @@ export function migrateV0ToV1(doc) {
       completedCountries: arrayOr(cup.completedCountries, []),
       bestPoints: asObject(cup.bestPoints),
     },
+    crushCount: src.crushCount ?? cup.crushCount ?? 0,
+    crushEventIds: arrayOr(src.crushEventIds, cup.crushEventIds),
   };
 }
 
@@ -199,17 +212,40 @@ export function createMemoryStorage(initial) {
   };
 }
 
-function browserStore() {
+const PROBE_KEY = "mwt_save_probe";
+
+/**
+ * The browser save store when `getItem` works.
+ * Returns null only when storage cannot be read (missing, or the getter
+ * or `getItem` throws). A write-probe failure (quota full, private-mode
+ * write block) still returns the store so an existing save can load.
+ * @returns {{ storage: { getItem: Function, setItem: Function }, writable: boolean } | null}
+ */
+function openBrowserStorage() {
+  let store;
   try {
-    const store = globalThis.localStorage;
-    if (!usableStore(store)) return null;
-    const probe = "mwt_save_probe";
-    store.setItem(probe, "1");
-    store.removeItem(probe);
-    return store;
+    store = globalThis.localStorage;
   } catch {
     return null;
   }
+  if (!usableStore(store)) return null;
+  try {
+    store.getItem(SAVE_KEY);
+  } catch {
+    return null;
+  }
+  let writable = true;
+  try {
+    store.setItem(PROBE_KEY, "1");
+    try {
+      store.removeItem(PROBE_KEY);
+    } catch {
+      // The one-byte probe can linger. The save itself is still readable.
+    }
+  } catch {
+    writable = false;
+  }
+  return { storage: store, writable };
 }
 
 function readRaw(storage, key) {
@@ -217,7 +253,9 @@ function readRaw(storage, key) {
   try {
     raw = storage.getItem(key);
   } catch {
-    return { state: "corrupt" };
+    // Do not treat a read failure as corrupt JSON. Writing defaults here
+    // could erase a save that is still on disk.
+    return { state: "unreadable" };
   }
   if (raw == null || raw === "") return { state: "missing" };
   if (typeof raw !== "string") return { state: "corrupt" };
@@ -230,11 +268,29 @@ function readRaw(storage, key) {
   }
 }
 
-function writeRaw(storage, key, value) {
+function writeRaw(storage, key, value, status) {
+  if (status && status.readsOk === false) {
+    status.lastSavePersisted = false;
+    status.canWrite = false;
+    return false;
+  }
   try {
     storage.setItem(key, JSON.stringify(value));
-    return true;
+    if (status) {
+      if (status.durable) {
+        status.lastSavePersisted = true;
+        status.canWrite = true;
+      } else {
+        // Session memory accepted the write. It will not survive a reload.
+        status.lastSavePersisted = false;
+      }
+    }
+    return Boolean(status ? status.durable : true);
   } catch {
+    if (status) {
+      status.lastSavePersisted = false;
+      status.canWrite = false;
+    }
     return false;
   }
 }
@@ -244,14 +300,46 @@ function normalizeVersion(value) {
   return value;
 }
 
+const CRUSH_EVENT = /^[A-Za-z0-9]+(?:[:._-][A-Za-z0-9]+)*$/;
+const MAX_CRUSH_EVENTS = 5000;
+
 /**
  * @param {{ storage?: { getItem: Function, setItem: Function }, world?: object, version?: number, migrations?: Record<number, Function> }} [options]
  */
+
+function isCrushEventId(id) {
+  return typeof id === "string" && id.length <= 96 && CRUSH_EVENT.test(id);
+}
+
+function sanitizeCount(value) {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > 1e9) return 0;
+  return value;
+}
+
 export function createSaveStore(options = {}) {
   const version = normalizeVersion(options.version);
   const migrations = options.migrations ?? MIGRATIONS;
   let world = options.world && typeof options.world === "object" ? options.world : null;
-  const storage = usableStore(options.storage) ? options.storage : browserStore() || createMemoryStorage();
+  const io = {
+    durable: true,
+    canWrite: true,
+    readsOk: true,
+    lastSavePersisted: null,
+  };
+  let storage;
+  if (usableStore(options.storage)) {
+    storage = options.storage;
+  } else {
+    const opened = openBrowserStorage();
+    if (opened) {
+      storage = opened.storage;
+      io.canWrite = opened.writable;
+    } else {
+      storage = createMemoryStorage();
+      io.durable = false;
+      io.canWrite = false;
+    }
+  }
   let memory = null;
   let loaded = false;
 
@@ -355,23 +443,36 @@ export function createSaveStore(options = {}) {
       settings: sanitizeSettings(src.settings),
       trophies: unique(src.trophies, isTrophy),
       worldCup: sanitizeCup(src.worldCup),
+      ...sanitizeCrush(src),
     };
+  }
+
+  function sanitizeCrush(src) {
+    const ids = unique(src.crushEventIds, isCrushEventId).slice(0, MAX_CRUSH_EVENTS);
+    let count = sanitizeCount(src.crushCount);
+    if (count < ids.length) count = ids.length;
+    return { crushCount: count, crushEventIds: ids };
   }
 
   function remember(save, key = saveKeyFor(version)) {
     const clean = sanitize(save);
     memory = clean;
     loaded = true;
-    writeRaw(storage, key, clean);
+    writeRaw(storage, key, clean, io);
     return clean;
   }
 
   function resolveFromStorage() {
     const currentKey = saveKeyFor(version);
     const current = readRaw(storage, currentKey);
+    if (current.state === "unreadable") {
+      io.readsOk = false;
+      io.canWrite = false;
+      return defaultSave(version);
+    }
     if (current.state === "ok") {
       const clean = sanitize(current.value);
-      if (JSON.stringify(clean) !== current.raw) writeRaw(storage, currentKey, clean);
+      if (JSON.stringify(clean) !== current.raw) writeRaw(storage, currentKey, clean, io);
       return clean;
     }
     if (current.state === "corrupt") return remember(defaultSave(version));
@@ -414,7 +515,10 @@ export function createSaveStore(options = {}) {
     try {
       return clone(readIntoMemory());
     } catch {
-      return clone(remember(defaultSave(version)));
+      // Keep whatever is already stored. A surprise throw must not wipe it.
+      memory = sanitize(defaultSave(version));
+      loaded = true;
+      return clone(memory);
     }
   }
 
@@ -444,6 +548,8 @@ export function createSaveStore(options = {}) {
       "settings",
       "trophies",
       "worldCup",
+      "crushCount",
+      "crushEventIds",
     ]) {
       if (Object.prototype.hasOwnProperty.call(patch, field)) next[field] = patch[field];
     }
@@ -481,14 +587,35 @@ export function createSaveStore(options = {}) {
     if (isPart(config.paint)) trucks.paint = config.paint;
     if (config.badgeMakerId === null) trucks.badgeMakerId = null;
     else if (isMaker(config.badgeMakerId)) trucks.badgeMakerId = config.badgeMakerId;
-    const extra = asObject(config.unlock);
-    const listed = (value) => (Array.isArray(value) ? value : []);
+    const fromUnlock = asObject(config.unlock);
+    const fromUnlocked = asObject(config.unlocked);
+    const listed = (bucket, slot) => (Array.isArray(bucket[slot]) ? bucket[slot] : []);
     trucks.unlocked = {
-      chassis: unique([...trucks.unlocked.chassis, ...listed(extra.chassis), trucks.chassis], isPart),
-      tires: unique([...trucks.unlocked.tires, ...listed(extra.tires), trucks.tires], isPart),
-      paint: unique([...trucks.unlocked.paint, ...listed(extra.paint), trucks.paint], isPart),
+      chassis: unique([
+        ...trucks.unlocked.chassis,
+        ...listed(fromUnlock, "chassis"),
+        ...listed(fromUnlocked, "chassis"),
+        trucks.chassis,
+      ], isPart),
+      tires: unique([
+        ...trucks.unlocked.tires,
+        ...listed(fromUnlock, "tires"),
+        ...listed(fromUnlocked, "tires"),
+        trucks.tires,
+      ], isPart),
+      paint: unique([
+        ...trucks.unlocked.paint,
+        ...listed(fromUnlock, "paint"),
+        ...listed(fromUnlocked, "paint"),
+        trucks.paint,
+      ], isPart),
       badges: unique(
-        [...trucks.unlocked.badges, ...listed(extra.badges), ...(trucks.badgeMakerId ? [trucks.badgeMakerId] : [])],
+        [
+          ...trucks.unlocked.badges,
+          ...listed(fromUnlock, "badges"),
+          ...listed(fromUnlocked, "badges"),
+          ...(trucks.badgeMakerId ? [trucks.badgeMakerId] : []),
+        ],
         isMaker,
       ),
     };
@@ -613,10 +740,66 @@ export function createSaveStore(options = {}) {
     };
   }
 
+  /**
+   * Add stadium crush stars.
+   *
+   * Chunk 3's `#crush-count` goes up once per smash. The same car counts
+   * again after it respawns (`crush` returns to 0, then the next hit adds
+   * 1). Pass a distinct `seq` or `eventId` for that smash. The same id does
+   * not add again. Omitting `seq` counts that car slot in that layout once.
+   */
+  function crushEventIdFrom(input) {
+    if (typeof input === "string") return input;
+    if (!input || typeof input !== "object" || Array.isArray(input)) return "";
+    if (typeof input.eventId === "string") return input.eventId;
+    const scene = typeof input.scene === "string" && input.scene ? input.scene : "stadium";
+    const country = typeof input.countryId === "string" && input.countryId ? input.countryId : "any";
+    let car = "";
+    if (Number.isInteger(input.carIndex) && input.carIndex >= 0 && input.carIndex < 1000) car = String(input.carIndex);
+    else if (typeof input.carId === "string") car = input.carId;
+    if (!car) return "";
+    let seq = "";
+    if (Number.isInteger(input.seq) && input.seq >= 0 && input.seq < 1e9) seq = String(input.seq);
+    else if (Number.isInteger(input.smashIndex) && input.smashIndex >= 0 && input.smashIndex < 1e9) {
+      seq = String(input.smashIndex);
+    }
+    return seq ? `${scene}:${country}:${car}:${seq}` : `${scene}:${country}:${car}`;
+  }
+
+  function crushAmountFrom(input) {
+    if (typeof input === "string") return 1;
+    if (!input || typeof input !== "object" || Array.isArray(input)) return 0;
+    if (!Object.prototype.hasOwnProperty.call(input, "count") || input.count == null) return 1;
+    if (!Number.isInteger(input.count) || input.count < 1 || input.count > 1e6) return 0;
+    return input.count;
+  }
+
+  function recordCrush(input) {
+    const save = loadSave();
+    const eventId = crushEventIdFrom(input);
+    const amount = crushAmountFrom(input);
+    if (!isCrushEventId(eventId) || amount <= 0) return unchanged(save);
+    if (save.crushEventIds.includes(eventId) || save.crushEventIds.length >= MAX_CRUSH_EVENTS) return unchanged(save);
+    if (save.crushCount >= 1e9) return unchanged(save);
+    save.crushEventIds.push(eventId);
+    save.crushCount = Math.min(1e9, save.crushCount + amount);
+    return persist(save);
+  }
+
+  function persistenceStatus() {
+    const readable = io.durable && io.readsOk;
+    const writable = readable && io.canWrite;
+    return {
+      lastSavePersisted: io.lastSavePersisted,
+      writable,
+      persistent: writable && io.lastSavePersisted !== false,
+      readable,
+    };
+  }
+
   function setWorld(next) {
     world = next && typeof next === "object" ? next : null;
-    loaded = false;
-    memory = null;
+    if (loaded && memory) memory = sanitize(memory);
     return world;
   }
 
@@ -634,6 +817,8 @@ export function createSaveStore(options = {}) {
     recordCupShow,
     unlock,
     setWorld,
+    recordCrush,
+    persistenceStatus,
   };
 }
 
@@ -689,4 +874,12 @@ export function unlock(kind, id) {
 
 export function setWorld(next) {
   return defaultStore.setWorld(next);
+}
+
+export function recordCrush(input) {
+  return defaultStore.recordCrush(input);
+}
+
+export function persistenceStatus() {
+  return defaultStore.persistenceStatus();
 }

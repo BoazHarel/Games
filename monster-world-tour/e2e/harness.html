@@ -9,19 +9,23 @@
   <button id="stamp" type="button">Stamp Italy capital</button>
   <button id="visit" type="button">Visit Italy</button>
   <button id="save" type="button">Unlock Europe</button>
+  <button id="crush" type="button">Crush one stadium car</button>
   <p id="passport">none</p>
   <p id="visits">none</p>
+  <p id="stars">0</p>
   <script type="module">
-    import { awardStamp, loadSave, recordVisit, saveState } from "../src/storage.js";
+    import { awardStamp, loadSave, recordCrush, recordVisit, saveState } from "../src/storage.js";
 
     function render() {
       const save = loadSave();
       document.querySelector("#passport").textContent = save.passportStamps.join(" ") || "none";
       document.querySelector("#visits").textContent = save.visitedCountries.join(" ") || "none";
+      document.querySelector("#stars").textContent = String(save.crushCount);
       document.body.dataset.ready = "1";
       document.body.dataset.passport = save.passportStamps.join(",");
       document.body.dataset.visits = save.visitedCountries.join(",");
       document.body.dataset.continents = save.unlockedContinents.join(",");
+      document.body.dataset.stars = String(save.crushCount);
     }
 
     document.querySelector("#stamp").addEventListener("click", () => {
@@ -34,6 +38,11 @@
     });
     document.querySelector("#save").addEventListener("click", () => {
       saveState({ unlockedContinents: ["Europe"], unlockedCountries: ["IT"] });
+      render();
+    });
+    document.querySelector("#crush").addEventListener("click", () => {
+      // One smash of car 4 in the Italy stadium. A second click is the same event.
+      recordCrush({ scene: "stadium", countryId: "IT", carIndex: 4, seq: 1 });
       render();
     });
     render();
