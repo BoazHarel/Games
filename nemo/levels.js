@@ -1,738 +1,670 @@
 (function () {
-  const NEMO = globalThis.NEMO = globalThis.NEMO || {};
+  'use strict';
 
-  const CAST = [
-    { id: 'nemo', name: 'Nemo', who: 'nemo', line: "Hi! I'm Nemo! Watch my lucky fin!" },
-    { id: 'dory', name: 'Dory', who: 'dory', line: "Hi! I'm Dory! Just keep swimming, swimming, swimming!" },
-    { id: 'marlin', name: 'Marlin', who: 'marlin', line: "Have fun, Nemo! Daddy loves you!" },
-    { id: 'bruce', name: 'Bruce', who: 'bruce', line: "G'day! I'm Bruce! Fish are friends, not food!" },
-    { id: 'crush', name: 'Crush', who: 'crush', line: "Righteous! Totally awesome, little dude!" },
-    { id: 'squirt', name: 'Squirt', who: 'squirt', line: "Coo-coo-kachoo! Watch me flip!" },
-    { id: 'pearl', name: 'Pearl', who: 'friend', line: "Teehee! Aww, you made me ink!" },
-    { id: 'bubbles', name: 'Bubbles', who: 'friend', line: "Bubbles! Bubbles! My bubbles!" }
-  ];
+  const NEMO = globalThis.NEMO = globalThis.NEMO || {};
 
   const SCENES = [
     {
       index: 0,
       id: 'reef',
       num: 1,
-      title: "Coral Reef Home",
-      icon: "🪸",
       theme: 'reef',
-      cardColors: ['#1ec9e8', '#0a6f9c'],
       hasDory: false,
       hasSharkChase: false,
-      introLine: {
-        text: "First day of school, Nemo! Find your reef friends and meet Mr. Ray!",
-        who: 'marlin'
-      },
-      friendsMeta: [
-        { id: 'pearl', name: "Pearl", kind: 'pearl', line: "Teehee! Aww, you made me ink!", who: 'friend' },
-        { id: 'tad', name: "Tad", kind: 'tad', line: "You found me, Nemo! Let's swim to Mr. Ray!", who: 'friend' },
-        { id: 'sheldon', name: "Sheldon", kind: 'sheldon', line: "Achoo! Hooray! I'm H2O-intolerant, haha!", who: 'friend' }
-      ]
+      badgeKinds: ['pearl', 'tad', 'sheldon']
     },
     {
       index: 1,
-      id: 'jelly',
+      id: 'sharks',
       num: 2,
-      title: "Jellyfish Bounce",
-      icon: "🪼",
-      theme: 'jelly',
-      cardColors: ['#2a82e4', '#6d2ca8'],
+      theme: 'sharks',
       hasDory: true,
-      hasSharkChase: false,
-      introLine: {
-        text: "Whoa! Look at all the pink squishies! Let's bounce on top!",
-        who: 'nemo'
-      },
-      friendsMeta: [
-        { id: 'squishy', name: "Squishy", kind: 'squishy', line: "Boing! I shall call him Squishy and he shall be mine!", who: 'friend' },
-        { id: 'moonfish', name: "Moonfish", kind: 'moonfish', line: "Follow the pink jelly tops, little fish!", who: 'friend' },
-        { id: 'goggles', name: "Diver Mask", kind: 'goggles', line: "Ooh, shiny goggles! P. Sherman, 42 Wallaby Way!", who: 'dory' }
-      ]
+      hasSharkChase: true,
+      badgeKinds: ['anchor', 'chum', 'moonfish']
     },
     {
       index: 2,
-      id: 'sharks',
+      id: 'jelly',
       num: 3,
-      title: "Shark Chase!",
-      icon: "🦈",
-      theme: 'sharks',
-      cardColors: ['#0d3b5c', '#06192c'],
+      theme: 'jelly',
       hasDory: true,
-      hasSharkChase: true,
-      introLine: {
-        text: "Ooh, a spooky sunken submarine! Stay close, Nemo!",
-        who: 'dory'
-      },
-      friendsMeta: [
-        { id: 'anchor', name: "Anchor", kind: 'anchor', line: "Swim through the bubble rings, little fella!", who: 'friend' },
-        { id: 'chum', name: "Chum", kind: 'chum', line: "Keep going! Fish are friends!", who: 'friend' },
-        { id: 'moonfish_arrow', name: "Arrow Fish", kind: 'moonfish', line: "This way to the coral arch! Almost safe!", who: 'friend' }
-      ]
+      hasSharkChase: false,
+      badgeKinds: ['squishy', 'moonfish', 'goggles']
     },
     {
       index: 3,
       id: 'eac',
       num: 4,
-      title: "Turtle Coaster",
-      icon: "🐢",
       theme: 'eac',
-      cardColors: ['#0fc7a0', '#06666e'],
       hasDory: true,
       hasSharkChase: false,
-      introLine: {
-        text: "Righteous! Jump into the green turtle stream, little dude!",
-        who: 'crush'
-      },
-      friendsMeta: [
-        { id: 'squirt', name: "Squirt", kind: 'squirt', line: "Coo-coo-kachoo! Let's ride together!", who: 'squirt' },
-        { id: 'shelly', name: "Shelly", kind: 'shelly', line: "Wheee! Surf's up, little dude!", who: 'friend' },
-        { id: 'flip', name: "Flip", kind: 'flip', line: "Awesome flip! Race you down the stream!", who: 'friend' }
-      ]
+      badgeKinds: ['squirt', 'shelly', 'flip']
     },
     {
       index: 4,
       id: 'tank',
       num: 5,
-      title: "Volcano & Dad!",
-      icon: "🌋",
       theme: 'tank',
-      cardColors: ['#3bc9db', '#5c3c92'],
       hasDory: true,
       hasSharkChase: false,
-      introLine: {
-        text: "Bubble volcano time! Let's bounce out and swim home to Dad!",
-        who: 'nemo'
-      },
-      friendsMeta: [
-        { id: 'bubbles', name: "Bubbles", kind: 'bubbles', line: "My bubbles! Ride them up the volcano!", who: 'friend' },
-        { id: 'bloat', name: "Bloat", kind: 'bloat', line: "Bounce on my belly! Wheee!", who: 'friend' },
-        { id: 'peach', name: "Peach", kind: 'peach', line: "Swim to the volcano, Nemo! You can do it!", who: 'friend' }
-      ]
+      badgeKinds: ['bubbles', 'bloat', 'marlin']
     }
   ];
 
-  function makeGroundFn(base, amp1, freq1, phase1, amp2, freq2, phase2) {
+  function makeGroundY(base, a1, f1, p1, a2, f2, p2) {
     return function groundY(x) {
       const sx = Number.isFinite(x) ? x : 0;
-      const y = base + amp1 * Math.sin(sx * freq1 + phase1) + amp2 * Math.cos(sx * freq2 + phase2);
-      return Math.max(618, Math.min(668, y));
+      const val = base + Math.sin(sx * f1 + p1) * a1 + Math.cos(sx * f2 + p2) * a2;
+      if (val < 612) return 612;
+      if (val > 664) return 664;
+      return Math.round(val * 100) / 100;
     };
   }
 
-  function makePearl(x, y, idx) {
+  function makeShell(x, y, hue, phase) {
     return {
       x: Math.round(x),
       y: Math.round(y),
-      r: 20,
-      colorIndex: idx % 5,
+      r: 22,
+      hue: ((hue % 5) + 5) % 5,
       taken: false,
-      phase: (idx * 0.65) % (Math.PI * 2)
+      phase: Number.isFinite(phase) ? phase : 0
     };
   }
 
-  function addPearlArc(pearls, x0, y0, x1, y1, peakLift, count) {
-    const startIdx = pearls.length;
+  function addShellWave(shells, startX, endX, count, baseY, ampY, freq, hueOffset) {
+    if (count <= 0) return;
+    const step = count === 1 ? 0 : (endX - startX) / (count - 1);
     for (let i = 0; i < count; i++) {
-      const t = count === 1 ? 0.5 : i / (count - 1);
-      const x = x0 + (x1 - x0) * t;
-      const y = y0 + (y1 - y0) * t - Math.sin(t * Math.PI) * peakLift;
-      pearls.push(makePearl(x, y, startIdx + i));
+      const x = startX + step * i;
+      const y = baseY + Math.sin(i * freq) * ampY;
+      shells.push(makeShell(x, y, hueOffset + i, i * 0.45));
     }
   }
 
-  function addPearlLine(pearls, x0, y0, x1, y1, count) {
-    addPearlArc(pearls, x0, y0, x1, y1, 0, count);
-  }
-
-  function addPearlSpline(pearls, points, count) {
-    const startIdx = pearls.length;
-    if (points.length < 2) return;
+  function addShellArc(shells, cx, peakY, spanX, dropY, count, hueOffset) {
+    if (count <= 0) return;
     for (let i = 0; i < count; i++) {
-      const u = (i / Math.max(1, count - 1)) * (points.length - 1);
-      const seg = Math.min(points.length - 2, Math.floor(u));
-      const t = u - seg;
-      const p0 = points[seg];
-      const p1 = points[seg + 1];
-      const x = p0.x + (p1.x - p0.x) * t;
-      const y = p0.y + (p1.y - p0.y) * t;
-      pearls.push(makePearl(x, y, startIdx + i));
+      const t = count === 1 ? 0 : (i / (count - 1)) * 2 - 1;
+      const x = cx + t * (spanX * 0.5);
+      const y = peakY + t * t * dropY;
+      shells.push(makeShell(x, y, hueOffset + i, i * 0.55));
     }
   }
 
-  function makeFriends(meta, placements) {
-    return meta.friendsMeta.map((fm, i) => {
-      const p = placements[i];
-      return {
-        id: fm.id,
-        name: fm.name,
-        kind: fm.kind,
-        hideKind: p.hideKind,
-        x: p.x,
-        y: p.y,
-        found: false,
-        findRadius: 95,
-        line: fm.line,
-        who: fm.who,
-        follow: p.follow
-      };
-    });
+  function addShellLine(shells, points, hueOffset) {
+    for (let i = 0; i < points.length; i++) {
+      shells.push(makeShell(points[i].x, points[i].y, hueOffset + i, i * 0.4));
+    }
   }
 
-  function buildReef(meta) {
-    const width = 3800;
-    const groundY = makeGroundFn(644, 13, 0.0055, 0.2, 8, 0.011, 0.9);
-    const platforms = [
-      { x: 340, y: 500, w: 230, style: 'coral', color: '#ff7b72' },
-      { x: 640, y: 420, w: 240, style: 'staghorn', color: '#ffb347' },
-      { x: 960, y: 340, w: 260, style: 'coral', color: '#ff6f91' },
-      { x: 1290, y: 465, w: 230, style: 'pebble', color: '#f7b267' },
-      { x: 1580, y: 380, w: 240, style: 'coral', color: '#ff85a1' },
-      { x: 1890, y: 300, w: 240, style: 'staghorn', color: '#ffa07a' },
-      { x: 2040, y: 495, w: 260, style: 'coral', color: '#ff758f' },
-      { x: 2390, y: 410, w: 240, style: 'pebble', color: '#ffd166' },
-      { x: 2700, y: 330, w: 240, style: 'staghorn', color: '#ff6b6b' },
-      { x: 2950, y: 485, w: 280, style: 'coral', color: '#ff8fab' },
-      { x: 3260, y: 400, w: 220, style: 'coral', color: '#ffb703' }
-    ];
-
-    const pearls = [];
-    addPearlArc(pearls, 260, 440, 520, 440, 65, 4);
-    addPearlArc(pearls, 660, 365, 860, 310, 50, 4);
-    addPearlLine(pearls, 990, 290, 1180, 290, 3);
-    addPearlArc(pearls, 1320, 415, 1520, 355, 55, 4);
-    addPearlArc(pearls, 1620, 325, 1980, 245, 65, 4);
-    addPearlArc(pearls, 2120, 440, 2360, 370, 55, 3);
-    addPearlArc(pearls, 2500, 355, 2820, 275, 65, 4);
-    addPearlArc(pearls, 2980, 430, 3220, 365, 55, 3);
-    addPearlArc(pearls, 3280, 345, 3490, 390, 55, 3);
-
-    const chests = [
-      { x: 1120, y: 340 - 18, kind: 'clam', opened: false },
-      { x: 1460, y: groundY(1460) - 18, kind: 'chest', opened: false },
-      { x: 2310, y: groundY(2310) - 18, kind: 'clam', opened: false },
-      { x: 3150, y: 485 - 18, kind: 'chest', opened: false }
-    ];
-
-    const friends = makeFriends(meta, [
-      { hideKind: 'clam', x: 1010, y: 300, follow: true },
-      { hideKind: 'kelp', x: 2130, y: 450, follow: true },
-      { hideKind: 'sponge', x: 3030, y: 440, follow: true }
-    ]);
-
-    const bouncers = [560, 1230, 1820, 2640, 3210].map((x, i) => ({
-      x,
-      y: Math.round(groundY(x) - 34),
-      r: 48,
-      kind: 'sponge',
-      squash: 0,
-      phase: i * 1.1
-    }));
-
-    const geysers = [
-      { x: 880, y: Math.round(groundY(880)), w: 74, topY: 250, power: 520, phase: 0 },
-      { x: 1750, y: Math.round(groundY(1750)), w: 74, topY: 220, power: 520, phase: 1.7 },
-      { x: 2870, y: Math.round(groundY(2870)), w: 74, topY: 240, power: 520, phase: 3.2 }
-    ];
-
-    const rings = [
-      { x: 760, y: 305, r: 54, cooldown: 0 },
-      { x: 1470, y: 335, r: 54, cooldown: 0 },
-      { x: 2300, y: 300, r: 54, cooldown: 0 },
-      { x: 3350, y: 315, r: 54, cooldown: 0 }
-    ];
-
-    const props = [
-      { x: 120, y: Math.round(groundY(120)), kind: 'home_anemone', scale: 1.15 },
-      { x: 450, y: Math.round(groundY(450)), kind: 'anemone', scale: 0.95 },
-      { x: 720, y: Math.round(groundY(720)), kind: 'kelp_tall', scale: 1.0 },
-      { x: 1180, y: Math.round(groundY(1180)), kind: 'anemone', scale: 1.05 },
-      { x: 1620, y: Math.round(groundY(1620)), kind: 'kelp_tall', scale: 1.1 },
-      { x: 2110, y: Math.round(groundY(2110)), kind: 'kelp_tall', scale: 1.05 },
-      { x: 2550, y: Math.round(groundY(2550)), kind: 'anemone', scale: 1.0 },
-      { x: 2980, y: Math.round(groundY(2980)), kind: 'kelp_tall', scale: 1.1 },
-      { x: 3420, y: Math.round(groundY(3420)), kind: 'anemone', scale: 1.0 }
-    ];
-
+  function makeFriend(id, kind, hideStyle, x, y, follow, peekPhase) {
     return {
-      index: meta.index,
-      id: meta.id,
-      title: meta.title,
-      theme: meta.theme,
-      width,
-      height: 720,
-      surfaceY: 75,
-      spawn: { x: 160, y: 450 },
-      hasDory: meta.hasDory,
-      doryJoinX: null,
-      groundY,
-      platforms,
-      pearls,
-      chests,
-      friends,
-      bouncers,
-      geysers,
-      rings,
-      currents: [],
-      props,
-      sharkScript: null,
-      volcanoScript: null,
-      goal: { x: width - 240, y: 430, kind: 'mrray', radius: 135 }
-    };
-  }
-
-  function buildJelly(meta) {
-    const width = 4000;
-    const groundY = makeGroundFn(642, 15, 0.0048, 0.7, 9, 0.0105, 0.3);
-    const platforms = [
-      { x: 230, y: 505, w: 230, style: 'coral', color: '#e066ff' },
-      { x: 920, y: 435, w: 230, style: 'rock', color: '#9d4edd' },
-      { x: 1360, y: 515, w: 220, style: 'coral', color: '#ff70a6' },
-      { x: 1840, y: 425, w: 230, style: 'rock', color: '#7b2cbf' },
-      { x: 2150, y: 375, w: 220, style: 'coral', color: '#ff9770' },
-      { x: 2630, y: 500, w: 230, style: 'rock', color: '#9d4edd' },
-      { x: 3110, y: 530, w: 250, style: 'coral', color: '#ff70a6' },
-      { x: 3480, y: 450, w: 220, style: 'coral', color: '#c77dff' }
-    ];
-
-    // 22 giant pink jellyfish arranged in playful bouncing steps
-    const jellyCoords = [
-      [480, 505], [610, 435], [740, 365], [870, 305],
-      [1120, 485], [1255, 415], [1490, 370], [1630, 310], [1765, 365],
-      [2010, 485], [2145, 540], [2310, 455], [2445, 380], [2580, 315],
-      [2785, 385], [2925, 325], [3060, 395], [3210, 465],
-      [3345, 390], [3470, 325], [3600, 385], [3670, 515]
-    ];
-    const bouncers = jellyCoords.map(([x, y], i) => ({
+      id,
+      kind,
+      hideStyle,
       x,
       y,
-      r: 48,
-      kind: 'jelly',
-      squash: 0,
-      phase: i * 0.55
-    }));
+      found: false,
+      peekPhase,
+      popAnim: 0,
+      follow
+    };
+  }
 
-    const pearls = [];
-    addPearlArc(pearls, 480, 430, 870, 230, 55, 5);
-    addPearlArc(pearls, 1120, 410, 1630, 235, 65, 5);
-    addPearlArc(pearls, 1880, 365, 2240, 315, 55, 4);
-    addPearlArc(pearls, 2310, 380, 2600, 240, 55, 4);
-    addPearlArc(pearls, 2785, 310, 3100, 290, 60, 4);
-    addPearlArc(pearls, 3210, 390, 3600, 310, 65, 5);
-    addPearlLine(pearls, 1380, 465, 1540, 465, 3);
-    addPearlLine(pearls, 2660, 450, 2820, 450, 3);
+  function buildReef() {
+    const width = 4200;
+    const groundY = makeGroundY(638, 14, 0.0042, 0.3, 8, 0.011, 1.1);
 
-    const chests = [
-      { x: 1020, y: 435 - 18, kind: 'clam', opened: false },
-      { x: 1470, y: 515 - 18, kind: 'chest', opened: false },
-      { x: 2740, y: 500 - 18, kind: 'clam', opened: false },
-      { x: 3560, y: 450 - 18, kind: 'chest', opened: false }
+    const terraces = [
+      { x: 520, y: 495, w: 260, kind: 'table_coral', color: '#ff7b6b' },
+      { x: 980, y: 480, w: 280, kind: 'brain_dome', color: '#f4a261' },
+      { x: 1480, y: 440, w: 240, kind: 'coral_arch', color: '#ff8fa3' },
+      { x: 2020, y: 490, w: 300, kind: 'table_coral', color: '#ffa94d' },
+      { x: 2560, y: 430, w: 260, kind: 'brain_dome', color: '#56cfe1' },
+      { x: 3020, y: 470, w: 280, kind: 'coral_arch', color: '#ff758f' },
+      { x: 3500, y: 460, w: 260, kind: 'table_coral', color: '#ffb703' }
     ];
 
-    const friends = makeFriends(meta, [
-      { hideKind: 'kelp', x: 990, y: 390, follow: true },
-      { hideKind: 'eddy', x: 2210, y: 330, follow: false },
-      { hideKind: 'clam', x: 3200, y: 490, follow: false }
-    ]);
+    const anemones = [
+      { x: 140, y: groundY(140) - 10, r: 58, color: '#ff6b9d', isHome: true, wiggle: 0 },
+      { x: 640, y: terraces[0].y - 8, r: 58, color: '#ff85a1', isHome: false, wiggle: 0 },
+      { x: 1290, y: groundY(1290) - 10, r: 58, color: '#f77f00', isHome: false, wiggle: 0 },
+      { x: 1850, y: groundY(1850) - 10, r: 58, color: '#c77dff', isHome: false, wiggle: 0 },
+      { x: 2420, y: groundY(2420) - 10, r: 58, color: '#ff6b9d', isHome: false, wiggle: 0 },
+      { x: 3360, y: groundY(3360) - 10, r: 58, color: '#4cc9f0', isHome: false, wiggle: 0 }
+    ];
+
+    const shells = [];
+    addShellWave(shells, 320, 920, 8, 430, 32, 0.85, 0);
+    addShellArc(shells, 1180, 310, 260, 120, 5, 2);
+    addShellWave(shells, 1340, 1980, 8, 425, 36, 0.9, 1);
+    addShellArc(shells, 2240, 290, 300, 140, 5, 3);
+    addShellWave(shells, 2460, 3020, 7, 435, 30, 0.85, 4);
+    addShellArc(shells, 3180, 300, 260, 125, 5, 0);
+    addShellWave(shells, 3360, 3780, 6, 415, 26, 0.8, 2);
+
+    const clams = [
+      { x: 760, y: groundY(760) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 1680, y: groundY(1680) - 12, kind: 'chest', opened: false, openAnim: 0 },
+      { x: 2340, y: groundY(2340) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 2920, y: groundY(2920) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 3620, y: groundY(3620) - 12, kind: 'chest', opened: false, openAnim: 0 }
+    ];
+
+    const cannons = [
+      { x: 1560, y: 410, angle: -0.22, power: 700, cooldown: 0, loadAnim: 0, kind: 'coral_tube' },
+      { x: 2740, y: 405, angle: -0.2, power: 700, cooldown: 0, loadAnim: 0, kind: 'coral_tube' }
+    ];
 
     const geysers = [
-      { x: 1060, y: Math.round(groundY(1060)), w: 74, topY: 240, power: 520, phase: 0.4 },
-      { x: 2050, y: Math.round(groundY(2050)), w: 74, topY: 230, power: 520, phase: 2.0 },
-      { x: 2980, y: Math.round(groundY(2980)), w: 74, topY: 220, power: 520, phase: 3.6 }
+      { x: 1180, y: groundY(1180), w: 84, topY: 250, power: 540, phase: 0.2 },
+      { x: 2240, y: groundY(2240), w: 84, topY: 240, power: 540, phase: 1.4 },
+      { x: 3180, y: groundY(3180), w: 84, topY: 250, power: 540, phase: 2.5 }
     ];
 
-    const rings = [
-      { x: 820, y: 235, r: 54, cooldown: 0 },
-      { x: 1690, y: 255, r: 54, cooldown: 0 },
-      { x: 2520, y: 250, r: 54, cooldown: 0 },
-      { x: 3420, y: 260, r: 54, cooldown: 0 }
+    const friends = [
+      makeFriend('pearl', 'pearl', 'coral_fan', 1050, 450, true, 0),
+      makeFriend('tad', 'tad', 'kelp_bush', 2100, 460, true, 0.7),
+      makeFriend('sheldon', 'sheldon', 'sponge_tube', 3050, 430, true, 1.4)
     ];
 
     const props = [
-      { x: 190, y: Math.round(groundY(190)), kind: 'kelp_tall', scale: 1.1 },
-      { x: 660, y: Math.round(groundY(660)), kind: 'anemone', scale: 1.05 },
-      { x: 1180, y: Math.round(groundY(1180)), kind: 'kelp_tall', scale: 1.2 },
-      { x: 1710, y: Math.round(groundY(1710)), kind: 'anemone', scale: 1.0 },
-      { x: 2260, y: Math.round(groundY(2260)), kind: 'kelp_tall', scale: 1.15 },
-      { x: 2840, y: Math.round(groundY(2840)), kind: 'anemone', scale: 1.1 },
-      { x: 3310, y: Math.round(groundY(3310)), kind: 'kelp_tall', scale: 1.15 }
+      { x: 390, y: 260, kind: 'mrray_waiting', scale: 1 }
     ];
 
     return {
-      index: meta.index,
-      id: meta.id,
-      title: meta.title,
-      theme: meta.theme,
+      index: 0,
+      id: 'reef',
+      theme: 'reef',
       width,
       height: 720,
-      surfaceY: 75,
-      spawn: { x: 160, y: 450 },
-      hasDory: meta.hasDory,
+      surfaceY: 72,
+      spawn: { x: 200, y: 410 },
+      hasDory: false,
+      doryJoinX: null,
+      groundY,
+      terraces,
+      anemones,
+      shells,
+      clams,
+      cannons,
+      jellies: [],
+      turtles: [],
+      puffers: [],
+      moonfish: [],
+      geysers,
+      currents: [],
+      friends,
+      props,
+      sharkScript: null,
+      volcanoScript: null,
+      goal: { x: width - 260, y: 400, kind: 'mrray_takeoff', radius: 155 }
+    };
+  }
+
+  function buildSharks() {
+    const width = 4500;
+    const groundY = makeGroundY(640, 12, 0.0038, 0.7, 9, 0.0095, 2.0);
+
+    const terraces = [
+      { x: 640, y: 510, w: 280, kind: 'wreck_deck', color: '#455a64', slope: -0.06 },
+      { x: 1120, y: 490, w: 260, kind: 'ship_ramp', color: '#546e7a', slope: -0.1 },
+      { x: 1640, y: 500, w: 300, kind: 'wreck_deck', color: '#37474f', slope: 0.04 },
+      { x: 2180, y: 485, w: 280, kind: 'ship_ramp', color: '#4f626d', slope: -0.09 },
+      { x: 2740, y: 500, w: 320, kind: 'wreck_deck', color: '#455a64', slope: 0.02 },
+      { x: 3260, y: 480, w: 260, kind: 'ship_ramp', color: '#546e7a', slope: -0.08 }
+    ];
+
+    const anemones = [
+      { x: 230, y: groundY(230) - 10, r: 58, color: '#4ea8de', isHome: false, wiggle: 0 },
+      { x: 1460, y: groundY(1460) - 10, r: 58, color: '#7209b7', isHome: false, wiggle: 0 },
+      { x: 3860, y: groundY(3860) - 10, r: 58, color: '#48bfe3', isHome: false, wiggle: 0 }
+    ];
+
+    const cannons = [
+      { x: 760, y: 415, angle: -0.22, power: 720, cooldown: 0, loadAnim: 0, kind: 'torpedo_tube' },
+      { x: 1260, y: 395, angle: -0.2, power: 720, cooldown: 0, loadAnim: 0, kind: 'barrel' },
+      { x: 1780, y: 410, angle: -0.22, power: 720, cooldown: 0, loadAnim: 0, kind: 'torpedo_tube' },
+      { x: 2320, y: 390, angle: -0.2, power: 720, cooldown: 0, loadAnim: 0, kind: 'barrel' },
+      { x: 2860, y: 405, angle: -0.22, power: 720, cooldown: 0, loadAnim: 0, kind: 'torpedo_tube' },
+      { x: 3360, y: 390, angle: -0.2, power: 720, cooldown: 0, loadAnim: 0, kind: 'barrel' },
+      { x: 3760, y: 400, angle: -0.18, power: 740, cooldown: 0, loadAnim: 0, kind: 'torpedo_tube' }
+    ];
+
+    const shells = [];
+    addShellWave(shells, 310, 700, 6, 420, 26, 0.9, 0);
+    addShellArc(shells, 1000, 325, 320, 95, 5, 1);
+    addShellArc(shells, 1520, 320, 320, 95, 5, 2);
+    addShellArc(shells, 2050, 325, 320, 95, 5, 3);
+    addShellArc(shells, 2590, 320, 320, 95, 5, 4);
+    addShellArc(shells, 3110, 320, 300, 90, 5, 0);
+    addShellWave(shells, 1020, 1440, 4, 435, 18, 0.8, 1);
+    addShellWave(shells, 2040, 2480, 4, 435, 18, 0.8, 2);
+    addShellWave(shells, 3440, 4120, 6, 405, 22, 0.85, 3);
+
+    const clams = [
+      { x: 960, y: groundY(960) - 12, kind: 'chest', opened: false, openAnim: 0 },
+      { x: 1940, y: groundY(1940) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 2980, y: groundY(2980) - 12, kind: 'chest', opened: false, openAnim: 0 },
+      { x: 3680, y: groundY(3680) - 12, kind: 'clam', opened: false, openAnim: 0 }
+    ];
+
+    const moonfish = [
+      { x: 3650, y: 360, triggered: false, shape: 'arrow', morph: 0 }
+    ];
+
+    const friends = [
+      makeFriend('anchor', 'anchor', 'porthole', 1120, 420, false, 0.2),
+      makeFriend('chum', 'chum', 'porthole', 2550, 420, false, 0.9),
+      makeFriend('moonfish', 'moonfish', 'eddy_swirl', 3620, 380, false, 1.6)
+    ];
+
+    const props = [
+      { x: 460, y: 470, kind: 'sub_wreck', scale: 1.15 },
+      { x: 940, y: 205, kind: 'hanging_mine', scale: 0.9 },
+      { x: 1580, y: 225, kind: 'hanging_mine', scale: 1.0 },
+      { x: 2220, y: 195, kind: 'hanging_mine', scale: 0.95 },
+      { x: 2880, y: 230, kind: 'hanging_mine', scale: 1.05 },
+      { x: 3480, y: 200, kind: 'hanging_mine', scale: 0.9 },
+      { x: 4080, y: 410, kind: 'torpedo_arch', scale: 1.1 }
+    ];
+
+    return {
+      index: 1,
+      id: 'sharks',
+      theme: 'sharks',
+      width,
+      height: 720,
+      surfaceY: 72,
+      spawn: { x: 200, y: 410 },
+      hasDory: true,
       doryJoinX: 280,
       groundY,
-      platforms,
-      pearls,
-      chests,
-      friends,
-      bouncers,
-      geysers,
-      rings,
+      terraces,
+      anemones,
+      shells,
+      clams,
+      cannons,
+      jellies: [],
+      turtles: [],
+      puffers: [],
+      moonfish,
+      geysers: [],
       currents: [],
+      friends,
       props,
-      sharkScript: null,
+      sharkScript: { triggerX: 500, archX: 4080, minGap: 170, idealGap: 280, maxGap: 395 },
       volcanoScript: null,
-      goal: { x: width - 240, y: 430, kind: 'kelp_gate', radius: 135 }
+      goal: { x: 4260, y: 400, kind: 'sunny_escape', radius: 155 }
     };
   }
 
-  function buildSharks(meta) {
-    const width = 4300;
-    const groundY = makeGroundFn(644, 12, 0.0052, 1.4, 8, 0.0115, 0.8);
-    const platforms = [
-      { x: 460, y: 500, w: 240, style: 'deck', color: '#5c6b73' },
-      { x: 840, y: 440, w: 220, style: 'deck', color: '#4a5759' },
-      { x: 1220, y: 515, w: 240, style: 'rock', color: '#3d5a80' },
-      { x: 1600, y: 450, w: 220, style: 'deck', color: '#5c6b73' },
-      { x: 1960, y: 510, w: 240, style: 'rock', color: '#3d5a80' },
-      { x: 2310, y: 440, w: 240, style: 'deck', color: '#4a5759' },
-      { x: 2700, y: 505, w: 230, style: 'rock', color: '#3d5a80' },
-      { x: 3060, y: 435, w: 220, style: 'deck', color: '#5c6b73' },
-      { x: 3390, y: 485, w: 250, style: 'rock', color: '#3d5a80' },
-      { x: 3740, y: 510, w: 220, style: 'coral', color: '#ff8fab' }
+  function buildJelly() {
+    const width = 4400;
+    const groundY = makeGroundY(636, 15, 0.0045, 0.5, 9, 0.0105, 1.8);
+
+    const terraces = [
+      { x: 440, y: 505, w: 240, kind: 'brain_dome', color: '#9d4edd' },
+      { x: 1320, y: 515, w: 260, kind: 'table_coral', color: '#c77dff' },
+      { x: 2180, y: 500, w: 260, kind: 'coral_arch', color: '#e0aaff' },
+      { x: 3120, y: 510, w: 280, kind: 'brain_dome', color: '#7b2cbf' }
     ];
 
-    // 12 generous boost rings spaced ~280 units along the escape path
-    const ringPoints = [
-      [650, 360],
-      [930, 320],
-      [1210, 365],
-      [1490, 325],
-      [1770, 355],
-      [2050, 320],
-      [2330, 345],
-      [2610, 315],
-      [2890, 350],
-      [3170, 310],
-      [3450, 345],
-      [3700, 385]
-    ];
-    const rings = ringPoints.map(([x, y]) => ({ x, y, r: 54, cooldown: 0 }));
-
-    // 5 mine_float bouncers + 3 sponges
-    const bouncers = [
-      { x: 780, y: 485, r: 48, kind: 'mine_float', squash: 0, phase: 0.2 },
-      { x: 1360, y: 465, r: 48, kind: 'sponge', squash: 0, phase: 0.8 },
-      { x: 1640, y: 495, r: 48, kind: 'mine_float', squash: 0, phase: 1.5 },
-      { x: 2180, y: 485, r: 48, kind: 'mine_float', squash: 0, phase: 2.1 },
-      { x: 2510, y: Math.round(groundY(2510) - 34), r: 48, kind: 'sponge', squash: 0, phase: 2.7 },
-      { x: 2840, y: 470, r: 48, kind: 'mine_float', squash: 0, phase: 3.3 },
-      { x: 3290, y: 480, r: 48, kind: 'mine_float', squash: 0, phase: 3.9 },
-      { x: 3610, y: Math.round(groundY(3610) - 34), r: 48, kind: 'sponge', squash: 0, phase: 4.5 }
+    const anemones = [
+      { x: 220, y: groundY(220) - 10, r: 58, color: '#ff70a6', isHome: false, wiggle: 0 },
+      { x: 1620, y: groundY(1620) - 10, r: 58, color: '#e0aaff', isHome: false, wiggle: 0 },
+      { x: 2940, y: groundY(2940) - 10, r: 58, color: '#ff9770', isHome: false, wiggle: 0 }
     ];
 
-    const pearls = [];
-    for (let i = 0; i < ringPoints.length - 1; i++) {
-      const [x0, y0] = ringPoints[i];
-      const [x1, y1] = ringPoints[i + 1];
-      addPearlArc(pearls, x0 + 45, y0, x1 - 45, y1, 24, 3);
-    }
-
-    const chests = [
-      { x: 560, y: 500 - 18, kind: 'chest', opened: false },
-      { x: 1700, y: 450 - 18, kind: 'clam', opened: false },
-      { x: 2790, y: 505 - 18, kind: 'chest', opened: false },
-      { x: 3820, y: 510 - 18, kind: 'clam', opened: false }
+    const jellySpecs = [
+      [540, 440, 68], [690, 370, 62], [840, 450, 74], [990, 330, 58],
+      [1140, 430, 70], [1290, 310, 60], [1440, 460, 76], [1590, 360, 64],
+      [1740, 470, 72], [1890, 320, 58], [2040, 420, 68], [2190, 290, 56],
+      [2340, 440, 74], [2490, 350, 62], [2640, 480, 78], [2790, 340, 60],
+      [2940, 445, 70], [3090, 305, 58], [3240, 430, 72], [3390, 335, 62],
+      [3520, 465, 74], [3650, 360, 64], [3760, 475, 70], [3860, 385, 62],
+      [1960, 515, 66], [3020, 515, 66]
     ];
 
-    const friends = makeFriends(meta, [
-      { hideKind: 'porthole', x: 1080, y: 365, follow: false },
-      { hideKind: 'porthole', x: 2360, y: 380, follow: false },
-      { hideKind: 'eddy', x: 3440, y: 395, follow: false }
-    ]);
-
-    const geysers = [
-      { x: 1350, y: Math.round(groundY(1350)), w: 74, topY: 250, power: 520, phase: 0.3 },
-      { x: 2480, y: Math.round(groundY(2480)), w: 74, topY: 240, power: 520, phase: 1.9 },
-      { x: 3320, y: Math.round(groundY(3320)), w: 74, topY: 240, power: 520, phase: 3.4 }
-    ];
-
-    const props = [
-      { x: 360, y: Math.round(groundY(360)), kind: 'sub_wreck', scale: 1.25 },
-      { x: 960, y: Math.round(groundY(960)), kind: 'kelp_tall', scale: 1.1 },
-      { x: 1520, y: Math.round(groundY(1520)), kind: 'kelp_tall', scale: 1.15 },
-      { x: 2100, y: Math.round(groundY(2100)), kind: 'kelp_tall', scale: 1.1 },
-      { x: 2950, y: Math.round(groundY(2950)), kind: 'kelp_tall', scale: 1.2 },
-      { x: 3920, y: Math.round(groundY(3920)), kind: 'coral_arch', scale: 1.25 }
-    ];
-
-    return {
-      index: meta.index,
-      id: meta.id,
-      title: meta.title,
-      theme: meta.theme,
-      width,
-      height: 720,
-      surfaceY: 75,
-      spawn: { x: 160, y: 450 },
-      hasDory: meta.hasDory,
-      doryJoinX: 0,
-      groundY,
-      platforms,
-      pearls,
-      chests,
-      friends,
-      bouncers,
-      geysers,
-      rings,
-      currents: [],
-      props,
-      sharkScript: { triggerX: 400, archX: 3920, minGap: 145, idealGap: 250, maxGap: 355 },
-      volcanoScript: null,
-      goal: { x: 4100, y: 430, kind: 'sunny_arch', radius: 135 }
-    };
-  }
-
-  function buildEac(meta) {
-    const width = 4200;
-    const groundY = makeGroundFn(645, 14, 0.0045, 2.1, 7, 0.0095, 1.2);
-    const platforms = [
-      { x: 260, y: 500, w: 220, style: 'coral', color: '#2ec4b6' },
-      { x: 740, y: 525, w: 230, style: 'rock', color: '#38a3a5' },
-      { x: 1440, y: 495, w: 240, style: 'coral', color: '#57cc99' },
-      { x: 1960, y: 525, w: 230, style: 'rock', color: '#38a3a5' },
-      { x: 2660, y: 490, w: 240, style: 'coral', color: '#2ec4b6' },
-      { x: 3180, y: 520, w: 230, style: 'rock', color: '#57cc99' },
-      { x: 3600, y: 470, w: 240, style: 'coral', color: '#80ed99' }
-    ];
-
-    const current1 = [
-      { x: 320, y: 390 },
-      { x: 560, y: 300 },
-      { x: 820, y: 380 },
-      { x: 1080, y: 280 },
-      { x: 1340, y: 360 },
-      { x: 1520, y: 320 }
-    ];
-    const current2 = [
-      { x: 1620, y: 350 },
-      { x: 1880, y: 260 },
-      { x: 2140, y: 375 },
-      { x: 2400, y: 270 },
-      { x: 2660, y: 365 },
-      { x: 2820, y: 320 }
-    ];
-    const current3 = [
-      { x: 2920, y: 350 },
-      { x: 3160, y: 260 },
-      { x: 3420, y: 370 },
-      { x: 3660, y: 285 },
-      { x: 3850, y: 380 }
-    ];
-    const currents = [
-      { points: current1, radius: 74 },
-      { points: current2, radius: 74 },
-      { points: current3, radius: 74 }
-    ];
-
-    const pearls = [];
-    addPearlSpline(pearls, current1, 12);
-    addPearlSpline(pearls, current2, 12);
-    addPearlSpline(pearls, current3, 10);
-
-    const chests = [
-      { x: 830, y: 525 - 18, kind: 'clam', opened: false },
-      { x: 1550, y: 495 - 18, kind: 'chest', opened: false },
-      { x: 2760, y: 490 - 18, kind: 'clam', opened: false },
-      { x: 3280, y: 520 - 18, kind: 'chest', opened: false }
-    ];
-
-    const friends = makeFriends(meta, [
-      { hideKind: 'eddy', x: 1060, y: 310, follow: true },
-      { hideKind: 'kelp', x: 2300, y: 360, follow: true },
-      { hideKind: 'clam', x: 3380, y: 320, follow: true }
-    ]);
-
-    const bouncers = [580, 1550, 2120, 2850, 3520].map((x, i) => ({
-      x,
-      y: Math.round(groundY(x) - 34),
-      r: 48,
-      kind: 'sponge',
+    const jellies = jellySpecs.map((spec, idx) => ({
+      x: spec[0],
+      y: spec[1],
+      baseY: spec[1],
+      r: spec[2],
       squash: 0,
-      phase: i * 1.2
+      glow: 0,
+      phase: idx * 0.48
     }));
 
     const geysers = [
-      { x: 380, y: Math.round(groundY(380)), w: 74, topY: 260, power: 520, phase: 0.2 },
-      { x: 1560, y: Math.round(groundY(1560)), w: 74, topY: 240, power: 520, phase: 1.8 },
-      { x: 2860, y: Math.round(groundY(2860)), w: 74, topY: 250, power: 520, phase: 3.1 }
+      { x: 760, y: groundY(760), w: 84, topY: 260, power: 540, phase: 0.1 },
+      { x: 1480, y: groundY(1480), w: 84, topY: 245, power: 540, phase: 0.9 },
+      { x: 2260, y: groundY(2260), w: 84, topY: 240, power: 540, phase: 1.7 },
+      { x: 2980, y: groundY(2980), w: 84, topY: 250, power: 540, phase: 2.5 },
+      { x: 3680, y: groundY(3680), w: 84, topY: 260, power: 540, phase: 3.1 }
     ];
 
-    const rings = [
-      { x: 560, y: 295, r: 54, cooldown: 0 },
-      { x: 1080, y: 275, r: 54, cooldown: 0 },
-      { x: 1880, y: 255, r: 54, cooldown: 0 },
-      { x: 2400, y: 265, r: 54, cooldown: 0 },
-      { x: 3160, y: 255, r: 54, cooldown: 0 }
+    const shells = [];
+    addShellWave(shells, 310, 1180, 9, 410, 45, 0.85, 0);
+    addShellArc(shells, 990, 225, 220, 100, 5, 1);
+    addShellWave(shells, 1280, 2120, 9, 420, 48, 0.9, 2);
+    addShellArc(shells, 2190, 200, 220, 95, 5, 3);
+    addShellWave(shells, 2280, 3180, 9, 415, 46, 0.85, 4);
+    addShellWave(shells, 3260, 3920, 8, 405, 42, 0.85, 1);
+
+    const clams = [
+      { x: 640, y: groundY(640) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 1680, y: groundY(1680) - 12, kind: 'chest', opened: false, openAnim: 0 },
+      { x: 2580, y: groundY(2580) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 3560, y: groundY(3560) - 12, kind: 'chest', opened: false, openAnim: 0 }
     ];
 
-    const props = [
-      { x: 290, y: 370, kind: 'crush_guide', scale: 1.0 },
-      { x: 920, y: Math.round(groundY(920)), kind: 'kelp_tall', scale: 1.15 },
-      { x: 1620, y: 340, kind: 'crush_guide', scale: 1.0 },
-      { x: 2220, y: Math.round(groundY(2220)), kind: 'kelp_tall', scale: 1.2 },
-      { x: 2910, y: 340, kind: 'crush_guide', scale: 1.0 },
-      { x: 3460, y: Math.round(groundY(3460)), kind: 'kelp_tall', scale: 1.15 }
+    const cannons = [
+      { x: 1920, y: 455, angle: -0.28, power: 700, cooldown: 0, loadAnim: 0, kind: 'coral_tube' }
+    ];
+
+    const moonfish = [
+      { x: 1200, y: 310, triggered: false, shape: 'smile', morph: 0 },
+      { x: 2350, y: 295, triggered: false, shape: 'whale', morph: 0 },
+      { x: 3350, y: 300, triggered: false, shape: 'arrow', morph: 0 }
+    ];
+
+    const friends = [
+      makeFriend('squishy', 'squishy', 'kelp_bush', 1020, 410, true, 0.3),
+      makeFriend('moonfish', 'moonfish', 'eddy_swirl', 2350, 360, false, 1.1),
+      makeFriend('goggles', 'goggles', 'coral_fan', 3400, 390, false, 1.9)
     ];
 
     return {
-      index: meta.index,
-      id: meta.id,
-      title: meta.title,
-      theme: meta.theme,
+      index: 2,
+      id: 'jelly',
+      theme: 'jelly',
       width,
       height: 720,
-      surfaceY: 75,
-      spawn: { x: 160, y: 450 },
-      hasDory: meta.hasDory,
+      surfaceY: 72,
+      spawn: { x: 200, y: 410 },
+      hasDory: true,
       doryJoinX: 0,
       groundY,
-      platforms,
-      pearls,
-      chests,
-      friends,
-      bouncers,
+      terraces,
+      anemones,
+      shells,
+      clams,
+      cannons,
+      jellies,
+      turtles: [],
+      puffers: [],
+      moonfish,
       geysers,
-      rings,
-      currents,
-      props,
+      currents: [],
+      friends,
+      props: [],
       sharkScript: null,
       volcanoScript: null,
-      goal: { x: width - 240, y: 430, kind: 'crush_exit', radius: 135 }
+      goal: { x: width - 260, y: 400, kind: 'goggles_summit', radius: 155 }
     };
   }
 
-  function buildTank(meta) {
-    const width = 4100;
-    const groundY = makeGroundFn(643, 13, 0.005, 0.4, 8, 0.012, 1.5);
-    const platforms = [
-      { x: 330, y: 505, w: 230, style: 'pebble', color: '#90e0ef' },
-      { x: 660, y: 430, w: 230, style: 'rock', color: '#7b6d8d' },
-      { x: 960, y: 515, w: 260, style: 'pebble', color: '#48cae4' },
-      { x: 1290, y: 380, w: 230, style: 'rock', color: '#8d99ae' },
-      { x: 1600, y: 465, w: 240, style: 'pebble', color: '#90e0ef' },
-      { x: 1960, y: 410, w: 250, style: 'rock', color: '#7b6d8d' },
-      { x: 2960, y: 470, w: 240, style: 'coral', color: '#ff7b72' },
-      { x: 3260, y: 390, w: 230, style: 'staghorn', color: '#ffb347' },
-      { x: 3530, y: 475, w: 230, style: 'coral', color: '#ff8fab' }
+  function buildEac() {
+    const width = 4300;
+    const groundY = makeGroundY(642, 13, 0.004, 0.9, 7, 0.0102, 0.4);
+
+    const terraces = [
+      { x: 520, y: 505, w: 280, kind: 'table_coral', color: '#2ec4b6' },
+      { x: 1420, y: 510, w: 260, kind: 'coral_arch', color: '#00b4d8' },
+      { x: 2380, y: 500, w: 280, kind: 'brain_dome', color: '#38b000' },
+      { x: 3260, y: 505, w: 260, kind: 'table_coral', color: '#00f5d4' }
     ];
 
-    const bouncers = [
-      { x: 560, y: 500, r: 48, kind: 'bloat', squash: 0, phase: 0.3 },
-      { x: 1010, y: 470, r: 48, kind: 'bloat', squash: 0, phase: 1.1 },
-      { x: 1520, y: 495, r: 48, kind: 'bloat', squash: 0, phase: 1.9 },
-      { x: 1870, y: 435, r: 48, kind: 'bloat', squash: 0, phase: 2.7 },
-      { x: 3030, y: Math.round(groundY(3030) - 34), r: 48, kind: 'sponge', squash: 0, phase: 0.5 },
-      { x: 3220, y: Math.round(groundY(3220) - 34), r: 48, kind: 'sponge', squash: 0, phase: 1.4 },
-      { x: 3440, y: Math.round(groundY(3440) - 34), r: 48, kind: 'sponge', squash: 0, phase: 2.3 },
-      { x: 3650, y: Math.round(groundY(3650) - 34), r: 48, kind: 'sponge', squash: 0, phase: 3.1 }
+    const anemones = [
+      { x: 250, y: groundY(250) - 10, r: 58, color: '#00bbf9', isHome: false, wiggle: 0 },
+      { x: 1860, y: groundY(1860) - 10, r: 58, color: '#00f5d4', isHome: false, wiggle: 0 },
+      { x: 3560, y: groundY(3560) - 10, r: 58, color: '#ff9f1c', isHome: false, wiggle: 0 }
     ];
 
-    const splashSlide = [
-      { x: 2460, y: 245 },
-      { x: 2610, y: 215 },
-      { x: 2760, y: 250 },
-      { x: 2900, y: 315 }
-    ];
-    const currents = [{ points: splashSlide, radius: 74 }];
-
-    const pearls = [];
-    addPearlArc(pearls, 360, 445, 760, 365, 55, 4);
-    addPearlArc(pearls, 1120, 460, 1120, 220, 0, 4); // rising bubbles column pearls
-    addPearlArc(pearls, 1340, 325, 1740, 395, 60, 4);
-    addPearlArc(pearls, 1890, 360, 2280, 260, 75, 5);
-    addPearlArc(pearls, 2320, 340, 2380, 195, 0, 3); // up volcano
-    addPearlSpline(pearls, splashSlide, 5);
-    addPearlArc(pearls, 2980, 405, 3360, 330, 55, 4);
-    addPearlArc(pearls, 3420, 355, 3730, 400, 55, 4);
-
-    const chests = [
-      { x: 1120, y: 515 - 18, kind: 'chest', opened: false },
-      { x: 750, y: 430 - 18, kind: 'clam', opened: false },
-      { x: 1710, y: 465 - 18, kind: 'chest', opened: false },
-      { x: 3110, y: 470 - 18, kind: 'clam', opened: false },
-      { x: 3620, y: 475 - 18, kind: 'clam', opened: false }
-    ];
-
-    const friends = makeFriends(meta, [
-      { hideKind: 'clam', x: 1030, y: 475, follow: false },
-      { hideKind: 'sponge', x: 1760, y: 420, follow: false },
-      { hideKind: 'anemone', x: 2140, y: 365, follow: false }
-    ]);
-
-    const geysers = [
-      { x: 1120, y: Math.round(groundY(1120)), w: 74, topY: 190, power: 540, phase: 0.1 },
-      { x: 1920, y: Math.round(groundY(1920)), w: 74, topY: 220, power: 520, phase: 1.5 },
-      { x: 2280, y: Math.round(groundY(2280)), w: 74, topY: 170, power: 560, phase: 2.8 }
+    const currents = [
+      {
+        radius: 84,
+        speed: 430,
+        points: [
+          { x: 380, y: 435 },
+          { x: 640, y: 370 },
+          { x: 920, y: 455 },
+          { x: 1200, y: 365 },
+          { x: 1480, y: 430 }
+        ]
+      },
+      {
+        radius: 84,
+        speed: 430,
+        points: [
+          { x: 1540, y: 430 },
+          { x: 1820, y: 350 },
+          { x: 2120, y: 460 },
+          { x: 2420, y: 355 },
+          { x: 2680, y: 425 }
+        ]
+      },
+      {
+        radius: 84,
+        speed: 430,
+        points: [
+          { x: 2740, y: 425 },
+          { x: 3000, y: 355 },
+          { x: 3280, y: 450 },
+          { x: 3520, y: 365 },
+          { x: 3720, y: 415 }
+        ]
+      }
     ];
 
-    const rings = [
-      { x: 1410, y: 290, r: 54, cooldown: 0 },
-      { x: 2910, y: 320, r: 54, cooldown: 0 },
-      { x: 3350, y: 295, r: 54, cooldown: 0 },
-      { x: 3660, y: 340, r: 54, cooldown: 0 }
+    const turtleSpecs = [
+      { baseX: 540, y: 410, rangeX: 160, speed: 68, isCrush: true },
+      { baseX: 960, y: 445, rangeX: 150, speed: 74, isCrush: false },
+      { baseX: 1380, y: 390, rangeX: 170, speed: 70, isCrush: false },
+      { baseX: 1860, y: 385, rangeX: 170, speed: 78, isCrush: true },
+      { baseX: 2300, y: 440, rangeX: 155, speed: 72, isCrush: false },
+      { baseX: 2760, y: 400, rangeX: 165, speed: 76, isCrush: false },
+      { baseX: 3200, y: 430, rangeX: 160, speed: 74, isCrush: false },
+      { baseX: 3620, y: 395, rangeX: 150, speed: 72, isCrush: true }
     ];
 
-    const props = [
-      { x: 0, y: 75, kind: 'tank_glass', scale: 1.0 },
-      { x: 690, y: Math.round(groundY(690)), kind: 'tiki', scale: 1.05 },
-      { x: 1460, y: Math.round(groundY(1460)), kind: 'tiki', scale: 1.1 },
-      { x: 2150, y: Math.round(groundY(2150)), kind: 'gill', scale: 1.0 },
-      { x: 2380, y: Math.round(groundY(2380)), kind: 'volcano', scale: 1.25 },
-      { x: 3150, y: 210, kind: 'nigel', scale: 1.05 },
-      { x: 3410, y: Math.round(groundY(3410)), kind: 'kelp_tall', scale: 1.1 },
-      { x: 3860, y: Math.round(groundY(3860)), kind: 'home_anemone', scale: 1.2 }
+    const turtles = turtleSpecs.map((spec, idx) => ({
+      x: spec.baseX,
+      y: spec.y,
+      baseX: spec.baseX,
+      rangeX: spec.rangeX,
+      speed: spec.speed,
+      r: 68,
+      isCrush: spec.isCrush,
+      squash: 0,
+      phase: idx * 0.75
+    }));
+
+    const shells = [];
+    addShellLine(shells, [
+      { x: 380, y: 435 }, { x: 510, y: 400 }, { x: 640, y: 370 }, { x: 780, y: 412 },
+      { x: 920, y: 455 }, { x: 1060, y: 410 }, { x: 1200, y: 365 }, { x: 1340, y: 398 },
+      { x: 1480, y: 430 }, { x: 1680, y: 390 }, { x: 1820, y: 350 }, { x: 1970, y: 405 },
+      { x: 2120, y: 460 }, { x: 2270, y: 408 }, { x: 2420, y: 355 }, { x: 2550, y: 390 },
+      { x: 2680, y: 425 }, { x: 2870, y: 390 }, { x: 3000, y: 355 }, { x: 3140, y: 402 },
+      { x: 3280, y: 450 }, { x: 3400, y: 408 }, { x: 3520, y: 365 }, { x: 3720, y: 415 }
+    ], 0);
+    addShellArc(shells, 840, 275, 240, 95, 5, 2);
+    addShellArc(shells, 1980, 265, 240, 95, 5, 3);
+    addShellArc(shells, 3100, 270, 240, 95, 5, 4);
+    addShellWave(shells, 3780, 3960, 4, 415, 16, 0.9, 1);
+
+    const clams = [
+      { x: 740, y: groundY(740) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 1620, y: groundY(1620) - 12, kind: 'chest', opened: false, openAnim: 0 },
+      { x: 2560, y: groundY(2560) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 3440, y: groundY(3440) - 12, kind: 'chest', opened: false, openAnim: 0 }
+    ];
+
+    const cannons = [
+      { x: 1520, y: 455, angle: -0.22, power: 710, cooldown: 0, loadAnim: 0, kind: 'coral_tube' },
+      { x: 2720, y: 450, angle: -0.22, power: 710, cooldown: 0, loadAnim: 0, kind: 'coral_tube' }
+    ];
+
+    const friends = [
+      makeFriend('squirt', 'squirt', 'eddy_swirl', 1080, 380, true, 0.4),
+      makeFriend('shelly', 'shelly', 'kelp_bush', 2240, 430, true, 1.2),
+      makeFriend('flip', 'flip', 'sponge_tube', 3280, 380, true, 2.0)
     ];
 
     return {
-      index: meta.index,
-      id: meta.id,
-      title: meta.title,
-      theme: meta.theme,
+      index: 3,
+      id: 'eac',
+      theme: 'eac',
       width,
       height: 720,
-      surfaceY: 75,
-      spawn: { x: 160, y: 450 },
-      hasDory: meta.hasDory,
+      surfaceY: 72,
+      spawn: { x: 200, y: 410 },
+      hasDory: true,
       doryJoinX: 0,
       groundY,
-      platforms,
-      pearls,
-      chests,
-      friends,
-      bouncers,
-      geysers,
-      rings,
+      terraces,
+      anemones,
+      shells,
+      clams,
+      cannons,
+      jellies: [],
+      turtles,
+      puffers: [],
+      moonfish: [],
+      geysers: [],
       currents,
-      props,
+      friends,
+      props: [],
       sharkScript: null,
-      volcanoScript: { craterX: 2380, craterY: 360, landX: 2840, landY: 230, triggered: false },
-      goal: { x: 3860, y: 430, kind: 'home_reunion', radius: 135 }
+      volcanoScript: null,
+      goal: { x: width - 260, y: 400, kind: 'crush_vortex', radius: 155 }
     };
   }
 
-  const BUILDERS = [buildReef, buildJelly, buildSharks, buildEac, buildTank];
+  function buildTank() {
+    const width = 4100;
+    const groundY = makeGroundY(636, 12, 0.0044, 0.2, 8, 0.0115, 1.4);
+
+    const terraces = [
+      { x: 460, y: 500, w: 260, kind: 'aquarium_rock', color: '#7f8c8d' },
+      { x: 960, y: 475, w: 280, kind: 'aquarium_rock', color: '#95a5a6' },
+      { x: 1480, y: 450, w: 260, kind: 'aquarium_rock', color: '#708090' },
+      { x: 1920, y: 410, w: 260, kind: 'aquarium_rock', color: '#8395a7' },
+      { x: 2920, y: 495, w: 280, kind: 'table_coral', color: '#ff8fa3' },
+      { x: 3380, y: 485, w: 260, kind: 'brain_dome', color: '#ffbe0b' }
+    ];
+
+    const anemones = [
+      { x: 260, y: groundY(260) - 10, r: 58, color: '#ff758f', isHome: false, wiggle: 0 },
+      { x: 860, y: groundY(860) - 10, r: 58, color: '#4cc9f0', isHome: false, wiggle: 0 },
+      { x: 3180, y: groundY(3180) - 10, r: 58, color: '#ff6b9d', isHome: false, wiggle: 0 },
+      { x: 3640, y: groundY(3640) - 10, r: 58, color: '#ffd166', isHome: false, wiggle: 0 }
+    ];
+
+    const puffers = [
+      { x: 680, y: 435, baseR: 32, puffR: 74, puff: 0, squash: 0, phase: 0.2 },
+      { x: 1180, y: 425, baseR: 32, puffR: 74, puff: 0, squash: 0, phase: 1.0 },
+      { x: 1620, y: 405, baseR: 32, puffR: 74, puff: 0, squash: 0, phase: 1.8 },
+      { x: 2020, y: 385, baseR: 32, puffR: 74, puff: 0, squash: 0, phase: 2.6 }
+    ];
+
+    const geysers = [
+      { x: 1420, y: groundY(1420), w: 84, topY: 220, power: 580, phase: 0.3 },
+      { x: 2120, y: groundY(2120), w: 84, topY: 205, power: 600, phase: 1.5 }
+    ];
+
+    const currents = [
+      {
+        radius: 84,
+        speed: 430,
+        points: [
+          { x: 2420, y: 270 },
+          { x: 2540, y: 230 },
+          { x: 2680, y: 245 },
+          { x: 2800, y: 295 },
+          { x: 2860, y: 360 }
+        ]
+      }
+    ];
+
+    const shells = [];
+    addShellWave(shells, 320, 1280, 10, 430, 32, 0.85, 0);
+    addShellArc(shells, 1420, 225, 200, 110, 5, 1);
+    addShellWave(shells, 1520, 2140, 8, 400, 38, 0.8, 2);
+    addShellArc(shells, 2560, 185, 380, 95, 7, 3);
+    addShellWave(shells, 2900, 3660, 12, 415, 35, 0.8, 4);
+
+    const clams = [
+      { x: 560, y: groundY(560) - 12, kind: 'chest', opened: false, openAnim: 0 },
+      { x: 1380, y: groundY(1380) - 12, kind: 'chest', opened: false, openAnim: 0 },
+      { x: 1840, y: groundY(1840) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 3120, y: groundY(3120) - 12, kind: 'clam', opened: false, openAnim: 0 },
+      { x: 3560, y: groundY(3560) - 12, kind: 'chest', opened: false, openAnim: 0 }
+    ];
+
+    const cannons = [
+      { x: 920, y: 440, angle: -0.24, power: 680, cooldown: 0, loadAnim: 0, kind: 'barrel' }
+    ];
+
+    const friends = [
+      makeFriend('bubbles', 'bubbles', 'coral_fan', 1380, 450, false, 0.5),
+      makeFriend('bloat', 'bloat', 'sponge_tube', 1880, 410, false, 1.3),
+      makeFriend('peach', 'peach', 'glass_wave', 2090, 330, false, 2.1)
+    ];
+
+    const props = [
+      { x: 520, y: groundY(520) - 55, kind: 'tiki', scale: 1.0 },
+      { x: 1080, y: groundY(1080) - 55, kind: 'tiki', scale: 1.1 },
+      { x: 1740, y: groundY(1740) - 55, kind: 'tiki', scale: 0.95 },
+      { x: 2050, y: 375, kind: 'gill_cheer', scale: 1.0 },
+      { x: 2260, y: 455, kind: 'volcano', scale: 1.15 },
+      { x: 2360, y: 380, kind: 'tank_end_wall', scale: 1.0 },
+      { x: 3080, y: 120, kind: 'nigel_surface', scale: 1.0 }
+    ];
+
+    return {
+      index: 4,
+      id: 'tank',
+      theme: 'tank',
+      width,
+      height: 720,
+      surfaceY: 72,
+      spawn: { x: 200, y: 410 },
+      hasDory: true,
+      doryJoinX: 0,
+      groundY,
+      terraces,
+      anemones,
+      shells,
+      clams,
+      cannons,
+      jellies: [],
+      turtles: [],
+      puffers,
+      moonfish: [],
+      geysers,
+      currents,
+      friends,
+      props,
+      sharkScript: null,
+      volcanoScript: { craterX: 2260, craterY: 330, landX: 2800, landY: 230, state: 'idle', timer: 0 },
+      goal: { x: 3840, y: 400, kind: 'dad_reunion', radius: 155 }
+    };
+  }
+
+  const BUILDERS = [buildReef, buildSharks, buildJelly, buildEac, buildTank];
 
   function build(sceneIndex) {
-    const raw = Number(sceneIndex);
-    const idx = Number.isFinite(raw) ? Math.max(0, Math.min(SCENES.length - 1, Math.trunc(raw))) : 0;
-    return BUILDERS[idx](SCENES[idx]);
+    const idx = Number.isInteger(sceneIndex) && sceneIndex >= 0 && sceneIndex < BUILDERS.length
+      ? sceneIndex
+      : 0;
+    return BUILDERS[idx]();
   }
 
   NEMO.Levels = {
-    CAST,
     SCENES,
     build
   };
