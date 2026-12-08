@@ -27,10 +27,10 @@ const CRUSH_CARS_INITIAL = Object.freeze([
 ]);
 
 const LOGO_HUNT_SLOTS = Object.freeze([
-  { x: -8.8, z: -5.2 },
-  { x: -3.0, z: -9.4 },
-  { x: 3.0, z: -9.4 },
-  { x: 8.8, z: -5.2 },
+  { x: -10.5, z: -4.8 },
+  { x: -3.6, z: -8.6 },
+  { x: 3.6, z: -8.6 },
+  { x: 10.5, z: -4.8 },
 ]);
 
 function createFireworkPool() {
@@ -834,7 +834,7 @@ export function createDrivingSim({ onEvent } = {}) {
             continue;
           }
           const dist = Math.hypot(t.x - tgt.x, t.z - tgt.z);
-          if (dist < 2.75 && t.y < 3.0) {
+          if (dist < 2.85 && t.y < 5.5) {
             tgt.crushed = true;
             tgt.respawnTimer = 2.4;
             st.crushCount += 1;

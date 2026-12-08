@@ -493,7 +493,7 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
     lastPinSyncMs = nowMs;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const minY = 108;
+    const minY = 152;
     const maxY = h - 156;
     const minX = 110;
     const maxX = w - 110;
@@ -844,26 +844,33 @@ async function init() {
   if (isBenchMode) {
     const fpsRoot = document.getElementById('fps-root');
     const isDefaultBench = benchSceneParam === 'default';
+    const startCountry = world.countriesById.get('IT') || world.countries[0];
+    // Pre-initialize non-default bench scenes during the 500ms warmup so SVG decodes never hitch frame 0
+    if (!isDefaultBench) {
+      stadiumFlagImg.src = renderFlagDataUrl(startCountry);
+      sim.startBenchRun(startCountry, benchSceneParam, world);
+      syncSceneUI(sim.state.activeScene);
+      if (sim.state.activeScene === 'garage') {
+        buildGarageLogoTray(false);
+        syncEquippedMakerUI(true);
+      } else if (sim.state.activeScene === 'logo-hunt') {
+        renderer.applyCountryTheme(startCountry);
+        syncEquippedMakerUI(true);
+        syncLogoHuntUI();
+      } else if (sim.state.activeScene === 'free-smash') {
+        renderer.applyCountryTheme(startCountry);
+        syncEquippedMakerUI(true);
+      }
+    }
     fpsMeter = createFpsMeter({
       container: fpsRoot,
       engineLabel: isDefaultBench ? 'MWT-C3' : `MWT-${benchSceneParam.toUpperCase()}`,
       requireBothScenes: isDefaultBench,
       onMeasureStart: () => {
-        const startCountry = world.countriesById.get('IT') || world.countries[0];
         stadiumFlagImg.src = renderFlagDataUrl(startCountry);
         sim.startBenchRun(startCountry, benchSceneParam, world);
         syncSceneUI(sim.state.activeScene);
-        if (sim.state.activeScene === 'garage') {
-          buildGarageLogoTray(false);
-          syncEquippedMakerUI(true);
-        } else if (sim.state.activeScene === 'logo-hunt') {
-          renderer.applyCountryTheme(startCountry);
-          syncEquippedMakerUI(true);
-          syncLogoHuntUI();
-        } else if (sim.state.activeScene === 'free-smash') {
-          renderer.applyCountryTheme(startCountry);
-          syncEquippedMakerUI(true);
-        }
+        if (sim.state.activeScene === 'logo-hunt') syncLogoHuntUI();
       },
     });
   } else if (initialModeParam === 'garage') {

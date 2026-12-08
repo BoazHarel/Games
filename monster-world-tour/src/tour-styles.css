@@ -707,25 +707,19 @@ body.tour-body {
   height: 96px;
   border-radius: 50%;
   border: 4px solid #fde047;
+  outline: 4px solid rgba(251, 146, 60, 0.45);
   background: linear-gradient(180deg, #fb923c 0%, #dc2626 100%);
-  box-shadow: 0 0 28px rgba(251, 146, 60, 0.72), 0 12px 26px rgba(0, 0, 0, 0.45);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   padding: 0;
   cursor: pointer;
   pointer-events: auto;
-  animation: revPulseAnim 1.7s ease-in-out infinite;
+  transition: transform 0.08s ease;
 }
 
 .garage-rev-btn:active {
   transform: scale(0.9);
-  animation: none;
-}
-
-@keyframes revPulseAnim {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.06); }
 }
 
 .garage-logo-tray {
@@ -741,9 +735,8 @@ body.tour-body {
   gap: 10px;
   padding: 10px 14px;
   border-radius: 26px;
-  background: rgba(10, 16, 30, 0.9);
+  background: rgba(10, 16, 30, 0.92);
   border: 2.5px solid rgba(255, 255, 255, 0.28);
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.5);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -808,20 +801,15 @@ body.tour-body {
   padding: 8px 16px;
   border-radius: 26px;
   border: 4px solid #fde047;
-  background: rgba(15, 23, 42, 0.92);
-  box-shadow: 0 0 28px rgba(253, 224, 71, 0.7), 0 10px 26px rgba(0, 0, 0, 0.45);
+  background: #0f172a;
   cursor: pointer;
   pointer-events: auto;
-  animation: cuePulseAnim 1.5s ease-in-out infinite;
+  transform: translateZ(0);
+  transition: transform 0.08s ease;
 }
 
 .hunt-target-cue:active {
   transform: scale(0.94);
-}
-
-@keyframes cuePulseAnim {
-  0%, 100% { box-shadow: 0 0 20px rgba(253, 224, 71, 0.55), 0 10px 26px rgba(0, 0, 0, 0.45); }
-  50% { box-shadow: 0 0 38px rgba(253, 224, 71, 0.95), 0 10px 26px rgba(0, 0, 0, 0.45); }
 }
 
 .hunt-target-img {

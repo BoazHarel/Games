@@ -175,6 +175,8 @@ function buildMonsterTruck() {
   badgeCtx.fill();
   const badgeTex = new THREE.CanvasTexture(badgeCanvas);
   badgeTex.colorSpace = THREE.SRGBColorSpace;
+  badgeTex.generateMipmaps = false;
+  badgeTex.minFilter = THREE.LinearFilter;
   const badgeMat = new THREE.MeshBasicMaterial({ map: badgeTex });
 
   const hoodBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.86), badgeMat);
@@ -242,6 +244,8 @@ function createGarageBackdropTexture() {
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
   return tex;
 }
 
@@ -269,6 +273,8 @@ function createTurntableTexture() {
   ctx.stroke();
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
   return tex;
 }
 
@@ -821,42 +827,29 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   const logoAtlasCtx = logoAtlasCanvas.getContext('2d');
   const logoAtlasTex = new THREE.CanvasTexture(logoAtlasCanvas);
   logoAtlasTex.colorSpace = THREE.SRGBColorSpace;
-  const logoBoardMat = new THREE.MeshBasicMaterial({ map: logoAtlasTex, side: THREE.DoubleSide });
+  logoAtlasTex.generateMipmaps = false;
+  logoAtlasTex.minFilter = THREE.LinearFilter;
+  const logoBoardMat = new THREE.MeshBasicMaterial({ map: logoAtlasTex });
 
   const lhPedestalMat = new THREE.MeshLambertMaterial({ color: '#f8fafc' });
   const lhPedestalGeo = new THREE.BoxGeometry(2.3, 0.95, 1.4);
-  const lhBeaconRingMat = new THREE.MeshBasicMaterial({
-    color: '#fde047',
-    transparent: true,
-    opacity: 0.9,
-    side: THREE.DoubleSide,
-  });
-  const lhBeaconRing = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.7, 24), lhBeaconRingMat);
+  const lhPedestalsInst = new THREE.InstancedMesh(lhPedestalGeo, lhPedestalMat, LOGO_HUNT_TARGET_COUNT);
+  logoHuntGroup.add(lhPedestalsInst);
+
+  const lhBeaconRingMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+  const lhBeaconRing = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.75, 24), lhBeaconRingMat);
   lhBeaconRing.rotation.x = -Math.PI / 2;
   lhBeaconRing.position.y = 0.06;
   logoHuntGroup.add(lhBeaconRing);
 
-  const lhBeaconHaloMat = new THREE.MeshBasicMaterial({
-    color: '#fde047',
-    transparent: true,
-    opacity: 0.36,
-    side: THREE.DoubleSide,
-  });
-  const lhBeaconHalo = new THREE.Mesh(new THREE.PlaneGeometry(4.5, 4.5), lhBeaconHaloMat);
-  logoHuntGroup.add(lhBeaconHalo);
-
   const lhSlots = [];
   for (let i = 0; i < LOGO_HUNT_TARGET_COUNT; i++) {
-    const slotGrp = new THREE.Group();
-    const base = new THREE.Mesh(lhPedestalGeo, lhPedestalMat);
-    base.position.y = 0.48;
     const boardGeo = new THREE.PlaneGeometry(3.4, 3.4);
     sliceQuadUvs(boardGeo, i, LOGO_HUNT_TARGET_COUNT);
     const board = new THREE.Mesh(boardGeo, logoBoardMat);
     board.position.y = 2.85;
-    slotGrp.add(base, board);
-    logoHuntGroup.add(slotGrp);
-    lhSlots.push({ slotGrp, base, board });
+    logoHuntGroup.add(board);
+    lhSlots.push({ board });
   }
 
   // ================= 3D TAP-TO-REV GARAGE BAY =================
@@ -896,23 +889,19 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   garageWall.position.set(0, 4.4, 0);
   garageGroup.add(garageWall);
 
-  const lampConeMat = new THREE.MeshBasicMaterial({
-    color: '#fde047',
-    transparent: true,
-    opacity: 0.22,
-    side: THREE.DoubleSide,
-  });
-  const lampConeL = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.5, 12, 1, true), lampConeMat);
-  lampConeL.position.set(-3.2, 5.6, -0.5);
-  lampConeL.rotation.z = -0.18;
-  const lampConeR = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.5, 12, 1, true), lampConeMat);
-  lampConeR.position.set(3.2, 5.6, -0.5);
-  lampConeR.rotation.z = 0.18;
-  garageGroup.add(lampConeL, lampConeR);
+  // Solid overhead studio light bars (zero large transparent fill-rate overdraw)
+  const lampHousingMat = new THREE.MeshBasicMaterial({ color: '#fde047' });
+  const lampBarL = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 0.5), lampHousingMat);
+  lampBarL.position.set(-3.2, 6.2, -1.2);
+  lampBarL.rotation.z = -0.18;
+  const lampBarR = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.28, 0.5), lampHousingMat);
+  lampBarR.position.set(3.2, 6.2, -1.2);
+  lampBarR.rotation.z = 0.18;
+  garageGroup.add(lampBarL, lampBarR);
 
   const garageSmokeInst = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(0.35, 0),
-    new THREE.MeshBasicMaterial({ color: '#e2e8f0', transparent: true, opacity: 0.72 }),
+    new THREE.MeshBasicMaterial({ color: '#cbd5e1' }),
     SMOKE_POOL_SIZE
   );
   for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
@@ -991,6 +980,17 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
     const ctx = logoAtlasCtx;
     ctx.clearRect(0, 0, 512, 128);
+    let pending = 0;
+    let uploadScheduled = false;
+    const scheduleUpload = () => {
+      if (uploadScheduled) return;
+      uploadScheduled = true;
+      requestAnimationFrame(() => {
+        uploadScheduled = false;
+        logoAtlasTex.needsUpdate = true;
+      });
+    };
+
     for (let i = 0; i < LOGO_HUNT_TARGET_COUNT; i++) {
       const tgt = targets[i];
       if (!tgt) continue;
@@ -1006,12 +1006,18 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       const url = logoUrlByMakerId[tgt.makerId];
       if (url) {
         const slotIndex = i;
-        loadSvgImage(url, (img) => {
-          if (lastAtlasKey !== key) return;
-          const sx = slotIndex * 128;
-          ctx.drawImage(img, sx + 14, 14, 100, 100);
-          logoAtlasTex.needsUpdate = true;
-        });
+        const cached = imageCache.get(url);
+        if (cached && cached.complete && cached.naturalWidth > 0) {
+          ctx.drawImage(cached, slotIndex * 128 + 14, 14, 100, 100);
+        } else {
+          pending += 1;
+          loadSvgImage(url, (img) => {
+            if (lastAtlasKey !== key) return;
+            ctx.drawImage(img, slotIndex * 128 + 14, 14, 100, 100);
+            pending -= 1;
+            if (pending <= 0) scheduleUpload();
+          });
+        }
       }
     }
     logoAtlasTex.needsUpdate = true;
@@ -1288,43 +1294,45 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
           const tgt = lh.targets[i];
           const slot = lhSlots[i];
           if (!tgt || !slot) {
-            if (slot) slot.slotGrp.visible = false;
+            if (slot) slot.board.visible = false;
             dummy.position.set(0, -50, 0);
             dummy.scale.setScalar(0.001);
             dummy.updateMatrix();
+            lhPedestalsInst.setMatrixAt(i, dummy.matrix);
             blobShadows.setMatrixAt(i + 1, dummy.matrix);
             continue;
           }
-          slot.slotGrp.visible = true;
-          slot.slotGrp.position.set(tgt.x, 0, tgt.z);
-          slot.board.lookAt(camera.position.x, slot.board.position.y + 0.8, camera.position.z);
+          slot.board.visible = true;
+          slot.board.position.set(tgt.x, 0, tgt.z);
 
           if (tgt.crushed) {
-            slot.base.scale.set(1.2, 0.32, 1.2);
-            slot.base.position.y = 0.16;
+            dummy.position.set(tgt.x, 0.16, tgt.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.set(1.2, 0.32, 1.2);
+            dummy.updateMatrix();
+            lhPedestalsInst.setMatrixAt(i, dummy.matrix);
+
             slot.board.scale.setScalar(0.72);
             slot.board.position.y = 2.1;
           } else {
             const bob = tgt.isTarget ? Math.sin(st.time * 4.5) * 0.22 : 0;
-            slot.base.scale.setScalar(1.0);
-            slot.base.position.y = 0.48;
+            dummy.position.set(tgt.x, 0.48, tgt.z);
+            dummy.rotation.set(0, 0, 0);
+            dummy.scale.setScalar(1.0);
+            dummy.updateMatrix();
+            lhPedestalsInst.setMatrixAt(i, dummy.matrix);
+
             slot.board.scale.setScalar(tgt.isTarget ? 1.15 : 1.0);
             slot.board.position.y = 2.95 + bob;
           }
+          slot.board.lookAt(camera.position.x, slot.board.position.y + 0.8, camera.position.z);
 
           if (tgt.isTarget && !tgt.crushed) {
             beaconFound = true;
-            const pulse = 1.0 + 0.16 * Math.sin(st.time * 6.0) + lh.hintPulse * 0.35;
+            const pulse = 1.0 + 0.14 * Math.sin(st.time * 6.0) + lh.hintPulse * 0.35;
             lhBeaconRing.visible = true;
             lhBeaconRing.position.set(tgt.x, 0.08, tgt.z);
             lhBeaconRing.scale.setScalar(pulse);
-            lhBeaconRingMat.opacity = Math.min(1, 0.72 + 0.25 * Math.sin(st.time * 6.0) + lh.hintPulse * 0.28);
-
-            lhBeaconHalo.visible = true;
-            lhBeaconHalo.position.set(tgt.x, 2.95, tgt.z - 0.15);
-            lhBeaconHalo.lookAt(camera.position.x, 2.95, camera.position.z);
-            lhBeaconHalo.scale.setScalar(pulse);
-            lhBeaconHaloMat.opacity = Math.min(0.65, 0.28 + 0.14 * Math.sin(st.time * 6.0) + lh.hintPulse * 0.3);
           }
 
           dummy.position.set(tgt.x, 0.04, tgt.z);
@@ -1333,9 +1341,9 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
           dummy.updateMatrix();
           blobShadows.setMatrixAt(i + 1, dummy.matrix);
         }
+        lhPedestalsInst.instanceMatrix.needsUpdate = true;
         if (!beaconFound) {
           lhBeaconRing.visible = false;
-          lhBeaconHalo.visible = false;
         }
         for (let i = LOGO_HUNT_TARGET_COUNT; i < carCount; i++) {
           dummy.position.set(0, -50, 0);
