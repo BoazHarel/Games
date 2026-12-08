@@ -737,6 +737,53 @@ test("crush stars default to 0, persist, and ignore a replayed smash", () => {
   assert.equal(store.recordCrush({ eventId: "stadium:FR:0:1" }).crushCount, 10);
 });
 
+test("setWorld drops unknown ids and keeps session progress that could not be written", () => {
+  const storage = createMemoryStorage();
+  storage.setItem(SAVE_KEY, JSON.stringify({
+    ...defaultSave(),
+    unlockedCountries: ["IT", "ZZ"],
+    passportStamps: ["IT:capital"],
+  }));
+  const store = createSaveStore({ storage });
+  assert.deepEqual(store.loadSave().unlockedCountries, ["IT", "ZZ"]);
+  store.setWorld(world);
+  assert.deepEqual(store.loadSave().unlockedCountries, ["IT"]);
+  assert.deepEqual(store.loadSave().passportStamps, ["IT:capital"]);
+
+  let fail = true;
+  const backing = new Map();
+  const flaky = {
+    getItem(key) {
+      return backing.has(String(key)) ? backing.get(String(key)) : null;
+    },
+    setItem(key, value) {
+      if (fail) {
+        const error = new Error("The quota has been exceeded.");
+        error.name = "QuotaExceededError";
+        throw error;
+      }
+      backing.set(String(key), String(value));
+    },
+  };
+  backing.set(SAVE_KEY, JSON.stringify({
+    ...defaultSave(),
+    passportStamps: ["IT:capital"],
+    visitedCountries: ["IT"],
+  }));
+  const quota = createSaveStore({ storage: flaky, world });
+  assert.deepEqual(quota.loadSave().passportStamps, ["IT:capital"]);
+  quota.awardStamp("FR:flag");
+  quota.setWorld(world);
+  assert.deepEqual(quota.loadSave().passportStamps, ["IT:capital", "FR:flag"]);
+  assert.equal(JSON.parse(backing.get(SAVE_KEY)).passportStamps.includes("FR:flag"), false);
+  fail = false;
+  quota.recordVisit("country", "FR");
+  const written = JSON.parse(backing.get(SAVE_KEY));
+  assert.ok(written.passportStamps.includes("IT:capital"));
+  assert.ok(written.passportStamps.includes("FR:flag"));
+  assert.ok(written.visitedCountries.includes("FR"));
+});
+
 test("setTruckConfig merges plural unlocked and singular unlock", () => {
   const { store } = openStore();
   const saved = store.setTruckConfig({
