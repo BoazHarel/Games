@@ -881,3 +881,688 @@ body.tour-body {
   font-weight: 900;
   white-space: nowrap;
 }
+
+/* ================= CHUNK 5: PASSPORT, WORLD CUP HUD, GEO GATES & FACT CARD ================= */
+
+.passport-btn {
+  height: 58px;
+  padding: 0 16px;
+  border-radius: 18px;
+  border: 2.5px solid #fde047;
+  background: linear-gradient(180deg, #1d4ed8 0%, #1e3a8a 100%);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+  font-weight: 900;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.36);
+  transition: transform 0.08s ease;
+}
+
+.passport-btn:active {
+  transform: scale(0.94);
+}
+
+.passport-btn-count {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: #fde047;
+  color: #0f172a;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.1;
+}
+
+/* Double guardrail: never show any World Cup text/timer/button in Gal modes */
+#stadium-ui.is-gal-mode #world-cup-hud,
+#stadium-ui.is-gal-mode #geo-miss-banner,
+#stadium-ui.is-gal-mode #geo-pass-toast,
+#stadium-ui.is-gal-mode #btn-stadium-finish {
+  display: none !important;
+}
+
+.world-cup-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  max-width: 640px;
+  border-radius: 22px;
+  background: rgba(10, 16, 30, 0.9);
+  border: 2.5px solid #38bdf8;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.42);
+  pointer-events: auto;
+}
+
+.cup-timer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 2px solid #fde047;
+  flex-shrink: 0;
+}
+
+.cup-timer-pill.is-urgent {
+  border-color: #fb923c;
+  background: rgba(124, 45, 18, 0.92);
+}
+
+.cup-timer-text {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fde047;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.cup-gate-banner {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cup-gate-prompt {
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cup-gate-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cup-gate-dot {
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(51, 65, 85, 0.9);
+  color: #cbd5e1;
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+}
+
+.cup-gate-dot.is-current {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #7dd3fc;
+}
+
+.cup-gate-dot.is-done {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #86efac;
+}
+
+.cup-gate-dot.is-skipped {
+  background: #475569;
+  color: #e2e8f0;
+  border-color: #94a3b8;
+}
+
+.cup-finish-btn {
+  height: 58px;
+  padding: 0 16px;
+  border-radius: 18px;
+  border: 2.5px solid #fde047;
+  background: rgba(15, 23, 42, 0.9);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 900;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.cup-finish-btn:active {
+  transform: scale(0.94);
+}
+
+/* Non-blocking Geo Gate Miss Banner (always leaves pedals & truck unlocked) */
+.geo-miss-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 146px;
+  transform: translateX(-50%);
+  width: min(680px, calc(100vw - 36px));
+  padding: 14px 18px;
+  border-radius: 22px;
+  background: rgba(15, 23, 42, 0.95);
+  border: 3px solid #fb923c;
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: auto;
+  z-index: 20;
+}
+
+.geo-miss-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.geo-miss-title {
+  font-size: 18px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.geo-miss-hint {
+  font-size: 16px;
+  font-weight: 700;
+  color: #f8fafc;
+  line-height: 1.3;
+}
+
+.geo-miss-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.geo-pass-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 152px;
+  transform: translateX(-50%);
+  padding: 12px 24px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+  border: 3px solid #fde047;
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 20;
+}
+
+.cup-action-btn {
+  min-height: 50px;
+  padding: 10px 18px;
+  border-radius: 16px;
+  border: 2.5px solid rgba(255, 255, 255, 0.78);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+  transition: transform 0.08s ease;
+}
+
+.cup-action-btn:active {
+  transform: scale(0.95);
+}
+
+.cup-btn-retry {
+  background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+}
+
+.cup-btn-skip {
+  background: linear-gradient(180deg, #475569 0%, #334155 100%);
+}
+
+.cup-btn-next {
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border-color: #fde047;
+}
+
+.cup-btn-passport {
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+  border-color: #fde047;
+}
+
+/* Modals (Fact Card & Passport) */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 10, 24, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  z-index: 40;
+  pointer-events: auto;
+}
+
+.modal-card {
+  background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+  border: 3px solid #fde047;
+  border-radius: 28px;
+  color: #f8fafc;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  max-height: calc(100vh - 36px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-close-btn {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  border: 2.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(30, 41, 59, 0.95);
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-close-btn:active {
+  transform: scale(0.92);
+}
+
+/* Fact Card Modal */
+.fact-card {
+  width: min(860px, 100%);
+  padding: 20px 24px;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.fact-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.fact-country-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.fact-flag {
+  width: 96px;
+  height: 64px;
+  border-radius: 10px;
+  border: 2.5px solid rgba(255, 255, 255, 0.8);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.fact-kicker {
+  font-size: 14px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fde047;
+}
+
+.fact-title {
+  margin: 2px 0 6px;
+  font-size: 32px;
+  line-height: 1.05;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.fact-sub-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fact-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.2);
+  border: 1.5px solid #38bdf8;
+  color: #e0f2fe;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.fact-chip-cont {
+  background: rgba(167, 139, 250, 0.22);
+  border-color: #a78bfa;
+  color: #ede9fe;
+}
+
+.fact-stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.fact-stat {
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.fact-stat-label {
+  font-size: 13px;
+  font-weight: 800;
+  color: #94a3b8;
+  text-transform: uppercase;
+}
+
+.fact-stat-val {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.fact-didyouknow {
+  background: rgba(30, 58, 138, 0.45);
+  border: 2px solid rgba(96, 165, 250, 0.45);
+  border-radius: 18px;
+  padding: 12px 16px;
+}
+
+.fact-section-label {
+  font-size: 13px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #fde047;
+  margin-bottom: 6px;
+}
+
+.fact-body {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #ffffff;
+}
+
+.fact-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.fact-col {
+  background: rgba(15, 23, 42, 0.65);
+  border: 2px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+
+.fact-stamps-list,
+.fact-makers-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stamp-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 900;
+  border: 2px solid rgba(148, 163, 184, 0.45);
+  background: rgba(30, 41, 59, 0.85);
+  color: #94a3b8;
+}
+
+.stamp-pill.is-earned {
+  border-color: #4ade80;
+  background: rgba(22, 163, 74, 0.25);
+  color: #dcfce7;
+}
+
+.fact-maker-btn {
+  min-height: 48px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: rgba(30, 41, 59, 0.95);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.fact-maker-btn img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+
+.fact-empty-note {
+  font-size: 14px;
+  color: #cbd5e1;
+  font-weight: 700;
+}
+
+.fact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+
+/* World Passport Modal */
+.passport-card {
+  width: min(1140px, 100%);
+  height: min(720px, calc(100vh - 36px));
+  padding: 20px 24px;
+  gap: 14px;
+}
+
+.passport-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.passport-title {
+  margin: 0 0 8px;
+  font-size: 30px;
+  font-weight: 900;
+  color: #fde047;
+}
+
+.passport-summary-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.passport-pill {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(30, 41, 59, 0.92);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  font-size: 15px;
+  font-weight: 800;
+  color: #e2e8f0;
+}
+
+.passport-pill strong {
+  color: #fde047;
+}
+
+.passport-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.passport-tab {
+  min-height: 48px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background: rgba(30, 41, 59, 0.9);
+  color: #e2e8f0;
+  font-size: 15px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.passport-tab.is-active {
+  border-color: #fde047;
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.passport-tab-count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #fde047;
+  font-size: 13px;
+  font-weight: 900;
+}
+
+.passport-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  padding-right: 4px;
+  align-content: start;
+}
+
+.passport-country-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  background: rgba(15, 23, 42, 0.85);
+  color: #ffffff;
+  text-align: left;
+  cursor: pointer;
+  min-height: 98px;
+  transition: transform 0.08s ease, border-color 0.12s ease;
+}
+
+.passport-country-card:active {
+  transform: scale(0.97);
+}
+
+.passport-country-card.is-visited {
+  border-color: #4ade80;
+  background: rgba(20, 83, 45, 0.28);
+}
+
+.passport-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.passport-card-flag {
+  width: 44px;
+  height: 30px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.passport-card-name {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.passport-card-cap {
+  font-size: 13px;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
+.passport-card-stamps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+
+.passport-pip {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: rgba(51, 65, 85, 0.8);
+  color: #94a3b8;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.passport-pip.is-earned {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #86efac;
+}
+
+@media (max-width: 1120px), (max-height: 650px) {
+  .world-cup-hud {
+    padding: 6px 12px;
+    gap: 8px;
+    max-width: 470px;
+  }
+
+  .cup-timer-text {
+    font-size: 18px;
+  }
+
+  .cup-gate-prompt {
+    font-size: 15px;
+  }
+
+  .geo-miss-banner {
+    bottom: 122px;
+    padding: 10px 14px;
+  }
+
+  .fact-card {
+    padding: 14px 18px;
+    gap: 10px;
+  }
+
+  .fact-title {
+    font-size: 26px;
+  }
+
+  .passport-card {
+    padding: 14px 18px;
+  }
+}

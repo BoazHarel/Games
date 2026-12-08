@@ -1,5 +1,5 @@
 import { getCountryMakerViews, loadWorldData } from './world-loader.js';
-import { countBehind, countGlobeSummary, createSessionSeen, markCountryVisited } from './tour-counters.js';
+import { countBehind, countGlobeSummary, createSessionSeen } from './tour-counters.js';
 import { createDrivingSim } from './driving-sim.js';
 import { createAudioRoar } from './audio-roar.js';
 import { createTourRenderer3D } from './renderer-tour-3d.js';
@@ -12,6 +12,23 @@ import {
   getOrderedMakers,
   resolveUseRealLogos,
 } from './logo-resolver.js';
+import { createRun as createCupSimRun } from './sim.js';
+import {
+  applyGate,
+  loadSave,
+  progressCounters,
+  recordCrush,
+  recordCupShow,
+  recordVisit,
+  setTruckConfig,
+  setWorld,
+  updateSettings,
+} from './storage.js';
+import {
+  buildPassportSummary,
+  loadGarageRevCount,
+  saveGarageRevCount,
+} from './world-cup.js';
 
 const params = new URLSearchParams(window.location.search);
 const isBenchMode = params.get('bench') === '1' || params.get('fps') === '1';
@@ -23,13 +40,13 @@ const SPOTLIGHT_IDS = ['IT', 'JP', 'SE', 'US', 'BR', 'AU'];
 const SPOTLIGHT_SET = new Set(SPOTLIGHT_IDS);
 
 const CONTINENT_VIEWS = [
-  { id: 'ALL', color: null, lon: 72, lat: 22 },
-  { id: 'Europe', color: '#a78bfa', lon: 14, lat: 48 },
-  { id: 'Africa', color: '#22c55e', lon: 18, lat: 8 },
-  { id: 'Asia', color: '#facc15', lon: 96, lat: 30 },
-  { id: 'North America', color: '#fb923c', lon: -96, lat: 36 },
-  { id: 'South America', color: '#f472b6', lon: -62, lat: -16 },
-  { id: 'Oceania', color: '#f87171', lon: 136, lat: -22 },
+  { id: 'ALL', color: null, lon: 72, lat: 22, zoom: 1.0 },
+  { id: 'Europe', color: '#a78bfa', lon: 13, lat: 54, zoom: 1.36 },
+  { id: 'Africa', color: '#22c55e', lon: 18, lat: 8, zoom: 1.18 },
+  { id: 'Asia', color: '#facc15', lon: 96, lat: 30, zoom: 1.18 },
+  { id: 'North America', color: '#fb923c', lon: -96, lat: 38, zoom: 1.22 },
+  { id: 'South America', color: '#f472b6', lon: -62, lat: -18, zoom: 1.22 },
+  { id: 'Oceania', color: '#f87171', lon: 136, lat: -24, zoom: 1.32 },
 ];
 
 const MAX_FLOATING_LABELS = 4;
@@ -77,6 +94,49 @@ const soundButtons = [
 
 const btnZoomIn = document.getElementById('btn-zoom-in');
 const btnZoomOut = document.getElementById('btn-zoom-out');
+const btnOpenPassport = document.getElementById('btn-open-passport');
+const globePassportBadge = document.getElementById('globe-passport-badge');
+
+// World Cup HUD & Geo Gate controls (hidden in Gal modes)
+const worldCupHud = document.getElementById('world-cup-hud');
+const cupTimerPill = worldCupHud?.querySelector('.cup-timer-pill') || null;
+const cupTimerText = document.getElementById('cup-timer-text');
+const geoGatePromptEl = document.getElementById('geo-gate-prompt');
+const geoGateDotsEl = document.getElementById('geo-gate-dots');
+const btnStadiumFinish = document.getElementById('btn-stadium-finish');
+const geoMissBanner = document.getElementById('geo-miss-banner');
+const geoMissHintEl = document.getElementById('geo-miss-hint');
+const btnGeoRetry = document.getElementById('btn-geo-retry');
+const btnGeoSkip = document.getElementById('btn-geo-skip');
+const geoPassToast = document.getElementById('geo-pass-toast');
+
+// Fact Card modal
+const factCardModal = document.getElementById('fact-card-modal');
+const factFlagImg = document.getElementById('fact-flag-img');
+const factCountryName = document.getElementById('fact-country-name');
+const factCapitalEl = document.getElementById('fact-capital');
+const factContinentEl = document.getElementById('fact-continent');
+const factStatScore = document.getElementById('fact-stat-score');
+const factStatGates = document.getElementById('fact-stat-gates');
+const factStatStars = document.getElementById('fact-stat-stars');
+const factTextEl = document.getElementById('fact-text');
+const factStampsList = document.getElementById('fact-stamps-list');
+const factMakersCol = document.getElementById('fact-makers-col');
+const factMakersList = document.getElementById('fact-makers-list');
+const btnFactClose = document.getElementById('btn-fact-close');
+const btnFactNeighbor = document.getElementById('btn-fact-neighbor');
+const btnFactPassport = document.getElementById('btn-fact-passport');
+const btnFactReplay = document.getElementById('btn-fact-replay');
+const btnFactGlobe = document.getElementById('btn-fact-globe');
+
+// World Passport modal
+const passportModal = document.getElementById('passport-modal');
+const passportTotalCountries = document.getElementById('passport-total-countries');
+const passportTotalStamps = document.getElementById('passport-total-stamps');
+const passportTotalStars = document.getElementById('passport-total-stars');
+const passportTabsEl = document.getElementById('passport-continent-tabs');
+const passportGridEl = document.getElementById('passport-grid');
+const btnPassportClose = document.getElementById('btn-passport-close');
 
 const audio = createAudioRoar();
 const seen = createSessionSeen();
@@ -86,6 +146,10 @@ let sim = null;
 let renderer = null;
 let fpsMeter = null;
 let activeContinent = 'ALL';
+let passportActiveContinent = 'ALL';
+let activeCupRun = null;
+let cupRunSeed = 1;
+let passToastTimerId = null;
 let useRealOverride = logosParam === 'alt' ? false : logosParam === 'real' ? true : null;
 let garageTrayBuilt = false;
 const floatingChips = [];
@@ -155,8 +219,52 @@ for (const btn of soundButtons) {
   if (!btn) continue;
   btn.addEventListener('click', () => {
     audio.setMuted(!audio.isMuted());
+    updateSettings({ muted: audio.isMuted() });
     syncSoundButtons();
   });
+}
+
+function syncSeenFromSave(save) {
+  seen.countries.clear();
+  seen.makers.clear();
+  seen.stamps.clear();
+  for (const cid of save?.visitedCountries || []) seen.countries.add(cid);
+  for (const mid of save?.visitedMakers || []) seen.makers.add(mid);
+  for (const sid of save?.passportStamps || []) seen.stamps.add(sid);
+}
+
+function computeInitialCrushSeq(save) {
+  let maxSeq = Math.max(save?.crushCount || 0, (save?.crushEventIds || []).length);
+  for (const eid of save?.crushEventIds || []) {
+    const idx = typeof eid === 'string' ? eid.lastIndexOf(':') : -1;
+    if (idx >= 0) {
+      const n = Number.parseInt(eid.slice(idx + 1), 10);
+      if (Number.isInteger(n) && n > maxSeq) maxSeq = n;
+    }
+  }
+  return maxSeq;
+}
+
+function formatCupTimer(seconds) {
+  const whole = Math.max(0, Math.ceil(Number(seconds) || 0));
+  const mins = Math.floor(whole / 60);
+  const secs = whole % 60;
+  return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+}
+
+function showPassToast() {
+  if (!geoPassToast) return;
+  geoPassToast.classList.remove('is-hidden');
+  if (passToastTimerId) clearTimeout(passToastTimerId);
+  passToastTimerId = setTimeout(() => {
+    geoPassToast.classList.add('is-hidden');
+  }, 1450);
+}
+
+function hideModals() {
+  if (factCardModal) factCardModal.classList.add('is-hidden');
+  if (passportModal) passportModal.classList.add('is-hidden');
+  if (sim) sim.setWorldCupPaused(false);
 }
 
 const TINY_CAR_ICO = `<svg viewBox="0 0 24 24" class="ico-badge-car" aria-hidden="true"><path d="M3 14l2-5h14l2 5v4h-2a2 2 0 1 1-4 0H9a2 2 0 1 1-4 0H3v-4z" fill="currentColor"/></svg>`;
@@ -192,7 +300,11 @@ function renderContinentBar() {
     btn.addEventListener('click', () => {
       activeContinent = view.id;
       lastPinSyncMs = -999;
-      if (sim) sim.setGlobeView(view.lon, view.lat);
+      if (sim) {
+        sim.state.globe.activeContinent = view.id;
+        sim.setGlobeView(view.lon, view.lat);
+        if (typeof view.zoom === 'number') sim.setZoom(view.zoom);
+      }
       renderContinentBar();
       renderDockCards();
       updateCountersUI();
@@ -264,6 +376,9 @@ function updateCountersUI() {
   const summary = countGlobeSummary(world, seen);
   elUnseenCountries.textContent = String(summary.unseenCountries);
   elUnseenMakers.textContent = String(summary.unseenMakers);
+  if (globePassportBadge) {
+    globePassportBadge.textContent = `${summary.visitedCountries}/${summary.totalCountries}`;
+  }
 
   for (const card of globeDock.querySelectorAll('.dock-card')) {
     const cid = card.dataset.countryId;
@@ -393,11 +508,253 @@ function syncLogoHuntUI() {
   });
 }
 
+function syncWorldCupUI() {
+  if (!sim || !world) return;
+  const isWorldCup = sim.state.activeScene === 'stadium' && sim.state.worldCup.active;
+  const wc = sim.state.worldCup;
+
+  if (worldCupHud) worldCupHud.classList.toggle('is-hidden', !isWorldCup);
+  if (btnStadiumFinish) btnStadiumFinish.classList.toggle('is-hidden', !isWorldCup);
+
+  if (!isWorldCup) {
+    if (geoMissBanner) geoMissBanner.classList.add('is-hidden');
+    if (geoPassToast) geoPassToast.classList.add('is-hidden');
+    return;
+  }
+
+  if (cupTimerText) {
+    cupTimerText.textContent = formatCupTimer(wc.timeRemaining);
+  }
+  if (cupTimerPill) {
+    cupTimerPill.classList.toggle('is-urgent', wc.timeRemaining <= 15);
+  }
+
+  const activeQ = sim.getActiveGeoGate();
+  if (geoGatePromptEl) {
+    if (wc.finished) {
+      geoGatePromptEl.textContent = 'Show Complete!';
+    } else if (!activeQ || wc.gateState === 'done') {
+      geoGatePromptEl.textContent = 'All gates done! Keep smashing cars!';
+    } else {
+      geoGatePromptEl.textContent = activeQ.prompt;
+    }
+  }
+
+  if (geoGateDotsEl) {
+    const labels = { flag: 'Flag', capital: 'Capital', neighbor: 'Neighbor' };
+    geoGateDotsEl.innerHTML = '';
+    wc.questions.forEach((q, idx) => {
+      const dot = document.createElement('span');
+      const simGate = activeCupRun?.gates?.find((g) => g.id === q.gateId);
+      const isDone = simGate?.status === 'correct';
+      const isSkipped = simGate?.status === 'skipped';
+      const isCurrent = idx === wc.gateIndex && wc.gateState !== 'done';
+      dot.className = `cup-gate-dot${isDone ? ' is-done' : isSkipped ? ' is-skipped' : isCurrent ? ' is-current' : ''}`;
+      dot.textContent = isDone ? `✓ ${labels[q.kind] || q.title}` : labels[q.kind] || q.title;
+      geoGateDotsEl.appendChild(dot);
+    });
+  }
+
+  const showMiss = wc.gateState === 'miss' && !wc.finished;
+  if (geoMissBanner) {
+    geoMissBanner.classList.toggle('is-hidden', !showMiss);
+    if (showMiss && geoMissHintEl) {
+      geoMissHintEl.textContent = wc.missHint || activeQ?.hint || 'Try another glowing arch!';
+    }
+  }
+
+  if (renderer) {
+    renderer.updateGeoGateArches(wc.arches, activeQ?.kind || '', world.countriesById);
+  }
+}
+
+function openFactCard(country) {
+  if (!country || !world || !factCardModal) return;
+  if (geoPassToast) geoPassToast.classList.add('is-hidden');
+  if (geoMissBanner) geoMissBanner.classList.add('is-hidden');
+  const save = loadSave();
+  const wc = sim?.state?.worldCup;
+  const stampSet = new Set(save.passportStamps || []);
+
+  if (factFlagImg) {
+    factFlagImg.src = renderFlagDataUrl(country);
+    factFlagImg.alt = `${country.name} flag`;
+  }
+  if (factCountryName) factCountryName.textContent = country.name;
+  if (factCapitalEl) factCapitalEl.textContent = `Capital: ${country.capital}`;
+  if (factContinentEl) factContinentEl.textContent = country.continent;
+  if (factStatScore) factStatScore.textContent = String(wc?.score ?? 0);
+  if (factStatGates) {
+    const totalG = wc?.questions?.length || 0;
+    factStatGates.textContent = `${wc?.gatesCleared ?? 0} / ${totalG}`;
+  }
+  if (factStatStars) factStatStars.textContent = String(save.crushCount ?? 0);
+  if (factTextEl) factTextEl.textContent = country.fact || `${country.capital} is the capital of ${country.name}.`;
+
+  if (factStampsList) {
+    factStampsList.innerHTML = '';
+    const stampDefs = [
+      { id: `${country.id}:flag`, label: 'Flag Stamp' },
+      { id: `${country.id}:capital`, label: 'Capital Stamp' },
+    ];
+    if (Array.isArray(country.borders) && country.borders.length > 0) {
+      stampDefs.push({ id: `${country.id}:neighbor`, label: 'Neighbor Stamp' });
+    }
+    for (const st of stampDefs) {
+      const earned = stampSet.has(st.id);
+      const pill = document.createElement('span');
+      pill.className = `stamp-pill${earned ? ' is-earned' : ''}`;
+      pill.dataset.stampId = st.id;
+      pill.textContent = earned ? `✓ ${st.label}` : st.label;
+      factStampsList.appendChild(pill);
+    }
+  }
+
+  if (factMakersList && factMakersCol) {
+    factMakersList.innerHTML = '';
+    const makers = (country.makerIds || [])
+      .map((mid) => world.makersById.get(mid))
+      .filter(Boolean);
+    if (makers.length === 0) {
+      factMakersList.innerHTML = '<span class="fact-empty-note">Visit neighboring countries for more car makers!</span>';
+    } else {
+      for (const maker of makers) {
+        const info = getMakerLogoInfo(maker, useRealOverride);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'fact-maker-btn';
+        btn.dataset.makerId = maker.id;
+        btn.innerHTML = `<img src="${info.src}" alt="${info.name}"><span>${info.name}</span>`;
+        btn.addEventListener('click', () => {
+          hideModals();
+          openGarage(maker.id);
+        });
+        factMakersList.appendChild(btn);
+      }
+    }
+  }
+
+  if (btnFactNeighbor) {
+    const borders = Array.isArray(country.borders) ? country.borders : [];
+    const nextId = borders.find((bid) => !seen.countries.has(bid)) || borders[0] || null;
+    const neighbor = nextId ? world.countriesById.get(nextId) : null;
+    if (neighbor) {
+      btnFactNeighbor.textContent = `Next Stop: ${neighbor.name}`;
+      btnFactNeighbor.dataset.countryId = neighbor.id;
+      btnFactNeighbor.classList.remove('is-hidden');
+    } else {
+      btnFactNeighbor.dataset.countryId = '';
+      btnFactNeighbor.classList.add('is-hidden');
+    }
+  }
+
+  if (sim) sim.setWorldCupPaused(true);
+  factCardModal.classList.remove('is-hidden');
+}
+
+function renderPassportModal() {
+  if (!world || !passportModal) return;
+  const save = loadSave();
+  const summary = buildPassportSummary(world, save);
+  const counters = progressCounters();
+
+  if (passportTotalCountries) {
+    passportTotalCountries.textContent = `${counters.countries} / ${summary.totalCountries}`;
+  }
+  if (passportTotalStamps) {
+    passportTotalStamps.textContent = `${counters.passport} / ${summary.totalStamps}`;
+  }
+  if (passportTotalStars) {
+    passportTotalStars.textContent = String(summary.crushCount);
+  }
+
+  if (passportTabsEl) {
+    passportTabsEl.innerHTML = '';
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = `passport-tab${passportActiveContinent === 'ALL' ? ' is-active' : ''}`;
+    allBtn.dataset.continent = 'ALL';
+    allBtn.innerHTML = `<span>All</span><span class="passport-tab-count">${summary.visitedCountries}/${summary.totalCountries}</span>`;
+    allBtn.addEventListener('click', () => {
+      passportActiveContinent = 'ALL';
+      renderPassportModal();
+    });
+    passportTabsEl.appendChild(allBtn);
+
+    for (const cont of summary.continents) {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = `passport-tab${passportActiveContinent === cont.name ? ' is-active' : ''}`;
+      tab.dataset.continent = cont.name;
+      tab.innerHTML = `<span>${cont.name}</span><span class="passport-tab-count">${cont.visitedCount}/${cont.totalCount}</span>`;
+      tab.addEventListener('click', () => {
+        passportActiveContinent = cont.name;
+        renderPassportModal();
+      });
+      passportTabsEl.appendChild(tab);
+    }
+  }
+
+  if (passportGridEl) {
+    passportGridEl.innerHTML = '';
+    const groups =
+      passportActiveContinent === 'ALL'
+        ? summary.continents
+        : summary.continents.filter((c) => c.name === passportActiveContinent);
+
+    const stampLabels = { flag: 'Flag', capital: 'Capital', neighbor: 'Neighbor', logo: 'Logo' };
+    for (const cont of groups) {
+      for (const entry of cont.countries) {
+        const country = world.countriesById.get(entry.id);
+        if (!country) continue;
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = `passport-country-card${entry.visited ? ' is-visited' : ''}`;
+        card.dataset.countryId = entry.id;
+        card.dataset.continent = entry.continent;
+
+        const pipsHtml = entry.possibleKinds
+          .map((kind) => {
+            const earned = entry.earnedKinds.includes(kind);
+            return `<span class="passport-pip${earned ? ' is-earned' : ''}">${earned ? '✓ ' : ''}${stampLabels[kind] || kind}</span>`;
+          })
+          .join('');
+
+        card.innerHTML = `
+          <div class="passport-card-top">
+            <img class="passport-card-flag" src="${renderFlagDataUrl(country)}" alt="${country.name} flag">
+            <div>
+              <div class="passport-card-name">${entry.name}${entry.visited ? ' ✓' : ''}</div>
+              <div class="passport-card-cap">${entry.capital}</div>
+            </div>
+          </div>
+          <div class="passport-card-stamps">${pipsHtml}</div>
+        `;
+        card.addEventListener('click', () => {
+          hideModals();
+          openCountryStadium(country);
+        });
+        passportGridEl.appendChild(card);
+      }
+    }
+  }
+}
+
+function openPassport(continent = null) {
+  if (!world || !passportModal) return;
+  if (continent) passportActiveContinent = continent;
+  if (factCardModal) factCardModal.classList.add('is-hidden');
+  if (sim && sim.state.activeScene === 'stadium') sim.setWorldCupPaused(true);
+  renderPassportModal();
+  passportModal.classList.remove('is-hidden');
+}
+
 function syncSceneUI(sceneName) {
   const isGlobe = sceneName === 'globe';
   const isGarage = sceneName === 'garage';
   const isArena = !isGlobe && !isGarage;
   const isGalArena = sceneName === 'free-smash' || sceneName === 'logo-hunt';
+  const isWorldCup = sceneName === 'stadium' && Boolean(sim?.state?.worldCup?.active);
 
   globeUi.classList.toggle('is-hidden', !isGlobe);
   if (garageUi) garageUi.classList.toggle('is-hidden', !isGarage);
@@ -411,22 +768,43 @@ function syncSceneUI(sceneName) {
   if (huntTargetCue) {
     huntTargetCue.classList.toggle('is-hidden', sceneName !== 'logo-hunt');
   }
+  if (worldCupHud) {
+    worldCupHud.classList.toggle('is-hidden', !isWorldCup);
+  }
+  if (btnStadiumFinish) {
+    btnStadiumFinish.classList.toggle('is-hidden', !isWorldCup);
+  }
+  if (!isWorldCup) {
+    if (geoMissBanner) geoMissBanner.classList.add('is-hidden');
+    if (geoPassToast) geoPassToast.classList.add('is-hidden');
+  }
 }
 
 function openGarage(makerId = null) {
   if (!sim || !renderer) return;
+  hideModals();
   buildGarageLogoTray(false);
   sim.enterGarage(makerId || sim.state.equippedMakerId);
+  if (makerId) {
+    const saved = setTruckConfig({ badgeMakerId: makerId });
+    const withVisit = recordVisit('maker', makerId);
+    syncSeenFromSave(withVisit || saved);
+  }
   if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
   syncSceneUI('garage');
   syncEquippedMakerUI(true);
 }
 
-function openCountryStadium(country) {
-  if (!country || !sim || !renderer) return;
-  markCountryVisited(seen, world, country.id);
+function openCountryStadium(country, seed = null) {
+  if (!country || !sim || !renderer || !world) return;
+  hideModals();
+  const nextSave = recordVisit('country', country.id);
+  syncSeenFromSave(nextSave);
+
+  cupRunSeed = seed != null ? Number(seed) || 1 : cupRunSeed + 1;
+  activeCupRun = createCupSimRun(world, { mode: 'cup', countryId: country.id, seed: cupRunSeed });
   renderer.applyCountryTheme(country);
-  sim.enterCountry(country);
+  sim.enterCountry(country, world, cupRunSeed);
 
   stadiumFlagImg.src = renderFlagDataUrl(country);
   stadiumFlagImg.alt = `${country.name} flag`;
@@ -435,12 +813,14 @@ function openCountryStadium(country) {
 
   syncSceneUI('stadium');
   syncEquippedMakerUI(false);
+  syncWorldCupUI();
   audio.playRoar();
   updateCountersUI();
 }
 
 function openFreeSmash(country = null) {
   if (!sim || !renderer || !world) return;
+  hideModals();
   const c = country || getPreferredGalCountry();
   if (!c) return;
   renderer.applyCountryTheme(c);
@@ -458,6 +838,7 @@ function openFreeSmash(country = null) {
 
 function openLogoHunt(country = null, seed = null) {
   if (!sim || !renderer || !world) return;
+  hideModals();
   const c = country || getPreferredGalCountry();
   if (!c) return;
   renderer.applyCountryTheme(c);
@@ -476,6 +857,7 @@ function openLogoHunt(country = null, seed = null) {
 
 function goBackToGlobe() {
   if (!sim) return;
+  hideModals();
   sim.returnToGlobe();
   lastPinSyncMs = -999;
   syncSceneUI('globe');
@@ -501,11 +883,13 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
     const candidates = [];
     for (let i = 0; i < projected.length; i++) {
       const p = projected[i];
-      // Hide edge/limb and backside labels so markers never crowd the rim and always point at a landmass
-      if (!p.visible || p.facing < 0.42) continue;
-      if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
       const c = world.countries[i];
-      const contMatch = activeContinent !== 'ALL' && c.continent === activeContinent ? 2.5 : 0;
+      const inActiveCont = activeContinent !== 'ALL' && c.continent === activeContinent;
+      // Hide edge/limb and backside labels so markers never crowd the rim and always point at a landmass
+      if (!p.visible || p.facing < (inActiveCont ? 0.34 : 0.42)) continue;
+      if (activeContinent !== 'ALL' && !inActiveCont) continue;
+      if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+      const contMatch = inActiveCont ? 2.5 : 0;
       const hasMakers = c.makerIds && c.makerIds.length > 0 ? 0.65 : 0;
       const spotlightBoost = SPOTLIGHT_SET.has(c.id) ? 0.55 : 0;
       const score = contMatch + hasMakers + spotlightBoost + p.facing;
@@ -514,14 +898,16 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
 
     candidates.sort((a, b) => b.score - a.score);
 
+    const sepX = activeContinent === 'Europe' ? 168 : 196;
+    const sepY = activeContinent === 'Europe' ? 58 : 66;
     activeChosenCountries = [];
     for (let i = 0; i < candidates.length && activeChosenCountries.length < MAX_FLOATING_LABELS; i++) {
       const cand = candidates[i];
       let overlaps = false;
       for (let j = 0; j < activeChosenCountries.length; j++) {
         if (
-          Math.abs(cand.x - activeChosenCountries[j].x) < 196 &&
-          Math.abs(cand.y - activeChosenCountries[j].y) < 66
+          Math.abs(cand.x - activeChosenCountries[j].x) < sepX &&
+          Math.abs(cand.y - activeChosenCountries[j].y) < sepY
         ) {
           overlaps = true;
           break;
@@ -663,6 +1049,71 @@ function setupControls() {
   btnZoomOut.addEventListener('click', () => {
     if (sim) sim.zoomGlobe(0.85);
   });
+  if (btnOpenPassport) {
+    btnOpenPassport.addEventListener('click', () => openPassport());
+  }
+  if (btnPassportClose) {
+    btnPassportClose.addEventListener('click', () => hideModals());
+  }
+  if (passportModal) {
+    passportModal.addEventListener('click', (e) => {
+      if (e.target === passportModal) hideModals();
+    });
+  }
+  if (btnStadiumFinish) {
+    btnStadiumFinish.addEventListener('click', () => {
+      if (sim && sim.state.activeScene === 'stadium' && sim.state.worldCup.active) {
+        sim.finishWorldCupShow();
+      }
+    });
+  }
+  if (btnGeoRetry) {
+    btnGeoRetry.addEventListener('click', () => {
+      const activeQ = sim ? sim.getActiveGeoGate() : null;
+      if (activeCupRun && activeQ) {
+        applyGate(activeCupRun, { gateId: activeQ.gateId, action: 'retry' });
+      }
+      if (sim) sim.retryGeoGate();
+      syncWorldCupUI();
+    });
+  }
+  if (btnGeoSkip) {
+    btnGeoSkip.addEventListener('click', () => {
+      const activeQ = sim ? sim.getActiveGeoGate() : null;
+      if (activeCupRun && activeQ) {
+        applyGate(activeCupRun, { gateId: activeQ.gateId, action: 'skip' });
+      }
+      if (sim) sim.skipGeoGate();
+      syncWorldCupUI();
+    });
+  }
+  if (btnFactClose) {
+    btnFactClose.addEventListener('click', () => {
+      hideModals();
+      goBackToGlobe();
+    });
+  }
+  if (btnFactNeighbor) {
+    btnFactNeighbor.addEventListener('click', () => {
+      const cid = btnFactNeighbor.dataset.countryId;
+      const nextCountry = cid && world ? world.countriesById.get(cid) : null;
+      if (nextCountry) openCountryStadium(nextCountry);
+    });
+  }
+  if (btnFactPassport) {
+    btnFactPassport.addEventListener('click', () => {
+      openPassport(sim?.state?.activeCountry?.continent || 'ALL');
+    });
+  }
+  if (btnFactReplay) {
+    btnFactReplay.addEventListener('click', () => {
+      const cur = sim?.state?.activeCountry;
+      if (cur) openCountryStadium(cur);
+    });
+  }
+  if (btnFactGlobe) {
+    btnFactGlobe.addEventListener('click', () => goBackToGlobe());
+  }
 
   wirePedal(document.getElementById('pedal-left'), 'left');
   wirePedal(document.getElementById('pedal-right'), 'right');
@@ -769,7 +1220,7 @@ function setupControls() {
         return;
       }
       if (sim.state.activeScene === 'globe' && world) {
-        const hit = renderer.pickCountryAt(e.clientX, e.clientY, world.countries, 48);
+        const hit = renderer.pickCountryAt(e.clientX, e.clientY, world.countries, 56, activeContinent);
         if (hit) {
           openCountryStadium(hit);
         } else {
@@ -797,6 +1248,15 @@ function setupControls() {
 async function init() {
   audio.prepare();
   world = await loadWorldData();
+  setWorld(world);
+
+  const initialSave = loadSave();
+  const initialGarageRevs = loadGarageRevCount();
+  syncSeenFromSave(initialSave);
+  if (useRealOverride === null && typeof initialSave.settings?.useRealLogos === 'boolean') {
+    useRealOverride = initialSave.settings.useRealLogos;
+  }
+  audio.setMuted(Boolean(initialSave.settings?.muted));
 
   sim = createDrivingSim({
     onEvent: (type, payload) => {
@@ -805,11 +1265,29 @@ async function init() {
       else if (type === 'nitro') audio.playRoar();
       else if (type === 'garageRev') {
         audio.playRev(payload?.pitchFactor || 1.0);
+        saveGarageRevCount(sim.state.garage.revCount);
         if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
       } else if (type === 'selectMaker') {
+        if (payload?.makerId) {
+          setTruckConfig({ badgeMakerId: payload.makerId });
+          const nextSave = recordVisit('maker', payload.makerId);
+          syncSeenFromSave(nextSave);
+          updateCountersUI();
+        }
         syncEquippedMakerUI(true);
       } else if (type === 'logoHuntWin') {
         audio.playRoundWin();
+        const nextSave = recordCrush({
+          scene: 'logo-hunt',
+          countryId: sim.state.activeCountry?.id || 'IT',
+          carIndex: payload?.carIndex ?? 0,
+          seq: payload?.seq ?? sim.state.stadium.crushSeq,
+        });
+        sim.state.stadium.crushCount = nextSave.crushCount;
+        if (payload?.makerId) {
+          const withMaker = recordVisit('maker', payload.makerId);
+          syncSeenFromSave(withMaker);
+        }
         crushCountEl.textContent = String(sim.state.stadium.crushCount);
         syncLogoHuntUI();
       } else if (type === 'logoHuntNextRound') {
@@ -818,12 +1296,66 @@ async function init() {
         audio.playHintPing();
       } else if (type === 'crush') {
         audio.playCrush();
+        const sceneTag = sim.state.activeScene === 'stadium' ? 'stadium' : sim.state.activeScene;
+        const nextSave = recordCrush({
+          scene: sceneTag,
+          countryId: sim.state.activeCountry?.id || 'IT',
+          carIndex: payload?.carIndex ?? 0,
+          seq: payload?.seq ?? sim.state.stadium.crushSeq,
+        });
+        sim.state.stadium.crushCount = nextSave.crushCount;
         crushCountEl.textContent = String(sim.state.stadium.crushCount);
+      } else if (type === 'geoGateDriveThrough') {
+        if (activeCupRun && payload?.gateId) {
+          const res = applyGate(activeCupRun, {
+            gateId: payload.gateId,
+            choiceId: payload.choiceId,
+            action: 'answer',
+          });
+          syncSeenFromSave(res.save);
+          if (res.status === 'correct') {
+            sim.resolveGeoGateOutcome('correct', payload.slotIndex);
+            audio.playRoundWin();
+            showPassToast();
+          } else {
+            sim.resolveGeoGateOutcome('wrong', payload.slotIndex, payload.hint);
+            audio.playHintPing();
+          }
+          syncWorldCupUI();
+          updateCountersUI();
+        }
+      } else if (type === 'geoGateNext' || type === 'geoGateRetry' || type === 'geoGateSkip') {
+        syncWorldCupUI();
+      } else if (type === 'worldCupComplete') {
+        audio.playRoundWin();
+        if (payload?.countryId) {
+          const nextSave = recordCupShow({
+            countryId: payload.countryId,
+            points: payload.score || 0,
+            cleared: true,
+          });
+          syncSeenFromSave(nextSave);
+          updateCountersUI();
+        }
+        syncWorldCupUI();
+        if (!isBenchMode && sim.state.activeCountry) {
+          openFactCard(sim.state.activeCountry);
+        }
       } else if (type === 'firework') {
         audio.playFirework();
       }
     },
   });
+
+  sim.hydrateProgress({
+    crushCount: initialSave.crushCount,
+    crushSeq: computeInitialCrushSeq(initialSave),
+    garageRevCount: initialGarageRevs,
+    equippedMakerId: initialSave.trucks?.badgeMakerId || 'ferrari',
+  });
+  sim.state.globe.activeContinent = activeContinent;
+  if (crushCountEl) crushCountEl.textContent = String(sim.state.stadium.crushCount);
+  if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
 
   renderer = createTourRenderer3D(canvas, world.countries, (msg) => {
     if (fpsMeter) fpsMeter.recordError(msg);
@@ -845,6 +1377,14 @@ async function init() {
     const fpsRoot = document.getElementById('fps-root');
     const isDefaultBench = benchSceneParam === 'default';
     const startCountry = world.countriesById.get('IT') || world.countries[0];
+    // Pre-warm Geo Gate atlas & theme during warmup so texture upload never hitches frame 0 or scene switch
+    renderer.applyCountryTheme(startCountry);
+    sim.enterCountry(startCountry, world, 77);
+    syncWorldCupUI();
+    if (isDefaultBench) {
+      sim.returnToGlobe();
+      syncSceneUI('globe');
+    }
     // Pre-initialize non-default bench scenes during the 500ms warmup so SVG decodes never hitch frame 0
     if (!isDefaultBench) {
       stadiumFlagImg.src = renderFlagDataUrl(startCountry);
@@ -860,6 +1400,10 @@ async function init() {
       } else if (sim.state.activeScene === 'free-smash') {
         renderer.applyCountryTheme(startCountry);
         syncEquippedMakerUI(true);
+      } else if (sim.state.activeScene === 'stadium') {
+        renderer.applyCountryTheme(startCountry);
+        syncEquippedMakerUI(false);
+        syncWorldCupUI();
       }
     }
     fpsMeter = createFpsMeter({
@@ -871,6 +1415,7 @@ async function init() {
         sim.startBenchRun(startCountry, benchSceneParam, world);
         syncSceneUI(sim.state.activeScene);
         if (sim.state.activeScene === 'logo-hunt') syncLogoHuntUI();
+        if (sim.state.activeScene === 'stadium') syncWorldCupUI();
       },
     });
   } else if (initialModeParam === 'garage') {
@@ -879,6 +1424,10 @@ async function init() {
     openFreeSmash();
   } else if (initialModeParam === 'logo-hunt') {
     openLogoHunt();
+  } else if (initialModeParam === 'world-cup') {
+    const cid = params.get('country') || 'IT';
+    const targetCountry = world.countriesById.get(cid) || world.countries[0];
+    if (targetCountry) openCountryStadium(targetCountry);
   }
 
   window.__mwtAudio = {
@@ -927,9 +1476,39 @@ async function init() {
       targets: sim.state.logoHunt.targets.map((t) => ({ ...t })),
     }),
     getThemeState: () => renderer.getThemeState(),
-    enterCountry: (countryId) => {
+    getSave: () => loadSave(),
+    getWorldCupState: () => ({
+      active: sim.state.worldCup.active,
+      paused: sim.state.worldCup.paused,
+      finished: sim.state.worldCup.finished,
+      timeRemaining: sim.state.worldCup.timeRemaining,
+      score: sim.state.worldCup.score,
+      showCrushes: sim.state.worldCup.showCrushes,
+      gatesCleared: sim.state.worldCup.gatesCleared,
+      gateIndex: sim.state.worldCup.gateIndex,
+      gateState: sim.state.worldCup.gateState,
+      missHint: sim.state.worldCup.missHint,
+      activeGate: sim.getActiveGeoGate(),
+      arches: sim.state.worldCup.arches.map((a) => ({ ...a })),
+      cupRunLocked: Boolean(activeCupRun?.locked),
+    }),
+    getPassportSummary: () => buildPassportSummary(world, loadSave()),
+    openPassport: (continent) => openPassport(continent),
+    closePassport: () => hideModals(),
+    finishWorldCupShow: () => sim.finishWorldCupShow(),
+    advanceWorldCupTime: (sec) => sim.advanceWorldCupTime(sec),
+    getProjectedPins: () =>
+      renderer.projectCountries(world.countries).map((p, idx) => ({
+        id: p.id,
+        continent: world.countries[idx]?.continent || '',
+        x: p.x,
+        y: p.y,
+        visible: p.visible,
+        facing: p.facing,
+      })),
+    enterCountry: (countryId, seed) => {
       const c = world.countriesById.get(countryId);
-      if (c) openCountryStadium(c);
+      if (c) openCountryStadium(c, seed);
     },
     enterGarage: (makerId) => openGarage(makerId),
     enterFreeSmash: (countryId) => {
@@ -984,6 +1563,7 @@ async function init() {
 
   let prevMs = performance.now();
   let lastScene = 'globe';
+  let lastTimerLabel = '';
 
   function frame(nowMs) {
     let dtSec;
@@ -1005,6 +1585,7 @@ async function init() {
         stadiumCountryName.textContent = sim.state.activeCountry.name;
       }
       if (lastScene === 'logo-hunt') syncLogoHuntUI();
+      if (lastScene === 'stadium') syncWorldCupUI();
     }
 
     renderer.render(sim.state);
@@ -1014,6 +1595,16 @@ async function init() {
       if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
     } else {
       crushCountEl.textContent = String(sim.state.stadium.crushCount);
+      if (sim.state.activeScene === 'stadium' && sim.state.worldCup.active && cupTimerText) {
+        const nextLabel = formatCupTimer(sim.state.worldCup.timeRemaining);
+        if (nextLabel !== lastTimerLabel) {
+          lastTimerLabel = nextLabel;
+          cupTimerText.textContent = nextLabel;
+          if (cupTimerPill) {
+            cupTimerPill.classList.toggle('is-urgent', sim.state.worldCup.timeRemaining <= 15);
+          }
+        }
+      }
     }
 
     requestAnimationFrame(frame);

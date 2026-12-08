@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import {
   FIREWORK_POOL_SIZE,
+  GEO_GATE_ARCH_COUNT,
   LOGO_HUNT_TARGET_COUNT,
   SMOKE_POOL_SIZE,
   STADIUM_RAMPS,
@@ -8,6 +9,7 @@ import {
 import { paintEarthCanvas } from './world-map.js';
 import { paintFlagBannerCanvas } from './flag-art.js';
 import { buildStadiumTheme } from './stadium-theme.js';
+import { computeVisualPinCoords } from './world-cup.js';
 
 const SPOTLIGHT_IDS = new Set(['IT', 'JP', 'SE', 'US', 'BR', 'AU']);
 
@@ -589,29 +591,33 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   );
 
   const pinRadii = new Float32Array(pinCount);
-  countries.forEach((c, idx) => {
+  const visualPins = computeVisualPinCoords(countries);
+  const pinMeta = countries.map((c, idx) => {
+    const vp = visualPins[idx] || { lat: c.lat, lon: c.lon };
     const isPriority = SPOTLIGHT_IDS.has(c.id) || (c.makerIds && c.makerIds.length > 0);
-    const sc = isPriority ? 0.98 : 0.56;
+    const sc = isPriority ? 0.98 : 0.62;
     const headRadius = 3.2 + 0.22 * sc;
     pinRadii[idx] = headRadius;
 
-    latLonToVec3(c.lat, c.lon, 3.2, tmpVec);
-    tmpNormal.copy(tmpVec).normalize();
-    dummy.position.copy(tmpVec);
-    dummy.quaternion.setFromUnitVectors(upVec, tmpNormal);
+    const basePos = latLonToVec3(vp.lat, vp.lon, 3.2, new THREE.Vector3());
+    const ringPos = latLonToVec3(vp.lat, vp.lon, 3.225, new THREE.Vector3());
+    const headPos = latLonToVec3(vp.lat, vp.lon, headRadius, new THREE.Vector3());
+    const normal = basePos.clone().normalize();
+    const quat = new THREE.Quaternion().setFromUnitVectors(upVec, normal);
+
+    dummy.position.copy(basePos);
+    dummy.quaternion.copy(quat);
     dummy.scale.setScalar(sc);
     dummy.updateMatrix();
     pinStems.setMatrixAt(idx, dummy.matrix);
 
-    latLonToVec3(c.lat, c.lon, 3.225, tmpVec);
-    dummy.position.copy(tmpVec);
-    dummy.quaternion.setFromUnitVectors(upVec, tmpNormal);
+    dummy.position.copy(ringPos);
+    dummy.quaternion.copy(quat);
     dummy.scale.setScalar(isPriority ? 0.95 : 0.001);
     dummy.updateMatrix();
     pinRings.setMatrixAt(idx, dummy.matrix);
 
-    latLonToVec3(c.lat, c.lon, headRadius, tmpVec);
-    dummy.position.copy(tmpVec);
+    dummy.position.copy(headPos);
     dummy.quaternion.identity();
     dummy.scale.setScalar(sc);
     dummy.updateMatrix();
@@ -621,6 +627,19 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     const c1 = (c.theme?.colors?.[1] || '#ef4444').toUpperCase();
     tmpColor.set(c0 === '#FFFFFF' ? c1 : c0);
     pinHeads.setColorAt(idx, tmpColor);
+
+    return {
+      id: c.id,
+      continent: c.continent || '',
+      lat: vp.lat,
+      lon: vp.lon,
+      isPriority,
+      baseScale: sc,
+      basePos,
+      ringPos,
+      headPos,
+      quat,
+    };
   });
   pinStems.instanceMatrix.needsUpdate = true;
   pinHeads.instanceMatrix.needsUpdate = true;
@@ -850,6 +869,158 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     board.position.y = 2.85;
     logoHuntGroup.add(board);
     lhSlots.push({ board });
+  }
+
+  // ================= WORLD CUP 3D GLOWING GEO GATE ARCHES =================
+  // Ultra-lean: 3 draw calls total (1 InstancedMesh pillars, 1 InstancedMesh beams+pads, 1 merged 3-quad signboard mesh)
+  const geoGateGroup = new THREE.Group();
+  geoGateGroup.visible = false;
+  stadiumGroup.add(geoGateGroup);
+
+  const geoAtlasCanvas = document.createElement('canvas');
+  geoAtlasCanvas.width = 512;
+  geoAtlasCanvas.height = 160;
+  const geoAtlasCtx = geoAtlasCanvas.getContext('2d');
+  const geoAtlasTex = new THREE.CanvasTexture(geoAtlasCanvas);
+  geoAtlasTex.colorSpace = THREE.SRGBColorSpace;
+  geoAtlasTex.generateMipmaps = false;
+  geoAtlasTex.minFilter = THREE.LinearFilter;
+  const geoBoardMat = new THREE.MeshBasicMaterial({ map: geoAtlasTex, side: THREE.DoubleSide });
+
+  const geoPillarsInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(0.46, 5.1, 0.46),
+    new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    GEO_GATE_ARCH_COUNT * 2
+  );
+  // 3 top crossbars + 3 opaque ground threshold strips (1 draw call, zero transparent overdraw)
+  const geoBeamsInst = new THREE.InstancedMesh(
+    new THREE.BoxGeometry(5.6, 0.52, 0.52),
+    new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    GEO_GATE_ARCH_COUNT * 2
+  );
+  geoGateGroup.add(geoPillarsInst, geoBeamsInst);
+
+  // Merge all 3 arch signboard quads into 1 BufferGeometry (1 draw call, 6 triangles)
+  const archBoardCenters = [
+    { x: -9.6, y: 6.85, z: -7.2, yaw: 0.24 },
+    { x: 0.0, y: 6.85, z: -10.2, yaw: 0.0 },
+    { x: 9.6, y: 6.85, z: -7.2, yaw: -0.24 },
+  ];
+  const boardPositions = new Float32Array(GEO_GATE_ARCH_COUNT * 4 * 3);
+  const boardUvs = new Float32Array(GEO_GATE_ARCH_COUNT * 4 * 2);
+  const boardIndices = [];
+  const bw = 2.55;
+  const bh = 1.42;
+  for (let i = 0; i < GEO_GATE_ARCH_COUNT; i++) {
+    const cfg = archBoardCenters[i];
+    const cosY = Math.cos(cfg.yaw);
+    const sinY = Math.sin(cfg.yaw);
+    const u0 = i / GEO_GATE_ARCH_COUNT;
+    const u1 = (i + 1) / GEO_GATE_ARCH_COUNT;
+    const corners = [
+      [-bw, bh, u0, 1],
+      [bw, bh, u1, 1],
+      [-bw, -bh, u0, 0],
+      [bw, -bh, u1, 0],
+    ];
+    for (let c = 0; c < 4; c++) {
+      const vIdx = i * 4 + c;
+      const lx = corners[c][0];
+      const ly = corners[c][1];
+      boardPositions[vIdx * 3] = cfg.x + lx * cosY;
+      boardPositions[vIdx * 3 + 1] = cfg.y + ly;
+      boardPositions[vIdx * 3 + 2] = cfg.z - lx * sinY;
+      boardUvs[vIdx * 2] = corners[c][2];
+      boardUvs[vIdx * 2 + 1] = corners[c][3];
+    }
+    const base = i * 4;
+    boardIndices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+  }
+  const mergedBoardsGeo = new THREE.BufferGeometry();
+  mergedBoardsGeo.setAttribute('position', new THREE.BufferAttribute(boardPositions, 3));
+  mergedBoardsGeo.setAttribute('uv', new THREE.BufferAttribute(boardUvs, 2));
+  mergedBoardsGeo.setIndex(boardIndices);
+  const geoBoardsMesh = new THREE.Mesh(mergedBoardsGeo, geoBoardMat);
+  geoGateGroup.add(geoBoardsMesh);
+
+  const geoFlagCanvas = document.createElement('canvas');
+  geoFlagCanvas.width = 144;
+  geoFlagCanvas.height = 96;
+  const geoFlagCtx = geoFlagCanvas.getContext('2d');
+  let lastGeoAtlasKey = '';
+
+  function updateGeoGateArches(arches, kind, countriesById) {
+    const list = Array.isArray(arches) ? arches : [];
+    const key = `${kind || ''}|${list.map((a) => `${a.choiceId}:${a.status}`).join(',')}`;
+    if (key === lastGeoAtlasKey) return;
+    lastGeoAtlasKey = key;
+
+    const slotW = geoAtlasCanvas.width / GEO_GATE_ARCH_COUNT;
+    const slotH = geoAtlasCanvas.height;
+    geoAtlasCtx.clearRect(0, 0, geoAtlasCanvas.width, geoAtlasCanvas.height);
+
+    for (let i = 0; i < GEO_GATE_ARCH_COUNT; i++) {
+      const a = list[i];
+      if (!a) continue;
+      const ox = i * slotW;
+      const borderCol =
+        a.status === 'correct' ? '#4ade80' : a.status === 'wrong' ? '#fb923c' : '#fde047';
+      const fillCol =
+        a.status === 'correct' ? '#052e16' : a.status === 'wrong' ? '#431407' : '#0f172a';
+
+      geoAtlasCtx.fillStyle = fillCol;
+      geoAtlasCtx.beginPath();
+      geoAtlasCtx.roundRect(ox + 6, 6, slotW - 12, slotH - 12, 16);
+      geoAtlasCtx.fill();
+
+      geoAtlasCtx.strokeStyle = borderCol;
+      geoAtlasCtx.lineWidth = 6;
+      geoAtlasCtx.stroke();
+
+      const flagCountry =
+        a.flagCountryId && countriesById ? countriesById.get(a.flagCountryId) : null;
+
+      if (kind === 'flag' && flagCountry) {
+        paintFlagBannerCanvas(geoFlagCtx, flagCountry);
+        geoAtlasCtx.drawImage(geoFlagCanvas, ox + 22, 22, slotW - 44, 90);
+        geoAtlasCtx.strokeStyle = 'rgba(255,255,255,0.88)';
+        geoAtlasCtx.lineWidth = 3;
+        geoAtlasCtx.strokeRect(ox + 22, 22, slotW - 44, 90);
+
+        geoAtlasCtx.fillStyle = borderCol;
+        geoAtlasCtx.font = '900 20px system-ui, -apple-system, sans-serif';
+        geoAtlasCtx.textAlign = 'center';
+        geoAtlasCtx.textBaseline = 'middle';
+        geoAtlasCtx.fillText(['1', '2', '3'][i] || '', ox + slotW / 2, 134);
+      } else if (flagCountry) {
+        paintFlagBannerCanvas(geoFlagCtx, flagCountry);
+        geoAtlasCtx.drawImage(geoFlagCanvas, ox + 36, 16, slotW - 72, 66);
+        geoAtlasCtx.strokeStyle = 'rgba(255,255,255,0.85)';
+        geoAtlasCtx.lineWidth = 2;
+        geoAtlasCtx.strokeRect(ox + 36, 16, slotW - 72, 66);
+
+        geoAtlasCtx.fillStyle = '#ffffff';
+        const label = String(a.label || '');
+        const fontSize = label.length > 13 ? 17 : label.length > 9 ? 20 : 24;
+        geoAtlasCtx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        geoAtlasCtx.textAlign = 'center';
+        geoAtlasCtx.textBaseline = 'middle';
+        geoAtlasCtx.fillText(label, ox + slotW / 2, 118, slotW - 22);
+      } else {
+        const label = String(a.label || '');
+        geoAtlasCtx.fillStyle = borderCol;
+        geoAtlasCtx.font = '800 15px system-ui, -apple-system, sans-serif';
+        geoAtlasCtx.textAlign = 'center';
+        geoAtlasCtx.textBaseline = 'middle';
+        geoAtlasCtx.fillText('CAPITAL', ox + slotW / 2, 38);
+
+        geoAtlasCtx.fillStyle = '#ffffff';
+        const fontSize = label.length > 14 ? 19 : label.length > 10 ? 23 : 28;
+        geoAtlasCtx.font = `900 ${fontSize}px system-ui, -apple-system, sans-serif`;
+        geoAtlasCtx.fillText(label, ox + slotW / 2, 98, slotW - 22);
+      }
+    }
+    geoAtlasTex.needsUpdate = true;
   }
 
   // ================= 3D TAP-TO-REV GARAGE BAY =================
@@ -1110,6 +1281,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
   globeGroup.visible = false;
   stadiumGroup.visible = true;
   logoHuntGroup.visible = true;
+  geoGateGroup.visible = true;
   truckRig.truckGroup.visible = true;
   fwInst.visible = true;
   leftLandmarkSlot.setAllVisible(true);
@@ -1122,6 +1294,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
   stadiumGroup.visible = false;
   logoHuntGroup.visible = false;
+  geoGateGroup.visible = false;
   garageGroup.visible = true;
   scene.background = bgGarage;
   camera.position.set(0, 3.8, 9.2);
@@ -1176,15 +1349,55 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       camera.lookAt(0, 0, 0);
 
       earthMesh.rotation.y = -simState.globe.lonDeg * DEG2RAD - Math.PI / 2;
-      earthMesh.rotation.x = simState.globe.latDeg * DEG2RAD * 0.42;
+      earthMesh.rotation.x = simState.globe.latDeg * DEG2RAD * 0.62;
 
       const pa = simState.globe.planeAngle;
       planeGroup.position.set(Math.cos(pa) * 4.35, Math.sin(pa * 2) * 0.75, Math.sin(pa) * 4.35);
       planeGroup.rotation.y = -pa;
 
-      // Ensure matrices updated for accurate screen-space pin projection
+      // Ensure matrices updated for accurate screen-space pin projection & limb culling
       earthMesh.updateMatrixWorld(true);
       camera.updateMatrixWorld(true);
+
+      // Hide crowded limb/backside pins so Europe never bunches into a spiky rim cluster
+      earthMesh.getWorldPosition(earthWorldPos);
+      const focusCont = simState.globe.activeContinent || 'ALL';
+      for (let i = 0; i < pinMeta.length; i++) {
+        const pm = pinMeta[i];
+        tmpVec.copy(pm.headPos).applyMatrix4(earthMesh.matrixWorld);
+        tmpNormal.copy(tmpVec).sub(earthWorldPos).normalize();
+        toCamVec.copy(camera.position).sub(tmpVec).normalize();
+        const facing = tmpNormal.dot(toCamVec);
+
+        const inFocusCont = focusCont !== 'ALL' && pm.continent === focusCont;
+        const otherCont = focusCont !== 'ALL' && pm.continent !== focusCont;
+        const minFacing = inFocusCont ? 0.28 : otherCont ? 0.56 : 0.40;
+        const visiblePin = facing >= minFacing;
+        const mult = !visiblePin ? 0.001 : inFocusCont ? 0.94 : otherCont ? 0.40 : 1.0;
+        const sc = pm.baseScale * mult;
+
+        dummy.position.copy(pm.basePos);
+        dummy.quaternion.copy(pm.quat);
+        dummy.scale.setScalar(visiblePin ? sc : 0.001);
+        dummy.updateMatrix();
+        pinStems.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.copy(pm.headPos);
+        dummy.quaternion.identity();
+        dummy.scale.setScalar(visiblePin ? sc : 0.001);
+        dummy.updateMatrix();
+        pinHeads.setMatrixAt(i, dummy.matrix);
+
+        const showRing = visiblePin && (pm.isPriority || inFocusCont);
+        dummy.position.copy(pm.ringPos);
+        dummy.quaternion.copy(pm.quat);
+        dummy.scale.setScalar(showRing ? (inFocusCont ? 0.68 : 0.90) : 0.001);
+        dummy.updateMatrix();
+        pinRings.setMatrixAt(i, dummy.matrix);
+      }
+      pinStems.instanceMatrix.needsUpdate = true;
+      pinHeads.instanceMatrix.needsUpdate = true;
+      pinRings.instanceMatrix.needsUpdate = true;
     } else if (isGarage) {
       scene.background = bgGarage;
       const g = simState.garage;
@@ -1283,9 +1496,73 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
       blobShadows.setMatrixAt(0, dummy.matrix);
 
       logoHuntGroup.visible = isLogoHunt;
+      const wc = simState.worldCup;
+      const showGeoGates =
+        sceneName === 'stadium' &&
+        Boolean(wc && wc.active && !wc.finished && wc.arches && wc.arches.length > 0 && wc.gateState !== 'done');
+      geoGateGroup.visible = showGeoGates;
       carBodiesInst.visible = !isLogoHunt;
       carRoofsInst.visible = !isLogoHunt;
       carWheelsInst.visible = !isLogoHunt;
+
+      if (showGeoGates) {
+        const pulse = 0.95 + 0.07 * Math.sin(st.time * 5.2);
+        for (let i = 0; i < GEO_GATE_ARCH_COUNT; i++) {
+          const arch = wc.arches[i];
+          if (!arch) {
+            dummy.position.set(0, -50, 0);
+            dummy.scale.setScalar(0.001);
+            dummy.updateMatrix();
+            geoPillarsInst.setMatrixAt(i * 2, dummy.matrix);
+            geoPillarsInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+            geoBeamsInst.setMatrixAt(i, dummy.matrix);
+            geoBeamsInst.setMatrixAt(GEO_GATE_ARCH_COUNT + i, dummy.matrix);
+            continue;
+          }
+
+          const archColorHex =
+            arch.status === 'correct'
+              ? '#4ade80'
+              : arch.status === 'wrong'
+                ? '#fb923c'
+                : i === 1
+                  ? '#fde047'
+                  : '#38bdf8';
+          tmpColor.set(archColorHex);
+
+          // Left and right glowing arch pillars
+          dummy.position.set(arch.x - 2.45, 2.55, arch.z);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(1, 1, 1);
+          dummy.updateMatrix();
+          geoPillarsInst.setMatrixAt(i * 2, dummy.matrix);
+          geoPillarsInst.setColorAt(i * 2, tmpColor);
+
+          dummy.position.set(arch.x + 2.45, 2.55, arch.z);
+          dummy.updateMatrix();
+          geoPillarsInst.setMatrixAt(i * 2 + 1, dummy.matrix);
+          geoPillarsInst.setColorAt(i * 2 + 1, tmpColor);
+
+          // Top glowing crossbar
+          dummy.position.set(arch.x, 5.15, arch.z);
+          dummy.scale.set(1, pulse, 1);
+          dummy.updateMatrix();
+          geoBeamsInst.setMatrixAt(i, dummy.matrix);
+          geoBeamsInst.setColorAt(i, tmpColor);
+
+          // Opaque glowing ground threshold strip (reuses geoBeamsInst, 0 extra draw calls)
+          dummy.position.set(arch.x, 0.04, arch.z);
+          dummy.scale.set(0.84, 0.14, 1.8);
+          dummy.updateMatrix();
+          geoBeamsInst.setMatrixAt(GEO_GATE_ARCH_COUNT + i, dummy.matrix);
+          geoBeamsInst.setColorAt(GEO_GATE_ARCH_COUNT + i, tmpColor);
+        }
+        geoBoardsMesh.position.y = Math.sin(st.time * 3.0) * 0.12;
+        geoPillarsInst.instanceMatrix.needsUpdate = true;
+        geoBeamsInst.instanceMatrix.needsUpdate = true;
+        if (geoPillarsInst.instanceColor) geoPillarsInst.instanceColor.needsUpdate = true;
+        if (geoBeamsInst.instanceColor) geoBeamsInst.instanceColor.needsUpdate = true;
+      }
 
       if (isLogoHunt) {
         const lh = simState.logoHunt;
@@ -1421,8 +1698,11 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
 
     for (let i = 0; i < countryList.length; i++) {
       const c = countryList[i];
+      const pm = i < pinMeta.length ? pinMeta[i] : null;
+      const lat = pm ? pm.lat : c.lat;
+      const lon = pm ? pm.lon : c.lon;
       const radius = i < pinRadii.length ? pinRadii[i] : 3.4;
-      latLonToVec3(c.lat, c.lon, radius, tmpVec);
+      latLonToVec3(lat, lon, radius, tmpVec);
       tmpVec.applyMatrix4(earthMesh.matrixWorld);
       tmpNormal.copy(tmpVec).sub(earthWorldPos).normalize();
       toCamVec.copy(camera.position).sub(tmpVec).normalize();
@@ -1440,20 +1720,30 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     return projectionCache;
   }
 
-  function pickCountryAt(clientX, clientY, countryList, maxRadiusPx = 64) {
+  function pickCountryAt(clientX, clientY, countryList, maxRadiusPx = 64, activeContinent = 'ALL') {
     const projections = projectCountries(countryList);
-    let best = null;
-    let bestDist = maxRadiusPx;
+    let bestFocus = null;
+    let bestFocusDist = maxRadiusPx;
+    let bestAny = null;
+    let bestAnyDist = maxRadiusPx;
+
     for (let i = 0; i < projections.length; i++) {
       const p = projections[i];
-      if (!p.visible) continue;
+      const c = countryList[i];
+      const inFocus = activeContinent && activeContinent !== 'ALL' && c.continent === activeContinent;
+      const minFacing = inFocus ? 0.28 : 0.36;
+      if (!p.visible || p.facing < minFacing) continue;
       const d = Math.hypot(clientX - p.x, clientY - p.y);
-      if (d < bestDist) {
-        bestDist = d;
-        best = countryList[i];
+      if (inFocus && d < bestFocusDist) {
+        bestFocusDist = d;
+        bestFocus = c;
+      }
+      if (d < bestAnyDist) {
+        bestAnyDist = d;
+        bestAny = c;
       }
     }
-    return best;
+    return bestFocus || bestAny;
   }
 
   function getStats() {
@@ -1497,6 +1787,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     flagBannerTex.dispose();
     truckRig.badgeTex.dispose();
     logoAtlasTex.dispose();
+    geoAtlasTex.dispose();
     garageTurntableTex.dispose();
     garageBackdropTex.dispose();
     renderer.dispose();
@@ -1508,6 +1799,7 @@ export function createTourRenderer3D(canvas, countries = [], onContextLost) {
     applyCountryTheme,
     setTruckBadge,
     updateLogoHuntBillboards: drawLogoAtlas,
+    updateGeoGateArches,
     isPointOnGarageTruck,
     projectCountries,
     pickCountryAt,

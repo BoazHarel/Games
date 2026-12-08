@@ -60,6 +60,16 @@
       </div>
 
       <div class="top-actions">
+        <button id="btn-open-passport" class="passport-btn" type="button" aria-label="Open World Passport">
+          <svg viewBox="0 0 24 24" class="ico-btn" aria-hidden="true">
+            <rect x="4" y="3" width="16" height="18" rx="3" fill="#2563eb" stroke="#fde047" stroke-width="2"/>
+            <circle cx="12" cy="11" r="4.2" fill="none" stroke="#fde047" stroke-width="1.8"/>
+            <path d="M7.8 11h8.4M12 6.8a6 6 0 0 1 0 8.4M12 6.8a6 6 0 0 0 0 8.4" fill="none" stroke="#fde047" stroke-width="1.3"/>
+            <path d="M8.5 17.5h7" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <span class="passport-btn-label">Passport</span>
+          <span id="globe-passport-badge" class="passport-btn-count">0/46</span>
+        </button>
         <button id="btn-zoom-in" class="icon-btn" type="button" aria-label="Zoom in">
           <svg viewBox="0 0 24 24" class="ico-btn" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.5"/>
@@ -191,6 +201,21 @@
         </div>
       </div>
 
+      <!-- Daniel's World Cup HUD (hidden in Gal's Free-Smash & Logo Hunt modes) -->
+      <div id="world-cup-hud" class="world-cup-hud is-hidden" aria-label="World Cup Show">
+        <div class="cup-timer-pill" aria-label="Time left">
+          <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
+            <circle cx="12" cy="13" r="8" fill="none" stroke="#fde047" stroke-width="2.2"/>
+            <path d="M12 9v4l3 2M9 3h6" fill="none" stroke="#fde047" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+          <span id="cup-timer-text" class="cup-timer-text">1:30</span>
+        </div>
+        <div class="cup-gate-banner">
+          <span id="geo-gate-prompt" class="cup-gate-prompt">Drive through a glowing arch!</span>
+          <span id="geo-gate-dots" class="cup-gate-dots" aria-hidden="true"></span>
+        </div>
+      </div>
+
       <!-- Glowing Logo Hunt Target Cue (visible only in Logo Hunt; zero text, zero timer) -->
       <button id="hunt-target-cue" class="hunt-target-cue is-hidden" type="button" aria-label="Find and smash this glowing logo">
         <span class="hunt-cue-glow" aria-hidden="true"></span>
@@ -203,6 +228,12 @@
       </button>
 
       <div class="top-actions">
+        <button id="btn-stadium-finish" class="cup-finish-btn is-hidden" type="button" aria-label="Finish Show and view Fact Card">
+          <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
+            <path d="M5 4v16M5 5h12l-2.5 4L17 13H5" fill="#fde047" stroke="#fde047" stroke-width="2" stroke-linejoin="round"/>
+          </svg>
+          <span>Fact Card</span>
+        </button>
         <button id="btn-mute-stadium" class="icon-btn sound-btn" type="button" aria-label="Toggle sound">
           <svg viewBox="0 0 24 24" class="ico-btn ico-sound-on" aria-hidden="true">
             <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/>
@@ -214,6 +245,22 @@
           </svg>
         </button>
       </div>
+    </div>
+
+    <!-- Daniel's non-blocking Geo Gate feedback banners (hidden in Gal modes) -->
+    <div id="geo-miss-banner" class="geo-miss-banner is-hidden" role="status" aria-live="polite">
+      <div class="geo-miss-copy">
+        <div class="geo-miss-title">Not that arch! Here is a hint:</div>
+        <div id="geo-miss-hint" class="geo-miss-hint"></div>
+      </div>
+      <div class="geo-miss-actions">
+        <button id="btn-geo-retry" class="cup-action-btn cup-btn-retry" type="button">Try Again</button>
+        <button id="btn-geo-skip" class="cup-action-btn cup-btn-skip" type="button">Skip</button>
+      </div>
+    </div>
+
+    <div id="geo-pass-toast" class="geo-pass-toast is-hidden" role="status" aria-live="polite">
+      Awesome! Stamp Earned + Super Nitro!
     </div>
 
     <!-- Bottom-left steering pedals: pure arrows, zero letters -->
@@ -256,6 +303,84 @@
           <path d="M32 10L54 34H41v20H23V34H10L32 10z" fill="#ffffff"/>
         </svg>
       </button>
+    </div>
+  </section>
+
+  <!-- POST-SHOW FACT CARD MODAL (Daniel's World Cup summary) -->
+  <section id="fact-card-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="Country Fact Card">
+    <div class="modal-card fact-card">
+      <div class="fact-header">
+        <div class="fact-country-row">
+          <img id="fact-flag-img" class="fact-flag" src="assets/flags/IT.svg" alt="Country Flag">
+          <div>
+            <div class="fact-kicker">World Cup Show Complete!</div>
+            <h2 id="fact-country-name" class="fact-title">Italy</h2>
+            <div class="fact-sub-row">
+              <span id="fact-capital" class="fact-chip">Capital: Rome</span>
+              <span id="fact-continent" class="fact-chip fact-chip-cont">Europe</span>
+            </div>
+          </div>
+        </div>
+        <button id="btn-fact-close" class="modal-close-btn" type="button" aria-label="Close Fact Card">✕</button>
+      </div>
+
+      <div class="fact-stats-row">
+        <div class="fact-stat">
+          <span class="fact-stat-label">Show Score</span>
+          <span id="fact-stat-score" class="fact-stat-val">0</span>
+        </div>
+        <div class="fact-stat">
+          <span class="fact-stat-label">Gates Cleared</span>
+          <span id="fact-stat-gates" class="fact-stat-val">0 / 3</span>
+        </div>
+        <div class="fact-stat">
+          <span class="fact-stat-label">Total Stars</span>
+          <span id="fact-stat-stars" class="fact-stat-val">0</span>
+        </div>
+      </div>
+
+      <div class="fact-didyouknow">
+        <div class="fact-section-label">Did you know?</div>
+        <p id="fact-text" class="fact-body"></p>
+      </div>
+
+      <div class="fact-columns">
+        <div class="fact-col">
+          <div class="fact-section-label">Country Stamps</div>
+          <div id="fact-stamps-list" class="fact-stamps-list"></div>
+        </div>
+        <div id="fact-makers-col" class="fact-col">
+          <div class="fact-section-label">Car Makers Here</div>
+          <div id="fact-makers-list" class="fact-makers-list"></div>
+        </div>
+      </div>
+
+      <div class="fact-actions">
+        <button id="btn-fact-neighbor" class="cup-action-btn cup-btn-next is-hidden" type="button">Next Stop</button>
+        <button id="btn-fact-passport" class="cup-action-btn cup-btn-passport" type="button">World Passport</button>
+        <button id="btn-fact-replay" class="cup-action-btn cup-btn-retry" type="button">Play Again</button>
+        <button id="btn-fact-globe" class="cup-action-btn cup-btn-skip" type="button">Back to Globe</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- WORLD PASSPORT / STAMP ATLAS MODAL -->
+  <section id="passport-modal" class="modal-backdrop is-hidden" role="dialog" aria-modal="true" aria-label="World Passport">
+    <div class="modal-card passport-card">
+      <div class="passport-header">
+        <div>
+          <h2 class="passport-title">World Passport</h2>
+          <div class="passport-summary-pills">
+            <span class="passport-pill">Countries: <strong id="passport-total-countries">0 / 46</strong></span>
+            <span class="passport-pill">Stamps: <strong id="passport-total-stamps">0 / 0</strong></span>
+            <span class="passport-pill">Stars: <strong id="passport-total-stars">0</strong></span>
+          </div>
+        </div>
+        <button id="btn-passport-close" class="modal-close-btn" type="button" aria-label="Close Passport">✕</button>
+      </div>
+
+      <div id="passport-continent-tabs" class="passport-tabs" role="tablist" aria-label="Continents"></div>
+      <div id="passport-grid" class="passport-grid"></div>
     </div>
   </section>
 
