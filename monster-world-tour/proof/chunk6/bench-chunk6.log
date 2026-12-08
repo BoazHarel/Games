@@ -1,0 +1,5 @@
+=== Monster World Tour Chunk 6 — CDP 4x FPS Bench (Audio ON: Globe + Stadium) ===
+Date: 2026-12-08T12:04:41.488Z
+[CHUNK6 AUDIO ON 1340x800 DPR 1.50] verdict=PASS avg=60.0fps p95=16.8ms worst500ms=60.0fps frames(G=180,S=421) draws=56 tris=6300 music(Europe,notes=68,sfx=11) errors=0
+[CHUNK6 AUDIO ON 1024x600 DPR 1.50] verdict=PASS avg=60.0fps p95=16.7ms worst500ms=60.0fps frames(G=180,S=421) draws=56 tris=6300 music(Europe,notes=69,sfx=12) errors=0
+OVERALL: PASS
