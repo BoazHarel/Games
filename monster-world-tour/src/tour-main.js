@@ -96,6 +96,7 @@ const btnZoomIn = document.getElementById('btn-zoom-in');
 const btnZoomOut = document.getElementById('btn-zoom-out');
 const btnOpenPassport = document.getElementById('btn-open-passport');
 const globePassportBadge = document.getElementById('globe-passport-badge');
+const offlineReadyBadge = document.getElementById('offline-ready-badge');
 
 // World Cup HUD & Geo Gate controls (hidden in Gal modes)
 const worldCupHud = document.getElementById('world-cup-hud');
@@ -207,6 +208,117 @@ function handleFirstGesture(ev) {
 
 document.addEventListener('pointerdown', handleFirstGesture, { capture: true });
 document.addEventListener('touchstart', handleFirstGesture, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => {
+  audio.setPageHidden(document.hidden);
+});
+
+const offlineState = {
+  supported: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
+  registered: false,
+  ready: false,
+  scope: null,
+  version: null,
+  error: null,
+};
+
+function setOfflineReadyUI(isReady, version = null) {
+  offlineState.ready = Boolean(isReady);
+  if (version) offlineState.version = version;
+  if (offlineReadyBadge) {
+    offlineReadyBadge.classList.toggle('is-hidden', !offlineState.ready);
+  }
+}
+
+async function verifyShellCached(scopeUrl) {
+  if (typeof caches === 'undefined') return false;
+  try {
+    const playUrl = new URL('./play.html', scopeUrl || window.location.href).href;
+    const hit = await caches.match(playUrl);
+    return Boolean(hit && hit.ok);
+  } catch {
+    return false;
+  }
+}
+
+function postToServiceWorker(msg) {
+  if (!offlineState.supported) return;
+  try {
+    const target = navigator.serviceWorker.controller;
+    if (target) {
+      target.postMessage(msg);
+      return;
+    }
+    navigator.serviceWorker.ready
+      .then((reg) => {
+        if (reg && reg.active) reg.active.postMessage(msg);
+      })
+      .catch(() => {});
+  } catch {
+    // Ignore messaging errors when SW is unavailable
+  }
+}
+
+function warmCountryAssets(country) {
+  if (!country || !world) return;
+  const urls = [];
+  const makers = (country.makerIds || [])
+    .map((mid) => world.makersById.get(mid))
+    .filter(Boolean);
+  for (const maker of makers) {
+    const realInfo = getMakerLogoInfo(maker, true);
+    const altInfo = getMakerLogoInfo(maker, false);
+    if (realInfo?.src && !realInfo.src.startsWith('data:')) urls.push(realInfo.src);
+    if (altInfo?.src && !altInfo.src.startsWith('data:')) urls.push(altInfo.src);
+  }
+  if (urls.length > 0) {
+    postToServiceWorker({ type: 'MWT_CACHE_ASSETS', urls });
+  }
+}
+
+function initOfflinePwa() {
+  if (!offlineState.supported) return;
+  if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+
+  navigator.serviceWorker.addEventListener('message', (event) => {
+    const data = event.data;
+    if (!data || typeof data !== 'object') return;
+    if (data.type === 'MWT_OFFLINE_READY') {
+      setOfflineReadyUI(true, data.version || null);
+    } else if (data.type === 'MWT_STATUS' && data.ready) {
+      setOfflineReadyUI(true, data.version || null);
+    }
+  });
+
+  // Check existing active SW & cache immediately (works even when offline reload rejects register() update check)
+  navigator.serviceWorker.ready
+    .then(async (readyReg) => {
+      offlineState.registered = true;
+      offlineState.scope = readyReg.scope;
+      if (await verifyShellCached(readyReg.scope)) {
+        setOfflineReadyUI(true);
+      }
+      if (readyReg.active) {
+        readyReg.active.postMessage({ type: 'MWT_GET_STATUS' });
+      }
+    })
+    .catch(() => {});
+
+  navigator.serviceWorker
+    .register('./service-worker.js', { scope: './' })
+    .then(async (reg) => {
+      offlineState.registered = true;
+      offlineState.scope = reg.scope;
+      if (await verifyShellCached(reg.scope)) {
+        setOfflineReadyUI(true);
+      }
+    })
+    .catch((err) => {
+      // Offline reload may reject update fetch even while existing SW controls the page
+      if (!navigator.serviceWorker.controller) {
+        offlineState.error = String(err && err.message ? err.message : err);
+      }
+    });
+}
 
 function syncSoundButtons() {
   const muted = audio.isMuted();
@@ -626,6 +738,7 @@ function openFactCard(country) {
         btn.dataset.makerId = maker.id;
         btn.innerHTML = `<img src="${info.src}" alt="${info.name}"><span>${info.name}</span>`;
         btn.addEventListener('click', () => {
+          audio.playBadgeTap(1.06);
           hideModals();
           openGarage(maker.id);
         });
@@ -793,6 +906,7 @@ function openGarage(makerId = null) {
   if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
   syncSceneUI('garage');
   syncEquippedMakerUI(true);
+  audio.setMusicContext('garage', null);
 }
 
 function openCountryStadium(country, seed = null) {
@@ -814,7 +928,9 @@ function openCountryStadium(country, seed = null) {
   syncSceneUI('stadium');
   syncEquippedMakerUI(false);
   syncWorldCupUI();
+  audio.setMusicContext('stadium', country);
   audio.playRoar();
+  warmCountryAssets(country);
   updateCountersUI();
 }
 
@@ -833,7 +949,9 @@ function openFreeSmash(country = null) {
 
   syncSceneUI('free-smash');
   syncEquippedMakerUI(true);
+  audio.setMusicContext('stadium', c);
   audio.playRoar();
+  warmCountryAssets(c);
 }
 
 function openLogoHunt(country = null, seed = null) {
@@ -852,7 +970,9 @@ function openLogoHunt(country = null, seed = null) {
   syncSceneUI('logo-hunt');
   syncEquippedMakerUI(true);
   syncLogoHuntUI();
+  audio.setMusicContext('stadium', c);
   audio.playRoar();
+  warmCountryAssets(c);
 }
 
 function goBackToGlobe() {
@@ -861,6 +981,7 @@ function goBackToGlobe() {
   sim.returnToGlobe();
   lastPinSyncMs = -999;
   syncSceneUI('globe');
+  audio.setMusicContext('globe', null);
   updateCountersUI();
 }
 
@@ -1246,7 +1367,9 @@ function setupControls() {
 }
 
 async function init() {
+  initOfflinePwa();
   audio.prepare();
+  audio.setMusicContext('globe', null);
   world = await loadWorldData();
   setWorld(world);
 
@@ -1268,6 +1391,7 @@ async function init() {
         saveGarageRevCount(sim.state.garage.revCount);
         if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
       } else if (type === 'selectMaker') {
+        audio.playBadgeTap(1.0);
         if (payload?.makerId) {
           setTruckConfig({ badgeMakerId: payload.makerId });
           const nextSave = recordVisit('maker', payload.makerId);
@@ -1315,11 +1439,14 @@ async function init() {
           syncSeenFromSave(res.save);
           if (res.status === 'correct') {
             sim.resolveGeoGateOutcome('correct', payload.slotIndex);
-            audio.playRoundWin();
+            audio.playGatePass();
+            if (res.passportBump) {
+              audio.playStamp();
+            }
             showPassToast();
           } else {
             sim.resolveGeoGateOutcome('wrong', payload.slotIndex, payload.hint);
-            audio.playHintPing();
+            audio.playGateMiss();
           }
           syncWorldCupUI();
           updateCountersUI();
@@ -1433,6 +1560,34 @@ async function init() {
   window.__mwtAudio = {
     getTelemetry: () => audio.getTelemetry(),
     getSpectacleTelemetry: () => ({ ...spectacleMetrics }),
+    setMuted: (nextMuted) => {
+      const res = audio.setMuted(nextMuted);
+      updateSettings({ muted: res });
+      syncSoundButtons();
+      return res;
+    },
+    setMusicContext: (mode, countryId) => {
+      const c = countryId ? world.countriesById.get(countryId) || null : null;
+      audio.setMusicContext(mode, c);
+      return audio.getTelemetry();
+    },
+    playSfx: (name) => {
+      if (name === 'crush') audio.playCrush();
+      else if (name === 'gatePass') audio.playGatePass();
+      else if (name === 'gateMiss') audio.playGateMiss();
+      else if (name === 'stamp') audio.playStamp();
+      else if (name === 'badgeTap') audio.playBadgeTap();
+      else if (name === 'roar') audio.playRoar();
+      return audio.getTelemetry();
+    },
+  };
+
+  window.__mwtOffline = {
+    getState: () => ({ ...offlineState }),
+    warmCountry: (countryId) => {
+      const c = world.countriesById.get(countryId);
+      if (c) warmCountryAssets(c);
+    },
   };
 
   window.__mwtGame = {
@@ -1583,6 +1738,11 @@ async function init() {
         renderer.applyCountryTheme(sim.state.activeCountry);
         stadiumFlagImg.src = renderFlagDataUrl(sim.state.activeCountry);
         stadiumCountryName.textContent = sim.state.activeCountry.name;
+        audio.setMusicContext('stadium', sim.state.activeCountry);
+      } else if (lastScene === 'globe') {
+        audio.setMusicContext('globe', null);
+      } else if (lastScene === 'garage') {
+        audio.setMusicContext('garage', null);
       }
       if (lastScene === 'logo-hunt') syncLogoHuntUI();
       if (lastScene === 'stadium') syncWorldCupUI();

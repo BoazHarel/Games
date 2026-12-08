@@ -1,0 +1,14 @@
+PASS [hub 1340x800]: tile="🚚🌍 Monster World Tour" 411x232px -> HTTP 200
+PASS [hub 1920x1080]: tile="🚚🌍 Monster World Tour" 595x332px -> HTTP 200
+PASS [audio gate]: 0 notes / 0 roars before first tap
+PASS [SW scope & icon]: scope=http://127.0.0.1:41169/monster-world-tour/ badge=48x48px text=""
+PASS [first tap]: tapToRoar=2.6ms, globe notes=2
+PASS [regional music]: all 6 continent arena-rock presets active & scheduling
+PASS [SFX]: {"roar":9,"rev":1,"jump":0,"horn":0,"crush":8,"firework":3,"roundWin":0,"hintPing":0,"gatePass":1,"gateMiss":1,"stamp":1,"badgeTap":1}
+PASS [Gal gate]: Garage, Free-Smash, Logo Hunt have zero letter glyphs, zero timer, zero fail
+PASS [mute]: halts scheduler immediately, persists in mwt_save_v1, resumes on unmute
+PASS [cache policy & budget]: 404/500 uncached, caches={"mwt-shell-v1":26,"mwt-assets-v1":59}, shell=1.14 MB, total=1.28 MB (<= 14 MB)
+PASS [offline reload 1340x800]: clean reload while offline, 46 countries loaded, visited IT stadium & save intact, 0 errors
+PASS [cache bump v1->v2]: caches=["other-game-v1","mwt-shell-v2"], mwt_save_v1 intact
+PASS [desktop 1920x1080]: globe offline icon + offline reload clean, 0 errors
+ALL CHUNK 6 E2E SMOKE CHECKS PASSED

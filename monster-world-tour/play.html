@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#0b132b">
+  <link rel="icon" type="image/svg+xml" href="assets/icon-pwa.svg">
+  <link rel="manifest" href="manifest.webmanifest">
   <title>Monster World Tour</title>
   <link rel="stylesheet" href="src/styles.css">
   <link rel="stylesheet" href="src/tour-styles.css">
@@ -17,20 +19,28 @@
   <!-- GLOBE UI -->
   <section id="globe-ui" class="hud-layer" aria-label="World Globe">
     <div class="top-bar">
-      <div class="counter-pill" id="globe-counters" aria-label="Unexplored countries and car makers">
-        <span class="counter-item">
-          <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2"/>
-            <path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" fill="none" stroke="#0369a1" stroke-width="1.6"/>
+      <div class="globe-top-left">
+        <div class="counter-pill" id="globe-counters" aria-label="Unexplored countries and car makers">
+          <span class="counter-item">
+            <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2"/>
+              <path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" fill="none" stroke="#0369a1" stroke-width="1.6"/>
+            </svg>
+            <span class="counter-num" data-role="unseen-countries">3</span>
+          </span>
+          <span class="counter-sep"></span>
+          <span class="counter-item">
+            <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
+              <path d="M3 14l2-5h14l2 5v4h-2a2 2 0 1 1-4 0H9a2 2 0 1 1-4 0H3v-4z" fill="#fde047"/>
+            </svg>
+            <span class="counter-num" data-role="unseen-makers">6</span>
+          </span>
+        </div>
+        <span id="offline-ready-badge" class="offline-badge is-hidden" role="status" aria-label="Ready to play offline">
+          <svg viewBox="0 0 24 24" class="ico-offline" aria-hidden="true">
+            <path d="M7 18h10a4.5 4.5 0 0 0 .8-8.9A6 6 0 0 0 6.2 7.8 4 4 0 0 0 7 18z" fill="none" stroke="#4ade80" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M9.2 13.3l2.1 2.1 4.1-4.3" fill="none" stroke="#4ade80" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          <span class="counter-num" data-role="unseen-countries">3</span>
-        </span>
-        <span class="counter-sep"></span>
-        <span class="counter-item">
-          <svg viewBox="0 0 24 24" class="ico-sm" aria-hidden="true">
-            <path d="M3 14l2-5h14l2 5v4h-2a2 2 0 1 1-4 0H9a2 2 0 1 1-4 0H3v-4z" fill="#fde047"/>
-          </svg>
-          <span class="counter-num" data-role="unseen-makers">6</span>
         </span>
       </div>
 
