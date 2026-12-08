@@ -102,8 +102,8 @@ test('Chunk 6 SW scope, versioned caches, localStorage safety, and byte budgets'
   const mainText = fs.readFileSync(path.join(GAME_DIR, 'src', 'tour-main.js'), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(path.join(GAME_DIR, 'manifest.webmanifest'), 'utf8'));
 
-  // Strictly scoped to './' (monster-world-tour/ only)
-  assert.match(mainText, /register\(\s*['"]\.\/service-worker\.js['"]\s*,\s*\{\s*scope:\s*['"]\.\/['"]\s*\}\s*\)/);
+  // Strictly scoped to './' (monster-world-tour/ only). updateViaCache none so a bump is seen on reload.
+  assert.match(mainText, /register\(\s*['"]\.\/service-worker\.js['"]\s*,\s*\{\s*scope:\s*['"]\.\/['"]\s*,\s*updateViaCache:\s*['"]none['"]\s*\}\s*\)/);
   assert.equal(manifest.scope, './');
   assert.equal(manifest.start_url, './play.html');
 
@@ -117,8 +117,13 @@ test('Chunk 6 SW scope, versioned caches, localStorage safety, and byte budgets'
   assert.doesNotMatch(swCode, /\blocalStorage\b/);
   assert.doesNotMatch(swCode, /\bsessionStorage\b/);
 
-  // Never caches broken responses
+  // Never caches broken responses or a followed redirect (302 that landed on 200)
+  assert.match(swText, /response\.redirected === true/);
   assert.match(swText, /response\.ok && response\.status === 200 && response\.type === ['"]basic['"]/);
+  assert.match(swText, /self\.skipWaiting\(\)/);
+  assert.match(swText, /self\.clients\.claim\(\)/);
+  // Live shell files are not rewritten in place; a bump uses the next cache name.
+  assert.doesNotMatch(swText, /Refresh silently in background/);
 
   // Every SHELL_URLS entry exists on disk and fits well inside < 3 MB boot cap
   const match = swText.match(/const SHELL_URLS = \[([\s\S]*?)\];/);
@@ -159,6 +164,20 @@ test('Chunk 6 SW scope, versioned caches, localStorage safety, and byte budgets'
   const assetBytes = allAssets.reduce((sum, f) => sum + fs.statSync(f).size, 0);
   const maxOfflineBytes = shellBytes + assetBytes;
   assert.ok(maxOfflineBytes <= 14 * 1024 * 1024, `Max offline bytes (${maxOfflineBytes}) exceeded 14 MB cap`);
+});
+
+test('Chunk 6 first mute tap is silent and a followed redirect is not cacheable', () => {
+  const audio = fs.readFileSync(path.join(GAME_DIR, 'src', 'audio-roar.js'), 'utf8');
+  const main = fs.readFileSync(path.join(GAME_DIR, 'src', 'tour-main.js'), 'utf8');
+  const roarBlock = audio.slice(audio.indexOf('function unlockAndRoar'));
+  assert.match(roarBlock, /if\s*\(\s*!muted\s*\)\s*\{[\s\S]*?synthesizeRoar\(/);
+  assert.match(main, /skipMuteClick/);
+  assert.match(main, /muteButtonFromEvent/);
+  const html = fs.readFileSync(path.join(GAME_DIR, 'play.html'), 'utf8');
+  assert.match(html, /mwt_sw_reload/);
+  const inline = html.slice(html.indexOf('<script>'), html.indexOf('</script>'));
+  assert.doesNotMatch(inline, /localStorage/);
+  assert.doesNotMatch(inline, /mwt_save_v1/);
 });
 
 test('Chunk 6 root Games hub tile & AGENTS.md SW versioning rule', () => {

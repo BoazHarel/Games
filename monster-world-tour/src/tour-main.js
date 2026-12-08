@@ -156,6 +156,14 @@ let garageTrayBuilt = false;
 const floatingChips = [];
 
 let firstTapHandled = false;
+let skipMuteClick = false;
+
+function muteButtonFromEvent(ev) {
+  const raw = ev && ev.target;
+  const node = raw && raw.nodeType === 1 ? raw : raw && raw.parentElement;
+  if (!node || typeof node.closest !== 'function') return null;
+  return node.closest('#btn-mute-globe, #btn-mute-garage, #btn-mute-stadium');
+}
 const spectacleMetrics = {
   firstTapAtMs: null,
   spectacleStartedAtMs: null,
@@ -193,6 +201,15 @@ function triggerFirstTapSpectacle(clientX, clientY, tapTimestampMs) {
 
 function handleFirstGesture(ev) {
   if (firstTapHandled) return;
+  // pointerdown reaches this capture listener before the mute button's click.
+  // Apply mute first so unlock does not roar or schedule notes, then ignore that click
+  // so it does not toggle sound back on.
+  if (muteButtonFromEvent(ev)) {
+    audio.setMuted(!audio.isMuted());
+    updateSettings({ muted: audio.isMuted() });
+    syncSoundButtons();
+    skipMuteClick = true;
+  }
   const tapTs = performance.now();
   let cx = window.innerWidth * 0.5;
   let cy = window.innerHeight * 0.5;
@@ -365,7 +382,7 @@ function initOfflinePwa() {
     .catch(() => {});
 
   navigator.serviceWorker
-    .register('./service-worker.js', { scope: './' })
+    .register('./service-worker.js', { scope: './', updateViaCache: 'none' })
     .then(async (reg) => {
       offlineState.registered = true;
       offlineState.scope = reg.scope;
@@ -391,6 +408,11 @@ function syncSoundButtons() {
 for (const btn of soundButtons) {
   if (!btn) continue;
   btn.addEventListener('click', () => {
+    if (skipMuteClick) {
+      skipMuteClick = false;
+      syncSoundButtons();
+      return;
+    }
     audio.setMuted(!audio.isMuted());
     updateSettings({ muted: audio.isMuted() });
     syncSoundButtons();

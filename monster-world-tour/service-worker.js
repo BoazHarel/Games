@@ -7,11 +7,14 @@
  *   within the <= 14 MB offline cap.
  * - Uses versioned cache names ('mwt-shell-v1', 'mwt-assets-v1'); bump CACHE_VERSION whenever
  *   shipped files change so old 'mwt-*' caches are pruned on activate.
+ * - The shell cache is a snapshot of this version. Fetch never writes a newer file into the
+ *   live shell cache (no stale-while-revalidate). A new version lands only when the next
+ *   worker precaches its own cache. That keeps one reload from mixing old and new files.
  * - Never touches localStorage (mwt_save_v1 stays intact across all cache updates).
- * - Never caches non-200, opaque, cross-origin, or out-of-scope responses.
+ * - Never caches non-200, opaque, redirected, cross-origin, or out-of-scope responses.
  */
 
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const CACHE_PREFIX = 'mwt-';
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`;
@@ -54,7 +57,9 @@ function isInScope(urlObj) {
 }
 
 function isCacheableResponse(response) {
-  return Boolean(response && response.ok && response.status === 200 && response.type === 'basic');
+  // A followed redirect is still status 200 / ok / basic, with redirected set. Only a direct 200 may be stored.
+  if (!response || response.redirected === true) return false;
+  return Boolean(response.ok && response.status === 200 && response.type === 'basic');
 }
 
 function isRuntimeAssetPath(pathname) {
@@ -182,6 +187,9 @@ self.addEventListener('activate', (event) => {
           .filter((key) => key.startsWith(CACHE_PREFIX) && !ACTIVE_CACHES.has(key))
           .map((key) => caches.delete(key))
       );
+      // Claim so the first visit is controlled without an extra reload. The page reloads
+      // itself when that swaps an already-controlled client onto this version, so a page
+      // that started on the previous snapshot does not keep running after the swap.
       await self.clients.claim();
       const status = await getOfflineReadiness();
       const clientList = await self.clients.matchAll({ type: 'window' });
@@ -242,15 +250,15 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         const cache = await caches.open(SHELL_CACHE);
         const playKey = new URL('./play.html', self.registration.scope).href;
+        const cached = await cache.match(playKey);
+        if (cached) return cached;
         try {
           const networkRes = await fetch(request);
-          if (isCacheableResponse(networkRes) && url.pathname.endsWith('/play.html')) {
+          if (isCacheableResponse(networkRes)) {
             await cache.put(playKey, networkRes.clone());
           }
           return networkRes;
         } catch {
-          const cached = await cache.match(playKey);
-          if (cached) return cached;
           return new Response('Offline', { status: 503, statusText: 'Offline' });
         }
       })()
@@ -263,15 +271,9 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         const cache = await caches.open(SHELL_CACHE);
         const cached = await cache.match(normalizedUrl);
-        if (cached) {
-          // Refresh silently in background when online; never store broken responses.
-          event.waitUntil(
-            fetch(request)
-              .then((res) => (isCacheableResponse(res) ? cache.put(normalizedUrl, res) : null))
-              .catch(() => null)
-          );
-          return cached;
-        }
+        // Serve the precached snapshot. Do not revalidate into this cache; a newer
+        // file belongs to the next CACHE_VERSION, filled only during that install.
+        if (cached) return cached;
         const networkRes = await fetch(request);
         if (isCacheableResponse(networkRes)) {
           await cache.put(normalizedUrl, networkRes.clone());

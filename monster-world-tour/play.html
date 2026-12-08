@@ -7,6 +7,31 @@
   <link rel="icon" type="image/svg+xml" href="assets/icon-pwa.svg">
   <link rel="manifest" href="manifest.webmanifest">
   <title>Monster World Tour</title>
+  <script>
+    // One online reload should land on one whole version. If this page already has a
+    // controller, a new worker (skipWaiting + claim) must not leave the previous snapshot
+    // on screen. Reload once onto the worker that just took control. A first visit has no
+    // controller yet, so claiming it does not reload. It does not touch the save.
+    (function () {
+      if (!('serviceWorker' in navigator)) return;
+      var guard = 'mwt_sw_reload';
+      var initial = navigator.serviceWorker.controller;
+      function reloadOnce() {
+        if (!initial) return;
+        try {
+          if (sessionStorage.getItem(guard) === '1') return;
+          sessionStorage.setItem(guard, '1');
+        } catch (e) {
+          return;
+        }
+        window.location.reload();
+      }
+      window.setTimeout(function () {
+        try { sessionStorage.removeItem(guard); } catch (e) {}
+      }, 8000);
+      navigator.serviceWorker.addEventListener('controllerchange', reloadOnce);
+    })();
+  </script>
   <link rel="stylesheet" href="src/styles.css">
   <link rel="stylesheet" href="src/tour-styles.css">
 </head>

@@ -459,10 +459,13 @@ export function createAudioRoar() {
       telemetry.audioError = String(err && err.message ? err.message : err);
     }
 
-    synthesizeRoar(audioCtx, 0.68);
-    if (telemetry.firstRoarStartedAtMs === null) {
-      telemetry.firstRoarStartedAtMs = performance.now();
-      telemetry.tapToRoarMs = Math.max(0, telemetry.firstRoarStartedAtMs - telemetry.firstTapAtMs);
+    // A muted unlock (first tap on Mute, or a saved mute) must stay silent: no roar, no notes.
+    if (!muted) {
+      synthesizeRoar(audioCtx, 0.68);
+      if (telemetry.firstRoarStartedAtMs === null) {
+        telemetry.firstRoarStartedAtMs = performance.now();
+        telemetry.tapToRoarMs = Math.max(0, telemetry.firstRoarStartedAtMs - telemetry.firstTapAtMs);
+      }
     }
 
     syncMusicMix();
