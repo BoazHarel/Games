@@ -5,7 +5,7 @@
   "description": "Monster World Tour chunks 2 and 5. npm test runs the Node suite and the validator. npm run test:browser checks that a save survives a new browser context.",
   "scripts": {
     "test": "node --test --test-reporter spec && node src/validator.js",
-    "test:browser": "node --test --test-reporter spec e2e/save-session.js"
+    "test:browser": "node --test --test-reporter spec e2e/save-session.js e2e/offline-update.js"
   },
   "devDependencies": {
     "playwright-core": "1.59.1"
