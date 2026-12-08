@@ -1,0 +1,35 @@
+=== Monster World Tour Chunk 5 World Cup Benchmark (2026-12-08T11:07:39.652Z) ===
+Scenes: world-cup (stadium + 3D Geo Gate arches) & default (globe + world-cup stadium) | DPR: 1.5 | CDP CPU Throttle: 4x
+
+[world-cup @ 1340x800] VERDICT: PASS
+  avgFps:        60.00 (bar >= 58.0)
+  p95Ms:         16.70 (bar <= 20.0)
+  worst500msFps: 59.99 (bar >= 55.0)
+  frames/ms:     601 frames over 10016 ms
+  drawCalls:     56 (budget <= 60)
+  triangles:     6300 (budget < 25000) | truckTriangles: 614 (budget < 1500)
+  payloadBytes:  1171622 (1144.2 KB, budget < 3072 KB)
+  errors:        0
+  renderer:      WebGL2 | ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5) | softwareGL=true
+
+[world-cup @ 1024x600] VERDICT: PASS
+  avgFps:        60.00 (bar >= 58.0)
+  p95Ms:         16.70 (bar <= 20.0)
+  worst500msFps: 59.99 (bar >= 55.0)
+  frames/ms:     601 frames over 10016 ms
+  drawCalls:     56 (budget <= 60)
+  triangles:     6300 (budget < 25000) | truckTriangles: 614 (budget < 1500)
+  payloadBytes:  1171622 (1144.2 KB, budget < 3072 KB)
+  errors:        0
+  renderer:      WebGL2 | ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5) | softwareGL=true
+
+[default @ 1340x800] VERDICT: PASS
+  avgFps:        59.80 (bar >= 58.0)
+  p95Ms:         16.80 (bar <= 20.0)
+  worst500msFps: 55.99 (bar >= 55.0)
+  frames/ms:     599 frames over 10016 ms
+  drawCalls:     56 (budget <= 60)
+  triangles:     6300 (budget < 25000) | truckTriangles: 614 (budget < 1500)
+  payloadBytes:  1171622 (1144.2 KB, budget < 3072 KB)
+  errors:        0
+  renderer:      WebGL2 | ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL 4.5) | softwareGL=true

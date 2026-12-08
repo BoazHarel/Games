@@ -4,9 +4,16 @@
  * Pose uses { x, y, z, heading } with y up (aligned with Epic #2 contract).
  */
 
+import {
+  buildGeoGateQuestions,
+  GEO_GATE_ARCH_SLOTS,
+  WORLD_CUP_DURATION_SEC,
+} from './world-cup.js';
+
 export const FIREWORK_POOL_SIZE = 180;
 export const SMOKE_POOL_SIZE = 32;
 export const LOGO_HUNT_TARGET_COUNT = 4;
+export const GEO_GATE_ARCH_COUNT = 3;
 export const ARENA_RADIUS = 20.2;
 export const MIN_ZOOM = 0.72;
 export const MAX_ZOOM = 1.55;
@@ -153,12 +160,31 @@ export function createDrivingSim({ onEvent } = {}) {
       worldRef: null,
       targets: [],
     },
+    worldCup: {
+      active: false,
+      paused: false,
+      finished: false,
+      timeRemaining: WORLD_CUP_DURATION_SEC,
+      durationSec: WORLD_CUP_DURATION_SEC,
+      score: 0,
+      showCrushes: 0,
+      gatesCleared: 0,
+      questions: [],
+      gateIndex: 0,
+      gateState: 'idle', // 'idle' | 'active' | 'miss' | 'celebrate' | 'done'
+      gateCooldown: 0,
+      celebrateTimer: 0,
+      missHint: '',
+      lastTriggeredSlot: -1,
+      arches: [],
+    },
     stadium: {
       time: 0,
       crowdPhase: 0,
       crowdBoostTimer: 0,
       hornPulse: 0,
       crushCount: 0,
+      crushSeq: 0,
       jumpCooldown: 0,
       nitroFxCooldown: 0,
       ramps: STADIUM_RAMPS,
@@ -342,7 +368,49 @@ export function createDrivingSim({ onEvent } = {}) {
     emit('firework', { scene: state.activeScene });
   }
 
-  function enterCountry(country) {
+  function syncCurrentGateArches() {
+    const wc = state.worldCup;
+    const q = wc.questions[wc.gateIndex] || null;
+    if (!q) {
+      wc.arches = [];
+      wc.gateState = 'done';
+      return;
+    }
+    wc.arches = q.choices.slice(0, GEO_GATE_ARCH_COUNT).map((choice, idx) => {
+      const slot = GEO_GATE_ARCH_SLOTS[idx % GEO_GATE_ARCH_SLOTS.length];
+      return {
+        slotIndex: idx,
+        x: slot.x,
+        z: slot.z,
+        choiceId: choice.choiceId,
+        label: choice.label,
+        flagCountryId: choice.flagCountryId || null,
+        isCorrect: Boolean(choice.isCorrect),
+        status: 'open', // 'open' | 'wrong' | 'correct'
+      };
+    });
+    wc.gateState = 'active';
+    wc.missHint = '';
+    wc.lastTriggeredSlot = -1;
+    wc.gateCooldown = 0.45;
+  }
+
+  function hydrateProgress({ crushCount, crushSeq, garageRevCount, equippedMakerId } = {}) {
+    if (Number.isInteger(crushCount) && crushCount >= 0) {
+      state.stadium.crushCount = crushCount;
+    }
+    if (Number.isInteger(crushSeq) && crushSeq >= 0) {
+      state.stadium.crushSeq = Math.max(state.stadium.crushSeq, crushSeq);
+    }
+    if (Number.isInteger(garageRevCount) && garageRevCount >= 0) {
+      state.garage.revCount = garageRevCount;
+    }
+    if (typeof equippedMakerId === 'string' && equippedMakerId.length > 0) {
+      state.equippedMakerId = equippedMakerId;
+    }
+  }
+
+  function enterCountry(country, world = null, seed = 1) {
     if (!country) return;
     state.activeScene = 'stadium';
     state.activeCountry = country;
@@ -353,11 +421,146 @@ export function createDrivingSim({ onEvent } = {}) {
     state.stadium.nitroFxCooldown = 0;
     resetCars();
     clearArenaParticles();
-    resetTruck();
+    resetTruck(-1.8, 7.6, -1.42);
     clearInputs();
+
+    const wc = state.worldCup;
+    wc.paused = false;
+    wc.finished = false;
+    wc.timeRemaining = WORLD_CUP_DURATION_SEC;
+    wc.durationSec = WORLD_CUP_DURATION_SEC;
+    wc.score = 0;
+    wc.showCrushes = 0;
+    wc.gatesCleared = 0;
+    wc.gateIndex = 0;
+    wc.celebrateTimer = 0;
+    wc.missHint = '';
+    wc.lastTriggeredSlot = -1;
+    wc.gateCooldown = 0.55;
+
+    if (world && Array.isArray(world.countries)) {
+      wc.active = true;
+      wc.questions = buildGeoGateQuestions(world, country, seed);
+      syncCurrentGateArches();
+    } else {
+      wc.active = false;
+      wc.questions = [];
+      wc.arches = [];
+      wc.gateState = 'idle';
+    }
+
     spawnFireworkBurst(-5, 8.2, -5.5, 36);
     spawnFireworkBurst(5, 8.2, -5.5, 36);
-    emit('enterCountry', { countryId: country.id });
+    emit('enterCountry', { countryId: country.id, worldCupActive: wc.active });
+  }
+
+  function getActiveGeoGate() {
+    const wc = state.worldCup;
+    if (!wc.active || wc.gateIndex >= wc.questions.length) return null;
+    return wc.questions[wc.gateIndex];
+  }
+
+  function resolveGeoGateOutcome(status, slotIndex = -1, hintText = '') {
+    const wc = state.worldCup;
+    if (!wc.active || wc.finished) return;
+    const t = state.stadium.truck;
+    const arch = slotIndex >= 0 ? wc.arches[slotIndex] : null;
+
+    if (status === 'correct') {
+      wc.gateState = 'celebrate';
+      wc.celebrateTimer = 1.35;
+      wc.gatesCleared += 1;
+      wc.score += 500;
+      wc.missHint = '';
+      if (arch) arch.status = 'correct';
+      t.nitro = 1.0;
+      t.speed = Math.max(t.speed, 19.5);
+      t.springVel = Math.max(t.springVel, 5.2);
+      state.stadium.crowdBoostTimer = 3.5;
+      spawnFireworkBurst(arch ? arch.x : t.x, 6.8, arch ? arch.z : t.z, 40);
+      spawnFireworkBurst(-6.5, 8.4, -7.0, 28);
+      spawnFireworkBurst(6.5, 8.4, -7.0, 28);
+      emit('geoGateCorrect', {
+        gateIndex: wc.gateIndex,
+        slotIndex,
+        score: wc.score,
+      });
+    } else if (status === 'wrong') {
+      // Never lock the truck or apply any penalty; show hint + Retry / Skip
+      wc.gateState = 'miss';
+      wc.lastTriggeredSlot = slotIndex;
+      wc.missHint = hintText || getActiveGeoGate()?.hint || 'Try another glowing arch!';
+      if (arch) arch.status = 'wrong';
+      wc.gateCooldown = 0.5;
+      emit('geoGateMiss', {
+        gateIndex: wc.gateIndex,
+        slotIndex,
+        hint: wc.missHint,
+      });
+    }
+  }
+
+  function retryGeoGate() {
+    const wc = state.worldCup;
+    if (!wc.active || wc.finished) return;
+    for (const arch of wc.arches) {
+      if (arch.status === 'wrong') arch.status = 'open';
+    }
+    wc.gateState = 'active';
+    wc.missHint = '';
+    wc.lastTriggeredSlot = -1;
+    wc.gateCooldown = 0.65;
+    // Gently place truck back near center-south if parked directly inside a wrong arch
+    const t = state.stadium.truck;
+    if (t.z < -4.5) {
+      t.z = 4.2;
+      t.x = 0;
+      t.heading = -Math.PI / 2;
+      t.speed = 0;
+    }
+    emit('geoGateRetry', { gateIndex: wc.gateIndex });
+  }
+
+  function skipGeoGate() {
+    const wc = state.worldCup;
+    if (!wc.active || wc.finished) return;
+    wc.gateIndex += 1;
+    wc.missHint = '';
+    wc.lastTriggeredSlot = -1;
+    syncCurrentGateArches();
+    emit('geoGateSkip', { gateIndex: wc.gateIndex });
+  }
+
+  function setWorldCupPaused(paused) {
+    state.worldCup.paused = Boolean(paused);
+    if (state.worldCup.paused) clearInputs();
+  }
+
+  function finishWorldCupShow() {
+    const wc = state.worldCup;
+    if (!wc.active || wc.finished) return;
+    wc.finished = true;
+    wc.timeRemaining = 0;
+    clearInputs();
+    spawnFireworkBurst(-6, 8.5, -5, 42);
+    spawnFireworkBurst(6, 8.5, -5, 42);
+    emit('worldCupComplete', {
+      countryId: state.activeCountry?.id || null,
+      score: wc.score,
+      showCrushes: wc.showCrushes,
+      gatesCleared: wc.gatesCleared,
+      totalGates: wc.questions.length,
+    });
+  }
+
+  function advanceWorldCupTime(seconds) {
+    const wc = state.worldCup;
+    if (!wc.active || wc.finished) return;
+    const sec = Math.max(0, Number(seconds) || 0);
+    wc.timeRemaining = Math.max(0, wc.timeRemaining - sec);
+    if (wc.timeRemaining <= 0) {
+      finishWorldCupShow();
+    }
   }
 
   function enterFreeSmash(country) {
@@ -512,6 +715,11 @@ export function createDrivingSim({ onEvent } = {}) {
 
   function returnToGlobe() {
     clearInputs();
+    if (state.benchScene === 'world-cup' && country) {
+      enterCountry(country, world, 77);
+      return;
+    }
+
     state.activeScene = 'globe';
     state.globe.spectaclePulse = 0.6;
     emit('returnToGlobe', {});
@@ -609,6 +817,11 @@ export function createDrivingSim({ onEvent } = {}) {
     }
     if (state.benchScene === 'logo-hunt' && world && country) {
       enterLogoHunt(world, country, 77);
+      return;
+    }
+
+    if (state.benchScene === 'world-cup' && country) {
+      enterCountry(country, world, 77);
       return;
     }
 
@@ -838,6 +1051,7 @@ export function createDrivingSim({ onEvent } = {}) {
             tgt.crushed = true;
             tgt.respawnTimer = 2.4;
             st.crushCount += 1;
+            st.crushSeq += 1;
             lh.totalSmashes += 1;
             t.springVel = 5.0;
 
@@ -852,6 +1066,8 @@ export function createDrivingSim({ onEvent } = {}) {
                 round: lh.round,
                 roundsCompleted: lh.roundsCompleted,
                 makerId: tgt.makerId,
+                carIndex: i,
+                seq: st.crushSeq,
               });
               break;
             } else {
@@ -860,6 +1076,7 @@ export function createDrivingSim({ onEvent } = {}) {
               emit('crush', {
                 carIndex: i,
                 crushCount: st.crushCount,
+                seq: st.crushSeq,
                 makerId: tgt.makerId,
                 isTarget: false,
               });
@@ -883,9 +1100,58 @@ export function createDrivingSim({ onEvent } = {}) {
             c.crush = 1;
             c.respawnTimer = respawnSec;
             st.crushCount += 1;
+            st.crushSeq += 1;
+            if (state.activeScene === 'stadium' && state.worldCup.active && !state.worldCup.finished) {
+              state.worldCup.showCrushes += 1;
+              state.worldCup.score += 100;
+            }
             t.springVel = 4.6;
             spawnFireworkBurst(c.x, 5.4, c.z - 2.0, isFreeSmash ? 32 : 26);
-            emit('crush', { carIndex: i, crushCount: st.crushCount });
+            emit('crush', { carIndex: i, crushCount: st.crushCount, seq: st.crushSeq });
+          }
+        }
+      }
+    }
+
+    // Daniel's 90-second World Cup timer & drive-through Geo Gates (strictly stadium mode only)
+    if (state.activeScene === 'stadium' && state.worldCup.active && !state.worldCup.paused && !state.worldCup.finished) {
+      const wc = state.worldCup;
+      if (!state.benchMode) {
+        wc.timeRemaining = Math.max(0, wc.timeRemaining - dt);
+        if (wc.timeRemaining <= 0) {
+          finishWorldCupShow();
+        }
+      }
+      if (!wc.finished) {
+        if (wc.gateCooldown > 0) wc.gateCooldown = Math.max(0, wc.gateCooldown - dt);
+        if (wc.gateState === 'celebrate') {
+          wc.celebrateTimer -= dt;
+          if (wc.celebrateTimer <= 0) {
+            wc.celebrateTimer = 0;
+            wc.gateIndex += 1;
+            syncCurrentGateArches();
+            emit('geoGateNext', { gateIndex: wc.gateIndex, done: wc.gateState === 'done' });
+          }
+        } else if (wc.gateState === 'active' && wc.gateCooldown <= 0 && !state.benchMode) {
+          const activeQ = getActiveGeoGate();
+          if (activeQ) {
+            for (let i = 0; i < wc.arches.length; i++) {
+              const arch = wc.arches[i];
+              if (arch.status !== 'open') continue;
+              const dx = Math.abs(t.x - arch.x);
+              const dz = Math.abs(t.z - arch.z);
+              if (dx < 2.6 && dz < 2.15 && t.y < 5.2) {
+                wc.gateCooldown = 0.55;
+                emit('geoGateDriveThrough', {
+                  gateId: activeQ.gateId,
+                  choiceId: arch.choiceId,
+                  slotIndex: i,
+                  isCorrect: arch.isCorrect,
+                  hint: activeQ.hint,
+                });
+                break;
+              }
+            }
           }
         }
       }
@@ -925,7 +1191,7 @@ export function createDrivingSim({ onEvent } = {}) {
     if (state.benchScene === 'default' && state.activeScene === 'globe') {
       state.globe.zoom = 1.0 + Math.sin(state.elapsedSec * 1.4) * 0.14;
       if (state.elapsedSec >= BENCH_GLOBE_SEC && state.benchCountry) {
-        enterCountry(state.benchCountry);
+        enterCountry(state.benchCountry, state.benchWorld, 77);
       }
       return;
     }
@@ -960,6 +1226,7 @@ export function createDrivingSim({ onEvent } = {}) {
   return {
     state,
     inputs,
+    hydrateProgress,
     dragGlobe,
     zoomGlobe,
     setZoom,
@@ -980,6 +1247,13 @@ export function createDrivingSim({ onEvent } = {}) {
     triggerNitroBurst,
     triggerHorn,
     spawnFireworkBurst,
+    getActiveGeoGate,
+    resolveGeoGateOutcome,
+    retryGeoGate,
+    skipGeoGate,
+    setWorldCupPaused,
+    finishWorldCupShow,
+    advanceWorldCupTime,
     startBenchRun,
     step,
   };
