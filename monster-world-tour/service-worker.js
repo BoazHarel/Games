@@ -11,11 +11,12 @@
  * - Never caches non-200, opaque, cross-origin, or out-of-scope responses.
  */
 
-const CACHE_VERSION = 'v1';
+const CACHE_VERSION = 'v2';
 const CACHE_PREFIX = 'mwt-';
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${CACHE_VERSION}`;
 const ASSETS_CACHE = `${CACHE_PREFIX}assets-${CACHE_VERSION}`;
 const ACTIVE_CACHES = new Set([SHELL_CACHE, ASSETS_CACHE]);
+const MIN_FULL_ASSET_COUNT = 82; // 41 real + 41 alt logos (+ flag SVGs)
 
 const SHELL_URLS = [
   './play.html',
@@ -85,33 +86,85 @@ async function precacheShell() {
   }
 }
 
-async function warmVisitedAssets(urls) {
-  if (!Array.isArray(urls) || urls.length === 0) return;
+async function warmVisitedAssets(urls, { batchSize = 4, yieldMs = 0 } = {}) {
+  if (!Array.isArray(urls) || urls.length === 0) return { cached: 0, total: 0 };
   const cache = await caches.open(ASSETS_CACHE);
   const base = self.registration && self.registration.scope ? self.registration.scope : new URL('./', self.location.href).href;
-  await Promise.all(
-    urls.map(async (rawUrl) => {
-      if (typeof rawUrl !== 'string' || !rawUrl) return;
-      let parsed;
-      try {
-        parsed = new URL(rawUrl, base);
-      } catch {
-        return;
-      }
-      if (!isInScope(parsed) || !isRuntimeAssetPath(parsed.pathname)) return;
-      const cacheKey = parsed.origin + parsed.pathname;
-      const existing = await cache.match(cacheKey);
-      if (existing) return;
-      try {
-        const res = await fetch(cacheKey);
-        if (isCacheableResponse(res)) {
-          await cache.put(cacheKey, res);
+  const uniqueKeys = [];
+  const seen = new Set();
+  for (const rawUrl of urls) {
+    if (typeof rawUrl !== 'string' || !rawUrl) continue;
+    let parsed;
+    try {
+      parsed = new URL(rawUrl, base);
+    } catch {
+      continue;
+    }
+    if (!isInScope(parsed) || !isRuntimeAssetPath(parsed.pathname)) continue;
+    const cacheKey = parsed.origin + parsed.pathname;
+    if (!seen.has(cacheKey)) {
+      seen.add(cacheKey);
+      uniqueKeys.push(cacheKey);
+    }
+  }
+
+  let cached = 0;
+  for (let i = 0; i < uniqueKeys.length; i += batchSize) {
+    const batch = uniqueKeys.slice(i, i + batchSize);
+    await Promise.all(
+      batch.map(async (cacheKey) => {
+        const existing = await cache.match(cacheKey);
+        if (existing) {
+          cached += 1;
+          return;
         }
-      } catch {
-        // Offline or transient network error — leave uncached.
-      }
-    })
-  );
+        try {
+          const res = await fetch(cacheKey);
+          if (isCacheableResponse(res)) {
+            await cache.put(cacheKey, res);
+            cached += 1;
+          }
+        } catch {
+          // Offline or transient network error — leave uncached.
+        }
+      })
+    );
+    if (yieldMs > 0 && i + batchSize < uniqueKeys.length) {
+      await new Promise((resolve) => setTimeout(resolve, yieldMs));
+    }
+  }
+  return { cached, total: uniqueKeys.length };
+}
+
+async function getOfflineReadiness() {
+  const shell = await caches.open(SHELL_CACHE);
+  const playUrl = new URL('./play.html', self.registration.scope).href;
+  const shellReady = Boolean(await shell.match(playUrl));
+  const assets = await caches.open(ASSETS_CACHE);
+  const assetKeys = await assets.keys();
+  const fullAssetsReady = assetKeys.length >= MIN_FULL_ASSET_COUNT;
+  return {
+    shellReady,
+    fullAssetsReady,
+    ready: shellReady && fullAssetsReady,
+    assetCount: assetKeys.length,
+    version: CACHE_VERSION,
+    scope: self.registration.scope,
+  };
+}
+
+async function broadcastReadiness() {
+  const status = await getOfflineReadiness();
+  if (!status.ready) return status;
+  const clientList = await self.clients.matchAll({ type: 'window' });
+  for (const client of clientList) {
+    client.postMessage({
+      type: 'MWT_OFFLINE_READY',
+      ...status,
+      caches: Array.from(ACTIVE_CACHES),
+    });
+  }
+  return status;
 }
 
 self.addEventListener('install', (event) => {
@@ -130,11 +183,12 @@ self.addEventListener('activate', (event) => {
           .map((key) => caches.delete(key))
       );
       await self.clients.claim();
+      const status = await getOfflineReadiness();
       const clientList = await self.clients.matchAll({ type: 'window' });
       for (const client of clientList) {
         client.postMessage({
-          type: 'MWT_OFFLINE_READY',
-          version: CACHE_VERSION,
+          type: 'MWT_SW_ACTIVATED',
+          ...status,
           caches: Array.from(ACTIVE_CACHES),
         });
       }
@@ -145,20 +199,20 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => {
   const data = event.data;
   if (!data || typeof data !== 'object') return;
-  if (data.type === 'MWT_CACHE_ASSETS') {
-    event.waitUntil(warmVisitedAssets(data.urls));
+  if (data.type === 'MWT_WARM_ALL_ASSETS') {
+    event.waitUntil(
+      warmVisitedAssets(data.urls, { batchSize: 1, yieldMs: 35 }).then(() => broadcastReadiness())
+    );
+  } else if (data.type === 'MWT_CACHE_ASSETS') {
+    event.waitUntil(warmVisitedAssets(data.urls, { batchSize: 4, yieldMs: 0 }));
   } else if (data.type === 'MWT_GET_STATUS') {
     event.waitUntil(
       (async () => {
-        const shell = await caches.open(SHELL_CACHE);
-        const playUrl = new URL('./play.html', self.registration.scope).href;
-        const ready = Boolean(await shell.match(playUrl));
+        const status = await getOfflineReadiness();
         if (event.source && typeof event.source.postMessage === 'function') {
           event.source.postMessage({
             type: 'MWT_STATUS',
-            ready,
-            version: CACHE_VERSION,
-            scope: self.registration.scope,
+            ...status,
           });
         }
       })()

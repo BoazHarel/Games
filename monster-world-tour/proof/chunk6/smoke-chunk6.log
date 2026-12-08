@@ -1,14 +1,15 @@
 PASS [hub 1340x800]: tile="🚚🌍 Monster World Tour" 411x232px -> HTTP 200
 PASS [hub 1920x1080]: tile="🚚🌍 Monster World Tour" 595x332px -> HTTP 200
 PASS [audio gate]: 0 notes / 0 roars before first tap
-PASS [SW scope & icon]: scope=http://127.0.0.1:41169/monster-world-tour/ badge=48x48px text=""
-PASS [first tap]: tapToRoar=2.6ms, globe notes=2
+PASS [SW scope & icon]: scope=http://127.0.0.1:42219/monster-world-tour/ badge=48x48px text=""
+PASS [first tap]: tapToRoar=2.4ms, globe notes=2
 PASS [regional music]: all 6 continent arena-rock presets active & scheduling
 PASS [SFX]: {"roar":9,"rev":1,"jump":0,"horn":0,"crush":8,"firework":3,"roundWin":0,"hintPing":0,"gatePass":1,"gateMiss":1,"stamp":1,"badgeTap":1}
 PASS [Gal gate]: Garage, Free-Smash, Logo Hunt have zero letter glyphs, zero timer, zero fail
 PASS [mute]: halts scheduler immediately, persists in mwt_save_v1, resumes on unmute
-PASS [cache policy & budget]: 404/500 uncached, caches={"mwt-shell-v1":26,"mwt-assets-v1":59}, shell=1.14 MB, total=1.28 MB (<= 14 MB)
+PASS [cache policy & budget]: 404/500 uncached, caches={"mwt-shell-v2":26,"mwt-assets-v2":85}, shell=1.14 MB, total=1.29 MB (<= 14 MB)
+PASS [offline all-screens after 1 visit]: boot=1171.2 KB, shell=26 files (1.14 MB), assets=85 files (147.0 KB), total=1.29 MB (1350174 bytes) | 0 broken imgs across Garage real(84)/alt(84), LogoHunt(3), Passport(46), FactCard(6)
 PASS [offline reload 1340x800]: clean reload while offline, 46 countries loaded, visited IT stadium & save intact, 0 errors
-PASS [cache bump v1->v2]: caches=["other-game-v1","mwt-shell-v2"], mwt_save_v1 intact
-PASS [desktop 1920x1080]: globe offline icon + offline reload clean, 0 errors
+PASS [cache bump v2->v3]: caches=["other-game-v1","mwt-shell-v3","mwt-assets-v3"], mwt_save_v1 intact
+PASS [desktop 1920x1080]: globe offline icon + offline reload + offline Garage(84 imgs) clean, 0 errors
 ALL CHUNK 6 E2E SMOKE CHECKS PASSED

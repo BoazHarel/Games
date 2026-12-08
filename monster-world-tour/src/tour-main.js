@@ -216,28 +216,76 @@ const offlineState = {
   supported: typeof navigator !== 'undefined' && 'serviceWorker' in navigator,
   registered: false,
   ready: false,
+  fullAssetsReady: false,
+  assetCount: 0,
   scope: null,
   version: null,
   error: null,
 };
 
-function setOfflineReadyUI(isReady, version = null) {
+let backgroundWarmScheduled = false;
+
+function setOfflineReadyUI(isReady, meta = null) {
   offlineState.ready = Boolean(isReady);
-  if (version) offlineState.version = version;
+  if (meta && typeof meta === 'object') {
+    if (meta.version) offlineState.version = meta.version;
+    if (typeof meta.fullAssetsReady === 'boolean') offlineState.fullAssetsReady = meta.fullAssetsReady;
+    if (typeof meta.assetCount === 'number') offlineState.assetCount = meta.assetCount;
+  }
   if (offlineReadyBadge) {
     offlineReadyBadge.classList.toggle('is-hidden', !offlineState.ready);
   }
 }
 
-async function verifyShellCached(scopeUrl) {
+async function verifyFullOfflineCached(scopeUrl) {
   if (typeof caches === 'undefined') return false;
   try {
     const playUrl = new URL('./play.html', scopeUrl || window.location.href).href;
     const hit = await caches.match(playUrl);
-    return Boolean(hit && hit.ok);
+    if (!hit || !hit.ok) return false;
+    const keys = await caches.keys();
+    const assetCacheName = keys.find((k) => k.startsWith('mwt-assets-'));
+    if (!assetCacheName) return false;
+    const assetCache = await caches.open(assetCacheName);
+    const assetReqs = await assetCache.keys();
+    offlineState.assetCount = assetReqs.length;
+    offlineState.fullAssetsReady = assetReqs.length >= 82;
+    return offlineState.fullAssetsReady;
   } catch {
     return false;
   }
+}
+
+function collectAllOfflineAssetUrls() {
+  const urls = [
+    'assets/flags/IT.svg',
+    'assets/flags/JP.svg',
+    'assets/flags/SE.svg',
+  ];
+  if (world && Array.isArray(world.makers)) {
+    for (const maker of world.makers) {
+      const realInfo = getMakerLogoInfo(maker, true);
+      const altInfo = getMakerLogoInfo(maker, false);
+      if (realInfo?.src && !realInfo.src.startsWith('data:')) urls.push(realInfo.src);
+      if (altInfo?.src && !altInfo.src.startsWith('data:')) urls.push(altInfo.src);
+    }
+  }
+  return Array.from(new Set(urls));
+}
+
+function scheduleBackgroundAssetWarm() {
+  if (backgroundWarmScheduled || !offlineState.supported || !world) return;
+  backgroundWarmScheduled = true;
+  const runWarm = () => {
+    const urls = collectAllOfflineAssetUrls();
+    if (urls.length > 0) {
+      postToServiceWorker({ type: 'MWT_WARM_ALL_ASSETS', urls });
+    }
+  };
+  // Defer until after first paint so boot payload stays < 3 MB and initial render is unblocked
+  requestAnimationFrame(() => {
+    requestAnimationFrame(runWarm);
+  });
 }
 
 function postToServiceWorker(msg) {
@@ -283,9 +331,20 @@ function initOfflinePwa() {
     const data = event.data;
     if (!data || typeof data !== 'object') return;
     if (data.type === 'MWT_OFFLINE_READY') {
-      setOfflineReadyUI(true, data.version || null);
-    } else if (data.type === 'MWT_STATUS' && data.ready) {
-      setOfflineReadyUI(true, data.version || null);
+      setOfflineReadyUI(Boolean(data.ready), data);
+    } else if (data.type === 'MWT_SW_ACTIVATED') {
+      if (data.ready) {
+        setOfflineReadyUI(true, data);
+      } else if (world) {
+        backgroundWarmScheduled = false;
+        scheduleBackgroundAssetWarm();
+      }
+    } else if (data.type === 'MWT_STATUS') {
+      if (data.ready) {
+        setOfflineReadyUI(true, data);
+      } else if (world) {
+        scheduleBackgroundAssetWarm();
+      }
     }
   });
 
@@ -294,8 +353,10 @@ function initOfflinePwa() {
     .then(async (readyReg) => {
       offlineState.registered = true;
       offlineState.scope = readyReg.scope;
-      if (await verifyShellCached(readyReg.scope)) {
+      if (await verifyFullOfflineCached(readyReg.scope)) {
         setOfflineReadyUI(true);
+      } else if (world) {
+        scheduleBackgroundAssetWarm();
       }
       if (readyReg.active) {
         readyReg.active.postMessage({ type: 'MWT_GET_STATUS' });
@@ -308,7 +369,7 @@ function initOfflinePwa() {
     .then(async (reg) => {
       offlineState.registered = true;
       offlineState.scope = reg.scope;
-      if (await verifyShellCached(reg.scope)) {
+      if (await verifyFullOfflineCached(reg.scope)) {
         setOfflineReadyUI(true);
       }
     })
@@ -1372,6 +1433,7 @@ async function init() {
   audio.setMusicContext('globe', null);
   world = await loadWorldData();
   setWorld(world);
+  scheduleBackgroundAssetWarm();
 
   const initialSave = loadSave();
   const initialGarageRevs = loadGarageRevCount();

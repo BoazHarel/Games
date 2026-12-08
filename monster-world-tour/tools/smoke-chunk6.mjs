@@ -197,6 +197,53 @@ async function assertGalZeroGlyphZeroFailZeroTimer(page, rootSelector, screenLab
   assert.equal(audit.hasTimer, false, `${screenLabel}: Gal timer must be false`);
 }
 
+async function assertNoBrokenImages(page, rootSelector, screenLabel) {
+  // Wait briefly for all visible <img> elements in the container to settle
+  await page.waitForFunction(
+    (sel) => {
+      const root = document.querySelector(sel);
+      if (!root) return false;
+      const imgs = Array.from(root.querySelectorAll('img')).filter((img) => {
+        let cur = img;
+        while (cur && cur.nodeType === 1) {
+          const cs = getComputedStyle(cur);
+          if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+          cur = cur.parentElement;
+        }
+        return true;
+      });
+      return imgs.length > 0 && imgs.every((img) => img.complete);
+    },
+    rootSelector,
+    { timeout: 10000 }
+  );
+
+  const report = await page.evaluate((sel) => {
+    const root = document.querySelector(sel);
+    const imgs = Array.from(root.querySelectorAll('img')).filter((img) => {
+      let cur = img;
+      while (cur && cur.nodeType === 1) {
+        const cs = getComputedStyle(cur);
+        if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+        cur = cur.parentElement;
+      }
+      return true;
+    });
+    const broken = imgs
+      .filter((img) => !img.complete || img.naturalWidth === 0)
+      .map((img) => ({ src: img.getAttribute('src'), alt: img.alt }));
+    return { totalVisibleImgs: imgs.length, broken };
+  }, rootSelector);
+
+  assert.ok(report.totalVisibleImgs > 0, `${screenLabel}: expected visible images`);
+  assert.deepEqual(
+    report.broken,
+    [],
+    `${screenLabel}: broken/missing images offline: ${JSON.stringify(report.broken)}`
+  );
+  return report.totalVisibleImgs;
+}
+
 async function main() {
   const opts = parseArgs(process.argv);
   const logs = [];
@@ -487,7 +534,153 @@ async function main() {
       ).toFixed(2)} MB, total=${(badFetchCheck.totalBytes / 1024 / 1024).toFixed(2)} MB (<= 14 MB)`
     );
 
-    // 2i. OFFLINE RELOAD TEST (context.setOffline(true))
+    // 2i. FRESH ONE-VISIT -> OFFLINE ALL-SCREENS TEST (never opened Garage, Logo Hunt, or Passport online!)
+    {
+      const freshCtx = await browser.newContext({
+        viewport: { width: 1340, height: 800 },
+        deviceScaleFactor: 1.5,
+        serviceWorkers: 'allow',
+      });
+      const freshPage = await freshCtx.newPage();
+      const freshErrors = [];
+      const freshFailedReqs = [];
+      let bootBytesBeforeWarm = 0;
+      let bootDone = false;
+
+      freshPage.on('pageerror', (err) => freshErrors.push(`pageerror: ${err.message}`));
+      freshPage.on('console', (msg) => {
+        if (msg.type() === 'error') freshErrors.push(`console.error: ${msg.text()}`);
+      });
+      freshPage.on('requestfailed', (req) => freshFailedReqs.push(`${req.url()} (${req.failure()?.errorText})`));
+      freshPage.on('response', async (resp) => {
+        if (!bootDone && resp.status() === 200 && resp.url().startsWith(baseUrl)) {
+          try {
+            const buf = await resp.body();
+            bootBytesBeforeWarm += buf.byteLength;
+          } catch {
+            // ignore
+          }
+        }
+      });
+
+      // Single online visit to Globe only (never touch Garage, Logo Hunt, or Passport while online)
+      await freshPage.goto(`${baseUrl}/monster-world-tour/play.html`, { waitUntil: 'domcontentloaded' });
+      await freshPage.waitForFunction(() => Boolean(window.__mwtGame && window.__mwtOffline), null, { timeout: 15000 });
+      bootDone = true;
+      assert.ok(
+        bootBytesBeforeWarm < 3 * 1024 * 1024,
+        `First boot payload (${bootBytesBeforeWarm}) must stay < 3 MB`
+      );
+
+      // Wait for background full-asset warm-up to finish and light up offline-ready icon
+      await freshPage.waitForFunction(
+        () => {
+          const st = window.__mwtOffline?.getState();
+          const badge = document.getElementById('offline-ready-badge');
+          return Boolean(st?.ready && st?.fullAssetsReady && badge && !badge.classList.contains('is-hidden'));
+        },
+        null,
+        { timeout: 20000 }
+      );
+
+      const fullCacheStats = await freshPage.evaluate(async () => {
+        const keys = await caches.keys();
+        let shellBytes = 0;
+        let assetBytes = 0;
+        let shellCount = 0;
+        let assetCount = 0;
+        for (const k of keys) {
+          const c = await caches.open(k);
+          const reqs = await c.keys();
+          for (const req of reqs) {
+            const resp = await c.match(req);
+            if (!resp) continue;
+            const buf = await resp.clone().arrayBuffer();
+            if (k.includes('shell')) {
+              shellBytes += buf.byteLength;
+              shellCount += 1;
+            } else if (k.includes('assets')) {
+              assetBytes += buf.byteLength;
+              assetCount += 1;
+            }
+          }
+        }
+        return {
+          keys,
+          shellCount,
+          assetCount,
+          shellBytes,
+          assetBytes,
+          totalBytes: shellBytes + assetBytes,
+        };
+      });
+
+      assert.ok(fullCacheStats.assetCount >= 85, `Expected >= 85 cached assets (41 real + 41 alt + flags), got ${fullCacheStats.assetCount}`);
+      assert.ok(fullCacheStats.shellBytes < 3 * 1024 * 1024, `Shell bytes (${fullCacheStats.shellBytes}) >= 3 MB`);
+      assert.ok(fullCacheStats.totalBytes <= 14 * 1024 * 1024, `Total cached bytes (${fullCacheStats.totalBytes}) > 14 MB`);
+
+      // Go OFFLINE after that single Globe visit, reload, and open Garage (real + alt), Logo Hunt, Passport!
+      await freshCtx.setOffline(true);
+      await freshPage.reload({ waitUntil: 'domcontentloaded' });
+      await freshPage.waitForFunction(
+        () => Boolean(window.__mwtGame) && !document.getElementById('offline-ready-badge')?.classList.contains('is-hidden'),
+        null,
+        { timeout: 15000 }
+      );
+
+      // 1) Open Garage offline (Real logos: 41 badges + equipped + flags)
+      await freshPage.evaluate(() => window.__mwtGame.enterGarage());
+      const garageRealImgs = await assertNoBrokenImages(freshPage, '#garage-ui', 'Offline Garage (real logos)');
+      assert.ok(garageRealImgs >= 84, `Expected >= 84 images in Garage (41 badges + 41 flags + equipped), got ${garageRealImgs}`);
+      if (opts.screenshotsDir) {
+        await freshPage.screenshot({
+          path: path.join(opts.screenshotsDir, 'after-offline-garage-1340x800.png'),
+          scale: 'css',
+        });
+      }
+
+      // 2) Flip to Look-alike logos offline (41 alt badges)
+      await freshPage.evaluate(() => window.__mwtGame.setUseRealLogos(false));
+      const garageAltImgs = await assertNoBrokenImages(freshPage, '#garage-ui', 'Offline Garage (alt logos)');
+      assert.ok(garageAltImgs >= 84, `Expected >= 84 images in Garage alt mode, got ${garageAltImgs}`);
+      await freshPage.evaluate(() => window.__mwtGame.setUseRealLogos(true));
+
+      // 3) Open Logo Hunt offline
+      await freshPage.evaluate(() => window.__mwtGame.enterLogoHunt(13));
+      const huntImgs = await assertNoBrokenImages(freshPage, '#stadium-ui', 'Offline Logo Hunt');
+      assert.ok(huntImgs >= 3, `Expected >= 3 images in Logo Hunt HUD, got ${huntImgs}`);
+
+      // 4) Open Passport offline (all 46 countries)
+      await freshPage.evaluate(() => {
+        window.__mwtGame.returnToGlobe();
+        window.__mwtGame.openPassport('ALL');
+      });
+      const passportImgs = await assertNoBrokenImages(freshPage, '#passport-modal', 'Offline Passport');
+      assert.ok(passportImgs >= 46, `Expected >= 46 flag images in Passport, got ${passportImgs}`);
+
+      // 5) Open World Cup Fact Card for an unvisited country (e.g. DE) offline
+      await freshPage.evaluate(() => {
+        window.__mwtGame.closePassport();
+        window.__mwtGame.enterCountry('DE');
+        window.__mwtGame.finishWorldCupShow();
+      });
+      const factImgs = await assertNoBrokenImages(freshPage, '#fact-card-modal', 'Offline Fact Card (DE)');
+      assert.ok(factImgs >= 2, `Expected flag + maker badges in DE Fact Card, got ${factImgs}`);
+
+      assert.deepEqual(freshFailedReqs, [], `Offline single-visit failed requests: ${freshFailedReqs.join('; ')}`);
+      assert.deepEqual(freshErrors, [], `Offline single-visit errors: ${freshErrors.join('; ')}`);
+      await freshCtx.close();
+
+      log(
+        `PASS [offline all-screens after 1 visit]: boot=${(bootBytesBeforeWarm / 1024).toFixed(1)} KB, ` +
+          `shell=${fullCacheStats.shellCount} files (${(fullCacheStats.shellBytes / 1024 / 1024).toFixed(2)} MB), ` +
+          `assets=${fullCacheStats.assetCount} files (${(fullCacheStats.assetBytes / 1024).toFixed(1)} KB), ` +
+          `total=${(fullCacheStats.totalBytes / 1024 / 1024).toFixed(2)} MB (${fullCacheStats.totalBytes} bytes) | ` +
+          `0 broken imgs across Garage real(${garageRealImgs})/alt(${garageAltImgs}), LogoHunt(${huntImgs}), Passport(${passportImgs}), FactCard(${factImgs})`
+      );
+    }
+
+    // 2j. OFFLINE RELOAD TEST WITH SAVED PROGRESS (context.setOffline(true))
     const errorsBeforeOffline = errors.length;
     await context.setOffline(true);
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -531,7 +724,7 @@ async function main() {
     assert.equal(errors.length, errorsBeforeOffline, `Offline reload produced errors: ${errors.slice(errorsBeforeOffline).join('; ')}`);
     log('PASS [offline reload 1340x800]: clean reload while offline, 46 countries loaded, visited IT stadium & save intact, 0 errors');
 
-    // 2j. Cache version bump (v1 -> v2) keeps mwt_save_v1 intact, prunes old mwt-* caches, leaves sibling caches alone
+    // 2k. Cache version bump (v2 -> v3) keeps mwt_save_v1 intact, prunes old mwt-* caches, leaves sibling caches alone
     await context.setOffline(false);
     await page.evaluate(async () => {
       const legacy = await caches.open('mwt-shell-v0');
@@ -540,14 +733,14 @@ async function main() {
       await sibling.put(new Request('./sibling-marker'), new Response('keep-me'));
     });
 
-    setSwVersionOverride('v2');
+    setSwVersionOverride('v3');
     const bumpResult = await page.evaluate(async () => {
       const reg = await navigator.serviceWorker.getRegistration('./');
       await reg.update();
       await new Promise((resolve) => {
         const check = () => {
           caches.keys().then((ks) => {
-            if (ks.includes('mwt-shell-v2') && !ks.includes('mwt-shell-v1') && !ks.includes('mwt-shell-v0')) {
+            if (ks.includes('mwt-shell-v3') && !ks.includes('mwt-shell-v2') && !ks.includes('mwt-shell-v0')) {
               resolve();
             } else {
               setTimeout(check, 80);
@@ -562,13 +755,13 @@ async function main() {
     });
     setSwVersionOverride(null);
 
-    assert.ok(bumpResult.keys.includes('mwt-shell-v2'), `Expected mwt-shell-v2 in ${bumpResult.keys}`);
-    assert.equal(bumpResult.keys.includes('mwt-shell-v1'), false, 'Old mwt-shell-v1 must be pruned');
+    assert.ok(bumpResult.keys.includes('mwt-shell-v3'), `Expected mwt-shell-v3 in ${bumpResult.keys}`);
+    assert.equal(bumpResult.keys.includes('mwt-shell-v2'), false, 'Old mwt-shell-v2 must be pruned');
     assert.equal(bumpResult.keys.includes('mwt-shell-v0'), false, 'Old mwt-shell-v0 must be pruned');
     assert.ok(bumpResult.keys.includes('other-game-v1'), 'Sibling game cache must NOT be deleted');
     assert.ok(bumpResult.save.passportStamps.includes('IT:capital'), 'mwt_save_v1 stamp must survive SW cache version bump');
     assert.ok(bumpResult.save.visitedCountries.includes('JP'), 'mwt_save_v1 visits must survive SW cache version bump');
-    log(`PASS [cache bump v1->v2]: caches=${JSON.stringify(bumpResult.keys)}, mwt_save_v1 intact`);
+    log(`PASS [cache bump v2->v3]: caches=${JSON.stringify(bumpResult.keys)}, mwt_save_v1 intact`);
 
     // Assert zero runtime errors throughout tablet run
     // Note: filter out expected 404/500 console messages from our intentional bad-response fetch test
@@ -616,9 +809,20 @@ async function main() {
         path: path.join(opts.screenshotsDir, 'after-offline-reload-1920x1080.png'),
       });
     }
+
+    // Open Garage offline at 1920x1080 and verify zero broken images + screenshot
+    await deskPage.evaluate(() => window.__mwtGame.enterGarage());
+    const deskGarageImgs = await assertNoBrokenImages(deskPage, '#garage-ui', 'Desktop 1920x1080 Offline Garage');
+    assert.ok(deskGarageImgs >= 84, `Expected >= 84 images in desktop offline Garage, got ${deskGarageImgs}`);
+    if (opts.screenshotsDir) {
+      await deskPage.screenshot({
+        path: path.join(opts.screenshotsDir, 'after-offline-garage-1920x1080.png'),
+      });
+    }
+
     assert.deepEqual(deskErrors, [], `Desktop offline reload errors: ${deskErrors.join('; ')}`);
     await deskCtx.close();
-    log('PASS [desktop 1920x1080]: globe offline icon + offline reload clean, 0 errors');
+    log(`PASS [desktop 1920x1080]: globe offline icon + offline reload + offline Garage(${deskGarageImgs} imgs) clean, 0 errors`);
 
     log('ALL CHUNK 6 E2E SMOKE CHECKS PASSED');
     if (opts.logPath) {
