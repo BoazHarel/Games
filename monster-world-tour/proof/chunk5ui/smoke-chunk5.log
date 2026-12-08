@@ -1,0 +1,10 @@
+=== Monster World Tour Chunk 5 UI E2E & Persistence Verification (2026-12-08T11:07:19.333Z) ===
+Europe pin tap verified: 22 front-facing pins (avgX=630px), tapped -> IT
+Kid crush persistence verified: crush=2 -> reload=2 -> crush2=3
+Garage persistence verified: badge=porsche, revs=2 survived reload
+World Cup Geo Gates verified: miss -> hint/Retry -> pass (IT:flag) -> miss/Skip (no IT:capital bump)
+Fact Card & Passport verified: 1 / 46 countries, 1 / 148 stamps, 6 stars
+Gal zero-glyph / zero-timer / zero-fail regression passed for Garage, Free-Smash & Logo Hunt
+New browser context persistence verified: crush=6, badge=porsche, revs=2, stamps=IT:flag
+Captured 1920x1080 desktop screenshots
+ALL CHUNK 5 UI E2E & PERSISTENCE CHECKS PASSED
