@@ -74,8 +74,9 @@ export function createAudioRoar() {
     return ctx;
   }
 
-  function synthesizeRoar(audioCtx, durationSec = 0.68) {
+  function synthesizeRoar(audioCtx, durationSec = 0.68, pitchFactor = 1.0) {
     const now = audioCtx.currentTime;
+    const pf = Math.max(0.75, Math.min(1.5, pitchFactor));
 
     const shaper = audioCtx.createWaveShaper();
     shaper.curve = driveCurve;
@@ -84,9 +85,9 @@ export function createAudioRoar() {
     const filter = audioCtx.createBiquadFilter();
     filter.type = 'lowpass';
     filter.Q.value = 3.4;
-    filter.frequency.setValueAtTime(210, now);
-    filter.frequency.exponentialRampToValueAtTime(1150, now + 0.14);
-    filter.frequency.exponentialRampToValueAtTime(340, now + durationSec);
+    filter.frequency.setValueAtTime(210 * pf, now);
+    filter.frequency.exponentialRampToValueAtTime(1150 * pf, now + 0.14);
+    filter.frequency.exponentialRampToValueAtTime(340 * pf, now + durationSec);
 
     const env = audioCtx.createGain();
     env.gain.setValueAtTime(0.001, now);
@@ -97,21 +98,21 @@ export function createAudioRoar() {
     // Twin detuned V8 sawtooth oscillators + sub triangle growl
     const oscA = audioCtx.createOscillator();
     oscA.type = 'sawtooth';
-    oscA.frequency.setValueAtTime(54, now);
-    oscA.frequency.exponentialRampToValueAtTime(134, now + 0.16);
-    oscA.frequency.exponentialRampToValueAtTime(72, now + durationSec);
+    oscA.frequency.setValueAtTime(54 * pf, now);
+    oscA.frequency.exponentialRampToValueAtTime(134 * pf, now + 0.16);
+    oscA.frequency.exponentialRampToValueAtTime(72 * pf, now + durationSec);
 
     const oscB = audioCtx.createOscillator();
     oscB.type = 'sawtooth';
-    oscB.frequency.setValueAtTime(56.2, now);
-    oscB.frequency.exponentialRampToValueAtTime(139, now + 0.16);
-    oscB.frequency.exponentialRampToValueAtTime(74.5, now + durationSec);
+    oscB.frequency.setValueAtTime(56.2 * pf, now);
+    oscB.frequency.exponentialRampToValueAtTime(139 * pf, now + 0.16);
+    oscB.frequency.exponentialRampToValueAtTime(74.5 * pf, now + durationSec);
 
     const sub = audioCtx.createOscillator();
     sub.type = 'triangle';
-    sub.frequency.setValueAtTime(27, now);
-    sub.frequency.exponentialRampToValueAtTime(67, now + 0.16);
-    sub.frequency.exponentialRampToValueAtTime(36, now + durationSec);
+    sub.frequency.setValueAtTime(27 * pf, now);
+    sub.frequency.exponentialRampToValueAtTime(67 * pf, now + 0.16);
+    sub.frequency.exponentialRampToValueAtTime(36 * pf, now + durationSec);
 
     const subGain = audioCtx.createGain();
     subGain.gain.value = 0.65;
@@ -290,6 +291,55 @@ export function createAudioRoar() {
     osc.stop(now + 0.18);
   }
 
+  function playRev(pitchFactor = 1.0) {
+    const audioCtx = ensureContext();
+    if (!audioCtx || muted) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    synthesizeRoar(audioCtx, 0.58, pitchFactor);
+  }
+
+  function playRoundWin() {
+    if (!ctx || muted) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, i) => {
+      const start = now + i * 0.065;
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.28, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.34);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(start);
+      osc.stop(start + 0.36);
+    });
+  }
+
+  function playHintPing() {
+    if (!ctx || muted) return;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const notes = [659.25, 880.0];
+    notes.forEach((freq, i) => {
+      const start = now + i * 0.075;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, start);
+      gain.gain.linearRampToValueAtTime(0.24, start + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+      osc.connect(gain);
+      gain.connect(masterGain);
+      osc.start(start);
+      osc.stop(start + 0.24);
+    });
+  }
+
   function setMuted(nextMuted) {
     muted = Boolean(nextMuted);
     if (masterGain && ctx) {
@@ -315,6 +365,9 @@ export function createAudioRoar() {
     prepare,
     unlockAndRoar,
     playRoar,
+    playRev,
+    playRoundWin,
+    playHintPing,
     playJump,
     playHorn,
     playCrush,

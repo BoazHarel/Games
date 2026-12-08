@@ -1,0 +1,44 @@
+=== Monster World Tour Chunk 4 Benchmark (2026-12-08T00:05:49.877Z) ===
+DPR: 1.5 | CDP CPU Throttle: 4x | Bar: avg >= 58, p95 <= 20ms, w500 >= 55fps
+
+[garage @ 1340x800] VERDICT: PASS
+  avgFps:        60.00 (bar >= 58.0)
+  p95Ms:         16.70 (bar <= 20.0)
+  worst500msFps: 59.99 (bar >= 55.0)
+  drawCalls:     34 (<= 60) | tris: 878 (< 25k) | truckTris: 614 (< 1500)
+  payloadBytes:  1152.2 KB (< 3072 KB) | errors: 0
+
+[garage @ 1024x600] VERDICT: PASS
+  avgFps:        60.00 (bar >= 58.0)
+  p95Ms:         16.80 (bar <= 20.0)
+  worst500msFps: 59.99 (bar >= 55.0)
+  drawCalls:     34 (<= 60) | tris: 878 (< 25k) | truckTris: 614 (< 1500)
+  payloadBytes:  1152.2 KB (< 3072 KB) | errors: 0
+
+[free-smash @ 1340x800] VERDICT: PASS
+  avgFps:        60.00 (bar >= 58.0)
+  p95Ms:         16.70 (bar <= 20.0)
+  worst500msFps: 59.98 (bar >= 55.0)
+  drawCalls:     53 (<= 60) | tris: 6150 (< 25k) | truckTris: 614 (< 1500)
+  payloadBytes:  1042.9 KB (< 3072 KB) | errors: 0
+
+[free-smash @ 1024x600] VERDICT: PASS
+  avgFps:        60.00 (bar >= 58.0)
+  p95Ms:         16.70 (bar <= 20.0)
+  worst500msFps: 59.99 (bar >= 55.0)
+  drawCalls:     53 (<= 60) | tris: 6150 (< 25k) | truckTris: 614 (< 1500)
+  payloadBytes:  1042.9 KB (< 3072 KB) | errors: 0
+
+[logo-hunt @ 1340x800] VERDICT: PASS
+  avgFps:        60.00 (bar >= 58.0)
+  p95Ms:         16.80 (bar <= 20.0)
+  worst500msFps: 59.99 (bar >= 55.0)
+  drawCalls:     56 (<= 60) | tris: 5726 (< 25k) | truckTris: 614 (< 1500)
+  payloadBytes:  1080.6 KB (< 3072 KB) | errors: 0
+
+[logo-hunt @ 1024x600] VERDICT: PASS
+  avgFps:        60.00 (bar >= 58.0)
+  p95Ms:         16.80 (bar <= 20.0)
+  worst500msFps: 59.99 (bar >= 55.0)
+  drawCalls:     56 (<= 60) | tris: 5726 (< 25k) | truckTris: 614 (< 1500)
+  payloadBytes:  1080.6 KB (< 3072 KB) | errors: 0
