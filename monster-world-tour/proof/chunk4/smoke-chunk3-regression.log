@@ -1,0 +1,8 @@
+=== Monster World Tour Chunk 3 Smoke & Audio Verification (2026-12-08T00:07:24.330Z) ===
+Globe loaded from data/world.json: unseenCountries=46, unseenMakers=41
+[Desktop/Tablet 1340x800 Audio] contextState=running, tapToRoar=3.50ms, tapToRunning=7.50ms, tapToSpectacle=3.60ms
+Verified all 46 countries theme & render cleanly in WebGL (max drawCalls=57)
+Globe floating labels (4 non-overlapping visible) & 6 spotlight themes verified: IT(colosseum+tower, rgb=78/184/255) | JP(mountain+castle_palace, rgb=255/200/221) | SE(opera_sails+castle_palace, rgb=22/50/91) | BR(statue+water_oasis, rgb=56/189/248) | US(statue+mountain, rgb=125/211/252) | AU(opera_sails+mountain, rgb=96/165/250)
+Boot payload: 1042.9 KB (< 3072 KB) | Console/page errors: 0
+[Android 14 Chrome EMULATION (not a real device)] contextState=running, tapToRoar=2.80ms, tapToRunning=19.30ms, tapToSpectacle=2.90ms
+ALL CHUNK 3 SMOKE & AUDIO CHECKS PASSED

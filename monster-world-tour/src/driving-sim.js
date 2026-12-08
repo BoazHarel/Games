@@ -1,9 +1,12 @@
 /**
- * DOM-free simulation for Chunk 3 Globe & Stadium driving gameplay.
+ * DOM-free simulation for Monster World Tour Globe, Stadium, Tap-to-Rev Garage,
+ * Free-Smash, and Logo Hunt gameplay.
  * Pose uses { x, y, z, heading } with y up (aligned with Epic #2 contract).
  */
 
 export const FIREWORK_POOL_SIZE = 180;
+export const SMOKE_POOL_SIZE = 32;
+export const LOGO_HUNT_TARGET_COUNT = 4;
 export const ARENA_RADIUS = 20.2;
 export const MIN_ZOOM = 0.72;
 export const MAX_ZOOM = 1.55;
@@ -21,6 +24,13 @@ const CRUSH_CARS_INITIAL = Object.freeze([
   { x: -1.8, z: 7.0, color: '#fb923c' },
   { x: 2.4, z: -6.8, color: '#22c55e' },
   { x: 11.2, z: 4.5, color: '#f43f5e' },
+]);
+
+const LOGO_HUNT_SLOTS = Object.freeze([
+  { x: -10.5, z: -4.8 },
+  { x: -3.6, z: -8.6 },
+  { x: 3.6, z: -8.6 },
+  { x: 10.5, z: -4.8 },
 ]);
 
 function createFireworkPool() {
@@ -42,6 +52,25 @@ function createFireworkPool() {
   return pool;
 }
 
+function createSmokePool() {
+  const pool = new Array(SMOKE_POOL_SIZE);
+  for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
+    pool[i] = {
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      life: 0,
+      maxLife: 0.9,
+      scale: 0.4,
+    };
+  }
+  return pool;
+}
+
 function clamp(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -53,13 +82,19 @@ function wrapAngle(rad) {
   return a;
 }
 
+function nextRand(rngState) {
+  rngState.seed = (rngState.seed * 1664525 + 1013904223) >>> 0;
+  return rngState.seed / 4294967296;
+}
+
 /**
- * Creates the Chunk 3 interactive driving & globe simulation.
+ * Creates the interactive Globe, Stadium, Garage, Free-Smash & Logo Hunt simulation.
  * @param {object} [options]
  * @param {function(string, object=): void} [options.onEvent]
  */
 export function createDrivingSim({ onEvent } = {}) {
   const emit = typeof onEvent === 'function' ? onEvent : () => {};
+  const rngState = { seed: 424242 };
 
   const inputs = {
     left: false,
@@ -71,13 +106,21 @@ export function createDrivingSim({ onEvent } = {}) {
   };
 
   const state = {
-    activeScene: 'globe', // 'globe' | 'stadium'
+    activeScene: 'globe', // 'globe' | 'stadium' | 'garage' | 'free-smash' | 'logo-hunt'
     activeCountry: null,
+    equippedMakerId: 'ferrari',
     elapsedSec: 0,
     benchMode: false,
+    benchScene: 'default',
     benchCountry: null,
+    benchWorld: null,
+    benchTimer: 0,
+    gal: {
+      hasTimer: false,
+      hasFailState: false,
+      over: false,
+    },
     globe: {
-      // Positioned at 72E so Europe (IT, SE), Africa, Asia (JP), and Australia edge all show cleanly with all 3 labels
       lonDeg: 72,
       latDeg: 22,
       zoom: 1.0,
@@ -87,6 +130,28 @@ export function createDrivingSim({ onEvent } = {}) {
       planeAngle: 0,
       pulsePhase: 0,
       spectaclePulse: 0,
+    },
+    garage: {
+      turntableAngle: -0.58,
+      turntableVel: 0,
+      revCount: 0,
+      revPulse: 0,
+      revPitchIdx: 0,
+      bounceOffset: 0,
+      bounceVel: 0,
+      pitchKick: 0,
+      smoke: createSmokePool(),
+      nextSmokeIdx: 0,
+    },
+    logoHunt: {
+      round: 1,
+      roundsCompleted: 0,
+      targetMakerId: null,
+      roundCelebrateTimer: 0,
+      hintPulse: 0,
+      totalSmashes: 0,
+      worldRef: null,
+      targets: [],
     },
     stadium: {
       time: 0,
@@ -126,6 +191,10 @@ export function createDrivingSim({ onEvent } = {}) {
     },
   };
 
+  function isArenaScene(sceneName = state.activeScene) {
+    return sceneName === 'stadium' || sceneName === 'free-smash' || sceneName === 'logo-hunt';
+  }
+
   function spawnFireworkBurst(cx, cy, cz, count) {
     const fw = state.stadium.fireworks;
     for (let i = 0; i < count; i++) {
@@ -147,12 +216,45 @@ export function createDrivingSim({ onEvent } = {}) {
     }
   }
 
-  function resetTruck() {
+  function spawnExhaustSmoke(puffsPerStack = 5) {
+    const g = state.garage;
+    const pool = g.smoke;
+    const ang = g.turntableAngle;
+    const cosA = Math.cos(ang);
+    const sinA = Math.sin(ang);
+    // Twin exhaust stack tips in truck local coords: (-1.35, 3.85, +-0.95) scaled ~1.45
+    const localStacks = [
+      { lx: -1.35, ly: 3.9, lz: -0.95 },
+      { lx: -1.35, ly: 3.9, lz: 0.95 },
+    ];
+    for (let s = 0; s < localStacks.length; s++) {
+      const st = localStacks[s];
+      const wx = st.lx * cosA + st.lz * sinA;
+      const wz = -st.lx * sinA + st.lz * cosA;
+      for (let i = 0; i < puffsPerStack; i++) {
+        const p = pool[g.nextSmokeIdx];
+        g.nextSmokeIdx = (g.nextSmokeIdx + 1) % SMOKE_POOL_SIZE;
+        const spread = (i - (puffsPerStack - 1) * 0.5) * 0.35;
+        p.active = true;
+        p.x = wx + spread * 0.25;
+        p.y = st.ly + i * 0.14;
+        p.z = wz + spread * 0.25;
+        p.vx = (-cosA * 1.4 + spread * 0.55);
+        p.vy = 2.6 + (i % 3) * 0.65;
+        p.vz = (sinA * 1.4 + spread * 0.55);
+        p.life = 0;
+        p.maxLife = 0.72 + (i % 4) * 0.14;
+        p.scale = 0.45 + (i % 3) * 0.15;
+      }
+    }
+  }
+
+  function resetTruck(x = -11.5, z = 3.5, heading = -0.25) {
     const t = state.stadium.truck;
-    t.x = -11.5;
+    t.x = x;
     t.y = 0;
-    t.z = 3.5;
-    t.heading = -0.25;
+    t.z = z;
+    t.heading = heading;
     t.speed = 0;
     t.vx = 0;
     t.vy = 0;
@@ -173,6 +275,19 @@ export function createDrivingSim({ onEvent } = {}) {
     inputs.jump = false;
     inputs.nitro = false;
     inputs.horn = false;
+  }
+
+  function clearArenaParticles() {
+    for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
+      state.stadium.fireworks[i].active = false;
+    }
+  }
+
+  function resetCars() {
+    for (let i = 0; i < state.stadium.cars.length; i++) {
+      state.stadium.cars[i].crush = 0;
+      state.stadium.cars[i].respawnTimer = 0;
+    }
   }
 
   function dragGlobe(deltaLonDeg, deltaLatDeg) {
@@ -216,11 +331,15 @@ export function createDrivingSim({ onEvent } = {}) {
       emit('firework', { scene: 'globe' });
       return;
     }
+    if (state.activeScene === 'garage') {
+      triggerGarageRev();
+      return;
+    }
     const t = state.stadium.truck;
     t.nitro = 1.0;
     t.springVel = Math.max(t.springVel, 4.5);
     spawnFireworkBurst(t.x, t.y + 6.5, t.z - 3.0, 34);
-    emit('firework', { scene: 'stadium' });
+    emit('firework', { scene: state.activeScene });
   }
 
   function enterCountry(country) {
@@ -232,18 +351,163 @@ export function createDrivingSim({ onEvent } = {}) {
     state.stadium.hornPulse = 0;
     state.stadium.jumpCooldown = 0;
     state.stadium.nitroFxCooldown = 0;
-    for (let i = 0; i < state.stadium.cars.length; i++) {
-      state.stadium.cars[i].crush = 0;
-      state.stadium.cars[i].respawnTimer = 0;
-    }
-    for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
-      state.stadium.fireworks[i].active = false;
-    }
+    resetCars();
+    clearArenaParticles();
     resetTruck();
     clearInputs();
     spawnFireworkBurst(-5, 8.2, -5.5, 36);
     spawnFireworkBurst(5, 8.2, -5.5, 36);
     emit('enterCountry', { countryId: country.id });
+  }
+
+  function enterFreeSmash(country) {
+    if (!country) return;
+    state.activeScene = 'free-smash';
+    state.activeCountry = country;
+    state.gal.hasTimer = false;
+    state.gal.hasFailState = false;
+    state.gal.over = false;
+    state.stadium.time = 0;
+    state.stadium.crowdBoostTimer = 2.5;
+    state.stadium.hornPulse = 0;
+    state.stadium.jumpCooldown = 0;
+    state.stadium.nitroFxCooldown = 0;
+    resetCars();
+    clearArenaParticles();
+    resetTruck(-9.5, 4.2, -0.35);
+    clearInputs();
+    state.stadium.truck.nitro = 0.85;
+    spawnFireworkBurst(-5, 8.2, -4.5, 38);
+    spawnFireworkBurst(5, 8.2, -4.5, 38);
+    emit('enterFreeSmash', { countryId: country.id });
+  }
+
+  function setupLogoHuntRound(world) {
+    const makers = Array.isArray(world?.makers) ? world.makers : [];
+    const prevTarget = state.logoHunt.targetMakerId;
+    const pool = makers.filter((m) => m.id !== prevTarget);
+    const pickFrom = pool.length > 0 ? pool : makers;
+    if (pickFrom.length === 0) return;
+
+    const targetIdx = Math.floor(nextRand(rngState) * pickFrom.length);
+    const targetMaker = pickFrom[targetIdx];
+    const distractors = [];
+    const others = makers.filter((m) => m.id !== targetMaker.id);
+    while (distractors.length < LOGO_HUNT_TARGET_COUNT - 1 && others.length > 0) {
+      const idx = Math.floor(nextRand(rngState) * others.length);
+      distractors.push(others.splice(idx, 1)[0]);
+    }
+
+    const roundMakers = [targetMaker, ...distractors];
+    // Deterministic slot shuffle
+    for (let i = roundMakers.length - 1; i > 0; i--) {
+      const j = Math.floor(nextRand(rngState) * (i + 1));
+      const tmp = roundMakers[i];
+      roundMakers[i] = roundMakers[j];
+      roundMakers[j] = tmp;
+    }
+
+    state.logoHunt.targetMakerId = targetMaker.id;
+    state.logoHunt.hintPulse = 1.0;
+    state.logoHunt.targets = roundMakers.map((m, slotIdx) => {
+      const slot = LOGO_HUNT_SLOTS[slotIdx % LOGO_HUNT_SLOTS.length];
+      return {
+        slotIndex: slotIdx,
+        makerId: m.id,
+        isTarget: m.id === targetMaker.id,
+        x: slot.x,
+        z: slot.z,
+        crushed: false,
+        respawnTimer: 0,
+      };
+    });
+  }
+
+  function enterLogoHunt(world, country, seed = null) {
+    if (!world || !country) return;
+    if (seed != null) {
+      rngState.seed = (Number(seed) >>> 0) || 1;
+    }
+    state.activeScene = 'logo-hunt';
+    state.activeCountry = country;
+    state.gal.hasTimer = false;
+    state.gal.hasFailState = false;
+    state.gal.over = false;
+    state.stadium.time = 0;
+    state.stadium.crowdBoostTimer = 2.0;
+    state.stadium.hornPulse = 0;
+    state.stadium.jumpCooldown = 0;
+    state.stadium.nitroFxCooldown = 0;
+    state.logoHunt.worldRef = world;
+    state.logoHunt.round = 1;
+    state.logoHunt.roundsCompleted = 0;
+    state.logoHunt.roundCelebrateTimer = 0;
+    state.logoHunt.targetMakerId = null;
+
+    resetCars();
+    clearArenaParticles();
+    resetTruck(0, 8.8, -Math.PI / 2);
+    clearInputs();
+    setupLogoHuntRound(world);
+    spawnFireworkBurst(0, 8.0, -5.0, 28);
+    emit('enterLogoHunt', {
+      countryId: country.id,
+      targetMakerId: state.logoHunt.targetMakerId,
+      round: state.logoHunt.round,
+    });
+  }
+
+  function pulseLogoHuntHint() {
+    if (state.activeScene !== 'logo-hunt') return;
+    state.logoHunt.hintPulse = 1.0;
+    emit('logoHuntHint', { targetMakerId: state.logoHunt.targetMakerId });
+  }
+
+  function enterGarage(makerId = null) {
+    clearInputs();
+    if (makerId) state.equippedMakerId = makerId;
+    state.activeScene = 'garage';
+    state.gal.hasTimer = false;
+    state.gal.hasFailState = false;
+    state.gal.over = false;
+    state.garage.turntableAngle = -0.58;
+    state.garage.turntableVel = 0;
+    state.garage.bounceOffset = 0;
+    state.garage.bounceVel = 3.2;
+    state.garage.pitchKick = 0.08;
+    state.garage.revPulse = 0.45;
+    clearArenaParticles();
+    for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
+      state.garage.smoke[i].active = false;
+    }
+    emit('enterGarage', { makerId: state.equippedMakerId });
+  }
+
+  function dragGarage(deltaAngleRad) {
+    state.garage.turntableAngle = wrapAngle(state.garage.turntableAngle + deltaAngleRad);
+    state.garage.turntableVel = clamp(deltaAngleRad * 10, -5, 5);
+  }
+
+  function triggerGarageRev() {
+    const g = state.garage;
+    g.revCount += 1;
+    g.revPulse = 1.0;
+    g.revPitchIdx = (g.revPitchIdx + 1) % 4;
+    g.bounceVel = 6.2;
+    g.pitchKick = 0.24;
+    spawnExhaustSmoke(5);
+    spawnFireworkBurst(0, 4.6, -1.8, 22);
+    emit('garageRev', {
+      revCount: g.revCount,
+      pitchFactor: 0.94 + g.revPitchIdx * 0.1,
+    });
+  }
+
+  function selectGarageMaker(makerId) {
+    if (!makerId) return;
+    state.equippedMakerId = makerId;
+    triggerGarageRev();
+    emit('selectMaker', { makerId });
   }
 
   function returnToGlobe() {
@@ -276,7 +540,7 @@ export function createDrivingSim({ onEvent } = {}) {
   }
 
   function triggerJump() {
-    if (state.activeScene !== 'stadium') return false;
+    if (!isArenaScene()) return false;
     const st = state.stadium;
     const t = st.truck;
     if (st.jumpCooldown > 0 && !t.onGround) return false;
@@ -294,7 +558,7 @@ export function createDrivingSim({ onEvent } = {}) {
   }
 
   function triggerNitroBurst() {
-    if (state.activeScene !== 'stadium') return;
+    if (!isArenaScene()) return;
     const t = state.stadium.truck;
     t.nitro = 1.0;
     t.speed = Math.max(t.speed, 16.5);
@@ -308,6 +572,11 @@ export function createDrivingSim({ onEvent } = {}) {
       emit('horn', { scene: 'globe' });
       return;
     }
+    if (state.activeScene === 'garage') {
+      triggerGarageRev();
+      emit('horn', { scene: 'garage' });
+      return;
+    }
     const st = state.stadium;
     const t = st.truck;
     st.hornPulse = 1.0;
@@ -318,13 +587,31 @@ export function createDrivingSim({ onEvent } = {}) {
       t.springVel = -3.4;
     }
     spawnFireworkBurst(t.x, t.y + 7.2, t.z - 3.0, 28);
-    emit('horn', { scene: 'stadium' });
+    emit('horn', { scene: state.activeScene });
   }
 
-  function startBenchRun(country) {
+  function startBenchRun(country, benchScene = 'default', world = null) {
     state.benchMode = true;
+    state.benchScene = benchScene || 'default';
     state.benchCountry = country || null;
+    state.benchWorld = world || null;
+    state.benchTimer = 0;
     state.elapsedSec = 0;
+    clearInputs();
+
+    if (state.benchScene === 'garage') {
+      enterGarage(state.equippedMakerId);
+      return;
+    }
+    if (state.benchScene === 'free-smash' && country) {
+      enterFreeSmash(country);
+      return;
+    }
+    if (state.benchScene === 'logo-hunt' && world && country) {
+      enterLogoHunt(world, country, 77);
+      return;
+    }
+
     state.activeScene = 'globe';
     state.globe.lonDeg = 72;
     state.globe.latDeg = 22;
@@ -332,7 +619,6 @@ export function createDrivingSim({ onEvent } = {}) {
     state.globe.velLon = 24;
     state.globe.velLat = 0;
     state.globe.idlePauseTimer = 0;
-    clearInputs();
   }
 
   function computeRampHeight(x, z, heading) {
@@ -350,6 +636,23 @@ export function createDrivingSim({ onEvent } = {}) {
       }
     }
     return { rampSurfaceY, rampSlopePitch };
+  }
+
+  function stepFireworks(dt) {
+    const fw = state.stadium.fireworks;
+    for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
+      const p = fw[i];
+      if (!p.active) continue;
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.active = false;
+        continue;
+      }
+      p.vy -= 9.8 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+    }
   }
 
   function stepGlobe(dt) {
@@ -373,9 +676,45 @@ export function createDrivingSim({ onEvent } = {}) {
     }
   }
 
+  function stepGarage(dt) {
+    const g = state.garage;
+    if (Math.abs(g.turntableVel) > 0.01) {
+      g.turntableAngle = wrapAngle(g.turntableAngle + g.turntableVel * dt);
+      g.turntableVel *= Math.exp(-4.5 * dt);
+    } else {
+      g.turntableAngle = wrapAngle(g.turntableAngle + dt * 0.32);
+    }
+    g.revPulse = Math.max(0, g.revPulse - dt * 1.35);
+    g.pitchKick *= Math.exp(-7.5 * dt);
+
+    const k = 150;
+    const damp = 12.0;
+    const acc = -k * g.bounceOffset - damp * g.bounceVel;
+    g.bounceVel += acc * dt;
+    g.bounceOffset += g.bounceVel * dt;
+
+    for (let i = 0; i < SMOKE_POOL_SIZE; i++) {
+      const p = g.smoke[i];
+      if (!p.active) continue;
+      p.life += dt;
+      if (p.life >= p.maxLife) {
+        p.active = false;
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.z += p.vz * dt;
+      p.vy *= Math.exp(-0.9 * dt);
+    }
+    stepFireworks(dt);
+  }
+
   function stepStadium(dt) {
     const st = state.stadium;
     const t = st.truck;
+    const isFreeSmash = state.activeScene === 'free-smash';
+    const isLogoHunt = state.activeScene === 'logo-hunt';
+
     st.time += dt;
     st.jumpCooldown = Math.max(0, st.jumpCooldown - dt);
     st.crowdBoostTimer = Math.max(0, st.crowdBoostTimer - dt);
@@ -384,7 +723,6 @@ export function createDrivingSim({ onEvent } = {}) {
     const crowdSpeed = st.crowdBoostTimer > 0 ? 11.5 : 6.2;
     st.crowdPhase += dt * crowdSpeed;
 
-    // Periodic celebratory bursts while nitro or crowd boost active
     if (inputs.nitro) {
       t.nitro = 1.0;
       st.nitroFxCooldown -= dt;
@@ -396,7 +734,6 @@ export function createDrivingSim({ onEvent } = {}) {
       t.nitro = Math.max(0.15, t.nitro - dt * 0.65);
     }
 
-    // Steering & throttle
     const steerInput = (inputs.right ? 1 : 0) - (inputs.left ? 1 : 0);
     const turnRate = (inputs.go || Math.abs(t.speed) > 1.5) ? 2.15 : 1.45;
     t.heading = wrapAngle(t.heading + steerInput * turnRate * dt);
@@ -414,7 +751,6 @@ export function createDrivingSim({ onEvent } = {}) {
     t.z += t.vz * dt;
     t.wheelAngle += (Math.abs(t.speed) * dt) / 0.95;
 
-    // Gentle bowl guidance near rim so a 4-year-old holding only GO never gets stuck
     const distFromCenter = Math.hypot(t.x, t.z);
     if (distFromCenter > ARENA_RADIUS - 2.4 && t.speed > 1.0) {
       const radialAngle = Math.atan2(t.z, t.x);
@@ -430,7 +766,6 @@ export function createDrivingSim({ onEvent } = {}) {
       t.springVel = Math.max(t.springVel, 2.4);
     }
 
-    // Ramp check & launch
     const prevY = t.y;
     const { rampSurfaceY, rampSlopePitch } = computeRampHeight(t.x, t.z, t.heading);
     if (t.onGround && rampSurfaceY > 1.45 && Math.abs(t.speed) > 5.0) {
@@ -442,7 +777,6 @@ export function createDrivingSim({ onEvent } = {}) {
       emit('rampLaunch', { x: t.x, y: t.y, z: t.z });
     }
 
-    // Vertical physics + gravity
     if (!t.onGround) {
       t.vy -= 22.0 * dt;
       t.y += t.vy * dt;
@@ -461,68 +795,142 @@ export function createDrivingSim({ onEvent } = {}) {
       }
     }
 
-    // Spring-damper suspension bounce
     const springK = 140;
     const springDamp = 13.5;
     const springAcc = -springK * t.springOffset - springDamp * t.springVel;
     t.springVel += springAcc * dt;
     t.springOffset += t.springVel * dt;
 
-    // Body pitch & roll
+    // Auto-righting upright stability (especially important for Gal modes)
     const airPitch = t.onGround
       ? rampSlopePitch
       : clamp(t.vy * 0.042, -0.42, 0.42);
-    t.pitch += (airPitch - t.pitch) * Math.min(1, dt * 10);
+    t.pitch = clamp(t.pitch + (airPitch - t.pitch) * Math.min(1, dt * 12), -0.48, 0.48);
     const targetRoll = -steerInput * clamp(t.speed / 15, 0, 1) * 0.16;
-    t.roll += (targetRoll - t.roll) * Math.min(1, dt * 8);
+    t.roll = clamp(t.roll + (targetRoll - t.roll) * Math.min(1, dt * 10), -0.22, 0.22);
 
-    // Crushable cars interaction + auto-reset
-    for (let i = 0; i < st.cars.length; i++) {
-      const c = st.cars[i];
-      if (c.crush > 0) {
-        c.respawnTimer -= dt;
-        if (c.respawnTimer <= 0) {
-          c.crush = 0;
+    if (isLogoHunt) {
+      const lh = state.logoHunt;
+      lh.hintPulse = Math.max(0, lh.hintPulse - dt * 1.4);
+
+      if (lh.roundCelebrateTimer > 0) {
+        lh.roundCelebrateTimer -= dt;
+        if (lh.roundCelebrateTimer <= 0) {
+          lh.roundCelebrateTimer = 0;
+          lh.round += 1;
+          setupLogoHuntRound(lh.worldRef);
+          emit('logoHuntNextRound', {
+            round: lh.round,
+            roundsCompleted: lh.roundsCompleted,
+            targetMakerId: lh.targetMakerId,
+          });
         }
       } else {
-        const dist = Math.hypot(t.x - c.x, t.z - c.z);
-        if (dist < 2.45 && t.y < 2.6) {
-          c.crush = 1;
-          c.respawnTimer = 3.5;
-          st.crushCount += 1;
-          t.springVel = 4.6;
-          spawnFireworkBurst(c.x, 5.4, c.z - 2.0, 26);
-          emit('crush', { carIndex: i, crushCount: st.crushCount });
+        for (let i = 0; i < lh.targets.length; i++) {
+          const tgt = lh.targets[i];
+          if (tgt.crushed) {
+            tgt.respawnTimer -= dt;
+            if (tgt.respawnTimer <= 0) tgt.crushed = false;
+            continue;
+          }
+          const dist = Math.hypot(t.x - tgt.x, t.z - tgt.z);
+          if (dist < 2.85 && t.y < 5.5) {
+            tgt.crushed = true;
+            tgt.respawnTimer = 2.4;
+            st.crushCount += 1;
+            lh.totalSmashes += 1;
+            t.springVel = 5.0;
+
+            if (tgt.isTarget) {
+              lh.roundsCompleted += 1;
+              lh.roundCelebrateTimer = 1.1;
+              st.crowdBoostTimer = 3.0;
+              spawnFireworkBurst(tgt.x, 6.2, tgt.z - 1.5, 36);
+              spawnFireworkBurst(-6.5, 8.2, -5.5, 34);
+              spawnFireworkBurst(6.5, 8.2, -5.5, 34);
+              emit('logoHuntWin', {
+                round: lh.round,
+                roundsCompleted: lh.roundsCompleted,
+                makerId: tgt.makerId,
+              });
+              break;
+            } else {
+              // Any smash scores in Gal's Logo Hunt — zero fail state, zero penalty!
+              spawnFireworkBurst(tgt.x, 5.4, tgt.z - 1.5, 24);
+              emit('crush', {
+                carIndex: i,
+                crushCount: st.crushCount,
+                makerId: tgt.makerId,
+                isTarget: false,
+              });
+            }
+          }
+        }
+      }
+    } else {
+      // Standard Stadium & Free-Smash crushable cars (faster respawn in Free-Smash)
+      const respawnSec = isFreeSmash ? 2.0 : 3.5;
+      for (let i = 0; i < st.cars.length; i++) {
+        const c = st.cars[i];
+        if (c.crush > 0) {
+          c.respawnTimer -= dt;
+          if (c.respawnTimer <= 0) {
+            c.crush = 0;
+          }
+        } else {
+          const dist = Math.hypot(t.x - c.x, t.z - c.z);
+          if (dist < 2.45 && t.y < 2.6) {
+            c.crush = 1;
+            c.respawnTimer = respawnSec;
+            st.crushCount += 1;
+            t.springVel = 4.6;
+            spawnFireworkBurst(c.x, 5.4, c.z - 2.0, isFreeSmash ? 32 : 26);
+            emit('crush', { carIndex: i, crushCount: st.crushCount });
+          }
         }
       }
     }
 
-    // Pooled fireworks update
-    const fw = st.fireworks;
-    for (let i = 0; i < FIREWORK_POOL_SIZE; i++) {
-      const p = fw[i];
-      if (!p.active) continue;
-      p.life += dt;
-      if (p.life >= p.maxLife) {
-        p.active = false;
-        continue;
-      }
-      p.vy -= 9.8 * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.z += p.vz * dt;
-    }
+    stepFireworks(dt);
   }
 
   function stepBenchAutopilot(dt) {
     if (!state.benchMode) return;
-    if (state.activeScene === 'globe') {
+    state.benchTimer += dt;
+
+    if (state.benchScene === 'garage') {
+      state.garage.turntableAngle = wrapAngle(state.garage.turntableAngle + dt * 0.85);
+      if (Math.floor(state.benchTimer / 1.4) !== Math.floor((state.benchTimer - dt) / 1.4)) {
+        triggerGarageRev();
+      }
+      return;
+    }
+
+    if (state.benchScene === 'logo-hunt') {
+      const target = state.logoHunt.targets.find((tgt) => tgt.isTarget && !tgt.crushed);
+      inputs.go = true;
+      inputs.nitro = Math.sin(state.benchTimer * 1.4) > 0.45;
+      if (target) {
+        const desired = Math.atan2(target.z - state.stadium.truck.z, target.x - state.stadium.truck.x);
+        const diff = wrapAngle(desired - state.stadium.truck.heading);
+        inputs.right = diff > 0.12;
+        inputs.left = diff < -0.12;
+      } else {
+        inputs.left = false;
+        inputs.right = false;
+      }
+      return;
+    }
+
+    if (state.benchScene === 'default' && state.activeScene === 'globe') {
       state.globe.zoom = 1.0 + Math.sin(state.elapsedSec * 1.4) * 0.14;
       if (state.elapsedSec >= BENCH_GLOBE_SEC && state.benchCountry) {
         enterCountry(state.benchCountry);
       }
       return;
     }
+
+    // Stadium / Free-Smash driving autopilot
     const st = state.stadium;
     inputs.go = true;
     inputs.nitro = Math.sin(st.time * 1.6) > 0.35;
@@ -541,6 +949,8 @@ export function createDrivingSim({ onEvent } = {}) {
     }
     if (state.activeScene === 'globe') {
       stepGlobe(dt);
+    } else if (state.activeScene === 'garage') {
+      stepGarage(dt);
     } else {
       stepStadium(dt);
     }
@@ -557,6 +967,13 @@ export function createDrivingSim({ onEvent } = {}) {
     focusCountry,
     triggerSpectacle,
     enterCountry,
+    enterFreeSmash,
+    enterLogoHunt,
+    pulseLogoHuntHint,
+    enterGarage,
+    dragGarage,
+    triggerGarageRev,
+    selectGarageMaker,
     returnToGlobe,
     setInputs,
     triggerJump,

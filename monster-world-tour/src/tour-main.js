@@ -6,9 +6,18 @@ import { createTourRenderer3D } from './renderer-tour-3d.js';
 import { createFpsMeter } from './fps-meter.js';
 import { renderFlagDataUrl } from './flag-art.js';
 import { USE_REAL_LOGOS } from './flags.js';
+import {
+  getMakerLogoInfo,
+  getMakerPaintPalette,
+  getOrderedMakers,
+  resolveUseRealLogos,
+} from './logo-resolver.js';
 
 const params = new URLSearchParams(window.location.search);
 const isBenchMode = params.get('bench') === '1' || params.get('fps') === '1';
+const benchSceneParam = params.get('scene') || params.get('benchScene') || 'default';
+const initialModeParam = params.get('mode') || '';
+const logosParam = params.get('logos');
 
 const SPOTLIGHT_IDS = ['IT', 'JP', 'SE', 'US', 'BR', 'AU'];
 const SPOTLIGHT_SET = new Set(SPOTLIGHT_IDS);
@@ -23,10 +32,11 @@ const CONTINENT_VIEWS = [
   { id: 'Oceania', color: '#f87171', lon: 136, lat: -22 },
 ];
 
-const MAX_FLOATING_LABELS = 6;
+const MAX_FLOATING_LABELS = 4;
 
 const canvas = document.getElementById('game-canvas');
 const globeUi = document.getElementById('globe-ui');
+const garageUi = document.getElementById('garage-ui');
 const stadiumUi = document.getElementById('stadium-ui');
 const globePinLayer = document.getElementById('globe-pin-layer');
 const continentBar = document.getElementById('continent-bar');
@@ -35,12 +45,33 @@ const elUnseenCountries = document.querySelector('[data-role="unseen-countries"]
 const elUnseenMakers = document.querySelector('[data-role="unseen-makers"]');
 const spectacleFlash = document.getElementById('spectacle-flash');
 
+const btnModeGarage = document.getElementById('btn-mode-garage');
+const btnModeFree = document.getElementById('btn-mode-free');
+const btnModeHunt = document.getElementById('btn-mode-hunt');
+
+const btnGarageBack = document.getElementById('btn-garage-back');
+const btnGarageFree = document.getElementById('btn-garage-free');
+const btnGarageHunt = document.getElementById('btn-garage-hunt');
+const btnGarageRev = document.getElementById('btn-garage-rev');
+const garageEquippedPill = document.getElementById('garage-equipped-pill');
+const garageEquippedLogo = document.getElementById('garage-equipped-logo');
+const garageEquippedFlag = document.getElementById('garage-equipped-flag');
+const garageRevCountEl = document.getElementById('garage-rev-count');
+const garageLogoTray = document.getElementById('garage-logo-tray');
+
 const btnBackGlobe = document.getElementById('btn-back-globe');
+const btnStadiumGarage = document.getElementById('btn-stadium-garage');
 const stadiumFlagImg = document.getElementById('stadium-flag-img');
+const stadiumEquippedLogo = document.getElementById('stadium-equipped-logo');
 const stadiumCountryName = document.getElementById('stadium-country-name');
 const crushCountEl = document.getElementById('crush-count');
+const huntTargetCue = document.getElementById('hunt-target-cue');
+const huntTargetImg = document.getElementById('hunt-target-img');
+const huntStarEls = Array.from(document.querySelectorAll('#hunt-round-stars .hunt-star'));
+
 const soundButtons = [
   document.getElementById('btn-mute-globe'),
+  document.getElementById('btn-mute-garage'),
   document.getElementById('btn-mute-stadium'),
 ];
 
@@ -55,6 +86,8 @@ let sim = null;
 let renderer = null;
 let fpsMeter = null;
 let activeContinent = 'ALL';
+let useRealOverride = logosParam === 'alt' ? false : logosParam === 'real' ? true : null;
+let garageTrayBuilt = false;
 const floatingChips = [];
 
 let firstTapHandled = false;
@@ -246,6 +279,149 @@ function updateCountersUI() {
   }
 }
 
+function getEquippedMaker() {
+  if (!world) return null;
+  const id = sim ? sim.state.equippedMakerId : 'ferrari';
+  return world.makersById.get(id) || world.makers[0] || null;
+}
+
+function getPreferredGalCountry() {
+  if (!world) return null;
+  const maker = getEquippedMaker();
+  if (maker) {
+    const home = world.countriesById.get(maker.countryId);
+    if (home) return home;
+  }
+  return world.countriesById.get('IT') || world.countries[0] || null;
+}
+
+function syncEquippedMakerUI(applyBrandPaint = true) {
+  if (!world || !renderer) return;
+  const maker = getEquippedMaker();
+  if (!maker) return;
+  const info = getMakerLogoInfo(maker, useRealOverride);
+  const homeCountry = world.countriesById.get(maker.countryId) || world.countries[0];
+  const palette = getMakerPaintPalette(maker.id, homeCountry);
+
+  renderer.setTruckBadge(info.src, palette, applyBrandPaint);
+
+  if (garageEquippedLogo) {
+    garageEquippedLogo.src = info.src;
+    garageEquippedLogo.alt = info.name;
+  }
+  if (garageEquippedFlag && homeCountry) {
+    garageEquippedFlag.src = renderFlagDataUrl(homeCountry);
+    garageEquippedFlag.alt = `${homeCountry.name} flag`;
+  }
+  if (garageEquippedPill) {
+    garageEquippedPill.dataset.countryId = homeCountry ? homeCountry.id : '';
+    garageEquippedPill.setAttribute('aria-label', `${info.name} from ${homeCountry ? homeCountry.name : ''}`);
+  }
+  if (stadiumEquippedLogo) {
+    stadiumEquippedLogo.src = info.src;
+    stadiumEquippedLogo.alt = info.name;
+  }
+  if (garageLogoTray) {
+    for (const tile of garageLogoTray.querySelectorAll('.garage-logo-tile')) {
+      tile.classList.toggle('is-selected', tile.dataset.makerId === maker.id);
+    }
+  }
+}
+
+function buildGarageLogoTray(forceRebuild = false) {
+  if (!world || !garageLogoTray) return;
+  if (garageTrayBuilt && !forceRebuild) return;
+  garageTrayBuilt = true;
+  garageLogoTray.innerHTML = '';
+
+  const ordered = getOrderedMakers(world.makers);
+  const selectedId = sim ? sim.state.equippedMakerId : 'ferrari';
+
+  for (const maker of ordered) {
+    const info = getMakerLogoInfo(maker, useRealOverride);
+    const homeCountry = world.countriesById.get(maker.countryId);
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = `garage-logo-tile${maker.id === selectedId ? ' is-selected' : ''}`;
+    tile.dataset.makerId = maker.id;
+    tile.dataset.logoId = info.logoId;
+    tile.setAttribute('aria-label', info.name);
+
+    const logoImg = document.createElement('img');
+    logoImg.className = 'tile-logo';
+    logoImg.src = info.src;
+    logoImg.alt = info.name;
+    tile.appendChild(logoImg);
+
+    if (homeCountry) {
+      const flagImg = document.createElement('img');
+      flagImg.className = 'tile-flag';
+      flagImg.src = renderFlagDataUrl(homeCountry);
+      flagImg.alt = `${homeCountry.name} flag`;
+      tile.appendChild(flagImg);
+    }
+
+    tile.addEventListener('click', () => {
+      if (sim) sim.selectGarageMaker(maker.id);
+    });
+    garageLogoTray.appendChild(tile);
+  }
+}
+
+function syncLogoHuntUI() {
+  if (!world || !sim || !renderer || sim.state.activeScene !== 'logo-hunt') return;
+  const lh = sim.state.logoHunt;
+  const urlByMaker = {};
+  for (const tgt of lh.targets) {
+    const m = world.makersById.get(tgt.makerId);
+    if (m) {
+      urlByMaker[m.id] = getMakerLogoInfo(m, useRealOverride).src;
+    }
+  }
+  renderer.updateLogoHuntBillboards(lh.targets, urlByMaker);
+
+  const targetMaker = lh.targetMakerId ? world.makersById.get(lh.targetMakerId) : null;
+  if (targetMaker && huntTargetImg) {
+    const info = getMakerLogoInfo(targetMaker, useRealOverride);
+    huntTargetImg.src = info.src;
+    huntTargetImg.alt = info.name;
+  }
+
+  const litCount = lh.roundsCompleted === 0 ? 0 : ((lh.roundsCompleted - 1) % 3) + 1;
+  huntStarEls.forEach((star, idx) => {
+    star.classList.toggle('is-lit', lh.roundsCompleted >= 3 || idx < litCount);
+  });
+}
+
+function syncSceneUI(sceneName) {
+  const isGlobe = sceneName === 'globe';
+  const isGarage = sceneName === 'garage';
+  const isArena = !isGlobe && !isGarage;
+  const isGalArena = sceneName === 'free-smash' || sceneName === 'logo-hunt';
+
+  globeUi.classList.toggle('is-hidden', !isGlobe);
+  if (garageUi) garageUi.classList.toggle('is-hidden', !isGarage);
+  stadiumUi.classList.toggle('is-hidden', !isArena);
+
+  stadiumUi.classList.toggle('is-gal-mode', isGalArena);
+  stadiumUi.dataset.galMode = isGalArena ? sceneName : '';
+  if (stadiumEquippedLogo) {
+    stadiumEquippedLogo.classList.toggle('is-hidden', !isGalArena);
+  }
+  if (huntTargetCue) {
+    huntTargetCue.classList.toggle('is-hidden', sceneName !== 'logo-hunt');
+  }
+}
+
+function openGarage(makerId = null) {
+  if (!sim || !renderer) return;
+  buildGarageLogoTray(false);
+  sim.enterGarage(makerId || sim.state.equippedMakerId);
+  if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
+  syncSceneUI('garage');
+  syncEquippedMakerUI(true);
+}
+
 function openCountryStadium(country) {
   if (!country || !sim || !renderer) return;
   markCountryVisited(seen, world, country.id);
@@ -257,18 +433,52 @@ function openCountryStadium(country) {
   stadiumCountryName.textContent = country.name;
   crushCountEl.textContent = String(sim.state.stadium.crushCount);
 
-  globeUi.classList.add('is-hidden');
-  stadiumUi.classList.remove('is-hidden');
+  syncSceneUI('stadium');
+  syncEquippedMakerUI(false);
   audio.playRoar();
   updateCountersUI();
+}
+
+function openFreeSmash(country = null) {
+  if (!sim || !renderer || !world) return;
+  const c = country || getPreferredGalCountry();
+  if (!c) return;
+  renderer.applyCountryTheme(c);
+  sim.enterFreeSmash(c);
+
+  stadiumFlagImg.src = renderFlagDataUrl(c);
+  stadiumFlagImg.alt = `${c.name} flag`;
+  stadiumCountryName.textContent = c.name;
+  crushCountEl.textContent = String(sim.state.stadium.crushCount);
+
+  syncSceneUI('free-smash');
+  syncEquippedMakerUI(true);
+  audio.playRoar();
+}
+
+function openLogoHunt(country = null, seed = null) {
+  if (!sim || !renderer || !world) return;
+  const c = country || getPreferredGalCountry();
+  if (!c) return;
+  renderer.applyCountryTheme(c);
+  sim.enterLogoHunt(world, c, seed);
+
+  stadiumFlagImg.src = renderFlagDataUrl(c);
+  stadiumFlagImg.alt = `${c.name} flag`;
+  stadiumCountryName.textContent = c.name;
+  crushCountEl.textContent = String(sim.state.stadium.crushCount);
+
+  syncSceneUI('logo-hunt');
+  syncEquippedMakerUI(true);
+  syncLogoHuntUI();
+  audio.playRoar();
 }
 
 function goBackToGlobe() {
   if (!sim) return;
   sim.returnToGlobe();
   lastPinSyncMs = -999;
-  stadiumUi.classList.add('is-hidden');
-  globeUi.classList.remove('is-hidden');
+  syncSceneUI('globe');
   updateCountersUI();
 }
 
@@ -283,15 +493,16 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
     lastPinSyncMs = nowMs;
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const minY = 90;
-    const maxY = h - 148;
-    const minX = 95;
-    const maxX = w - 95;
+    const minY = 152;
+    const maxY = h - 156;
+    const minX = 110;
+    const maxX = w - 110;
 
     const candidates = [];
     for (let i = 0; i < projected.length; i++) {
       const p = projected[i];
-      if (!p.visible || p.facing < 0.08) continue;
+      // Hide edge/limb and backside labels so markers never crowd the rim and always point at a landmass
+      if (!p.visible || p.facing < 0.42) continue;
       if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
       const c = world.countries[i];
       const contMatch = activeContinent !== 'ALL' && c.continent === activeContinent ? 2.5 : 0;
@@ -309,8 +520,8 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
       let overlaps = false;
       for (let j = 0; j < activeChosenCountries.length; j++) {
         if (
-          Math.abs(cand.x - activeChosenCountries[j].x) < 168 &&
-          Math.abs(cand.y - activeChosenCountries[j].y) < 54
+          Math.abs(cand.x - activeChosenCountries[j].x) < 196 &&
+          Math.abs(cand.y - activeChosenCountries[j].y) < 66
         ) {
           overlaps = true;
           break;
@@ -334,7 +545,7 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
 
     const c = item.c;
     const p = projected[item.index];
-    if (!p || !p.visible) {
+    if (!p || !p.visible || p.facing < 0.34) {
       if (slot.lastCountryId !== null) {
         slot.el.style.display = 'none';
         slot.lastCountryId = null;
@@ -369,7 +580,7 @@ function syncFloatingPins(nowMs = performance.now(), forceSync = false) {
     if (Math.abs(p.x - slot.lastX) >= 0.8 || Math.abs(p.y - slot.lastY) >= 0.8) {
       slot.lastX = p.x;
       slot.lastY = p.y;
-      slot.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, -108%)`;
+      slot.el.style.transform = `translate3d(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px, 0) translate(-50%, calc(-100% - 10px))`;
     }
   }
 }
@@ -420,6 +631,32 @@ function wirePedal(element, pedalKey, onTapOnly) {
 
 function setupControls() {
   btnBackGlobe.addEventListener('click', goBackToGlobe);
+  if (btnStadiumGarage) btnStadiumGarage.addEventListener('click', () => openGarage());
+  if (btnModeGarage) btnModeGarage.addEventListener('click', () => openGarage());
+  if (btnModeFree) btnModeFree.addEventListener('click', () => openFreeSmash());
+  if (btnModeHunt) btnModeHunt.addEventListener('click', () => openLogoHunt());
+
+  if (btnGarageBack) btnGarageBack.addEventListener('click', goBackToGlobe);
+  if (btnGarageFree) btnGarageFree.addEventListener('click', () => openFreeSmash());
+  if (btnGarageHunt) btnGarageHunt.addEventListener('click', () => openLogoHunt());
+  if (btnGarageRev) {
+    btnGarageRev.addEventListener('click', () => {
+      if (sim) sim.triggerGarageRev();
+    });
+  }
+  if (garageEquippedPill) {
+    garageEquippedPill.addEventListener('click', () => {
+      const cid = garageEquippedPill.dataset.countryId;
+      const c = cid && world ? world.countriesById.get(cid) : null;
+      if (c) openCountryStadium(c);
+    });
+  }
+  if (huntTargetCue) {
+    huntTargetCue.addEventListener('click', () => {
+      if (sim) sim.pulseLogoHuntHint();
+    });
+  }
+
   btnZoomIn.addEventListener('click', () => {
     if (sim) sim.zoomGlobe(1.18);
   });
@@ -449,7 +686,9 @@ function setupControls() {
     KeyH: 'horn',
   };
   window.addEventListener('keydown', (e) => {
-    if (!sim || sim.state.activeScene !== 'stadium') return;
+    if (!sim) return;
+    const sc = sim.state.activeScene;
+    if (sc !== 'stadium' && sc !== 'free-smash' && sc !== 'logo-hunt') return;
     const key = keyMap[e.code];
     if (key) {
       e.preventDefault();
@@ -488,7 +727,16 @@ function setupControls() {
     const dy = e.clientY - prev.y;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-    if (sim.state.activeScene !== 'globe') return;
+    const sc = sim.state.activeScene;
+    if (sc === 'garage') {
+      if (dragStart && Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) > 6) {
+        dragMoved = true;
+      }
+      sim.dragGarage(dx * 0.012);
+      return;
+    }
+
+    if (sc !== 'globe') return;
 
     if (pointers.size === 2) {
       const pts = Array.from(pointers.values());
@@ -513,13 +761,21 @@ function setupControls() {
     pointers.delete(e.pointerId);
     if (pointers.size < 2) prevPinchDist = null;
 
-    if (wasSingle && !dragMoved && sim && sim.state.activeScene === 'globe' && world && renderer) {
-      const hit = renderer.pickCountryAt(e.clientX, e.clientY, world.countries, 48);
-      if (hit) {
-        openCountryStadium(hit);
-      } else {
-        sim.triggerSpectacle();
-        audio.playFirework();
+    if (wasSingle && !dragMoved && sim && renderer) {
+      if (sim.state.activeScene === 'garage') {
+        if (renderer.isPointOnGarageTruck(e.clientX, e.clientY)) {
+          sim.triggerGarageRev();
+        }
+        return;
+      }
+      if (sim.state.activeScene === 'globe' && world) {
+        const hit = renderer.pickCountryAt(e.clientX, e.clientY, world.countries, 48);
+        if (hit) {
+          openCountryStadium(hit);
+        } else {
+          sim.triggerSpectacle();
+          audio.playFirework();
+        }
       }
     }
   }
@@ -543,11 +799,24 @@ async function init() {
   world = await loadWorldData();
 
   sim = createDrivingSim({
-    onEvent: (type) => {
+    onEvent: (type, payload) => {
       if (type === 'jump' || type === 'rampLaunch') audio.playJump();
       else if (type === 'horn') audio.playHorn();
       else if (type === 'nitro') audio.playRoar();
-      else if (type === 'crush') {
+      else if (type === 'garageRev') {
+        audio.playRev(payload?.pitchFactor || 1.0);
+        if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
+      } else if (type === 'selectMaker') {
+        syncEquippedMakerUI(true);
+      } else if (type === 'logoHuntWin') {
+        audio.playRoundWin();
+        crushCountEl.textContent = String(sim.state.stadium.crushCount);
+        syncLogoHuntUI();
+      } else if (type === 'logoHuntNextRound') {
+        syncLogoHuntUI();
+      } else if (type === 'logoHuntHint') {
+        audio.playHintPing();
+      } else if (type === 'crush') {
         audio.playCrush();
         crushCountEl.textContent = String(sim.state.stadium.crushCount);
       } else if (type === 'firework') {
@@ -566,6 +835,7 @@ async function init() {
   updateCountersUI();
   setupControls();
   syncSoundButtons();
+  syncEquippedMakerUI(true);
 
   window.addEventListener('resize', () => {
     renderer.resize();
@@ -573,17 +843,42 @@ async function init() {
 
   if (isBenchMode) {
     const fpsRoot = document.getElementById('fps-root');
+    const isDefaultBench = benchSceneParam === 'default';
+    const startCountry = world.countriesById.get('IT') || world.countries[0];
+    // Pre-initialize non-default bench scenes during the 500ms warmup so SVG decodes never hitch frame 0
+    if (!isDefaultBench) {
+      stadiumFlagImg.src = renderFlagDataUrl(startCountry);
+      sim.startBenchRun(startCountry, benchSceneParam, world);
+      syncSceneUI(sim.state.activeScene);
+      if (sim.state.activeScene === 'garage') {
+        buildGarageLogoTray(false);
+        syncEquippedMakerUI(true);
+      } else if (sim.state.activeScene === 'logo-hunt') {
+        renderer.applyCountryTheme(startCountry);
+        syncEquippedMakerUI(true);
+        syncLogoHuntUI();
+      } else if (sim.state.activeScene === 'free-smash') {
+        renderer.applyCountryTheme(startCountry);
+        syncEquippedMakerUI(true);
+      }
+    }
     fpsMeter = createFpsMeter({
       container: fpsRoot,
-      engineLabel: 'MWT-C3',
+      engineLabel: isDefaultBench ? 'MWT-C3' : `MWT-${benchSceneParam.toUpperCase()}`,
+      requireBothScenes: isDefaultBench,
       onMeasureStart: () => {
-        const startCountry = world.countriesById.get('IT') || world.countries[0];
         stadiumFlagImg.src = renderFlagDataUrl(startCountry);
-        sim.startBenchRun(startCountry);
-        globeUi.classList.remove('is-hidden');
-        stadiumUi.classList.add('is-hidden');
+        sim.startBenchRun(startCountry, benchSceneParam, world);
+        syncSceneUI(sim.state.activeScene);
+        if (sim.state.activeScene === 'logo-hunt') syncLogoHuntUI();
       },
     });
+  } else if (initialModeParam === 'garage') {
+    openGarage();
+  } else if (initialModeParam === 'free-smash') {
+    openFreeSmash();
+  } else if (initialModeParam === 'logo-hunt') {
+    openLogoHunt();
   }
 
   window.__mwtAudio = {
@@ -593,6 +888,14 @@ async function init() {
 
   window.__mwtGame = {
     USE_REAL_LOGOS,
+    getUseRealLogos: () => resolveUseRealLogos(useRealOverride),
+    setUseRealLogos: (override) => {
+      useRealOverride = override == null ? null : Boolean(override);
+      if (garageTrayBuilt) buildGarageLogoTray(true);
+      syncEquippedMakerUI(sim.state.activeScene !== 'stadium');
+      if (sim.state.activeScene === 'logo-hunt') syncLogoHuntUI();
+      return resolveUseRealLogos(useRealOverride);
+    },
     getWorld: () => world,
     getMakerViews: (countryId, useReal) => {
       const c = world.countriesById.get(countryId);
@@ -601,20 +904,63 @@ async function init() {
     getState: () => ({
       activeScene: sim.state.activeScene,
       activeCountryId: sim.state.activeCountry?.id || null,
+      equippedMakerId: sim.state.equippedMakerId,
+      gal: { ...sim.state.gal },
       globe: { ...sim.state.globe },
       truck: { ...sim.state.stadium.truck },
       crushCount: sim.state.stadium.crushCount,
       counters: countGlobeSummary(world, seen),
+    }),
+    getGarageState: () => ({
+      equippedMakerId: sim.state.equippedMakerId,
+      revCount: sim.state.garage.revCount,
+      bounceOffset: sim.state.garage.bounceOffset,
+      turntableAngle: sim.state.garage.turntableAngle,
+      activeSmokeCount: sim.state.garage.smoke.filter((p) => p.active).length,
+    }),
+    getLogoHuntState: () => ({
+      round: sim.state.logoHunt.round,
+      roundsCompleted: sim.state.logoHunt.roundsCompleted,
+      targetMakerId: sim.state.logoHunt.targetMakerId,
+      totalSmashes: sim.state.logoHunt.totalSmashes,
+      roundCelebrateTimer: sim.state.logoHunt.roundCelebrateTimer,
+      targets: sim.state.logoHunt.targets.map((t) => ({ ...t })),
     }),
     getThemeState: () => renderer.getThemeState(),
     enterCountry: (countryId) => {
       const c = world.countriesById.get(countryId);
       if (c) openCountryStadium(c);
     },
+    enterGarage: (makerId) => openGarage(makerId),
+    enterFreeSmash: (countryId) => {
+      const c = countryId ? world.countriesById.get(countryId) : null;
+      openFreeSmash(c);
+    },
+    enterLogoHunt: (seed) => openLogoHunt(null, seed),
+    revGarage: () => sim.triggerGarageRev(),
+    selectMaker: (makerId) => sim.selectGarageMaker(makerId),
     returnToGlobe: () => goBackToGlobe(),
     setGlobeView: (lonDeg, latDeg) => {
       sim.setGlobeView(lonDeg, latDeg);
       lastPinSyncMs = -999;
+    },
+    getVisibleFloatingLabels: () => {
+      if (!world || !renderer) return [];
+      const projected = renderer.projectCountries(world.countries);
+      const out = [];
+      for (const slot of floatingChips) {
+        const cid = slot.lastCountryId;
+        if (!cid || slot.el.style.display === 'none') continue;
+        const idx = world.countries.findIndex((c) => c.id === cid);
+        const p = idx >= 0 ? projected[idx] : null;
+        out.push({
+          id: cid,
+          x: p ? p.x : slot.lastX,
+          y: p ? p.y : slot.lastY,
+          facing: p ? p.facing : 0,
+        });
+      }
+      return out;
     },
     stepInputsForTest: (patch) => sim.setInputs(patch),
     themeAllCountriesForTest: () => {
@@ -652,19 +998,20 @@ async function init() {
 
     if (sim.state.activeScene !== lastScene) {
       lastScene = sim.state.activeScene;
-      const isGlobe = lastScene === 'globe';
-      globeUi.classList.toggle('is-hidden', !isGlobe);
-      stadiumUi.classList.toggle('is-hidden', isGlobe);
-      if (!isGlobe && sim.state.activeCountry) {
+      syncSceneUI(lastScene);
+      if (lastScene !== 'globe' && lastScene !== 'garage' && sim.state.activeCountry) {
         renderer.applyCountryTheme(sim.state.activeCountry);
         stadiumFlagImg.src = renderFlagDataUrl(sim.state.activeCountry);
         stadiumCountryName.textContent = sim.state.activeCountry.name;
       }
+      if (lastScene === 'logo-hunt') syncLogoHuntUI();
     }
 
     renderer.render(sim.state);
     if (sim.state.activeScene === 'globe') {
       syncFloatingPins(nowMs);
+    } else if (sim.state.activeScene === 'garage') {
+      if (garageRevCountEl) garageRevCountEl.textContent = String(sim.state.garage.revCount);
     } else {
       crushCountEl.textContent = String(sim.state.stadium.crushCount);
     }

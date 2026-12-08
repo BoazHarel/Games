@@ -6,7 +6,7 @@ const MEASURE_DURATION_MS = 10000;
 const MAX_SAMPLES = 4096;
 const HUD_UPDATE_INTERVAL_MS = 250;
 
-export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
+export function createFpsMeter({ container, engineLabel, onMeasureStart, requireBothScenes = true }) {
   const hud = document.createElement('aside');
   hud.className = 'fps-hud';
   hud.setAttribute('aria-label', 'FPS Performance Meter');
@@ -299,7 +299,7 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
           timestamps.subarray(0, sampleCount),
           dts.subarray(0, sampleCount),
           errors.length,
-          { requireBothScenes: true, globeMs, stadiumMs }
+          { requireBothScenes, globeMs, stadiumMs }
         );
         renderFinalHud(finalResult);
         elLive.textContent = liveFpsSmooth.toFixed(1);
@@ -315,7 +315,7 @@ export function createFpsMeter({ container, engineLabel, onMeasureStart }) {
           timestamps.subarray(0, sampleCount),
           dts.subarray(0, sampleCount),
           errors.length,
-          { requireBothScenes: true, globeMs, stadiumMs }
+          { requireBothScenes, globeMs, stadiumMs }
         );
         elTitle.textContent = `${engineLabel} · ${activeScene.toUpperCase()}`;
         elTimer.textContent = `${Math.min(10, elapsedMs / 1000).toFixed(1)} / 10.0s`;
