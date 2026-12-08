@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2E9CE6">
+  <link rel="icon" type="image/png" href="../web/favicon.png">
+  <title>Geo Truck Bowling — 193 UN Countries</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Live Fullscreen Playfield Canvas -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- TITLE SCREEN OVERLAY -->
+  <div id="titleScreen" class="overlay screen-on">
+    <div class="title-card">
+      <div class="title-badge">🌍 ALL 193 UN COUNTRIES</div>
+      <h1 class="game-title">
+        <span class="t-geo">GEO</span>
+        <span class="t-truck">TRUCK</span>
+        <span class="t-bowl">BOWLING!</span>
+      </h1>
+      <p class="title-sub">Pull back your Monster Truck, bank off real country borders, and smash every bowling pin!</p>
+
+      <div class="title-stats" id="titleStats">
+        <span class="stat-pill">🏁 <b id="statCleared">0</b>/193</span>
+        <span class="stat-pill">⭐ <b id="statStars">0</b></span>
+        <span class="stat-pill">👑 <b id="statStrikes">0</b> Strikes</span>
+      </div>
+
+      <div class="title-actions">
+        <button id="btnPlayTour" class="btn btn-green btn-lg">🚚 Play World Tour</button>
+        <div class="title-row">
+          <button id="btnOpenAtlas" class="btn btn-blue">🗺️ 193-Country Atlas</button>
+          <button id="btnOpenGarage" class="btn btn-amber">🔧 Truck Garage</button>
+        </div>
+        <button id="btnMysteryToggle" class="mystery-toggle" type="button" aria-pressed="false">
+          <span class="mt-dot"></span>
+          <span class="mt-label">❓ Mystery Country Mode: <b id="mysteryStateLabel">OFF</b></span>
+        </button>
+      </div>
+      <a href="../index.html" class="back-hub">← Back to All Games</a>
+    </div>
+  </div>
+
+  <!-- IN-GAME HUD -->
+  <div id="hud" class="hud hidden">
+    <div class="hud-top">
+      <div class="hud-left">
+        <button id="btnHome" class="hud-icon-btn" title="Home" aria-label="Home">🏠</button>
+        <button id="btnHudAtlas" class="hud-icon-btn" title="193-Country Atlas" aria-label="Atlas">🗺️</button>
+        <div class="country-pill" id="countryPill">
+          <img id="hudFlag" class="hud-flag" alt="Flag">
+          <div class="country-pill-text">
+            <div class="country-name-row">
+              <span id="hudCountryName">Italy</span>
+              <span id="hudHoleNum" class="hole-tag">#1/193</span>
+            </div>
+            <div id="hudCapital" class="country-cap">★ Rome</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="pins-pill" id="pinsTray" aria-label="Pins remaining"></div>
+        <div class="shot-pill">
+          <span id="hudShot">Shot 1</span>
+          <span class="shot-sep">•</span>
+          <span id="hudPar">Par 3</span>
+        </div>
+        <button id="btnResetHole" class="hud-icon-btn" title="Restart Hole" aria-label="Restart Hole">↺</button>
+        <button id="btnMute" class="hud-icon-btn" title="Toggle Sound" aria-label="Sound">🔊</button>
+      </div>
+    </div>
+
+    <!-- Bottom Floating Tire Mode Bar -->
+    <div class="hud-bottom">
+      <div class="tire-bar" role="group" aria-label="Tire Mode">
+        <button class="tire-btn active" data-mode="standard">
+          <span class="tb-ico">🛞</span>
+          <span class="tb-txt">Standard</span>
+        </button>
+        <button class="tire-btn" data-mode="bouncy">
+          <span class="tb-ico">⚡</span>
+          <span class="tb-txt">Bouncy</span>
+        </button>
+        <button class="tire-btn" data-mode="heavy">
+          <span class="tb-ico">💥</span>
+          <span class="tb-txt">Heavy</span>
+        </button>
+      </div>
+      <button id="btnHudGarage" class="hud-mini-btn" title="Truck Garage">🚚 Paint</button>
+    </div>
+  </div>
+
+  <!-- HOLE COMPLETE / GEOGRAPHY PASSPORT MODAL -->
+  <div id="winModal" class="overlay hidden">
+    <div class="win-card">
+      <div id="winBanner" class="win-banner">🎳 STRIKE!!</div>
+      <div id="winStars" class="win-stars">⭐⭐⭐</div>
+      <div id="winScoreLine" class="win-score-line">Cleared in 1 shot • Par 3</div>
+
+      <!-- Optional Mystery Country Quiz -->
+      <div id="mysteryQuizBox" class="mystery-quiz hidden">
+        <div class="mq-title">🧭 Which country did you just bowl through?</div>
+        <div id="mqChoices" class="mq-choices"></div>
+        <div id="mqFeedback" class="mq-feedback"></div>
+      </div>
+
+      <!-- Passport Reveal Card -->
+      <div id="passportCard" class="passport-card">
+        <div class="passport-head">
+          <img id="winFlag" class="win-flag" alt="Country Flag">
+          <div class="passport-titles">
+            <h2 id="winCountryName">Italy</h2>
+            <div class="passport-meta">
+              <span id="winCapital">★ Capital: Rome</span>
+              <span id="winBiome" class="biome-chip">Grass</span>
+            </div>
+          </div>
+        </div>
+        <p id="winFact" class="passport-fact"></p>
+      </div>
+
+      <div class="win-actions">
+        <button id="btnNextCountry" class="btn btn-green btn-lg">Next Country ➡️</button>
+        <div class="win-sub-actions">
+          <button id="btnReplayHole" class="btn btn-amber">🔁 Replay</button>
+          <button id="btnWinAtlas" class="btn btn-blue">🗺️ Atlas</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 193-COUNTRY ATLAS MODAL -->
+  <div id="atlasModal" class="overlay sheet-modal hidden">
+    <div class="sheet-shell">
+      <div class="sheet-header">
+        <button id="btnCloseAtlas" class="btn btn-white btn-sm">← Back</button>
+        <h2>🗺️ 193-Country World Atlas</h2>
+        <div class="atlas-progress" id="atlasProgress">0/193 • 0★</div>
+      </div>
+
+      <div class="atlas-controls">
+        <input id="atlasSearch" class="atlas-search" type="search" placeholder="Search any country or capital (e.g. Japan, Nairobi, Chile)..." autocomplete="off">
+        <div class="filter-row" id="atlasFilters">
+          <button class="filter-pill active" data-filter="all">All (193)</button>
+          <button class="filter-pill" data-filter="island">🏝️ Islands</button>
+          <button class="filter-pill" data-filter="mountain">🏔️ Mountains</button>
+          <button class="filter-pill" data-filter="desert">🏜️ Deserts</button>
+          <button class="filter-pill" data-filter="ice">❄️ Ice &amp; Snow</button>
+          <button class="filter-pill" data-filter="microstate">🔎 Micro-States</button>
+          <button class="filter-pill" data-filter="completed">✅ Cleared</button>
+          <button class="filter-pill" data-filter="strikes">👑 Strikes</button>
+        </div>
+      </div>
+
+      <div id="atlasGrid" class="atlas-grid"></div>
+    </div>
+  </div>
+
+  <!-- MONSTER TRUCK GARAGE MODAL -->
+  <div id="garageModal" class="overlay sheet-modal hidden">
+    <div class="sheet-shell garage-shell">
+      <div class="sheet-header">
+        <button id="btnCloseGarage" class="btn btn-white btn-sm">← Back</button>
+        <h2>🔧 Monster Truck Garage</h2>
+        <div class="atlas-progress" id="garageStars">⭐ 0</div>
+      </div>
+
+      <div class="garage-body">
+        <div class="garage-stage">
+          <canvas id="garageCanvas" width="360" height="240"></canvas>
+          <div id="garageTruckName" class="garage-truck-name">Flame Crusher</div>
+          <div id="garageTruckDesc" class="garage-truck-desc">Classic blazing red monster truck!</div>
+        </div>
+        <div id="garageSkins" class="garage-skins"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="countries-data.js"></script>
+  <script src="audio.js"></script>
+  <script src="physics.js"></script>
+  <script src="renderer.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
