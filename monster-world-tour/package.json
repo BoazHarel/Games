@@ -2,8 +2,12 @@
   "name": "monster-world-tour",
   "private": true,
   "type": "module",
-  "description": "Monster World Tour chunk 2. Test with npm test (node --test, then the validator). This repo has no GitHub Actions CI.",
+  "description": "Monster World Tour chunks 2 and 5. npm test runs the Node suite and the validator. npm run test:browser checks that a save survives a new browser context.",
   "scripts": {
-    "test": "node --test --test-reporter spec && node src/validator.js"
+    "test": "node --test --test-reporter spec && node src/validator.js",
+    "test:browser": "node --test --test-reporter spec e2e/save-session.js"
+  },
+  "devDependencies": {
+    "playwright-core": "1.59.1"
   }
 }
