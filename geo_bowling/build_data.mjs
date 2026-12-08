@@ -5,62 +5,60 @@ import { RAW_COUNTRIES, TOUR_FIRST } from './metadata.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const GEO_PATH = process.env.GEO_PATH ||
-  'C:/Users/boazh/.gemini/antigravity/brain/a894fef1-1e0b-4425-826a-b76fbaf19522/scratch/ne_50m_countries.geojson';
+  'C:/Users/boazh/.gemini/antigravity/brain/a894fef1-1e0b-4425-826a-b76fbaf19522/scratch/ne_10m_countries.geojson';
 const OUT_PATH = path.join(__dirname, 'countries-data.js');
 
 const WORLD_W = 1000;
 const WORLD_H = 650;
-const PAD_X = 62;
-const PAD_Y = 58;
-const CELL = 4;
-const GW = Math.ceil(WORLD_W / CELL); // 250
-const GH = Math.ceil(WORLD_H / CELL); // 163
+const PAD_X = 52;
+const PAD_Y = 50;
+const CELL = 2;
+const GW = Math.ceil(WORLD_W / CELL); // 500
+const GH = Math.ceil(WORLD_H / CELL); // 325
+const DEG = Math.PI / 180;
 
-// Per-country geographic bounding boxes [minLon, maxLon, minLat, maxLat] to strip distant overseas territories
+// Intercontinental-only regional bounding boxes [minLon, maxLon, minLat, maxLat]
+// Removes distant overseas territories so every country fills the screen at its exact familiar silhouette
 const BBOX_FILTERS = {
-  fr: [-6, 10.5, 41, 52],
-  us: [-126, -66, 24, 50],
-  nl: [3, 8, 50.5, 54],
-  dk: [7.5, 16, 54, 58.2],
-  no: [4, 32, 57.5, 71.8],
-  es: [-10, 5, 35.5, 44.5],
-  pt: [-10.5, -6, 36.5, 42.5],
-  cl: [-77, -66, -57, -17],
-  ec: [-82, -74.5, -5.5, 2],
-  gb: [-9, 2.5, 49.5, 61.5],
-  au: [112, 155, -44.5, -10],
-  za: [15, 34, -36, -21],
-  nz: [165.5, 179.5, -48, -34],
-  jp: [128, 147, 30, 46],
-  in: [67.5, 98, 7.5, 36],
-  br: [-75, -34, -34.5, 6],
-  co: [-80, -66, -5, 13.5],
-  mx: [-118, -86, 14, 33],
-  om: [51.5, 60.5, 16, 26.8],
-  mu: [57, 58, -20.6, -19.9],
-  sc: [55, 56.2, -5, -4],
-  ki: [172, 177.5, -3.5, 3.8],
-  fm: [137, 164, 1, 10.5],
-  mh: [165, 173, 4, 12.5],
-  fj: [176.8, 180.5, -19.2, -15.8],
-  vu: [166.3, 170.5, -20.5, -13],
-  sb: [155.5, 163, -11, -6.5],
-  pg: [140.5, 156, -11.5, -1],
-  cv: [-25.6, -22.5, 14.5, 17.5],
-  bs: [-79.5, -72.5, 20.5, 27.5],
-  mv: [72.5, 74, -1, 7.5],
-  gq: [8.3, 11.5, 0.8, 4],
-  my: [99.5, 119.5, 0.5, 7.8],
-  id: [94.5, 141.5, -11.2, 6.2],
-  ca: [-142, -52, 41, 71.5],
-  ru: [19, 192, 41, 76],
-  ye: [42, 55, 12, 19.5],
-  gr: [19, 28.5, 34.5, 42],
-  it: [6.5, 19, 36.4, 47.2],
-  cn: [73, 136, 17.5, 54],
-  ar: [-74, -53, -55.5, -21],
-  tr: [25.5, 45.5, 35.5, 42.5]
+  fr: [-5.8, 10.0, 41.2, 51.5],     // Metropolitan France + Corsica
+  us: [-125.5, -66.5, 24.2, 49.6],  // Contiguous 48 states
+  nl: [3.2, 7.4, 50.6, 53.7],       // European Netherlands + Wadden islands
+  dk: [7.8, 15.4, 54.4, 57.9],      // Denmark proper + Bornholm
+  no: [4.2, 31.5, 57.8, 71.3],      // Mainland Norway + Lofoten/coastal islands
+  es: [-9.6, 4.6, 35.8, 44.0],      // Iberian Spain + Balearics
+  pt: [-9.7, -6.1, 36.8, 42.3],     // Mainland Portugal
+  gb: [-8.7, 2.0, 49.8, 61.0],      // Great Britain + NI + Hebrides/Orkney/Shetland
+  it: [6.5, 18.8, 36.5, 47.2],      // Mainland Italy + Sicily + Sardinia + Elba
+  gr: [19.2, 29.8, 34.7, 41.8],     // Mainland Greece + Crete + Aegean + Dodecanese
+  au: [112.5, 154.2, -44.0, -10.0], // Mainland Australia + Tasmania + coastal islands
+  nz: [166.0, 179.0, -47.5, -34.0], // North + South + Stewart Island
+  cl: [-76.0, -66.2, -56.2, -17.3], // Mainland Chile + Chiloé + Tierra del Fuego
+  ec: [-81.3, -75.0, -5.2, 1.6],    // Mainland Ecuador
+  za: [16.2, 33.2, -35.0, -22.0],   // Mainland South Africa (with Lesotho hole)
+  br: [-74.5, -34.5, -34.0, 5.5],   // Mainland Brazil + Marajó (drops tiny Atlantic rocks)
+  co: [-79.5, -66.5, -4.5, 12.7],   // Mainland Colombia (drops distant San Andrés speck)
+  mx: [-117.6, -86.5, 14.3, 33.0],  // Mainland Mexico + Baja + Cozumel
+  mu: [57.2, 57.9, -20.6, -19.9],   // Mauritius main island
+  sc: [55.1, 56.1, -4.9, -4.2],     // Seychelles Inner Islands (Mahé, Praslin, La Digue)
+  ki: [172.5, 177.2, -3.0, 3.5],    // Kiribati Gilbert Islands main chain
+  fm: [137.0, 163.5, 1.0, 10.5],    // Micronesia main islands
+  mh: [165.0, 172.5, 4.5, 12.2],    // Marshall Islands main clusters
+  fj: [176.8, 180.5, -19.2, -15.8], // Viti Levu + Vanua Levu + main Fiji islands
+  ye: [41.5, 54.8, 12.0, 19.2],     // Mainland Yemen + Socotra
+  jp: [122.8, 146.2, 24.0, 45.8]    // Kyushu, Shikoku, Honshu, Hokkaido + Ryukyu
 };
+
+// Multi-island nations where gameplay naturally hops across main island chains
+const ARCHIPELAGO_BRIDGE = new Set([
+  'jp', 'id', 'ph', 'nz', 'gb', 'dk', 'gr', 'bs', 'mv', 'cv', 'km', 'sc',
+  'fj', 'sb', 'vu', 'ws', 'to', 'tv', 'ki', 'mh', 'fm', 'pw', 'ag', 'kn',
+  'vc', 'tt', 'mt', 'my', 'pg', 'gq', 'cu', 'it', 'au'
+]);
+
+const WIDE_ATOLL_ARCHIPELAGO = new Set([
+  'mv', 'tv', 'ki', 'mh', 'fm', 'bs', 'cv', 'sc', 'fj', 'sb', 'vu', 'km',
+  'ag', 'kn', 'vc', 'to', 'ws', 'pw', 'id', 'ph', 'my', 'gq'
+]);
 
 const GATE_COUNTRIES = new Set([
   'nl', 'pa', 'eg', 'fr', 'de', 'gb', 'es', 'us', 'cn', 'in', 'tr', 'mx',
@@ -69,6 +67,24 @@ const GATE_COUNTRIES = new Set([
 ]);
 
 const ANTIMERIDIAN = new Set(['ru', 'fj', 'ki', 'nz', 'ws', 'to', 'tv', 'fm', 'mh']);
+
+// Keep ONLY canonical sovereign ADM0_A3 where ISO_A2_EH has overseas territory duplicates
+const CANONICAL_ADM0 = {
+  au: new Set(['AUS']),
+  br: new Set(['BRA']),
+  fr: new Set(['FRA']),
+  kz: new Set(['KAZ', 'KAB']) // Merge Baikonur into Kazakhstan
+};
+
+// Merge split de-facto territories into their UN country silhouette so there are no cutout notches
+const MERGE_BY_ADM0 = {
+  CYN: 'cy', // N. Cyprus
+  CNM: 'cy', // Cyprus UN Buffer Zone
+  ESB: 'cy', // Dhekelia
+  WSB: 'cy', // Akrotiri
+  SOL: 'so', // Somaliland
+  USG: 'cu'  // Guantanamo Bay
+};
 
 function hashStr(s) {
   let h = 2166136261 >>> 0;
@@ -89,17 +105,22 @@ function makeRng(seed) {
   };
 }
 
-function extractRings(geom) {
-  const rings = [];
-  if (!geom) return rings;
+// Extract polygons as { outer: ring, holes: [ring, ...] }
+function extractPolysWithHoles(geom) {
+  const polys = [];
+  if (!geom) return polys;
   if (geom.type === 'Polygon') {
-    if (geom.coordinates[0] && geom.coordinates[0].length >= 3) rings.push(geom.coordinates[0]);
+    if (geom.coordinates[0] && geom.coordinates[0].length >= 3) {
+      polys.push({ outer: geom.coordinates[0], holes: geom.coordinates.slice(1).filter(h => h.length >= 3) });
+    }
   } else if (geom.type === 'MultiPolygon') {
     for (const poly of geom.coordinates) {
-      if (poly[0] && poly[0].length >= 3) rings.push(poly[0]);
+      if (poly[0] && poly[0].length >= 3) {
+        polys.push({ outer: poly[0], holes: poly.slice(1).filter(h => h.length >= 3) });
+      }
     }
   }
-  return rings;
+  return polys;
 }
 
 function ringArea(pts) {
@@ -195,35 +216,28 @@ function rdpOpen(pts, eps) {
 }
 
 function rdpClosed(pts, eps) {
-  if (pts.length <= 4) return pts;
-  // Find pair farthest apart to split cleanly
-  let bestD = -1, i1 = 0, i2 = Math.floor(pts.length / 2);
-  for (let i = 0; i < pts.length; i += Math.max(1, Math.floor(pts.length / 40))) {
-    for (let j = i + 1; j < pts.length; j += Math.max(1, Math.floor(pts.length / 40))) {
-      const d = (pts[i][0] - pts[j][0]) ** 2 + (pts[i][1] - pts[j][1]) ** 2;
+  // Drop duplicate closing point if present
+  let clean = pts;
+  if (clean.length > 2 && Math.hypot(clean[0][0] - clean[clean.length - 1][0], clean[0][1] - clean[clean.length - 1][1]) < 1e-6) {
+    clean = clean.slice(0, -1);
+  }
+  if (clean.length <= 4) return clean;
+  let bestD = -1, i1 = 0, i2 = Math.floor(clean.length / 2);
+  const step = Math.max(1, Math.floor(clean.length / 48));
+  for (let i = 0; i < clean.length; i += step) {
+    for (let j = i + 1; j < clean.length; j += step) {
+      const d = (clean[i][0] - clean[j][0]) ** 2 + (clean[i][1] - clean[j][1]) ** 2;
       if (d > bestD) { bestD = d; i1 = i; i2 = j; }
     }
   }
-  const part1 = pts.slice(i1, i2 + 1);
-  const part2 = pts.slice(i2).concat(pts.slice(0, i1 + 1));
+  const part1 = clean.slice(i1, i2 + 1);
+  const part2 = clean.slice(i2).concat(clean.slice(0, i1 + 1));
   const r1 = rdpOpen(part1, eps);
   const r2 = rdpOpen(part2, eps);
   return r1.slice(0, -1).concat(r2.slice(0, -1));
 }
 
-function chaikinClosed(pts) {
-  const out = [];
-  const n = pts.length;
-  for (let i = 0; i < n; i++) {
-    const p = pts[i], q = pts[(i + 1) % n];
-    out.push([0.75 * p[0] + 0.25 * q[0], 0.75 * p[1] + 0.25 * q[1]]);
-    out.push([0.25 * p[0] + 0.75 * q[0], 0.25 * p[1] + 0.75 * q[1]]);
-  }
-  return out;
-}
-
-// Rasterize polygons onto Uint8Array(GW*GH)
-function rasterizePolygons(polys, grid) {
+function rasterizePolygons(polys, grid, val = 1) {
   for (const poly of polys) {
     let minY = Infinity, maxY = -Infinity;
     for (const [, y] of poly) {
@@ -248,47 +262,25 @@ function rasterizePolygons(polys, grid) {
         const gx0 = Math.max(2, Math.floor(xs[k] / CELL));
         const gx1 = Math.min(GW - 3, Math.ceil(xs[k + 1] / CELL));
         for (let gx = gx0; gx <= gx1; gx++) {
-          grid[gy * GW + gx] = 1;
+          grid[gy * GW + gx] = val;
         }
       }
     }
-    // Also stamp polygon vertices/edges so sub-cell islands are never missed
-    for (let i = 0; i < n; i++) {
-      const a = poly[i], b = poly[(i + 1) % n];
-      const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (CELL * 0.5)));
-      for (let s = 0; s <= steps; s++) {
-        const t = s / steps;
-        const gx = Math.round((a[0] + (b[0] - a[0]) * t) / CELL);
-        const gy = Math.round((a[1] + (b[1] - a[1]) * t) / CELL);
-        if (gx >= 2 && gx < GW - 2 && gy >= 2 && gy < GH - 2) {
-          grid[gy * GW + gx] = 1;
-        }
-      }
-    }
-  }
-}
-
-function dilateDisk(src, r) {
-  const dst = new Uint8Array(src.length);
-  const offsets = [];
-  const ri = Math.ceil(r);
-  for (let dy = -ri; dy <= ri; dy++) {
-    for (let dx = -ri; dx <= ri; dx++) {
-      if (dx * dx + dy * dy <= r * r + 0.25) offsets.push([dx, dy]);
-    }
-  }
-  for (let y = 2; y < GH - 2; y++) {
-    for (let x = 2; x < GW - 2; x++) {
-      if (!src[y * GW + x]) continue;
-      for (let k = 0; k < offsets.length; k++) {
-        const nx = x + offsets[k][0], ny = y + offsets[k][1];
-        if (nx >= 2 && nx < GW - 2 && ny >= 2 && ny < GH - 2) {
-          dst[ny * GW + nx] = 1;
+    if (val === 1) {
+      for (let i = 0; i < n; i++) {
+        const a = poly[i], b = poly[(i + 1) % n];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / (CELL * 0.6)));
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const gx = Math.round((a[0] + (b[0] - a[0]) * t) / CELL);
+          const gy = Math.round((a[1] + (b[1] - a[1]) * t) / CELL);
+          if (gx >= 2 && gx < GW - 2 && gy >= 2 && gy < GH - 2) {
+            grid[gy * GW + gx] = 1;
+          }
         }
       }
     }
   }
-  return dst;
 }
 
 function stampCapsule(grid, x1, y1, x2, y2, radiusWorld) {
@@ -309,7 +301,62 @@ function stampCapsule(grid, x1, y1, x2, y2, radiusWorld) {
   }
 }
 
-function fillInteriorHoles(grid) {
+// Chamfer distance transform: distance in world units from every cell with grid[i]===targetVal to nearest !==targetVal
+function computeDistField(grid, insideVal = 1) {
+  const dist = new Float32Array(GW * GH);
+  const INF = 1e6;
+  for (let i = 0; i < grid.length; i++) dist[i] = (grid[i] === insideVal) ? INF : 0;
+  for (let y = 1; y < GH - 1; y++) {
+    for (let x = 1; x < GW - 1; x++) {
+      const i = y * GW + x;
+      if (dist[i] === 0) continue;
+      let d = dist[i];
+      const a = dist[i - 1] + 1;
+      const b = dist[i - GW] + 1;
+      const c = dist[i - GW - 1] + 1.414;
+      const e = dist[i - GW + 1] + 1.414;
+      if (a < d) d = a;
+      if (b < d) d = b;
+      if (c < d) d = c;
+      if (e < d) d = e;
+      dist[i] = d;
+    }
+  }
+  for (let y = GH - 2; y >= 1; y--) {
+    for (let x = GW - 2; x >= 1; x--) {
+      const i = y * GW + x;
+      if (dist[i] === 0) continue;
+      let d = dist[i];
+      const a = dist[i + 1] + 1;
+      const b = dist[i + GW] + 1;
+      const c = dist[i + GW + 1] + 1.414;
+      const e = dist[i + GW - 1] + 1.414;
+      if (a < d) d = a;
+      if (b < d) d = b;
+      if (c < d) d = c;
+      if (e < d) d = e;
+      dist[i] = d;
+    }
+  }
+  for (let i = 0; i < dist.length; i++) dist[i] *= CELL;
+  return dist;
+}
+
+// Fast O(N) circular dilation by `radiusWorld` using Chamfer distance from 1-pixels
+function dilateFast(src, radiusWorld) {
+  if (radiusWorld <= 0) return new Uint8Array(src);
+  const distToLand = computeDistField(src, 0);
+  const dst = new Uint8Array(src.length);
+  for (let y = 2; y < GH - 2; y++) {
+    for (let x = 2; x < GW - 2; x++) {
+      const i = y * GW + x;
+      if (distToLand[i] <= radiusWorld) dst[i] = 1;
+    }
+  }
+  return dst;
+}
+
+function fillInteriorHoles(grid, maxHoleCells = Infinity) {
   const vis = new Uint8Array(GW * GH);
   const q = new Int32Array(GW * GH);
   let head = 0, tail = 0;
@@ -332,29 +379,34 @@ function fillInteriorHoles(grid) {
     if (y > 0 && !vis[idx - GW] && !grid[idx - GW]) { vis[idx - GW] = 1; q[tail++] = idx - GW; }
     if (y + 1 < GH && !vis[idx + GW] && !grid[idx + GW]) { vis[idx + GW] = 1; q[tail++] = idx + GW; }
   }
-  for (let i = 0; i < grid.length; i++) {
-    if (!grid[i] && !vis[i]) grid[i] = 1;
+  if (maxHoleCells === Infinity) {
+    for (let i = 0; i < grid.length; i++) {
+      if (!grid[i] && !vis[i]) grid[i] = 1;
+    }
+    return;
   }
-}
-
-function smoothGrid(grid, passes = 2) {
-  let cur = grid;
-  for (let p = 0; p < passes; p++) {
-    const nxt = new Uint8Array(cur.length);
-    for (let y = 2; y < GH - 2; y++) {
-      for (let x = 2; x < GW - 2; x++) {
-        let sum = 0;
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
-            sum += cur[(y + dy) * GW + (x + dx)];
-          }
+  // Fill only holes smaller than maxHoleCells (preserves large enclaves like Lesotho)
+  const holeVis = new Uint8Array(GW * GH);
+  for (let i = 0; i < grid.length; i++) {
+    if (grid[i] || vis[i] || holeVis[i]) continue;
+    let h = 0, t = 0;
+    holeVis[i] = 1;
+    q[t++] = i;
+    while (h < t) {
+      const idx = q[h++];
+      const x = idx % GW, y = (idx / GW) | 0;
+      const nbs = [idx - 1, idx + 1, idx - GW, idx + GW];
+      for (const nb of nbs) {
+        if (nb >= 0 && nb < grid.length && !grid[nb] && !vis[nb] && !holeVis[nb]) {
+          holeVis[nb] = 1;
+          q[t++] = nb;
         }
-        nxt[y * GW + x] = sum >= 5 ? 1 : 0;
       }
     }
-    cur = nxt;
+    if (t <= maxHoleCells) {
+      for (let k = 0; k < t; k++) grid[q[k]] = 1;
+    }
   }
-  return cur;
 }
 
 function labelComponents(grid) {
@@ -388,52 +440,7 @@ function labelComponents(grid) {
   return { labels, comps };
 }
 
-// Chamfer distance transform (in world units) to nearest 0 cell
-function computeDistField(grid) {
-  const dist = new Float32Array(GW * GH);
-  const INF = 1e6;
-  for (let i = 0; i < grid.length; i++) dist[i] = grid[i] ? INF : 0;
-  for (let y = 1; y < GH - 1; y++) {
-    for (let x = 1; x < GW - 1; x++) {
-      const i = y * GW + x;
-      if (!grid[i]) continue;
-      let d = dist[i];
-      const a = dist[i - 1] + 1;
-      const b = dist[i - GW] + 1;
-      const c = dist[i - GW - 1] + 1.414;
-      const e = dist[i - GW + 1] + 1.414;
-      if (a < d) d = a;
-      if (b < d) d = b;
-      if (c < d) d = c;
-      if (e < d) d = e;
-      dist[i] = d;
-    }
-  }
-  for (let y = GH - 2; y >= 1; y--) {
-    for (let x = GW - 2; x >= 1; x--) {
-      const i = y * GW + x;
-      if (!grid[i]) continue;
-      let d = dist[i];
-      const a = dist[i + 1] + 1;
-      const b = dist[i + GW] + 1;
-      const c = dist[i + GW + 1] + 1.414;
-      const e = dist[i + GW - 1] + 1.414;
-      if (a < d) d = a;
-      if (b < d) d = b;
-      if (c < d) d = c;
-      if (e < d) d = e;
-      dist[i] = d;
-    }
-  }
-  for (let i = 0; i < dist.length; i++) dist[i] *= CELL;
-  return dist;
-}
-
-// Marching Squares on binary grid -> longest closed loop in world coordinates
 function marchingSquaresOuter(grid) {
-  // Edge keys: horizontal edge at (x, y) is H(x,y), vertical edge at (x, y) is V(x,y)
-  // Cell (x, y) has corners: TL=(x,y), TR=(x+1,y), BR=(x+1,y+1), BL=(x,y+1)
-  // Midpoints: Top=(x+0.5, y), Right=(x+1, y+0.5), Bottom=(x+0.5, y+1), Left=(x, y+0.5)
   const segs = new Map();
   const ptKey = (x2, y2) => `${x2},${y2}`;
   const addSeg = (ax2, ay2, bx2, by2) => {
@@ -455,7 +462,6 @@ function marchingSquaresOuter(grid) {
       const rx = 2 * x + 2, ry = 2 * y + 1;
       const bx = 2 * x + 1, by = 2 * y + 2;
       const lx = 2 * x,     ly = 2 * y + 1;
-      // Keep inside on the right side (consistent winding)
       switch (code) {
         case 1: addSeg(lx, ly, bx, by); break;
         case 2: addSeg(bx, by, rx, ry); break;
@@ -486,7 +492,7 @@ function marchingSquaresOuter(grid) {
       let [cx, cy] = startKey.split(',').map(Number);
       let [nx, ny] = nexts[ni];
       let guard = 0;
-      while (guard++ < 100000) {
+      while (guard++ < 250000) {
         used.add(`${curKey}->${ptKey(nx, ny)}`);
         loop.push([cx * (CELL * 0.5) + CELL * 0.5, cy * (CELL * 0.5) + CELL * 0.5]);
         curKey = ptKey(nx, ny);
@@ -511,7 +517,6 @@ function marchingSquaresOuter(grid) {
   return loops[0] || [];
 }
 
-// BFS shortest distance & parent array on walkable mask
 function bfsFrom(walkable, startIdx) {
   const dist = new Int32Array(GW * GH).fill(-1);
   const parent = new Int32Array(GW * GH).fill(-1);
@@ -547,14 +552,12 @@ function round1(v) {
   return Math.round(v * 10) / 10;
 }
 
-function buildPinOffsets(style, angle, count) {
+function buildPinOffsets(style, angle, count, sp) {
   const ca = Math.cos(angle), sa = Math.sin(angle);
   const rot = (lx, ly) => [lx * ca - ly * sa, lx * sa + ly * ca];
   const pts = [];
-  const sp = 29;
 
   if (style === 'cross') {
-    // Plus / Nordic cross (9 pins)
     const raw = [
       [0, 0],
       [-sp, 0], [sp, 0], [-sp * 2, 0], [sp * 2, 0],
@@ -562,43 +565,38 @@ function buildPinOffsets(style, angle, count) {
     ];
     for (const [lx, ly] of raw) pts.push(rot(lx, ly));
   } else if (style === 'crescent') {
-    // Crescent arc + star pin in center-front (8 pins)
-    const r = 44;
+    const r = sp * 1.55;
     for (let i = 0; i < 7; i++) {
       const a = -Math.PI * 0.65 + (i / 6) * Math.PI * 1.3;
-      pts.push(rot(Math.cos(a) * r + 14, Math.sin(a) * r));
+      pts.push(rot(Math.cos(a) * r + sp * 0.45, Math.sin(a) * r));
     }
-    pts.push(rot(-16, 0));
+    pts.push(rot(-sp * 0.55, 0));
   } else if (style === 'star') {
-    // 5-point star + inner pins (8 pins)
     pts.push([0, 0]);
-    const r = 44;
+    const r = sp * 1.5;
     for (let i = 0; i < 5; i++) {
       const a = (i * Math.PI * 2) / 5 - Math.PI / 2;
       pts.push(rot(Math.cos(a) * r, Math.sin(a) * r));
     }
-    pts.push(rot(-sp * 0.9, -sp * 0.9));
-    pts.push(rot(-sp * 0.9, sp * 0.9));
+    pts.push(rot(-sp * 0.85, -sp * 0.85));
+    pts.push(rot(-sp * 0.85, sp * 0.85));
   } else if (style === 'line') {
-    // Staggered bowling lane ribbon (7 pins)
     const raw = [
       [-sp * 1.6, 0],
       [-sp * 0.7, -sp * 0.65], [-sp * 0.7, sp * 0.65],
       [sp * 0.25, 0],
-      [sp * 1.1, -sp * 0.75], [sp * 1.1, sp * 0.75],
+      [sp * 1.1, -sp * 0.72], [sp * 1.1, sp * 0.72],
       [sp * 2.0, 0]
     ];
     for (const [lx, ly] of raw) pts.push(rot(lx, ly));
   } else if (style === 'ring') {
-    // Ring of 7 + 1 center (8 pins)
     pts.push([0, 0]);
-    const r = 38;
+    const r = sp * 1.32;
     for (let i = 0; i < 7; i++) {
       const a = (i * Math.PI * 2) / 7;
       pts.push(rot(Math.cos(a) * r, Math.sin(a) * r));
     }
   } else {
-    // Classic 10-pin or 7-pin bowling rack facing incoming truck
     const rows = count >= 9 ? 4 : 3;
     const dx = sp * 0.92;
     const dy = sp * 0.98;
@@ -609,47 +607,38 @@ function buildPinOffsets(style, angle, count) {
         pts.push(rot(lx, ly));
       }
     }
-    if (rows === 3) {
-      // Add 1 kingpin behind row 3 for 7-pin rack
-      pts.push(rot(2.1 * dx, 0));
-    }
+    if (rows === 3) pts.push(rot(2.1 * dx, 0));
   }
   return pts;
 }
 
-// Load Natural Earth 50m GeoJSON
-console.log('Loading GeoJSON from:', GEO_PATH);
+// --- Load Natural Earth 10m GeoJSON ---
+console.log('Loading Natural Earth 10m GeoJSON from:', GEO_PATH);
 const geo = JSON.parse(fs.readFileSync(GEO_PATH, 'utf8'));
 
-// Build lookup map by ISO_A2_EH (lowercase)
 const featureByIso = new Map();
 for (const f of geo.features) {
   const props = f.properties;
-  const iso2 = (props.ISO_A2_EH || props.ISO_A2 || '').toLowerCase();
-  if (iso2 === 'au' && props.ADM0_A3 !== 'AUS') continue;
+  const adm = props.ADM0_A3;
+  let iso2 = (props.ISO_A2_EH || props.ISO_A2 || '').toLowerCase();
+  if (MERGE_BY_ADM0[adm]) {
+    iso2 = MERGE_BY_ADM0[adm];
+  } else if (CANONICAL_ADM0[iso2] && !CANONICAL_ADM0[iso2].has(adm)) {
+    continue;
+  }
   if (iso2 && iso2 !== '-99') {
     if (!featureByIso.has(iso2)) featureByIso.set(iso2, []);
     featureByIso.get(iso2).push(f);
   }
 }
-// Merge N. Cyprus into CY and Somaliland into SO so both have complete recognizable silhouettes
-for (const f of geo.features) {
-  const n = f.properties.NAME;
-  if (n === 'N. Cyprus' && featureByIso.has('cy')) featureByIso.get('cy').push(f);
-  if (n === 'Somaliland' && featureByIso.has('so')) featureByIso.get('so').push(f);
-}
 
-// Verify 193 unique UN countries
-if (RAW_COUNTRIES.length !== 193) {
-  throw new Error(`Expected 193 UN countries, got ${RAW_COUNTRIES.length}`);
-}
+if (RAW_COUNTRIES.length !== 193) throw new Error(`Expected 193 UN countries, got ${RAW_COUNTRIES.length}`);
 const seenIso = new Set();
 for (const c of RAW_COUNTRIES) {
   if (seenIso.has(c[0])) throw new Error(`Duplicate ISO2: ${c[0]}`);
   seenIso.add(c[0]);
 }
 
-// Assign tourOrder: curated TOUR_FIRST first, then well-mixed deterministic order across remaining 153
 const tourOrderMap = new Map();
 TOUR_FIRST.forEach((iso, idx) => tourOrderMap.set(iso, idx + 1));
 const remaining = RAW_COUNTRIES
@@ -658,82 +647,94 @@ const remaining = RAW_COUNTRIES
 remaining.forEach((c, idx) => tourOrderMap.set(c[0], TOUR_FIRST.length + idx + 1));
 
 const builtCourses = [];
-let minVerts = Infinity, maxVerts = 0;
-const biomeCounts = {};
+let zeroPadCount = 0;
+let totalVisVerts = 0;
+let maxPadUsed = 0;
 const obstacleCounts = { mountain: 0, sand: 0, ice: 0, boost: 0, gate: 0 };
 
 for (const row of RAW_COUNTRIES) {
   const [iso2, name, capital, capLonRaw, capLat, colors, biome, landlocked, tags, pinStyle, fact] = row;
-  const rng = makeRng(hashStr(iso2 + '_course_v1'));
+  const rng = makeRng(hashStr(iso2 + '_exact_v2'));
   const feats = featureByIso.get(iso2);
-  if (!feats || feats.length === 0) {
-    throw new Error(`Missing GeoJSON feature for ${iso2} (${name})`);
+  if (!feats || feats.length === 0) throw new Error(`Missing 10m GeoJSON feature for ${iso2} (${name})`);
+
+  // 1. Extract outer rings + interior holes, unwrap antimeridian
+  let rawPolys = [];
+  for (const f of feats) rawPolys.push(...extractPolysWithHoles(f.geometry));
+  const shiftNeg = ANTIMERIDIAN.has(iso2);
+  if (shiftNeg) {
+    rawPolys = rawPolys.map(p => ({
+      outer: unwrapRing(p.outer, true),
+      holes: p.holes.map(h => unwrapRing(h, true))
+    }));
   }
 
-  // 1. Extract & unwrap rings
-  let rawRings = [];
-  for (const f of feats) rawRings.push(...extractRings(f.geometry));
-  const shiftNeg = ANTIMERIDIAN.has(iso2);
-  if (shiftNeg) rawRings = rawRings.map(r => unwrapRing(r, true));
-
-  // 2. Apply bounding box filter for countries with distant overseas territories
+  // 2. Apply intercontinental-only BBOX filter
   if (BBOX_FILTERS[iso2]) {
     const [minLon, maxLon, minLat, maxLat] = BBOX_FILTERS[iso2];
-    const filtered = rawRings.filter(r => {
-      const bb = ringBBox(r);
+    const filtered = rawPolys.filter(p => {
+      const bb = ringBBox(p.outer);
       return bb.cx >= minLon && bb.cx <= maxLon && bb.cy >= minLat && bb.cy <= maxLat;
     });
-    if (filtered.length > 0) rawRings = filtered;
+    if (filtered.length > 0) rawPolys = filtered;
   }
 
-  // Filter out tiny far-away specks relative to the largest landmass
-  const ringMeta = rawRings.map(r => ({
-    ring: r,
-    area: Math.abs(ringArea(r)),
-    bb: ringBBox(r)
+  // Sort polygons by area descending; keep ALL real coastal/archipelago islands (up to 45 rings!)
+  const polyMeta = rawPolys.map(p => ({
+    outer: p.outer,
+    holes: p.holes,
+    area: Math.abs(ringArea(p.outer)),
+    bb: ringBBox(p.outer)
   })).sort((a, b) => b.area - a.area);
 
-  const main = ringMeta[0];
-  const mainDiag = Math.hypot(main.bb.w, main.bb.h) || 0.1;
-  let keptRings = ringMeta.filter((m, idx) => {
+  const mainP = polyMeta[0];
+  const keptPolys = polyMeta.filter((m, idx) => {
     if (idx === 0) return true;
-    const dist = Math.hypot(m.bb.cx - main.bb.cx, m.bb.cy - main.bb.cy);
-    if (tags.includes('island')) {
-      return idx < 8 && (m.area >= main.area * 0.015 || dist < mainDiag * 2.5);
-    }
-    return m.area >= main.area * 0.02 && dist < mainDiag * 1.4;
-  }).slice(0, 8).map(m => m.ring);
+    return idx < 45 && m.area >= mainP.area * 0.00008;
+  });
 
-  if (keptRings.length === 0) keptRings = [main.ring];
-
-  // 3. Project North-Up using local equirectangular centered on kept rings
-  let sumLat = 0, sumLon = 0, ptCnt = 0;
-  for (const r of keptRings) {
-    for (const [lon, lat] of r) { sumLon += lon; sumLat += lat; ptCnt++; }
+  // 3. True Spherical Orthographic Projection centered on bounding-box midpoint!
+  let lonMin = Infinity, lonMax = -Infinity, latMin = Infinity, latMax = -Infinity;
+  for (const p of keptPolys) {
+    if (p.bb.minX < lonMin) lonMin = p.bb.minX;
+    if (p.bb.maxX > lonMax) lonMax = p.bb.maxX;
+    if (p.bb.minY < latMin) latMin = p.bb.minY;
+    if (p.bb.maxY > latMax) latMax = p.bb.maxY;
   }
-  const lon0 = sumLon / ptCnt;
-  const lat0 = sumLat / ptCnt;
-  const cosLat = Math.max(0.22, Math.cos((lat0 * Math.PI) / 180));
+  const lon0Rad = ((lonMin + lonMax) * 0.5) * DEG;
+  const lat0Rad = ((latMin + latMax) * 0.5) * DEG;
+  const sinLat0 = Math.sin(lat0Rad);
+  const cosLat0 = Math.cos(lat0Rad);
 
   const projectPt = (lon, lat) => {
     const uLon = (shiftNeg && lon < 0) ? lon + 360 : lon;
-    return [(uLon - lon0) * cosLat, -(lat - lat0)];
+    const lam = uLon * DEG;
+    const phi = lat * DEG;
+    const dLam = lam - lon0Rad;
+    const cosPhi = Math.cos(phi);
+    const sinPhi = Math.sin(phi);
+    const x = cosPhi * Math.sin(dLam);
+    const y = -(cosLat0 * sinPhi - sinLat0 * cosPhi * Math.cos(dLam));
+    return [x, y];
   };
 
-  let projRings = keptRings.map(r => r.map(([lon, lat]) => projectPt(lon, lat)));
+  const projPolys = keptPolys.map(p => ({
+    outer: p.outer.map(([lon, lat]) => projectPt(lon, lat)),
+    holes: p.holes.map(h => h.map(([lon, lat]) => projectPt(lon, lat)))
+  }));
 
-  // Compute combined bounding box & fit into [PAD_X..WORLD_W-PAD_X] x [PAD_Y..WORLD_H-PAD_Y]
+  // Fit aspect-preserved into [PAD_X..WORLD_W-PAD_X] x [PAD_Y..WORLD_H-PAD_Y]
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-  for (const r of projRings) {
-    for (const [x, y] of r) {
+  for (const p of projPolys) {
+    for (const [x, y] of p.outer) {
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
       if (y < minY) minY = y;
       if (y > maxY) maxY = y;
     }
   }
-  let spanX = Math.max(1e-5, maxX - minX);
-  let spanY = Math.max(1e-5, maxY - minY);
+  const spanX = Math.max(1e-7, maxX - minX);
+  const spanY = Math.max(1e-7, maxY - minY);
   const availW = WORLD_W - PAD_X * 2;
   const availH = WORLD_H - PAD_Y * 2;
   const scale = Math.min(availW / spanX, availH / spanY);
@@ -741,257 +742,317 @@ for (const row of RAW_COUNTRIES) {
   const offY = (WORLD_H - spanY * scale) * 0.5 - minY * scale;
 
   const toWorld = ([px, py]) => [px * scale + offX, py * scale + offY];
-  const worldRings = projRings.map(r => r.map(toWorld));
+  const worldPolys = projPolys.map(p => ({
+    outer: p.outer.map(toWorld),
+    holes: p.holes.map(h => h.map(toWorld))
+  }));
   const capWorld = toWorld(projectPt(capLonRaw, capLat));
 
-  // Save visual islands (simplified to keep file size small)
-  const visualIslands = worldRings.map(r => {
-    let simp = rdpClosed(r, 3.0);
-    if (simp.length < 5) simp = r;
-    if (simp.length > 65) simp = rdpClosed(r, 5.5);
-    return simp.map(([x, y]) => [round1(x), round1(y)]);
-  });
-
-  // 4. Rasterize onto 250x163 grid
-  let grid = new Uint8Array(GW * GH);
-  rasterizePolygons(worldRings, grid);
-
-  // Detect authentic island-to-island bridges BEFORE dilation melts narrow straits (like Japan, NZ, Italy, UK, Indonesia!)
-  const bridges = [];
-  const rawCompInfo = labelComponents(grid);
-  if (rawCompInfo.comps.length > 1) {
-    const keptComps = rawCompInfo.comps.slice(0, 6);
-    const keptIds = new Set(keptComps.map(c => c.id));
-    for (let i = 0; i < grid.length; i++) {
-      if (rawCompInfo.labels[i] && !keptIds.has(rawCompInfo.labels[i])) grid[i] = 0;
-    }
-    const connected = [keptComps[0]];
-    const pending = keptComps.slice(1);
-    while (pending.length > 0) {
-      let bestDist2 = Infinity, bestPi = 0, bestA = null, bestB = null;
-      for (let pi = 0; pi < pending.length; pi++) {
-        const compB = pending[pi];
-        const stepB = Math.max(1, Math.floor(compB.boundary.length / 45));
-        for (const compA of connected) {
-          const stepA = Math.max(1, Math.floor(compA.boundary.length / 45));
-          for (let ia = 0; ia < compA.boundary.length; ia += stepA) {
-            const a = compA.boundary[ia];
-            for (let ib = 0; ib < compB.boundary.length; ib += stepB) {
-              const b = compB.boundary[ib];
-              const d2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
-              if (d2 < bestDist2) {
-                bestDist2 = d2;
-                bestPi = pi;
-                bestA = a;
-                bestB = b;
-              }
-            }
-          }
-        }
-      }
-      const x1 = bestA[0] * CELL + CELL * 0.5;
-      const y1 = bestA[1] * CELL + CELL * 0.5;
-      const x2 = bestB[0] * CELL + CELL * 0.5;
-      const y2 = bestB[1] * CELL + CELL * 0.5;
-      const bridgeW = 68;
-      stampCapsule(grid, x1, y1, x2, y2, bridgeW * 0.5);
-      if (Math.hypot(x2 - x1, y2 - y1) >= 10) {
-        bridges.push([round1(x1), round1(y1), round1(x2), round1(y2), bridgeW]);
-      }
-      connected.push(pending.splice(bestPi, 1)[0]);
+  // Keep only significant interior enclave holes (e.g. Lesotho inside South Africa: area >= 500 world sq units!)
+  const worldHoles = [];
+  for (const p of worldPolys) {
+    for (const h of p.holes) {
+      if (Math.abs(ringArea(h)) >= 500) worldHoles.push(h);
     }
   }
 
-  // Measure initial thickness to handle skinny countries & micro-archipelagos cleanly
-  const rawDist = computeDistField(grid);
+  // 4. Build RAZOR-SHARP Visual Rings (`course.rings` & `course.holes`) — ZERO dilation, ZERO Chaikin!
+  let visEps = 0.55;
+  let visualRings = [];
+  while (true) {
+    visualRings = [];
+    let vSum = 0;
+    for (let i = 0; i < worldPolys.length; i++) {
+      let simp = rdpClosed(worldPolys[i].outer, visEps);
+      if (simp.length < 3) simp = worldPolys[i].outer.slice(0, -1);
+      if (simp.length < 3) continue;
+      // Drop sub-pixel dust specks beyond main landmass (preserve tiny coral islands for atoll nations!)
+      const minVisArea = WIDE_ATOLL_ARCHIPELAGO.has(iso2) ? 0.4 : 6;
+      if (i > 0 && Math.abs(ringArea(simp)) < minVisArea) continue;
+      visualRings.push(simp.map(([x, y]) => [round1(x), round1(y)]));
+      vSum += simp.length;
+    }
+    if (vSum <= 620 || visEps >= 1.35) break;
+    visEps += 0.18;
+  }
+  const visualHoles = worldHoles.map(h => rdpClosed(h, 0.7).map(([x, y]) => [round1(x), round1(y)]));
+  for (const r of visualRings) totalVisVerts += r.length;
+
+  // 5. Select Playable Islands Subset (all exact islands stay in `rings`, only main chain gets bridges!)
+  const exactFullGrid = new Uint8Array(GW * GH);
+  rasterizePolygons(worldPolys.map(p => p.outer), exactFullGrid, 1);
+  if (worldHoles.length > 0) rasterizePolygons(worldHoles, exactFullGrid, 0);
+
+  // Measure un-padded thickness to pick proportional truckRadius (9.5 .. 12.5)
+  const rawInteriorDist = computeDistField(exactFullGrid, 1);
   let maxRawDist = 0;
-  let filledCells = 0;
-  for (let i = 0; i < grid.length; i++) {
-    if (grid[i]) {
-      filledCells++;
-      if (rawDist[i] > maxRawDist) maxRawDist = rawDist[i];
-    }
+  for (let i = 0; i < rawInteriorDist.length; i++) {
+    if (rawInteriorDist[i] > maxRawDist) maxRawDist = rawInteriorDist[i];
   }
+  const truckRadius = maxRawDist >= 46 ? 12.5 : maxRawDist >= 26 ? 10.5 : 9.5;
+  const pinRadius = round1(truckRadius * 0.62);
+  const bridgeWidth = Math.round(truckRadius * 3.1);
 
-  // Ensure every separate island/pixel has minimum playable thickness
-  if (maxRawDist < 36 || filledCells < 500) {
-    const rNeed = Math.max(4, Math.min(12, Math.ceil((46 - maxRawDist) / CELL)));
-    grid = dilateDisk(grid, rNeed);
-  } else {
-    // Selective thickening: dilate thin corridors/peninsulas so narrow spots like Chile/Croatia/Panama/Israel are always >= 84 units wide
-    const thinMask = new Uint8Array(GW * GH);
-    let hasThin = false;
-    for (let i = 0; i < grid.length; i++) {
-      if (grid[i] && rawDist[i] < 42) {
-        thinMask[i] = 1;
-        hasThin = true;
-      }
-    }
-    if (hasThin) {
-      const localMax = new Float32Array(GW * GH);
-      const R = 10;
-      for (let y = 2; y < GH - 2; y++) {
-        for (let x = 2; x < GW - 2; x++) {
-          const i = y * GW + x;
-          if (!grid[i]) continue;
-          let m = rawDist[i];
-          if (m >= 44) { localMax[i] = m; continue; }
-          for (let dy = -R; dy <= R; dy += 2) {
-            const ny = y + dy;
-            if (ny < 0 || ny >= GH) continue;
-            for (let dx = -R; dx <= R; dx += 2) {
-              const nx = x + dx;
-              if (nx < 0 || nx >= GW) continue;
-              const v = rawDist[ny * GW + nx];
-              if (v > m) m = v;
-            }
+  // Pick playable rings: always ring 0 + connected/nearby archipelago islands
+  const mainAreaW = Math.abs(ringArea(worldPolys[0].outer));
+  const playableRings = [worldPolys[0].outer];
+  const isWideAtoll = WIDE_ATOLL_ARCHIPELAGO.has(iso2);
+  const isArch = ARCHIPELAGO_BRIDGE.has(iso2);
+  const maxBridgeGap = isWideAtoll ? 320 : 52;
+
+  if (isArch && worldPolys.length > 1) {
+    const minFrac = isWideAtoll ? 0.004 : 0.04;
+    const maxPlayIslands = isWideAtoll ? 6 : 5;
+    for (let i = 1; i < worldPolys.length && playableRings.length < maxPlayIslands; i++) {
+      const cand = worldPolys[i].outer;
+      const a = Math.abs(ringArea(cand));
+      if (a < mainAreaW * minFrac && !isWideAtoll) continue;
+      // Check closest distance to any already-selected playable ring
+      let minGap = Infinity;
+      const stepC = Math.max(1, Math.floor(cand.length / 40));
+      for (const existing of playableRings) {
+        const stepE = Math.max(1, Math.floor(existing.length / 40));
+        for (let ic = 0; ic < cand.length; ic += stepC) {
+          for (let ie = 0; ie < existing.length; ie += stepE) {
+            const d = Math.hypot(cand[ic][0] - existing[ie][0], cand[ic][1] - existing[ie][1]);
+            if (d < minGap) minGap = d;
           }
-          localMax[i] = m;
         }
       }
-      const narrowCore = new Uint8Array(GW * GH);
-      for (let i = 0; i < grid.length; i++) {
-        if (grid[i] && localMax[i] < 44) narrowCore[i] = 1;
-      }
-      const paddedNarrow = dilateDisk(narrowCore, 9);
-      for (let i = 0; i < grid.length; i++) {
-        if (paddedNarrow[i]) grid[i] = 1;
+      if (minGap <= maxBridgeGap) {
+        playableRings.push(cand);
       }
     }
-    // Gentle 2-cell uniform padding for smooth bumper corners
-    grid = dilateDisk(grid, 2.5);
   }
 
-  // 5. Safety pass: connect any remaining disconnected components
-  const { labels, comps } = labelComponents(grid);
-  if (comps.length > 1) {
-    const keptComps = comps.slice(0, 6);
-    const keptIds = new Set(keptComps.map(c => c.id));
-    for (let i = 0; i < grid.length; i++) {
-      if (labels[i] && !keptIds.has(labels[i])) grid[i] = 0;
+  // Also include touching pieces of merged sovereign territories (e.g. CY, SO, CU, KZ)
+  for (let i = 1; i < worldPolys.length; i++) {
+    const cand = worldPolys[i].outer;
+    if (playableRings.includes(cand)) continue;
+    let touching = false;
+    const stepC = Math.max(1, Math.floor(cand.length / 40));
+    for (const existing of playableRings) {
+      const stepE = Math.max(1, Math.floor(existing.length / 40));
+      for (let ic = 0; ic < cand.length && !touching; ic += stepC) {
+        for (let ie = 0; ie < existing.length; ie += stepE) {
+          if (Math.hypot(cand[ic][0] - existing[ie][0], cand[ic][1] - existing[ie][1]) < 6) {
+            touching = true;
+            break;
+          }
+        }
+      }
+      if (touching) break;
     }
-    const connected = [keptComps[0]];
-    const pending = keptComps.slice(1);
-    while (pending.length > 0) {
-      let bestDist2 = Infinity, bestPi = 0, bestA = null, bestB = null;
-      for (let pi = 0; pi < pending.length; pi++) {
-        const compB = pending[pi];
-        const stepB = Math.max(1, Math.floor(compB.boundary.length / 45));
-        for (const compA of connected) {
-          const stepA = Math.max(1, Math.floor(compA.boundary.length / 45));
-          for (let ia = 0; ia < compA.boundary.length; ia += stepA) {
-            const a = compA.boundary[ia];
-            for (let ib = 0; ib < compB.boundary.length; ib += stepB) {
-              const b = compB.boundary[ib];
-              const d2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
-              if (d2 < bestDist2) {
-                bestDist2 = d2;
-                bestPi = pi;
-                bestA = a;
-                bestB = b;
+    if (touching) playableRings.push(cand);
+  }
+
+  // Compute bounding diagonal of playableRings
+  let pMinX = Infinity, pMaxX = -Infinity, pMinY = Infinity, pMaxY = -Infinity;
+  for (const r of playableRings) {
+    for (const [x, y] of r) {
+      if (x < pMinX) pMinX = x; if (x > pMaxX) pMaxX = x;
+      if (y < pMinY) pMinY = y; if (y > pMaxY) pMaxY = y;
+    }
+  }
+  const playableDiag = Math.hypot(pMaxX - pMinX, pMaxY - pMinY);
+
+  // Rasterize un-padded playable rings
+  const basePlayGrid = new Uint8Array(GW * GH);
+  rasterizePolygons(playableRings, basePlayGrid, 1);
+  if (worldHoles.length > 0) rasterizePolygons(worldHoles, basePlayGrid, 0);
+
+  // 6. Search minimal `curbPad` in [0, 3, 6, 9, 13, 17, 22] so roomy countries have ZERO padding!
+  let chosenPad = 0;
+  let chosenGrid = null;
+  let chosenBridges = [];
+  let chosenWalkable = null;
+  let chosenDistField = null;
+  let chosenSeed = -1;
+
+  for (const pad of [0, 3, 6, 9, 13, 17, 22]) {
+    let g = pad === 0 ? new Uint8Array(basePlayGrid) : dilateFast(basePlayGrid, pad);
+    // Keep major enclave hole (Lesotho) open if un-padded or lightly padded
+    if (worldHoles.length > 0 && pad <= 3) {
+      rasterizePolygons(worldHoles, g, 0);
+    }
+
+    // Bridge disconnected components via Prim's MST
+    const br = [];
+    const compInfo = labelComponents(g);
+    if (compInfo.comps.length > 1) {
+      const kept = compInfo.comps.slice(0, 6);
+      const keptIds = new Set(kept.map(c => c.id));
+      for (let i = 0; i < g.length; i++) {
+        if (compInfo.labels[i] && !keptIds.has(compInfo.labels[i])) g[i] = 0;
+      }
+      const connected = [kept[0]];
+      const pending = kept.slice(1);
+      while (pending.length > 0) {
+        let bestD2 = Infinity, bestPi = 0, bestA = null, bestB = null;
+        for (let pi = 0; pi < pending.length; pi++) {
+          const cb = pending[pi];
+          const sb = Math.max(1, Math.floor(cb.boundary.length / 50));
+          for (const ca of connected) {
+            const sa = Math.max(1, Math.floor(ca.boundary.length / 50));
+            for (let ia = 0; ia < ca.boundary.length; ia += sa) {
+              const a = ca.boundary[ia];
+              for (let ib = 0; ib < cb.boundary.length; ib += sb) {
+                const b = cb.boundary[ib];
+                const d2 = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+                if (d2 < bestD2) { bestD2 = d2; bestPi = pi; bestA = a; bestB = b; }
               }
             }
           }
         }
+        const x1 = bestA[0] * CELL + CELL * 0.5;
+        const y1 = bestA[1] * CELL + CELL * 0.5;
+        const x2 = bestB[0] * CELL + CELL * 0.5;
+        const y2 = bestB[1] * CELL + CELL * 0.5;
+        stampCapsule(g, x1, y1, x2, y2, bridgeWidth * 0.5);
+        if (Math.hypot(x2 - x1, y2 - y1) >= 6) {
+          br.push([round1(x1), round1(y1), round1(x2), round1(y2), bridgeWidth]);
+        }
+        connected.push(pending.splice(bestPi, 1)[0]);
       }
-      const x1 = bestA[0] * CELL + CELL * 0.5;
-      const y1 = bestA[1] * CELL + CELL * 0.5;
-      const x2 = bestB[0] * CELL + CELL * 0.5;
-      const y2 = bestB[1] * CELL + CELL * 0.5;
-      const bridgeW = 68;
-      stampCapsule(grid, x1, y1, x2, y2, bridgeW * 0.5);
-      bridges.push([round1(x1), round1(y1), round1(x2), round1(y2), bridgeW]);
-      connected.push(pending.splice(bestPi, 1)[0]);
+    }
+
+    // Fill tiny interior pinholes (< 150 cells = 600 sq units), keeping big enclaves like Lesotho
+    fillInteriorHoles(g, 150);
+
+    // Keep largest connected component
+    const afterC = labelComponents(g);
+    if (afterC.comps.length > 1) {
+      const mid = afterC.comps[0].id;
+      for (let i = 0; i < g.length; i++) if (afterC.labels[i] !== mid) g[i] = 0;
+    }
+
+    const df = computeDistField(g, 1);
+    const minClear = truckRadius + 3.2;
+    const walk = new Uint8Array(GW * GH);
+    for (let i = 0; i < g.length; i++) {
+      if (g[i] && df[i] >= minClear) walk[i] = 1;
+    }
+    const wc = labelComponents(walk);
+    if (wc.comps.length === 0) continue;
+    const topW = wc.comps[0];
+    if (topW.count < 700 && pad < 22) continue;
+
+    // Restrict walk to largest component & check span
+    let sIdx = -1;
+    for (let i = 0; i < walk.length; i++) {
+      if (wc.labels[i] !== topW.id) walk[i] = 0;
+      else if (sIdx === -1) sIdx = i;
+    }
+    const b1 = bfsFrom(walk, sIdx);
+    const b2 = bfsFrom(walk, b1.farthest);
+    const ax = (b1.farthest % GW) * CELL, ay = ((b1.farthest / GW) | 0) * CELL;
+    const bx = (b2.farthest % GW) * CELL, by = ((b2.farthest / GW) | 0) * CELL;
+    const directSpan = Math.hypot(bx - ax, by - ay);
+
+    const spanTarget = Math.max(145, playableDiag * 0.44);
+    if (directSpan >= spanTarget || pad === 22) {
+      chosenPad = pad;
+      chosenGrid = g;
+      chosenBridges = br;
+      chosenWalkable = walk;
+      chosenDistField = df;
+      chosenSeed = sIdx;
+      break;
     }
   }
 
-  // Ensure single connected blob, fill interior lakes/holes, and smooth jagged edges
-  fillInteriorHoles(grid);
-  grid = smoothGrid(grid, 2);
-  fillInteriorHoles(grid);
+  if (!chosenGrid) throw new Error(`${iso2}: failed to construct playable grid`);
+  if (chosenPad === 0) zeroPadCount++;
+  if (chosenPad > maxPadUsed) maxPadUsed = chosenPad;
 
-  // If smoothing split a tiny corner, keep largest component
-  const afterSmooth = labelComponents(grid);
-  if (afterSmooth.comps.length > 1) {
-    const mainId = afterSmooth.comps[0].id;
-    for (let i = 0; i < grid.length; i++) {
-      if (afterSmooth.labels[i] !== mainId) grid[i] = 0;
-    }
+  // 7. Extract exact outer physics `wall` at CELL=2 (NO Chaikin rounding, NO box blur!)
+  const rawContour = marchingSquaresOuter(chosenGrid);
+  if (rawContour.length < 12) throw new Error(`${iso2}: contour failed`);
+  let wEps = 1.3;
+  let wall = rdpClosed(rawContour, wEps);
+  while (wall.length > 210 && wEps < 6) {
+    wEps += 0.45;
+    wall = rdpClosed(rawContour, wEps);
   }
-
-  // 6. Extract single outer contour via Marching Squares + smooth + RDP
-  let contour = marchingSquaresOuter(grid);
-  if (contour.length < 16) {
-    throw new Error(`Contour extraction failed for ${iso2} (${name}), len=${contour.length}`);
-  }
-  contour = chaikinClosed(contour);
-
-  let wall = rdpClosed(contour, 3.6);
-  let eps = 3.6;
-  while (wall.length > 96 && eps < 14) {
-    eps += 1.0;
-    wall = rdpClosed(contour, eps);
-  }
-  while (wall.length < 20 && eps > 0.8) {
-    eps *= 0.6;
-    wall = rdpClosed(contour, eps);
-  }
-  // Ensure zero self-intersection
   let fixTries = 0;
-  while (hasSelfIntersection(wall) && fixTries < 10) {
+  while (hasSelfIntersection(wall) && fixTries < 12) {
     fixTries++;
-    eps += 1.2;
-    wall = rdpClosed(contour, eps);
+    wEps += 0.7;
+    wall = rdpClosed(rawContour, wEps);
   }
   if (ringArea(wall) < 0) wall.reverse();
   wall = wall.map(([x, y]) => [round1(x), round1(y)]);
 
-  // Re-rasterize exact final wall for exact interior BFS & clearance
-  const finalGrid = new Uint8Array(GW * GH);
-  rasterizePolygons([wall], finalGrid);
-  const distField = computeDistField(finalGrid);
-
-  // Build walkable grid (clearance >= 26 world units)
-  const buildWalkable = (minClear) => {
-    const w = new Uint8Array(GW * GH);
-    for (let i = 0; i < finalGrid.length; i++) {
-      if (finalGrid[i] && distField[i] >= minClear) w[i] = 1;
+  // Extract physics wallHoles (e.g. Lesotho inside South Africa) if hole sits strictly inside wall
+  const wallHoles = [];
+  for (const h of visualHoles) {
+    let allIn = true;
+    for (const pt of h) {
+      if (!pointInPoly(pt[0], pt[1], wall)) { allIn = false; break; }
     }
-    return w;
+    if (allIn && Math.abs(ringArea(h)) >= 500) {
+      let wh = rdpClosed(h, 1.5);
+      if (ringArea(wh) < 0) wh.reverse();
+      wallHoles.push(wh.map(([x, y]) => [round1(x), round1(y)]));
+    }
+  }
+
+  const isInsidePlayable = (x, y) => {
+    if (!pointInPoly(x, y, wall)) return false;
+    for (const h of wallHoles) {
+      if (pointInPoly(x, y, h)) return false;
+    }
+    return true;
+  };
+  const clearanceToWalls = (x, y) => {
+    let d = distToPoly(x, y, wall);
+    for (const h of wallHoles) {
+      const dh = distToPoly(x, y, h);
+      if (dh < d) d = dh;
+    }
+    return d;
   };
 
-  let walkClear = 28;
-  let walkable = buildWalkable(walkClear);
-  let walkComps = labelComponents(walkable);
-  while ((walkComps.comps.length === 0 || walkComps.comps[0].count < 80) && walkClear > 16) {
-    walkClear -= 2;
-    walkable = buildWalkable(walkClear);
-    walkComps = labelComponents(walkable);
+  // Re-build exact walkable grid directly from final `wall` + `wallHoles`
+  const finalGrid = new Uint8Array(GW * GH);
+  rasterizePolygons([wall], finalGrid, 1);
+  if (wallHoles.length > 0) rasterizePolygons(wallHoles, finalGrid, 0);
+  const distField = computeDistField(finalGrid, 1);
+
+  let walkClear = truckRadius + 3.2;
+  const buildWalk = (mc) => {
+    const w = new Uint8Array(GW * GH);
+    for (let i = 0; i < finalGrid.length; i++) if (finalGrid[i] && distField[i] >= mc) w[i] = 1;
+    return w;
+  };
+  let walkable = buildWalk(walkClear);
+  let wcFinal = labelComponents(walkable);
+  while ((wcFinal.comps.length === 0 || wcFinal.comps[0].count < 250) && walkClear > truckRadius + 0.5) {
+    walkClear -= 1.0;
+    walkable = buildWalk(walkClear);
+    wcFinal = labelComponents(walkable);
   }
-  // Restrict walkable to its largest connected component
-  const mainWalkId = walkComps.comps[0].id;
+  const mainWId = wcFinal.comps[0].id;
   let seedIdx = -1;
   for (let i = 0; i < walkable.length; i++) {
-    if (walkComps.labels[i] !== mainWalkId) walkable[i] = 0;
+    if (wcFinal.labels[i] !== mainWId) walkable[i] = 0;
     else if (seedIdx === -1) seedIdx = i;
   }
 
-  // 7. Double-sweep BFS geodesic diameter for natural Tee -> Pin Zone axis
+  // 8. Double-sweep BFS geodesic diameter for natural Tee -> Pin Zone axis
   const bfs1 = bfsFrom(walkable, seedIdx);
   const endA = bfs1.farthest;
   const bfs2 = bfsFrom(walkable, endA);
   const endB = bfs2.farthest;
 
-  // Trace full BFS path from endA to endB
   const rawPathCells = [];
   let cur = endB;
   while (cur !== -1) {
     rawPathCells.push(cur);
     cur = bfs2.parent[cur];
   }
-  rawPathCells.reverse(); // endA -> endB
+  rawPathCells.reverse();
 
-  // Pick tee slightly inset (~8% along path) and pinCenter (~90% along path) so both have roomy wall clearance!
   const pickRoomyIndex = (targetIdx, searchSpan) => {
     let best = rawPathCells[targetIdx];
     let bestScore = -Infinity;
@@ -1000,38 +1061,43 @@ for (const row of RAW_COUNTRIES) {
     for (let i = lo; i <= hi; i++) {
       const idx = rawPathCells[i];
       const d = distField[idx];
-      const pen = Math.abs(i - targetIdx) * 0.6;
-      const sc = Math.min(d, 58) - pen;
+      const onRealLand = exactFullGrid[idx] ? 8 : 0;
+      const pen = Math.abs(i - targetIdx) * 0.28;
+      const sc = Math.min(d, 48) + onRealLand - pen;
       if (sc > bestScore) { bestScore = sc; best = idx; }
     }
     return best;
   };
 
-  const span = Math.max(4, Math.floor(rawPathCells.length * 0.14));
+  const span = Math.max(8, Math.floor(rawPathCells.length * 0.14));
   let idxStart = pickRoomyIndex(Math.min(rawPathCells.length - 1, Math.floor(rawPathCells.length * 0.08)), span);
   let idxEnd = pickRoomyIndex(Math.max(0, Math.floor(rawPathCells.length * 0.90)), span);
 
-  // Prefer tee near bottom/left and pins near top/right for comfy tablet upward aiming!
   const cellToWorld = (idx) => [(idx % GW) * CELL + CELL * 0.5, ((idx / GW) | 0) * CELL + CELL * 0.5];
+  const worldToCell = (x, y) => {
+    const gx = Math.max(1, Math.min(GW - 2, Math.floor(x / CELL)));
+    const gy = Math.max(1, Math.min(GH - 2, Math.floor(y / CELL)));
+    return gy * GW + gx;
+  };
+
   let ptStart = cellToWorld(idxStart);
   let ptEnd = cellToWorld(idxEnd);
-  if (ptStart[1] < ptEnd[1] - 40 || (Math.abs(ptStart[1] - ptEnd[1]) <= 40 && ptStart[0] > ptEnd[0])) {
+  if (ptStart[1] < ptEnd[1] - 35 || (Math.abs(ptStart[1] - ptEnd[1]) <= 35 && ptStart[0] > ptEnd[0])) {
     [idxStart, idxEnd] = [idxEnd, idxStart];
     [ptStart, ptEnd] = [ptEnd, ptStart];
     rawPathCells.reverse();
   }
 
-  // Nudge tee & pinCenter slightly toward even better clearance locally
   const refineSpot = (pt, minReq) => {
-    let bx = pt[0], by = pt[1], bd = distToPoly(bx, by, wall);
-    if (bd >= minReq) return [bx, by];
-    for (let r = 8; r <= 48; r += 8) {
+    let bx = pt[0], by = pt[1], bd = clearanceToWalls(bx, by);
+    if (bd >= minReq && isInsidePlayable(bx, by)) return [bx, by];
+    for (let r = 6; r <= 44; r += 6) {
       for (let a = 0; a < 16; a++) {
         const ang = (a * Math.PI * 2) / 16;
         const nx = pt[0] + Math.cos(ang) * r;
         const ny = pt[1] + Math.sin(ang) * r;
-        if (!pointInPoly(nx, ny, wall)) continue;
-        const d = distToPoly(nx, ny, wall);
+        if (!isInsidePlayable(nx, ny)) continue;
+        const d = clearanceToWalls(nx, ny);
         if (d > bd) { bd = d; bx = nx; by = ny; }
       }
       if (bd >= minReq) break;
@@ -1039,15 +1105,9 @@ for (const row of RAW_COUNTRIES) {
     return [bx, by];
   };
 
-  const tee = refineSpot(ptStart, 36).map(round1);
-  const pinCenter = refineSpot(ptEnd, 36).map(round1);
+  const tee = refineSpot(ptStart, truckRadius + 8).map(round1);
+  const pinCenter = refineSpot(ptEnd, truckRadius + 6).map(round1);
 
-  // Compute clean interior BFS path from tee cell to pinCenter cell (for assist waypoints & obstacles)
-  const worldToCell = (x, y) => {
-    const gx = Math.max(1, Math.min(GW - 2, Math.floor(x / CELL)));
-    const gy = Math.max(1, Math.min(GH - 2, Math.floor(y / CELL)));
-    return gy * GW + gx;
-  };
   const nearestWalkable = (x, y) => {
     const c0 = worldToCell(x, y);
     if (walkable[c0]) return c0;
@@ -1072,29 +1132,30 @@ for (const row of RAW_COUNTRIES) {
   }
   pathPts.reverse();
 
-  // Sample 8..11 evenly spaced interior waypoints along pathPts
-  const wpCount = Math.min(11, Math.max(6, Math.round(pathPts.length / 18)));
+  const wpCount = Math.min(12, Math.max(6, Math.round(pathPts.length / 32)));
   const waypoints = [];
   for (let i = 0; i < wpCount; i++) {
     const idx = Math.min(pathPts.length - 1, Math.round((i / (wpCount - 1)) * (pathPts.length - 1)));
     waypoints.push([round1(pathPts[idx][0]), round1(pathPts[idx][1])]);
   }
 
-  // Approach angle into pinCenter
   const prevWp = waypoints[Math.max(0, waypoints.length - 2)];
   const approachAngle = Math.atan2(pinCenter[1] - prevWp[1], pinCenter[0] - prevWp[0]);
 
-  // 8. Place 7..10 Bowling Pins in Geography/Flag-Inspired Formations
-  const targetPinCount = (pinStyle === 'rack' && distField[pinCell] >= 52) ? 10 : (pinStyle === 'line' ? 7 : 8);
-  const desiredOffsets = buildPinOffsets(pinStyle, approachAngle, targetPinCount);
-  const pins = []; // [x, y, isCapital]
+  // 9. Place 6..10 Bowling Pins scaled cleanly to country size
+  const pinSp = Math.max(19, Math.round(pinRadius * 2.9));
+  const minPinWall = pinRadius + 5.5;
+  const minPinSep = Math.max(17, pinRadius * 2.35);
+  const targetPinCount = (pinStyle === 'rack' && distField[pinCell] >= 44) ? 10 : (pinStyle === 'line' ? 7 : 8);
+  const desiredOffsets = buildPinOffsets(pinStyle, approachAngle, targetPinCount, pinSp);
+  const pins = [];
 
-  const isPinValid = (x, y, existing, minWall = 23, minSep = 24) => {
-    if (!pointInPoly(x, y, wall)) return false;
-    if (distToPoly(x, y, wall) < minWall) return false;
-    if (Math.hypot(x - tee[0], y - tee[1]) < 115) return false;
+  const isPinValid = (x, y, existing, mw = minPinWall, ms = minPinSep) => {
+    if (!isInsidePlayable(x, y)) return false;
+    if (clearanceToWalls(x, y) < mw) return false;
+    if (Math.hypot(x - tee[0], y - tee[1]) < 95) return false;
     for (const p of existing) {
-      if (Math.hypot(x - p[0], y - p[1]) < minSep) return false;
+      if (Math.hypot(x - p[0], y - p[1]) < ms) return false;
     }
     return true;
   };
@@ -1107,54 +1168,52 @@ for (const row of RAW_COUNTRIES) {
     }
   }
 
-  // If narrow corridor rejected some formation pins, fill cleanly from nearby interior points around pinCenter & back along path
   if (pins.length < 6) {
     const bfsPin = bfsFrom(walkable, pinCell);
     const cands = [];
-    for (let i = 0; i < walkable.length; i++) {
-      if (bfsPin.dist[i] >= 0 && bfsPin.dist[i] <= 48) {
+    for (let i = 0; i < walkable.length; i += 2) {
+      if (bfsPin.dist[i] >= 0) {
         const [wx, wy] = cellToWorld(i);
-        cands.push({ x: wx, y: wy, d: bfsPin.dist[i] });
+        cands.push({ x: wx, y: wy, d: bfsPin.dist[i], land: exactFullGrid[i] ? 0 : 12 });
       }
     }
-    cands.sort((a, b) => a.d - b.d);
+    cands.sort((a, b) => (a.d + a.land) - (b.d + b.land));
     for (const c of cands) {
       if (pins.length >= 7) break;
-      if (isPinValid(c.x, c.y, pins, 22, 25)) {
+      if (isPinValid(c.x, c.y, pins, minPinWall, minPinSep)) {
         pins.push([round1(c.x), round1(c.y), 0]);
       }
     }
-  }
-  // Last-resort relaxed spacing if micro-pinched
-  if (pins.length < 6) {
-    for (let i = pathPts.length - 1; i >= 0 && pins.length < 6; i -= 3) {
-      const [wx, wy] = pathPts[i];
-      if (isPinValid(wx, wy, pins, 20, 22)) {
-        pins.push([round1(wx), round1(wy), 0]);
+    // Relaxed fallback for super-compact island chains (e.g., Palau)
+    if (pins.length < 6) {
+      for (const c of cands) {
+        if (pins.length >= 6) break;
+        if (!isInsidePlayable(c.x, c.y) || clearanceToWalls(c.x, c.y) < pinRadius + 2.5) continue;
+        if (Math.hypot(c.x - tee[0], c.y - tee[1]) < 62) continue;
+        if (pins.every(p => Math.hypot(c.x - p[0], c.y - p[1]) >= pinRadius * 2.1)) {
+          pins.push([round1(c.x), round1(c.y), 0]);
+        }
       }
     }
   }
 
-  // Assign the Golden Capital Pin!
-  // If real projected capital is inside polygon, safe clearance >= 23, and >= 135 from tee, place/promote capital pin there!
+  // Assign Golden Capital Pin
   let capAssigned = false;
-  if (pointInPoly(capWorld[0], capWorld[1], wall) && distToPoly(capWorld[0], capWorld[1], wall) >= 23 && Math.hypot(capWorld[0] - tee[0], capWorld[1] - tee[1]) >= 135) {
-    // Check if close to an existing pin
+  if (isInsidePlayable(capWorld[0], capWorld[1]) && clearanceToWalls(capWorld[0], capWorld[1]) >= minPinWall && Math.hypot(capWorld[0] - tee[0], capWorld[1] - tee[1]) >= 115) {
     let bestPi = -1, bestD = Infinity;
     for (let i = 0; i < pins.length; i++) {
       const d = Math.hypot(pins[i][0] - capWorld[0], pins[i][1] - capWorld[1]);
       if (d < bestD) { bestD = d; bestPi = i; }
     }
-    if (bestD < 70 && bestPi >= 0) {
+    if (bestD < 75 && bestPi >= 0) {
       pins[bestPi][2] = 1;
       capAssigned = true;
-    } else if (pins.length < 10 && isPinValid(capWorld[0], capWorld[1], pins, 23, 25)) {
+    } else if (pins.length < 10 && isPinValid(capWorld[0], capWorld[1], pins, minPinWall, minPinSep)) {
       pins.push([round1(capWorld[0]), round1(capWorld[1]), 1]);
       capAssigned = true;
     }
   }
   if (!capAssigned && pins.length > 0) {
-    // Promote the pin closest to real projected capital!
     let bestPi = 0, bestD = Infinity;
     for (let i = 0; i < pins.length; i++) {
       const d = Math.hypot(pins[i][0] - capWorld[0], pins[i][1] - capWorld[1]);
@@ -1163,7 +1222,7 @@ for (const row of RAW_COUNTRIES) {
     pins[bestPi][2] = 1;
   }
 
-  // 9. Place 1..4 Geography-Matched Obstacles (never blocking the BFS path!)
+  // 10. Place 1..4 Geography-Matched Obstacles (verified never to block BFS path!)
   const obstacles = [];
   const pathLenWorld = pathPts.length * CELL;
 
@@ -1171,7 +1230,7 @@ for (const row of RAW_COUNTRIES) {
     const tempWalk = new Uint8Array(walkable);
     for (const o of testObs) {
       if (o.type === 'mountain') {
-        const blockR = o.r + 18;
+        const blockR = o.r + truckRadius + 3;
         const minGx = Math.max(1, Math.floor((o.x - blockR) / CELL));
         const maxGx = Math.min(GW - 2, Math.ceil((o.x + blockR) / CELL));
         const minGy = Math.max(1, Math.floor((o.y - blockR) / CELL));
@@ -1180,9 +1239,7 @@ for (const row of RAW_COUNTRIES) {
           const wy = gy * CELL + CELL * 0.5;
           for (let gx = minGx; gx <= maxGx; gx++) {
             const wx = gx * CELL + CELL * 0.5;
-            if ((wx - o.x) ** 2 + (wy - o.y) ** 2 <= blockR * blockR) {
-              tempWalk[gy * GW + gx] = 0;
-            }
+            if ((wx - o.x) ** 2 + (wy - o.y) ** 2 <= blockR * blockR) tempWalk[gy * GW + gx] = 0;
           }
         }
       }
@@ -1197,38 +1254,38 @@ for (const row of RAW_COUNTRIES) {
   };
 
   const spotSafeForObs = (x, y, rad) => {
-    if (!pointInPoly(x, y, wall)) return false;
-    if (distToPoly(x, y, wall) < rad + 12) return false;
-    if (Math.hypot(x - tee[0], y - tee[1]) < rad + 56) return false;
+    if (!isInsidePlayable(x, y)) return false;
+    if (clearanceToWalls(x, y) < rad + 7) return false;
+    if (Math.hypot(x - tee[0], y - tee[1]) < rad + truckRadius * 3.8) return false;
     for (const p of pins) {
-      if (Math.hypot(x - p[0], y - p[1]) < rad + 38) return false;
+      if (Math.hypot(x - p[0], y - p[1]) < rad + pinRadius * 3.8) return false;
     }
     for (const o of obstacles) {
-      const or = o.r || Math.max(o.rx || 26, o.ry || 26);
-      if (Math.hypot(x - o.x, y - o.y) < rad + or + 26) return false;
+      const or = o.r || Math.max(o.rx || 22, o.ry || 22);
+      if (Math.hypot(x - o.x, y - o.y) < rad + or + 20) return false;
     }
     return true;
   };
 
   const samplePathAt = (t) => {
     const idx = Math.max(1, Math.min(pathPts.length - 2, Math.floor(t * (pathPts.length - 1))));
-    const prev = pathPts[Math.max(0, idx - 3)];
-    const next = pathPts[Math.min(pathPts.length - 1, idx + 3)];
+    const prev = pathPts[Math.max(0, idx - 5)];
+    const next = pathPts[Math.min(pathPts.length - 1, idx + 5)];
     const ang = Math.atan2(next[1] - prev[1], next[0] - prev[0]);
     return { x: pathPts[idx][0], y: pathPts[idx][1], ang };
   };
 
-  // Boost pad (placed along path on ~68% of courses, or iconic/long/bridge courses!)
-  if (pathLenWorld > 220 && (bridges.length > 0 || rng() < 0.68 || ['eg', 'br', 'jp', 'de', 'cl', 'it', 'us', 'au', 'ca', 'il', 'is', 'fr', 'gb', 'nz', 'id'].includes(iso2))) {
-    for (const tb of [0.28, 0.34, 0.22, 0.40]) {
+  // Boost pad
+  if (pathLenWorld > 190 && (chosenBridges.length > 0 || rng() < 0.68 || ['eg', 'br', 'jp', 'de', 'cl', 'it', 'us', 'au', 'ca', 'il', 'is', 'fr', 'gb', 'nz', 'id'].includes(iso2))) {
+    for (const tb of [0.28, 0.35, 0.22, 0.42]) {
       const s = samplePathAt(tb);
-      if (spotSafeForObs(s.x, s.y, 20)) {
+      if (spotSafeForObs(s.x, s.y, 14)) {
         obstacles.push({
           type: 'boost',
           x: round1(s.x),
           y: round1(s.y),
-          w: 58,
-          h: 28,
+          w: Math.round(truckRadius * 4.4),
+          h: Math.round(truckRadius * 2.1),
           ang: round1(s.ang)
         });
         obstacleCounts.boost++;
@@ -1237,20 +1294,20 @@ for (const row of RAW_COUNTRIES) {
     }
   }
 
-  // Gentle Moving Minigolf Gate / Windmill on ~30 select iconic courses (only when corridor is roomy!)
-  if (GATE_COUNTRIES.has(iso2) && pathLenWorld > 250) {
+  // Moving gate / Windmill
+  if (GATE_COUNTRIES.has(iso2) && pathLenWorld > 230) {
     for (const tg of [0.52, 0.44, 0.60]) {
       const s = samplePathAt(tg);
       const cellClear = distField[worldToCell(s.x, s.y)];
-      if (cellClear >= 46 && spotSafeForObs(s.x, s.y, 24)) {
+      if (cellClear >= 40 && spotSafeForObs(s.x, s.y, 20)) {
         const perp = s.ang + Math.PI * 0.5;
         obstacles.push({
           type: 'gate',
           x: round1(s.x),
           y: round1(s.y),
           ang: round1(perp),
-          len: 36,
-          amp: Math.max(14, Math.min(30, Math.round(cellClear - 26))),
+          len: 32,
+          amp: Math.max(12, Math.min(28, Math.round(cellClear - 24))),
           speed: 1.35 + round1(rng() * 0.4),
           phase: round1(rng() * Math.PI * 2),
           isWindmill: iso2 === 'nl'
@@ -1261,17 +1318,17 @@ for (const row of RAW_COUNTRIES) {
     }
   }
 
-  // Biome terrain hazard (Sand / Ice)
+  // Sand / Ice patch
   if (biome === 'desert' || biome === 'savanna' || tags.includes('desert')) {
     let placed = false;
     for (const ts of [0.56, 0.44, 0.66]) {
       if (placed) break;
       const s = samplePathAt(ts);
       const nx = -Math.sin(s.ang), ny = Math.cos(s.ang);
-      for (const off of [20, -20, 0]) {
+      for (const off of [16, -16, 0]) {
         const sx = s.x + nx * off, sy = s.y + ny * off;
-        if (spotSafeForObs(sx, sy, 22)) {
-          obstacles.push({ type: 'sand', x: round1(sx), y: round1(sy), rx: 36, ry: 24, ang: round1(s.ang) });
+        if (spotSafeForObs(sx, sy, 18)) {
+          obstacles.push({ type: 'sand', x: round1(sx), y: round1(sy), rx: 32, ry: 20, ang: round1(s.ang) });
           obstacleCounts.sand++;
           placed = true;
           break;
@@ -1281,16 +1338,18 @@ for (const row of RAW_COUNTRIES) {
   } else if (biome === 'ice' || tags.includes('ice')) {
     for (const ti of [0.50, 0.40, 0.62]) {
       const s = samplePathAt(ti);
-      if (spotSafeForObs(s.x, s.y, 22)) {
-        obstacles.push({ type: 'ice', x: round1(s.x), y: round1(s.y), rx: 44, ry: 28, ang: round1(s.ang) });
+      if (spotSafeForObs(s.x, s.y, 18)) {
+        obstacles.push({ type: 'ice', x: round1(s.x), y: round1(s.y), rx: 38, ry: 24, ang: round1(s.ang) });
         obstacleCounts.ice++;
         break;
       }
     }
   }
 
-  // Mountain bumpers (1 or 2 for mountain/alpine countries, or bumper post on wide countries)
-  const wantMountains = (biome === 'alpine' || tags.includes('mountain')) ? 2 : (distField[worldToCell(waypoints[Math.floor(waypoints.length / 2)][0], waypoints[Math.floor(waypoints.length / 2)][1])] > 62 ? 1 : 0);
+  // Mountain bumpers
+  const midWp = waypoints[Math.floor(waypoints.length / 2)];
+  const midClear = distField[worldToCell(midWp[0], midWp[1])];
+  const wantMountains = (biome === 'alpine' || tags.includes('mountain')) ? 2 : (midClear > 56 ? 1 : 0);
   for (let m = 0; m < wantMountains; m++) {
     const tList = m === 0 ? [0.46, 0.38, 0.58] : [0.66, 0.34, 0.54];
     let placed = false;
@@ -1298,8 +1357,8 @@ for (const row of RAW_COUNTRIES) {
       if (placed) break;
       const s = samplePathAt(t);
       const nx = -Math.sin(s.ang), ny = Math.cos(s.ang);
-      const r = 18 + Math.round(rng() * 5);
-      for (const off of [32, -32, 46, -46, 20, -20, 0]) {
+      const r = Math.round(truckRadius * (1.25 + rng() * 0.35));
+      for (const off of [28, -28, 42, -42, 18, -18, 0]) {
         const mx = s.x + nx * off;
         const my = s.y + ny * off;
         if (!spotSafeForObs(mx, my, r)) continue;
@@ -1314,39 +1373,32 @@ for (const row of RAW_COUNTRIES) {
     }
   }
 
-  // Par calculation (2 for open/direct, 3 for long/curved/multi-island/obstacle-rich)
   const directDist = Math.hypot(pinCenter[0] - tee[0], pinCenter[1] - tee[1]);
   const curviness = pathLenWorld / Math.max(1, directDist);
-  const par = (bridges.length > 0 || curviness > 1.22 || pathLenWorld > 500 || obstacles.length >= 3) ? 3 : 2;
+  const par = (chosenBridges.length > 0 || curviness > 1.22 || pathLenWorld > 480 || obstacles.length >= 3) ? 3 : 2;
 
   // --- STRICT ASSERTIONS ---
-  if (wall.length < 16) throw new Error(`${iso2}: wall too few vertices (${wall.length})`);
-  if (Math.abs(ringArea(wall)) < 2000) throw new Error(`${iso2}: wall area too small`);
+  if (visualRings.length === 0) throw new Error(`${iso2}: empty visualRings`);
+  if (wall.length < 12) throw new Error(`${iso2}: wall too few vertices (${wall.length})`);
   if (hasSelfIntersection(wall)) throw new Error(`${iso2}: wall self-intersects!`);
-  if (!pointInPoly(tee[0], tee[1], wall) || distToPoly(tee[0], tee[1], wall) < 28) {
-    throw new Error(`${iso2}: tee invalid clearance=${distToPoly(tee[0], tee[1], wall)}`);
+  if (!isInsidePlayable(tee[0], tee[1]) || clearanceToWalls(tee[0], tee[1]) < truckRadius + 1) {
+    throw new Error(`${iso2}: tee invalid clearance=${clearanceToWalls(tee[0], tee[1])}`);
   }
-  if (pins.length < 6 || pins.length > 10) {
-    throw new Error(`${iso2}: pin count out of range (${pins.length})`);
-  }
+  if (pins.length < 6 || pins.length > 10) throw new Error(`${iso2}: pin count out of range (${pins.length})`);
   let capCount = 0;
   for (let i = 0; i < pins.length; i++) {
     const p = pins[i];
-    if (!pointInPoly(p[0], p[1], wall) || distToPoly(p[0], p[1], wall) < 19) {
-      throw new Error(`${iso2}: pin ${i} invalid clearance=${distToPoly(p[0], p[1], wall)}`);
+    if (!isInsidePlayable(p[0], p[1]) || clearanceToWalls(p[0], p[1]) < pinRadius + 2) {
+      throw new Error(`${iso2}: pin ${i} invalid clearance=${clearanceToWalls(p[0], p[1])}`);
     }
     if (p[2]) capCount++;
     for (let j = i + 1; j < pins.length; j++) {
       const d = Math.hypot(p[0] - pins[j][0], p[1] - pins[j][1]);
-      if (d < 20) throw new Error(`${iso2}: pins ${i},${j} overlap (${d.toFixed(1)})`);
+      if (d < pinRadius * 1.9) throw new Error(`${iso2}: pins ${i},${j} overlap (${d.toFixed(1)})`);
     }
   }
   if (capCount !== 1) throw new Error(`${iso2}: expected 1 capital pin, got ${capCount}`);
   if (!verifyClearWithObstacles(obstacles)) throw new Error(`${iso2}: BFS path blocked!`);
-
-  minVerts = Math.min(minVerts, wall.length);
-  maxVerts = Math.max(maxVerts, wall.length);
-  biomeCounts[biome] = (biomeCounts[biome] || 0) + 1;
 
   builtCourses.push({
     id: tourOrderMap.get(iso2),
@@ -1359,9 +1411,14 @@ for (const row of RAW_COUNTRIES) {
     tags,
     fact,
     par,
+    truckRadius,
+    pinRadius,
+    curbPad: chosenPad,
+    rings: visualRings,
+    holes: visualHoles,
     wall,
-    islands: visualIslands,
-    bridges,
+    wallHoles,
+    bridges: chosenBridges,
     tee,
     pins,
     obstacles,
@@ -1369,16 +1426,13 @@ for (const row of RAW_COUNTRIES) {
   });
 }
 
-// Sort by tour order (1..193)
 builtCourses.sort((a, b) => a.id - b.id);
-
-// Verify tour IDs 1..193 contiguous
 for (let i = 0; i < 193; i++) {
-  if (builtCourses[i].id !== i + 1) throw new Error(`Tour ID mismatch at ${i}: got ${builtCourses[i].id}`);
+  if (builtCourses[i].id !== i + 1) throw new Error(`Tour ID mismatch at ${i}`);
 }
 
-const jsOutput = `// Auto-generated by build_data.mjs — ALL 193 UN Member States\n` +
-  `// Do not edit by hand.\n` +
+const jsOutput = `// Auto-generated by build_data.mjs from Natural Earth 10m — ALL 193 UN Member States\n` +
+  `// Exact Spherical Orthographic Cartography + Decoupled Playable Physics\n` +
   `(function(root) {\n` +
   `  const GEO_COUNTRIES = ${JSON.stringify(builtCourses)};\n` +
   `  if (typeof module !== 'undefined' && module.exports) module.exports = GEO_COUNTRIES;\n` +
@@ -1387,8 +1441,11 @@ const jsOutput = `// Auto-generated by build_data.mjs — ALL 193 UN Member Stat
 
 fs.writeFileSync(OUT_PATH, jsOutput, 'utf8');
 const sizeKB = (Buffer.byteLength(jsOutput, 'utf8') / 1024).toFixed(1);
-console.log(`SUCCESS! Built ${builtCourses.length} UN country courses -> ${OUT_PATH} (${sizeKB} KB)`);
-console.log(`Vertices min=${minVerts}, max=${maxVerts}`);
-console.log(`Biomes:`, biomeCounts);
+console.log(`SUCCESS! Built ${builtCourses.length} EXACT UN country courses -> ${OUT_PATH} (${sizeKB} KB)`);
+console.log(`Zero-padding exact-wall countries: ${zeroPadCount}/193 | Max curbPad: ${maxPadUsed} | Avg visual verts: ${(totalVisVerts / 193).toFixed(0)}`);
 console.log(`Obstacles:`, obstacleCounts);
-console.log(`First 10 Tour:`, builtCourses.slice(0, 10).map(c => `${c.id}.${c.name}(pins=${c.pins.length},bridges=${c.bridges.length},obs=${c.obstacles.length},par=${c.par})`).join(', '));
+for (const iso of ['it', 'jp', 'cl', 'il', 'gr', 'fr', 'no', 'za', 'us', 'gb', 'mv', 'mc']) {
+  const c = builtCourses.find(x => x.iso2 === iso);
+  const vCnt = c.rings.reduce((s, r) => s + r.length, 0);
+  console.log(`  ${c.id}.${c.name}: rings=${c.rings.length}(${vCnt}v), holes=${c.holes.length}, curbPad=${c.curbPad}, tr=${c.truckRadius}, bridges=${c.bridges.length}, pins=${c.pins.length}`);
+}

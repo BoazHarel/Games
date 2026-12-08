@@ -1,8 +1,8 @@
 // 2D Monster-Truck Minigolf Bowling Physics Engine + Invisible Mario-Kart Assist
 (function (root) {
   const FIXED_DT = 1 / 120;
-  const TRUCK_RADIUS = 16;
-  const PIN_RADIUS = 9.5;
+  const TRUCK_RADIUS = 12.5;
+  const PIN_RADIUS = 7.8;
   const STOP_SPEED = 14;
   const STOP_HOLD = 0.24;
   const MAX_SHOT_TIME = 7.2;
@@ -63,6 +63,16 @@
     return inside;
   }
 
+  function isInsidePlayable(x, y, wall, wallHoles) {
+    if (!pointInPoly(x, y, wall)) return false;
+    if (wallHoles && wallHoles.length > 0) {
+      for (const h of wallHoles) {
+        if (pointInPoly(x, y, h)) return false;
+      }
+    }
+    return true;
+  }
+
   function closestPointOnSeg(px, py, ax, ay, bx, by) {
     const dx = bx - ax, dy = by - ay;
     const len2 = dx * dx + dy * dy;
@@ -80,10 +90,18 @@
            (ccw(ax, ay, bx, by, cx, cy) !== ccw(ax, ay, bx, by, dx, dy));
   }
 
-  function hasLineOfSight(ax, ay, bx, by, wall) {
+  function hasLineOfSight(ax, ay, bx, by, wall, wallHoles) {
     for (let i = 0, n = wall.length; i < n; i++) {
       const p = wall[i], q = wall[(i + 1) % n];
       if (segsIntersect(ax, ay, bx, by, p[0], p[1], q[0], q[1])) return false;
+    }
+    if (wallHoles && wallHoles.length > 0) {
+      for (const hole of wallHoles) {
+        for (let i = 0, n = hole.length; i < n; i++) {
+          const p = hole[i], q = hole[(i + 1) % n];
+          if (segsIntersect(ax, ay, bx, by, p[0], p[1], q[0], q[1])) return false;
+        }
+      }
     }
     return true;
   }
@@ -99,7 +117,6 @@
     const cx = obs.x + Math.cos(obs.ang) * offset;
     const cy = obs.y + Math.sin(obs.ang) * offset;
     const half = obs.len * 0.5;
-    // Bar itself lies perpendicular to slide axis or along slide axis — perpendicular creates a nice sweeping blocker
     const bx = -Math.sin(obs.ang) * half;
     const by = Math.cos(obs.ang) * half;
     return { ax: cx - bx, ay: cy - by, bx: cx + bx, by: cy + by, cx, cy };
@@ -110,7 +127,7 @@
       this.course = course;
       this.hooks = hooks;
       this.time = 0;
-      this.shotNumber = 0; // increments when each shot is fired
+      this.shotNumber = 0;
       this.shotActive = false;
       this.shotElapsed = 0;
       this.stopTimer = 0;
@@ -120,7 +137,9 @@
       this.hitPinThisShot = false;
       this.boostCooldown = 0;
 
-      // Compute initial heading facing first waypoint / pin center
+      const truckR = course.truckRadius || TRUCK_RADIUS;
+      const pinR = course.pinRadius || PIN_RADIUS;
+
       const p1 = course.path && course.path.length > 1 ? course.path[1] : course.pins[0];
       const initAngle = Math.atan2(p1[1] - course.tee[1], p1[0] - course.tee[0]);
 
@@ -129,7 +148,7 @@
         y: course.tee[1],
         vx: 0,
         vy: 0,
-        r: TRUCK_RADIUS,
+        r: truckR,
         angle: initAngle,
         wheelPhase: 0,
         squash: 0,
@@ -147,9 +166,9 @@
         vz: 0,
         rot: 0,
         vrot: 0,
-        r: PIN_RADIUS,
+        r: pinR,
         isCapital: !!p[2],
-        state: 'standing', // 'standing' | 'tumbling' | 'down'
+        state: 'standing',
         tumbleTime: 0
       }));
     }
@@ -166,26 +185,24 @@
       return this.pins.every(p => p.state !== 'standing');
     }
 
-    // Choose best interior navigation target toward nearest standing pin (handles curved countries!)
     _getAssistTarget(fromX, fromY) {
       const standing = this.getStandingPins();
       if (standing.length === 0) return null;
+      const wall = this.course.wall;
+      const wallHoles = this.course.wallHoles;
 
-      // First check if any standing pin has direct clear line of sight
       let bestDirect = null, bestDirectDist = Infinity;
       for (const p of standing) {
         const d = Math.hypot(p.x - fromX, p.y - fromY);
-        if (d < bestDirectDist && hasLineOfSight(fromX, fromY, p.x, p.y, this.course.wall)) {
+        if (d < bestDirectDist && hasLineOfSight(fromX, fromY, p.x, p.y, wall, wallHoles)) {
           bestDirectDist = d;
           bestDirect = p;
         }
       }
       if (bestDirect) return { x: bestDirect.x, y: bestDirect.y, isPin: true, dist: bestDirectDist };
 
-      // Otherwise route smoothly along course interior waypoints toward the pin zone!
       const wp = this.course.path || [];
       if (wp.length >= 2) {
-        // Find target pin closest to end of path
         const targetPin = standing[0];
         let bestPinWp = wp.length - 1, bestPinWpD = Infinity;
         let bestTruckWp = 0, bestTruckWpD = Infinity;
@@ -195,18 +212,19 @@
           const dp = Math.hypot(wp[i][0] - targetPin.x, wp[i][1] - targetPin.y);
           if (dp < bestPinWpD) { bestPinWpD = dp; bestPinWp = i; }
         }
-        const dir = bestPinWp >= bestTruckWp ? 1 : -1;
-        // Pick the furthest visible waypoint moving from bestTruckWp toward bestPinWp
-        let chosen = wp[bestTruckWp];
-        for (let i = bestTruckWp; i !== bestPinWp + dir; i += dir) {
-          if (hasLineOfSight(fromX, fromY, wp[i][0], wp[i][1], this.course.wall)) {
+        if (bestPinWp === bestTruckWp) {
+          return { x: targetPin.x, y: targetPin.y, isPin: true, dist: Math.hypot(targetPin.x - fromX, targetPin.y - fromY) };
+        }
+        const dir = bestPinWp > bestTruckWp ? 1 : -1;
+        let chosen = wp[bestTruckWp + dir];
+        for (let i = bestTruckWp + dir; i !== bestPinWp + dir; i += dir) {
+          if (hasLineOfSight(fromX, fromY, wp[i][0], wp[i][1], wall, wallHoles)) {
             chosen = wp[i];
           }
         }
         return { x: chosen[0], y: chosen[1], isPin: false, dist: Math.hypot(chosen[0] - fromX, chosen[1] - fromY) };
       }
 
-      // Fallback: nearest standing pin
       let nearest = standing[0], nd = Infinity;
       for (const p of standing) {
         const d = Math.hypot(p.x - fromX, p.y - fromY);
@@ -247,7 +265,6 @@
             const nudge = Math.sign(diff) * Math.min(absDiff * 0.65, maxNudge);
             launchAngle = wrapAngle(launchAngle + nudge);
           }
-          // On shot 7+, ensure gentle taps still have enough momentum to reach the target!
           if (assist >= 3 && speed < 460) {
             speed = Math.max(speed, assist === 3 ? 470 : 580);
           }
@@ -276,11 +293,9 @@
       this.time += dt;
       if (this.boostCooldown > 0) this.boostCooldown -= dt;
 
-      // Decay truck visual squash
       this.truck.squash *= Math.pow(0.02, dt);
       if (Math.abs(this.truck.squash) < 0.002) this.truck.squash = 0;
 
-      // Update tumbling pins even after truck slows
       let anyTumbling = false;
       for (const pin of this.pins) {
         if (pin.state !== 'tumbling') continue;
@@ -292,7 +307,6 @@
         pin.vz -= 680 * dt;
         pin.rot += pin.vrot * dt;
 
-        // Bounce off turf
         if (pin.z < 0) {
           pin.z = 0;
           if (Math.abs(pin.vz) > 45) {
@@ -306,15 +320,13 @@
           }
         }
 
-        // Pin-to-wall bounce
         this._resolveCircleWall(pin, 0.58, false);
 
-        // Tumbling pin knocks down standing pins (true bowling chain reaction!)
         if (pin.tumbleTime < 0.65) {
           const pSpeed = Math.hypot(pin.vx, pin.vy);
           if (pSpeed > 52) {
             const assist = getAssistLevel(this.shotNumber);
-            const hitScale = 1 + assist * 0.08;
+            const hitScale = 1.24 + assist * 0.09;
             for (const other of this.pins) {
               if (other === pin || other.state !== 'standing') continue;
               const dx = other.x - pin.x, dy = other.y - pin.y;
@@ -332,14 +344,10 @@
           }
         }
 
-        // Settle fallen pin
         const spd = Math.hypot(pin.vx, pin.vy);
         if (pin.tumbleTime > 0.85 || (pin.z <= 0.1 && spd < 22 && pin.tumbleTime > 0.22)) {
           pin.state = 'down';
-          pin.vx = 0;
-          pin.vy = 0;
-          pin.vz = 0;
-          pin.z = 0;
+          pin.vx = pin.vy = pin.vz = pin.z = 0;
         }
       }
 
@@ -350,7 +358,6 @@
       const assist = getAssistLevel(this.shotNumber);
       const t = this.truck;
 
-      // Terrain checks (sand, ice, boost)
       t.onSand = false;
       t.onIce = false;
       for (const obs of this.course.obstacles) {
@@ -405,13 +412,11 @@
               const newAng = curAngle + Math.sign(diff) * Math.min(Math.abs(diff), turnRate);
               t.vx = Math.cos(newAng) * curSpeed;
               t.vy = Math.sin(newAng) * curSpeed;
-              // Keep rolling slightly longer when closing in on a standing pin!
               if (tgt.dist < 180 && curSpeed < 190) {
                 t.vx += Math.cos(newAng) * 150 * dt;
                 t.vy += Math.sin(newAng) * 150 * dt;
               }
             } else if (assist >= 4) {
-              // Smoothly curve along the interior waypoint path toward the remaining pin!
               const turnRate = (tgt.dist < 220 ? 5.2 : 3.6) * dt;
               const newAng = curAngle + Math.sign(diff) * Math.min(Math.abs(diff), turnRate);
               let nextSpeed = curSpeed;
@@ -425,11 +430,9 @@
         }
       }
 
-      // Integrate position
       t.x += t.vx * dt;
       t.y += t.vy * dt;
 
-      // Apply rolling drag (scaled cleanly to 120Hz base)
       const stepFactor = dt / FIXED_DT;
       let drag = mode.drag;
       if (t.onSand) {
@@ -444,7 +447,6 @@
       t.vx *= dPow;
       t.vy *= dPow;
 
-      // Update truck heading & wheel spin
       const speed = Math.hypot(t.vx, t.vy);
       if (speed > 8) {
         const targetAng = Math.atan2(t.vy, t.vx);
@@ -453,7 +455,6 @@
         t.wheelPhase += speed * dt * 0.12;
       }
 
-      // Resolve polygon wall collisions
       const wallHit = this._resolveCircleWall(t, mode.wallRest, true, assist);
       if (wallHit) {
         this.wallBouncesThisShot++;
@@ -461,7 +462,6 @@
         if (this.hooks.onWallHit) this.hooks.onWallHit(wallHit.x, wallHit.y, wallHit.impactSpeed, this.tireMode === 'bouncy');
       }
 
-      // Resolve solid obstacles (mountains & gates)
       for (const obs of this.course.obstacles) {
         if (obs.type === 'mountain') {
           const dx = t.x - obs.x, dy = t.y - obs.y;
@@ -491,7 +491,7 @@
           const cp = closestPointOnSeg(t.x, t.y, seg.ax, seg.ay, seg.bx, seg.by);
           const dx = t.x - cp.x, dy = t.y - cp.y;
           const dist = Math.hypot(dx, dy);
-          const minD = t.r + 7;
+          const minD = t.r + 6.5;
           if (dist < minD) {
             const nx = dist > 0.001 ? dx / dist : Math.cos(obs.ang);
             const ny = dist > 0.001 ? dy / dist : Math.sin(obs.ang);
@@ -509,8 +509,7 @@
         }
       }
 
-      // Resolve Monster Truck vs Standing Bowling Pins
-      const pinHitMult = assist === 0 ? 1.0 : assist === 1 ? 1.13 : assist === 2 ? 1.26 : assist === 3 ? 1.42 : 1.62;
+      const pinHitMult = assist === 0 ? 1.0 : assist === 1 ? 1.15 : assist === 2 ? 1.28 : assist === 3 ? 1.44 : 1.65;
       const curSpd = Math.hypot(t.vx, t.vy);
       if (curSpd > 16) {
         for (const pin of this.pins) {
@@ -527,14 +526,12 @@
             this._knockPin(pin, pvx, pvy, curSpd);
             this.hitPinThisShot = true;
 
-            // Gentle truck momentum transfer (heavy tires smash right through!)
             t.vx *= mode.pinSlowdown;
             t.vy *= mode.pinSlowdown;
             t.squash = 0.16;
 
-            // On heavy tires or shot 7+, shockwave topples closely clustered neighbor pins!
             if (this.tireMode === 'heavy' || assist >= 3) {
-              const waveR = assist >= 4 ? 54 : (this.tireMode === 'heavy' ? 40 : 38);
+              const waveR = assist >= 4 ? 52 : (this.tireMode === 'heavy' ? 38 : 36);
               for (const nb of this.pins) {
                 if (nb === pin || nb.state !== 'standing') continue;
                 const ndx = nb.x - pin.x, ndy = nb.y - pin.y;
@@ -550,7 +547,6 @@
         }
       }
 
-      // Check shot completion
       const endSpd = Math.hypot(t.vx, t.vy);
       if (endSpd < STOP_SPEED) {
         this.stopTimer += dt;
@@ -565,7 +561,6 @@
         t.vx = 0;
         t.vy = 0;
         this.shotActive = false;
-        // Settle any remaining tumbling pins on timeout
         if (timedOut) {
           for (const pin of this.pins) {
             if (pin.state === 'tumbling') {
@@ -601,75 +596,94 @@
       }
     }
 
-    _resolveCircleWall(body, restitution, isTruck, assist = 0) {
-      const wall = this.course.wall;
-      let hit = null;
-
-      for (let pass = 0; pass < 2; pass++) {
-        for (let i = 0, n = wall.length; i < n; i++) {
-          const a = wall[i], b = wall[(i + 1) % n];
-          const cp = closestPointOnSeg(body.x, body.y, a[0], a[1], b[0], b[1]);
-          const dx = body.x - cp.x, dy = body.y - cp.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < body.r) {
-            let nx, ny;
-            if (dist > 0.0001) {
-              nx = dx / dist;
-              ny = dy / dist;
-            } else {
-              // Edge normal pointing inward
-              const ex = b[0] - a[0], ey = b[1] - a[1];
-              const el = Math.hypot(ex, ey) || 1;
-              nx = -ey / el;
-              ny = ex / el;
-              if (!pointInPoly(cp.x + nx * 2, cp.y + ny * 2, wall)) {
-                nx = -nx;
-                ny = -ny;
-              }
-            }
-            const pen = body.r - dist;
-            body.x += nx * pen;
-            body.y += ny * pen;
-
-            const vn = body.vx * nx + body.vy * ny;
-            if (vn < 0) {
-              const imp = -(1 + restitution) * vn;
-              body.vx += imp * nx;
-              body.vy += imp * ny;
-              if (!hit || Math.abs(vn) > hit.impactSpeed) {
-                hit = { x: cp.x, y: cp.y, nx, ny, impactSpeed: Math.abs(vn) };
-              }
+    _collidePolySegments(body, poly, restitution, keepInside, hitRef) {
+      for (let i = 0, n = poly.length; i < n; i++) {
+        const a = poly[i], b = poly[(i + 1) % n];
+        const cp = closestPointOnSeg(body.x, body.y, a[0], a[1], b[0], b[1]);
+        const dx = body.x - cp.x, dy = body.y - cp.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < body.r) {
+          let nx, ny;
+          if (dist > 0.0001) {
+            nx = dx / dist;
+            ny = dy / dist;
+          } else {
+            const ex = b[0] - a[0], ey = b[1] - a[1];
+            const el = Math.hypot(ex, ey) || 1;
+            nx = -ey / el;
+            ny = ex / el;
+            const probeIn = pointInPoly(cp.x + nx * 2, cp.y + ny * 2, poly);
+            if ((keepInside && !probeIn) || (!keepInside && probeIn)) {
+              nx = -nx;
+              ny = -ny;
             }
           }
-        }
-      }
+          const pen = body.r - dist;
+          body.x += nx * pen;
+          body.y += ny * pen;
 
-      // Safety clamp: ensure body NEVER escapes outside country polygon
-      if (!pointInPoly(body.x, body.y, wall)) {
-        let bestD2 = Infinity, bestCp = null, bestEdge = null;
-        for (let i = 0, n = wall.length; i < n; i++) {
-          const a = wall[i], b = wall[(i + 1) % n];
-          const cp = closestPointOnSeg(body.x, body.y, a[0], a[1], b[0], b[1]);
-          const d2 = (body.x - cp.x) ** 2 + (body.y - cp.y) ** 2;
-          if (d2 < bestD2) { bestD2 = d2; bestCp = cp; bestEdge = [a, b]; }
-        }
-        if (bestCp && bestEdge) {
-          const [a, b] = bestEdge;
-          const ex = b[0] - a[0], ey = b[1] - a[1];
-          const el = Math.hypot(ex, ey) || 1;
-          let nx = -ey / el, ny = ex / el;
-          if (!pointInPoly(bestCp.x + nx * 4, bestCp.y + ny * 4, wall)) {
-            nx = -nx; ny = -ny;
-          }
-          body.x = bestCp.x + nx * (body.r + 1.5);
-          body.y = bestCp.y + ny * (body.r + 1.5);
           const vn = body.vx * nx + body.vy * ny;
           if (vn < 0) {
-            body.vx -= (1 + restitution) * vn * nx;
-            body.vy -= (1 + restitution) * vn * ny;
+            const imp = -(1 + restitution) * vn;
+            body.vx += imp * nx;
+            body.vy += imp * ny;
+            if (!hitRef.hit || Math.abs(vn) > hitRef.hit.impactSpeed) {
+              hitRef.hit = { x: cp.x, y: cp.y, nx, ny, impactSpeed: Math.abs(vn) };
+            }
           }
         }
       }
+    }
+
+    _clampToPolySide(body, poly, restitution, keepInside) {
+      const inside = pointInPoly(body.x, body.y, poly);
+      if ((keepInside && inside) || (!keepInside && !inside)) return;
+
+      let bestD2 = Infinity, bestCp = null, bestEdge = null;
+      for (let i = 0, n = poly.length; i < n; i++) {
+        const a = poly[i], b = poly[(i + 1) % n];
+        const cp = closestPointOnSeg(body.x, body.y, a[0], a[1], b[0], b[1]);
+        const d2 = (body.x - cp.x) ** 2 + (body.y - cp.y) ** 2;
+        if (d2 < bestD2) { bestD2 = d2; bestCp = cp; bestEdge = [a, b]; }
+      }
+      if (bestCp && bestEdge) {
+        const [a, b] = bestEdge;
+        const ex = b[0] - a[0], ey = b[1] - a[1];
+        const el = Math.hypot(ex, ey) || 1;
+        let nx = -ey / el, ny = ex / el;
+        const probeIn = pointInPoly(bestCp.x + nx * 3, bestCp.y + ny * 3, poly);
+        if ((keepInside && !probeIn) || (!keepInside && probeIn)) {
+          nx = -nx; ny = -ny;
+        }
+        body.x = bestCp.x + nx * (body.r + 1.2);
+        body.y = bestCp.y + ny * (body.r + 1.2);
+        const vn = body.vx * nx + body.vy * ny;
+        if (vn < 0) {
+          body.vx -= (1 + restitution) * vn * nx;
+          body.vy -= (1 + restitution) * vn * ny;
+        }
+      }
+    }
+
+    _resolveCircleWall(body, restitution, isTruck, assist = 0) {
+      const wall = this.course.wall;
+      const holes = this.course.wallHoles || [];
+      const hitRef = { hit: null };
+
+      for (let pass = 0; pass < 2; pass++) {
+        this._collidePolySegments(body, wall, restitution, true, hitRef);
+        for (const h of holes) {
+          this._collidePolySegments(body, h, restitution, false, hitRef);
+        }
+      }
+
+      // Safety clamp: stay inside outer wall & outside any interior enclave hole (e.g. Lesotho)
+      this._clampToPolySide(body, wall, restitution, true);
+      for (const h of holes) {
+        this._clampToPolySide(body, h, restitution, false);
+      }
+
+      const hit = hitRef.hit;
 
       // Invisible Mario-Kart "Hero Bank Bounce" (ONLY for truck on shot 6+, assist >= 2!)
       if (hit && isTruck && assist >= 2 && !this.isCleared()) {
@@ -681,7 +695,6 @@
           const diff = wrapAngle(toTgt - curAng);
           const maxBias = assist === 2 ? 0.25 : assist === 3 ? 0.52 : 1.05;
           const nextAng = wrapAngle(curAng + Math.sign(diff) * Math.min(Math.abs(diff) * 0.78, maxBias));
-          // Make sure redirected vector points inward (away from wall)
           if (Math.cos(nextAng) * hit.nx + Math.sin(nextAng) * hit.ny > 0.12) {
             if (assist >= 3) spd = Math.max(spd, assist === 3 ? 250 : 350);
             body.vx = Math.cos(nextAng) * spd;
@@ -693,7 +706,6 @@
       return hit;
     }
 
-    // Crisp trajectory preview showing initial shot path + 1 clean bank bounce!
     computeTrajectoryPreview(dirAngle, power01) {
       const p = Math.max(0.08, Math.min(1, power01));
       const pts = [[this.truck.x, this.truck.y]];
@@ -701,35 +713,37 @@
       let vx = Math.cos(dirAngle), vy = Math.sin(dirAngle);
       let remaining = 150 + p * 280;
       let bounced = false;
-      const stepSize = 5;
-      const wall = this.course.wall;
+      const stepSize = 4.5;
+      const tr = this.truck.r;
+      const allWalls = [this.course.wall, ...(this.course.wallHoles || [])];
 
       while (remaining > 0) {
         const nx = x + vx * stepSize;
         const ny = y + vy * stepSize;
         let hitNormal = null;
 
-        // Check wall hit
-        for (let i = 0, n = wall.length; i < n; i++) {
-          const a = wall[i], b = wall[(i + 1) % n];
-          const cp = closestPointOnSeg(nx, ny, a[0], a[1], b[0], b[1]);
-          const dx = nx - cp.x, dy = ny - cp.y;
-          const d = Math.hypot(dx, dy);
-          if (d < TRUCK_RADIUS) {
-            hitNormal = d > 0.001 ? [dx / d, dy / d] : [-(b[1] - a[1]), b[0] - a[0]];
-            const hl = Math.hypot(hitNormal[0], hitNormal[1]) || 1;
-            hitNormal = [hitNormal[0] / hl, hitNormal[1] / hl];
-            break;
+        for (const poly of allWalls) {
+          for (let i = 0, n = poly.length; i < n; i++) {
+            const a = poly[i], b = poly[(i + 1) % n];
+            const cp = closestPointOnSeg(nx, ny, a[0], a[1], b[0], b[1]);
+            const dx = nx - cp.x, dy = ny - cp.y;
+            const d = Math.hypot(dx, dy);
+            if (d < tr) {
+              hitNormal = d > 0.001 ? [dx / d, dy / d] : [-(b[1] - a[1]), b[0] - a[0]];
+              const hl = Math.hypot(hitNormal[0], hitNormal[1]) || 1;
+              hitNormal = [hitNormal[0] / hl, hitNormal[1] / hl];
+              break;
+            }
           }
+          if (hitNormal) break;
         }
 
-        // Check mountain hit
         if (!hitNormal) {
           for (const obs of this.course.obstacles) {
             if (obs.type !== 'mountain') continue;
             const dx = nx - obs.x, dy = ny - obs.y;
             const d = Math.hypot(dx, dy);
-            if (d < TRUCK_RADIUS + obs.r) {
+            if (d < tr + obs.r) {
               hitNormal = d > 0.001 ? [dx / d, dy / d] : [1, 0];
               break;
             }
@@ -769,7 +783,8 @@
     PIN_RADIUS,
     getAssistLevel,
     getGateSegment,
-    pointInPoly
+    pointInPoly,
+    isInsidePlayable
   };
 
   if (typeof module !== 'undefined' && module.exports) module.exports = exportsObj;

@@ -1,4 +1,4 @@
-// High-DPI Canvas 2D Renderer for Geo Truck Bowling
+// High-DPI Canvas 2D Renderer for Geo Truck Bowling — Exact Cartographic Edition
 (function (root) {
   const BIOME_PALETTES = {
     grass:    { turfA: '#58C454', turfB: '#4BB448', rim: '#2D7D32', shadow: 'rgba(14,56,28,0.28)' },
@@ -44,14 +44,40 @@
     ctx.closePath();
   }
 
-  function computeCourseBounds(course) {
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const [x, y] of course.wall) {
-      if (x < minX) minX = x;
-      if (x > maxX) maxX = x;
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
+  function traceCompoundRings(ctx, rings, holes) {
+    ctx.beginPath();
+    if (rings) {
+      for (const pts of rings) {
+        if (!pts || pts.length < 3) continue;
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+      }
     }
+    if (holes) {
+      for (const pts of holes) {
+        if (!pts || pts.length < 3) continue;
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+      }
+    }
+  }
+
+  function computeCourseBounds(course, exactOnly = false) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const expand = (pts) => {
+      if (!pts) return;
+      for (const [x, y] of pts) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    };
+    const rings = course.rings && course.rings.length > 0 ? course.rings : [course.wall];
+    for (const r of rings) expand(r);
+    if (!exactOnly) expand(course.wall);
     return { minX, maxX, minY, maxY, w: maxX - minX, h: maxY - minY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2 };
   }
 
@@ -88,7 +114,6 @@
     ctx.roundRect(-22, -16, 46, 36, 10);
     ctx.fill();
 
-    // Tire mode rim glow accent
     const rimGlow = tireMode === 'bouncy' ? '#FACC15' : tireMode === 'heavy' ? '#F97316' : skin.rim;
 
     // 4 Oversized Knobby Monster Truck Tires
@@ -103,17 +128,14 @@
     for (const [wx, wy] of wheelCoords) {
       ctx.save();
       ctx.translate(wx, wy);
-      // Rubber body
       ctx.fillStyle = '#1E242B';
       ctx.beginPath();
       ctx.roundRect(-tireW / 2, -tireH / 2, tireW, tireH, 3.5);
       ctx.fill();
-      // Rotating tread knobs
       ctx.fillStyle = '#3B4452';
       for (let tx = -tireW / 2 + 1 + (treadShift % 4.5); tx < tireW / 2 - 1.5; tx += 4.5) {
         ctx.fillRect(tx, -tireH / 2 + 0.8, 2.2, tireH - 1.6);
       }
-      // Sidewall highlight / mode rim ring
       ctx.strokeStyle = rimGlow;
       ctx.lineWidth = tireMode === 'standard' ? 1.1 : 1.8;
       ctx.beginPath();
@@ -143,9 +165,7 @@
     ctx.clip();
 
     if (isFlag && flagImgEntry && flagImgEntry.loaded && !flagImgEntry.failed) {
-      // Paint actual country flag right across the truck body!
       ctx.drawImage(flagImgEntry.img, -19, -12.5, 38, 25);
-      // Soft gloss overlay so it looks like lacquered truck paint
       const gloss = ctx.createLinearGradient(0, -12.5, 0, 12.5);
       gloss.addColorStop(0, 'rgba(255,255,255,0.28)');
       gloss.addColorStop(0.5, 'rgba(255,255,255,0.0)');
@@ -155,7 +175,6 @@
     } else {
       ctx.fillStyle = bodyCol;
       ctx.fillRect(-19, -12.5, 38, 25);
-      // Racing Stripes / Pattern
       if (isFlag) {
         ctx.fillStyle = stripeCol;
         ctx.fillRect(-19, -4.2, 38, 8.4);
@@ -164,14 +183,12 @@
       } else {
         ctx.fillStyle = stripeCol;
         ctx.fillRect(-19, -3.6, 38, 7.2);
-        // Side flame/chevron accent
         ctx.fillStyle = accentCol;
         ctx.fillRect(-19, -12.5, 11, 25);
       }
     }
     ctx.restore();
 
-    // Crisp body outline
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.72)';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
@@ -184,7 +201,7 @@
     ctx.roundRect(-16.5, -9, 10, 18, 2.5);
     ctx.fill();
 
-    // Windshield (angled glass with glossy reflection)
+    // Windshield
     ctx.fillStyle = '#38BDF8';
     ctx.beginPath();
     ctx.roundRect(4.5, -9.2, 6.5, 18.4, 2.4);
@@ -192,7 +209,7 @@
     ctx.fillStyle = 'rgba(255,255,255,0.65)';
     ctx.fillRect(6, -7.8, 2.2, 10);
 
-    // Roof Cab + Twin Off-Road Spotlights
+    // Roof Cab
     ctx.fillStyle = isFlag ? 'rgba(255,255,255,0.22)' : accentCol;
     ctx.beginPath();
     ctx.roundRect(-6.5, -9.5, 11.5, 19, 3.5);
@@ -218,7 +235,6 @@
       ctx.fill();
     }
 
-    // Galaxy stars or Dino spikes flair
     if (skin.id === 'galaxy') {
       ctx.fillStyle = '#FEF08A';
       ctx.beginPath();
@@ -270,7 +286,7 @@
     }
 
     setCourse(course) {
-      this.bounds = computeCourseBounds(course);
+      this.bounds = computeCourseBounds(course, false);
       this.particles = [];
       this.tracks = [];
       this.callouts = [];
@@ -285,7 +301,7 @@
       const sidePad = Math.max(20, Math.min(48, this.viewW * 0.04));
       const availW = Math.max(120, this.viewW - sidePad * 2);
       const availH = Math.max(120, this.viewH - topPad - botPad);
-      const padWorld = 56;
+      const padWorld = 48;
       const bw = Math.max(180, b.w + padWorld * 2);
       const bh = Math.max(180, b.h + padWorld * 2);
       this.scale = Math.min(availW / bw, availH / bh);
@@ -313,7 +329,7 @@
           x, y,
           vx: Math.cos(a) * sp,
           vy: Math.sin(a) * sp,
-          r: 3 + Math.random() * 4.5,
+          r: 2.6 + Math.random() * 4.0,
           life: 0.45 + Math.random() * 0.45,
           maxLife: 0.9,
           color: colors[i % colors.length],
@@ -325,11 +341,11 @@
     spawnDust(x, y, color, vx = 0, vy = 0) {
       if (this.particles.length > 160) return;
       this.particles.push({
-        x: x + (Math.random() - 0.5) * 10,
-        y: y + (Math.random() - 0.5) * 10,
-        vx: vx * 0.15 + (Math.random() - 0.5) * 28,
-        vy: vy * 0.15 + (Math.random() - 0.5) * 28,
-        r: 3.5 + Math.random() * 4,
+        x: x + (Math.random() - 0.5) * 8,
+        y: y + (Math.random() - 0.5) * 8,
+        vx: vx * 0.15 + (Math.random() - 0.5) * 24,
+        vy: vy * 0.15 + (Math.random() - 0.5) * 24,
+        r: 3 + Math.random() * 3.5,
         life: 0.35 + Math.random() * 0.25,
         maxLife: 0.6,
         color,
@@ -337,8 +353,8 @@
       });
     }
 
-    addTrack(x, y, angle) {
-      this.tracks.push({ x, y, angle, life: 3.5 });
+    addTrack(x, y, angle, scale) {
+      this.tracks.push({ x, y, angle, scale, life: 3.5 });
       if (this.tracks.length > 90) this.tracks.shift();
     }
 
@@ -349,18 +365,18 @@
     updateEffects(dt, sim) {
       if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 32);
 
-      // Emit dust & tire tracks while rolling
       if (sim && sim.shotActive) {
         const t = sim.truck;
+        const sc = (sim.course.truckRadius || 12.5) / 14.5;
         const spd = Math.hypot(t.vx, t.vy);
         if (spd > 110 && Math.random() < 0.45) {
           const dustCol = t.onSand ? 'rgba(245,205,112,0.75)' : t.onIce ? 'rgba(224,247,255,0.8)' : 'rgba(255,255,255,0.45)';
-          const bx = t.x - Math.cos(t.angle) * 18;
-          const by = t.y - Math.sin(t.angle) * 18;
+          const bx = t.x - Math.cos(t.angle) * 15 * sc;
+          const by = t.y - Math.sin(t.angle) * 15 * sc;
           this.spawnDust(bx, by, dustCol, -t.vx, -t.vy);
         }
-        if (spd > 90 && (this.tracks.length === 0 || Math.hypot(t.x - this.tracks[this.tracks.length - 1].x, t.y - this.tracks[this.tracks.length - 1].y) > 15)) {
-          this.addTrack(t.x, t.y, t.angle);
+        if (spd > 90 && (this.tracks.length === 0 || Math.hypot(t.x - this.tracks[this.tracks.length - 1].x, t.y - this.tracks[this.tracks.length - 1].y) > 13)) {
+          this.addTrack(t.x, t.y, t.angle, sc);
         }
       }
 
@@ -392,43 +408,45 @@
       const course = sim.course;
       const t = sim.time;
       const pal = BIOME_PALETTES[course.biome] || BIOME_PALETTES.grass;
+      const truckScale = (course.truckRadius || 12.5) / 14.5;
 
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
       // 1. Geography Backdrop (Ocean for coastal/island vs Sunlit Atlas Land for landlocked!)
       this._drawBackdrop(ctx, course.landlocked, t);
 
-      // Apply world transform + subtle camera impact shake
       ctx.save();
       const sx = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
       const sy = this.shake > 0 ? (Math.random() - 0.5) * this.shake : 0;
       ctx.translate(this.offX + sx, this.offY + sy);
       ctx.scale(this.scale, this.scale);
 
-      // 2. Country Drop Shadow + Bridges + Turf
+      // 2. 100% Exact Country Cartography + Outer Bumper Curbs + Bridges
       this._drawCountryCourse(ctx, course, pal, t);
 
-      // 3. Tire tracks inside country
+      // 3. Tire tracks
       for (const tr of this.tracks) {
         ctx.save();
         ctx.translate(tr.x, tr.y);
         ctx.rotate(tr.angle);
+        const s = tr.scale || 0.85;
+        ctx.scale(s, s);
         ctx.fillStyle = `rgba(25, 45, 25, ${Math.min(0.22, tr.life * 0.08)})`;
         ctx.fillRect(-5, -14, 10, 4);
         ctx.fillRect(-5, 10, 10, 4);
         ctx.restore();
       }
 
-      // 4. Obstacles (Sand, Ice, Boost Pads, Mountains, Moving Gates)
+      // 4. Obstacles
       this._drawObstacles(ctx, course, t);
 
       // 5. Tee Pad Marker
-      this._drawTeeMarker(ctx, course.tee, course.colors);
+      this._drawTeeMarker(ctx, course.tee, course.colors, truckScale);
 
       // 6. Waving Country Flag on Flagpole near pin zone!
       this._drawFlagPole(ctx, course, t);
 
-      // 7. Fallen & Tumbling & Standing Bowling Pins
+      // 7. Bowling Pins
       this._drawPins(ctx, sim, course, uiState);
 
       // 8. Aiming Slingshot & Trajectory Preview
@@ -444,7 +462,7 @@
         x: sim.truck.x,
         y: sim.truck.y,
         angle: uiState.aiming && !sim.shotActive ? uiState.aimAngle : sim.truck.angle,
-        scale: 1,
+        scale: truckScale,
         wheelPhase: sim.truck.wheelPhase,
         squash: uiState.aiming ? uiState.aimPower * 0.16 : sim.truck.squash,
         skinId: uiState.skinId || 'flame',
@@ -464,14 +482,12 @@
       const w = this.viewW, h = this.viewH;
       const grad = ctx.createLinearGradient(0, 0, 0, h);
       if (landlocked) {
-        // Warm sunlit topographic atlas backdrop for landlocked nations!
         grad.addColorStop(0, '#F5E8C8');
         grad.addColorStop(0.55, '#ECD8AF');
         grad.addColorStop(1, '#DFC492');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Subtle topographic contour rings
         ctx.strokeStyle = 'rgba(139, 105, 58, 0.12)';
         ctx.lineWidth = 1.5;
         for (let r = 80; r < Math.max(w, h) * 0.9; r += 68) {
@@ -480,14 +496,12 @@
           ctx.stroke();
         }
       } else {
-        // Vibrant sunlit ocean for coastal & island nations!
         grad.addColorStop(0, '#2E9CE6');
         grad.addColorStop(0.5, '#3BB4F2');
         grad.addColorStop(1, '#1E7BC6');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, w, h);
 
-        // Animated gentle sunlit ocean wave dashes
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
         ctx.lineWidth = 2.2;
         ctx.lineCap = 'round';
@@ -503,7 +517,6 @@
         }
       }
 
-      // Subtle Latitude / Longitude Atlas Grid
       ctx.strokeStyle = landlocked ? 'rgba(120, 88, 45, 0.08)' : 'rgba(255, 255, 255, 0.10)';
       ctx.lineWidth = 1;
       for (let x = 64; x < w; x += 96) {
@@ -513,7 +526,7 @@
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
       }
 
-      // Charming Compass Rose Watermark (bottom-right)
+      // Compass Rose Watermark
       ctx.save();
       ctx.translate(w - 58, h - 108);
       ctx.globalAlpha = landlocked ? 0.22 : 0.24;
@@ -536,154 +549,168 @@
       ctx.restore();
     }
 
+    _strokeFlagBumper(ctx, colors, outerW, stripeW) {
+      const [c1, c2, c3] = colors;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#1B2A4E';
+      ctx.lineWidth = outerW;
+      ctx.stroke();
+
+      ctx.strokeStyle = c1;
+      ctx.lineWidth = stripeW;
+      ctx.stroke();
+
+      ctx.strokeStyle = c2;
+      ctx.setLineDash([18, 22]);
+      ctx.lineWidth = stripeW * 0.96;
+      ctx.stroke();
+
+      if (c3 && c3 !== c1 && c3 !== c2) {
+        ctx.strokeStyle = c3;
+        ctx.lineDashOffset = -18;
+        ctx.setLineDash([10, 30]);
+        ctx.lineWidth = stripeW * 0.94;
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+    }
+
     _drawCountryCourse(ctx, course, pal, t) {
+      const rings = course.rings && course.rings.length > 0 ? course.rings : [course.wall];
+      const holes = course.holes || [];
       const hasBridges = course.bridges && course.bridges.length > 0;
+      const hasCurbPad = (course.curbPad || 0) > 0;
       const [c1, c2, c3] = course.colors;
 
-      // Soft shoreline foam halo for coastal countries
-      if (!course.landlocked) {
+      // Step A: For ultra-thin necks / tiny coral atolls (`curbPad > 0`), render a subtle translucent
+      // shallow turquoise reef / coastal boardwalk apron under the 100% EXACT green country!
+      if (hasCurbPad) {
         ctx.save();
         tracePoly(ctx, course.wall);
-        ctx.strokeStyle = `rgba(255, 255, 255, ${0.26 + Math.sin(t * 2.2) * 0.06})`;
-        ctx.lineWidth = 22;
+        ctx.fillStyle = course.landlocked ? 'rgba(255, 248, 226, 0.44)' : 'rgba(120, 232, 250, 0.30)';
+        ctx.fill();
+        this._strokeFlagBumper(ctx, course.colors, 7.5, 4.8);
+        ctx.restore();
+      }
+
+      // Step B: Draw sleek wooden minigolf bridges UNDER the exact island shorelines so coastlines stay razor-sharp!
+      if (hasBridges) {
+        for (const [x1, y1, x2, y2, bw] of course.bridges) {
+          const ang = Math.atan2(y2 - y1, x2 - x1);
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          const deckW = bw * 0.86;
+          ctx.save();
+          ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
+          ctx.rotate(ang);
+          // Shadow on water
+          ctx.fillStyle = 'rgba(10, 42, 74, 0.28)';
+          ctx.fillRect(-len / 2 - 4, -deckW / 2 + 4, len + 8, deckW);
+          // Cedar timber deck
+          ctx.fillStyle = '#C98A4B';
+          ctx.fillRect(-len / 2 - 6, -deckW / 2, len + 12, deckW);
+          // Plank seams
+          ctx.strokeStyle = '#8F5824';
+          ctx.lineWidth = 1.6;
+          for (let px = -len / 2 - 2; px <= len / 2 + 2; px += 9) {
+            ctx.beginPath();
+            ctx.moveTo(px, -deckW / 2);
+            ctx.lineTo(px, deckW / 2);
+            ctx.stroke();
+          }
+          // Golden minigolf side bumper rails
+          ctx.fillStyle = '#1B2A4E';
+          ctx.fillRect(-len / 2 - 6, -deckW / 2 - 2, len + 12, 5.5);
+          ctx.fillRect(-len / 2 - 6, deckW / 2 - 3.5, len + 12, 5.5);
+          ctx.fillStyle = '#FACC15';
+          ctx.fillRect(-len / 2 - 6, -deckW / 2 - 1, len + 12, 3.2);
+          ctx.fillRect(-len / 2 - 6, deckW / 2 - 2.2, len + 12, 3.2);
+          ctx.restore();
+        }
+      }
+
+      // Step C: Soft coastal wave shimmer halo (only on exact coastal islands)
+      if (!course.landlocked && !hasCurbPad) {
+        ctx.save();
+        traceCompoundRings(ctx, rings, holes);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.24 + Math.sin(t * 2.2) * 0.06})`;
+        ctx.lineWidth = 16;
         ctx.lineJoin = 'round';
         ctx.stroke();
         ctx.restore();
       }
 
-      // Extruded 3D Landmass Depth Drop Shadow
+      // Step D: Extruded 3D drop shadow of EXACT country shape
       ctx.save();
-      ctx.translate(0, 10);
-      tracePoly(ctx, course.wall);
+      ctx.translate(0, 7);
+      traceCompoundRings(ctx, rings, holes);
       ctx.fillStyle = pal.shadow;
-      ctx.fill();
-      ctx.lineWidth = 12;
+      ctx.fill('evenodd');
+      ctx.restore();
+
+      // Step E: OUTER-ONLY Flag-Striped Bumper Wall (drawn BEFORE turf fill so inner half is completely covered,
+      // preserving 100% razor-sharp exact cartographic corners, peninsulas, bays, and fjords!)
+      if (!hasCurbPad) {
+        ctx.save();
+        traceCompoundRings(ctx, rings, []);
+        this._strokeFlagBumper(ctx, course.colors, 11.5, 7.6);
+        ctx.restore();
+      }
+
+      // Crisp exterior dark coastline border (drawn BEFORE turf fill so touching sovereign pieces like Cyprus/Somalia
+      // have ZERO internal seam lines while every exterior island shore gets a razor-sharp 1.6px outline!)
+      ctx.save();
+      traceCompoundRings(ctx, rings, []);
+      ctx.strokeStyle = '#1B2A4E';
+      ctx.lineWidth = 3.2;
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = pal.shadow;
       ctx.stroke();
       ctx.restore();
 
-      // Clip interior to playable country polygon & paint mowed biome turf!
+      // Step F: Fill 100% EXACT Natural Earth 10m Country Landmass (`rings` minus `holes` via evenodd!)
       ctx.save();
-      tracePoly(ctx, course.wall);
-      ctx.clip();
+      traceCompoundRings(ctx, rings, holes);
+      ctx.clip('evenodd');
 
       ctx.fillStyle = pal.turfA;
       ctx.fillRect(0, 0, 1000, 650);
 
-      // Crisp diagonal mowed-grass minigolf stripes
+      // Diagonal mowed minigolf fairway stripes
       ctx.fillStyle = pal.turfB;
       ctx.save();
       ctx.translate(500, 325);
       ctx.rotate(-0.45);
-      for (let sx = -900; sx < 900; sx += 44) {
-        ctx.fillRect(sx, -800, 22, 1600);
+      for (let sx = -900; sx < 900; sx += 38) {
+        ctx.fillRect(sx, -800, 19, 1600);
       }
       ctx.restore();
 
-      // Painted Flag-Colored Pin Deck Zone around the pins!
+      // Subtle painted flag-colored pin deck under the pins
       let pxSum = 0, pySum = 0;
       for (const p of course.pins) { pxSum += p[0]; pySum += p[1]; }
       const pcx = pxSum / course.pins.length;
       const pcy = pySum / course.pins.length;
       ctx.save();
       ctx.globalAlpha = 0.20;
-      ctx.beginPath();
-      ctx.arc(pcx, pcy, 88, 0, Math.PI * 2);
-      ctx.fillStyle = c1;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(pcx, pcy, 58, 0, Math.PI * 2);
-      ctx.fillStyle = c2;
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(pcx, pcy, 30, 0, Math.PI * 2);
-      ctx.fillStyle = c3;
-      ctx.fill();
+      ctx.beginPath(); ctx.arc(pcx, pcy, 76, 0, Math.PI * 2); ctx.fillStyle = c1; ctx.fill();
+      ctx.beginPath(); ctx.arc(pcx, pcy, 50, 0, Math.PI * 2); ctx.fillStyle = c2; ctx.fill();
+      ctx.beginPath(); ctx.arc(pcx, pcy, 26, 0, Math.PI * 2); ctx.fillStyle = c3; ctx.fill();
       ctx.restore();
 
-      // If archipelago with bridges, draw sparkling water channels beneath wooden-plank minigolf bridges!
-      if (hasBridges) {
-        for (const [x1, y1, x2, y2, bw] of course.bridges) {
-          const ang = Math.atan2(y2 - y1, x2 - x1);
-          const len = Math.hypot(x2 - x1, y2 - y1);
-          ctx.save();
-          ctx.translate((x1 + x2) / 2, (y1 + y2) / 2);
-          ctx.rotate(ang);
-          // Sparkling lagoon strait flowing under the bridge
-          ctx.fillStyle = '#2CA7EC';
-          ctx.fillRect(-len * 0.48, -bw * 0.95, len * 0.96, bw * 1.9);
-          ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(-len * 0.48, -bw * 0.95); ctx.lineTo(-len * 0.48, bw * 0.95);
-          ctx.moveTo(len * 0.48, -bw * 0.95);  ctx.lineTo(len * 0.48, bw * 0.95);
+      ctx.restore();
+
+      // Step G: Crisp border around interior enclave holes (e.g., Lesotho inside South Africa!)
+      if (holes.length > 0) {
+        ctx.save();
+        for (const h of holes) {
+          tracePoly(ctx, h);
+          this._strokeFlagBumper(ctx, course.colors, 7.5, 4.5);
+          ctx.strokeStyle = '#1B2A4E';
+          ctx.lineWidth = 1.8;
           ctx.stroke();
-          // Warm cedar timber deck
-          ctx.fillStyle = '#C98A4B';
-          ctx.fillRect(-len / 2 - 10, -bw * 0.42, len + 20, bw * 0.84);
-          // Wooden planks
-          ctx.strokeStyle = '#8F5824';
-          ctx.lineWidth = 2;
-          for (let px = -len / 2 - 4; px <= len / 2 + 4; px += 11) {
-            ctx.beginPath();
-            ctx.moveTo(px, -bw * 0.42);
-            ctx.lineTo(px, bw * 0.42);
-            ctx.stroke();
-          }
-          // Golden minigolf bridge rails
-          ctx.fillStyle = '#F59E0B';
-          ctx.fillRect(-len / 2 - 10, -bw * 0.45, len + 20, 5);
-          ctx.fillRect(-len / 2 - 10, bw * 0.45 - 5, len + 20, 5);
-          ctx.restore();
         }
+        ctx.restore();
       }
-
-      // Subtle inner rim vignette
-      tracePoly(ctx, course.wall);
-      ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
-      ctx.lineWidth = 10;
-      ctx.lineJoin = 'round';
-      ctx.stroke();
-      ctx.restore();
-
-      // Chunky 3D Minigolf Bumper Wall painted in the country's real flag colors!
-      ctx.save();
-      tracePoly(ctx, course.wall);
-      ctx.lineJoin = 'round';
-      ctx.lineCap = 'round';
-
-      // Dark outer outline for crisp contrast
-      ctx.strokeStyle = '#1B2A4E';
-      ctx.lineWidth = 13.5;
-      ctx.stroke();
-
-      // Primary flag color base rail
-      ctx.strokeStyle = c1;
-      ctx.lineWidth = 9.5;
-      ctx.stroke();
-
-      // Secondary flag color bold dashes
-      ctx.strokeStyle = c2;
-      ctx.setLineDash([22, 26]);
-      ctx.lineWidth = 9.2;
-      ctx.stroke();
-
-      // Accent flag color segments
-      if (c3 && c3 !== c1 && c3 !== c2) {
-        ctx.strokeStyle = c3;
-        ctx.lineDashOffset = -22;
-        ctx.setLineDash([12, 36]);
-        ctx.lineWidth = 9.0;
-        ctx.stroke();
-      }
-      ctx.setLineDash([]);
-
-      // Glossy top bevel highlight
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.36)';
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      ctx.restore();
     }
 
     _drawObstacles(ctx, course, t) {
@@ -697,12 +724,11 @@
           ctx.ellipse(0, 0, obs.rx, obs.ry, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = '#D4A244';
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 2.5;
           ctx.stroke();
-          // Rippled dune lines
           ctx.strokeStyle = 'rgba(180, 126, 38, 0.36)';
-          ctx.lineWidth = 2;
-          for (let ry = -obs.ry * 0.45; ry <= obs.ry * 0.45; ry += 10) {
+          ctx.lineWidth = 1.8;
+          for (let ry = -obs.ry * 0.45; ry <= obs.ry * 0.45; ry += 9) {
             ctx.beginPath();
             ctx.moveTo(-obs.rx * 0.55, ry);
             ctx.quadraticCurveTo(0, ry - 4, obs.rx * 0.55, ry);
@@ -718,11 +744,10 @@
           ctx.ellipse(0, 0, obs.rx, obs.ry, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = '#38BDF8';
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 2.5;
           ctx.stroke();
-          // Glossy ice glints
           ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 2.5;
           ctx.beginPath();
           ctx.moveTo(-obs.rx * 0.45, -obs.ry * 0.2);
           ctx.lineTo(-obs.rx * 0.1, -obs.ry * 0.52);
@@ -737,37 +762,34 @@
           const hw = obs.w * 0.5, hh = obs.h * 0.5;
           ctx.fillStyle = '#1E293B';
           ctx.beginPath();
-          ctx.roundRect(-hw, -hh, obs.w, obs.h, 7);
+          ctx.roundRect(-hw, -hh, obs.w, obs.h, 6);
           ctx.fill();
           ctx.strokeStyle = '#FACC15';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2.2;
           ctx.stroke();
 
-          // Animated glowing turbo chevrons
           const phase = (t * 3.5) % 1;
           for (let i = -1; i <= 1; i++) {
-            const cx = i * 16 + (phase - 0.5) * 14;
-            if (cx < -hw + 6 || cx > hw - 6) continue;
+            const cx = i * (obs.w * 0.26) + (phase - 0.5) * 12;
+            if (cx < -hw + 5 || cx > hw - 5) continue;
             ctx.strokeStyle = i === 1 ? '#F97316' : '#FDE047';
-            ctx.lineWidth = 3.5;
+            ctx.lineWidth = 3;
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
             ctx.beginPath();
-            ctx.moveTo(cx - 5, -hh + 6);
-            ctx.lineTo(cx + 4, 0);
-            ctx.lineTo(cx - 5, hh - 6);
+            ctx.moveTo(cx - 4, -hh + 5);
+            ctx.lineTo(cx + 3.5, 0);
+            ctx.lineTo(cx - 4, hh - 5);
             ctx.stroke();
           }
           ctx.restore();
         } else if (obs.type === 'mountain') {
           ctx.save();
           ctx.translate(obs.x, obs.y);
-          // Shadow
           ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
           ctx.beginPath();
-          ctx.arc(2, 5, obs.r + 1, 0, Math.PI * 2);
+          ctx.arc(2, 4, obs.r + 1, 0, Math.PI * 2);
           ctx.fill();
-          // Rocky mountain bumper base
           const g = ctx.createRadialGradient(-obs.r * 0.3, -obs.r * 0.3, 2, 0, 0, obs.r);
           g.addColorStop(0, '#94A3B8');
           g.addColorStop(0.65, '#64748B');
@@ -777,9 +799,8 @@
           ctx.arc(0, 0, obs.r, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = '#1E293B';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2.2;
           ctx.stroke();
-          // Snowy mountain peak star
           ctx.fillStyle = '#FFFFFF';
           ctx.beginPath();
           for (let i = 0; i < 12; i++) {
@@ -795,127 +816,115 @@
         } else if (obs.type === 'gate') {
           const seg = root.GeoPhysics.getGateSegment(obs, t);
           ctx.save();
-          // Track slot
           const tx1 = obs.x - Math.cos(obs.ang) * obs.amp;
           const ty1 = obs.y - Math.sin(obs.ang) * obs.amp;
           const tx2 = obs.x + Math.cos(obs.ang) * obs.amp;
           const ty2 = obs.y + Math.sin(obs.ang) * obs.amp;
           ctx.strokeStyle = 'rgba(30,41,59,0.28)';
-          ctx.lineWidth = 6;
+          ctx.lineWidth = 5;
           ctx.lineCap = 'round';
           ctx.beginPath(); ctx.moveTo(tx1, ty1); ctx.lineTo(tx2, ty2); ctx.stroke();
 
-          // Moving striped minigolf bumper bar
           ctx.strokeStyle = '#1E293B';
-          ctx.lineWidth = 15;
+          ctx.lineWidth = 13;
           ctx.beginPath(); ctx.moveTo(seg.ax, seg.ay); ctx.lineTo(seg.bx, seg.by); ctx.stroke();
           ctx.strokeStyle = '#EF4444';
-          ctx.lineWidth = 11;
+          ctx.lineWidth = 9.5;
           ctx.beginPath(); ctx.moveTo(seg.ax, seg.ay); ctx.lineTo(seg.bx, seg.by); ctx.stroke();
           ctx.strokeStyle = '#FFFFFF';
-          ctx.setLineDash([8, 8]);
-          ctx.lineWidth = 10;
+          ctx.setLineDash([7, 7]);
+          ctx.lineWidth = 8.5;
           ctx.beginPath(); ctx.moveTo(seg.ax, seg.ay); ctx.lineTo(seg.bx, seg.by); ctx.stroke();
           ctx.setLineDash([]);
 
-          // Cute Netherlands spinning windmill blades decoration!
           if (obs.isWindmill) {
             ctx.translate(seg.cx, seg.cy);
             ctx.rotate(t * 2.6);
             ctx.strokeStyle = '#92400E';
-            ctx.lineWidth = 3;
+            ctx.lineWidth = 2.8;
             for (let i = 0; i < 4; i++) {
               ctx.rotate(Math.PI / 2);
-              ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(15, 0); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(14, 0); ctx.stroke();
               ctx.fillStyle = '#FEF3C7';
-              ctx.fillRect(5, 1, 9, 4);
+              ctx.fillRect(4.5, 1, 8.5, 3.8);
             }
             ctx.fillStyle = '#D97706';
-            ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
           }
           ctx.restore();
         }
       }
     }
 
-    _drawTeeMarker(ctx, tee, colors) {
+    _drawTeeMarker(ctx, tee, colors, scale) {
       ctx.save();
       ctx.translate(tee[0], tee[1]);
-      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = 'rgba(255,255,255,0.68)';
+      ctx.lineWidth = 2.2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.arc(0, 0, 22 * scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = colors[0] || '#FF6B57';
       ctx.globalAlpha = 0.22;
       ctx.beginPath();
-      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.arc(0, 0, 18 * scale, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
 
     _drawFlagPole(ctx, course, t) {
-      // Plant a crisp waving country flag right beside the pin zone!
       let pxSum = 0, pySum = 0;
       for (const p of course.pins) { pxSum += p[0]; pySum += p[1]; }
       const fx = pxSum / course.pins.length;
-      const fy = pySum / course.pins.length - 54;
+      const fy = pySum / course.pins.length - 48;
 
       const entry = getFlagImage(course.iso2);
       ctx.save();
       ctx.translate(fx, fy);
 
-      // Pole ground shadow
       ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
       ctx.beginPath();
-      ctx.ellipse(3, 2, 10, 4.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(3, 2, 9, 4, 0, 0, Math.PI * 2);
       ctx.fill();
 
-      // Brass pole
       ctx.strokeStyle = '#92400E';
-      ctx.lineWidth = 5;
+      ctx.lineWidth = 4.5;
       ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -48); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -44); ctx.stroke();
       ctx.strokeStyle = '#FCD34D';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -48); ctx.stroke();
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -44); ctx.stroke();
 
-      // Gold finial ball
       ctx.fillStyle = '#F59E0B';
-      ctx.beginPath(); ctx.arc(0, -50, 4.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -46, 3.8, 0, Math.PI * 2); ctx.fill();
 
-      // Waving Flag Cloth
-      const fw = 44, fh = 28;
-      const wave = Math.sin(t * 4.2) * 2.5;
+      const fw = 42, fh = 26;
+      const wave = Math.sin(t * 4.2) * 2.2;
       ctx.save();
-      ctx.translate(2, -48);
+      ctx.translate(2, -44);
       if (entry && entry.loaded && !entry.failed) {
-        // Draw in 6 gentle waving strips
         const strips = 6;
-        const sw = fw / strips;
         const natW = entry.img.naturalWidth || 300;
         const natH = entry.img.naturalHeight || 200;
         const aspect = natW / natH;
-        const drawW = Math.min(48, Math.max(28, fh * aspect));
+        const drawW = Math.min(46, Math.max(26, fh * aspect));
         const stripW = drawW / strips;
         for (let i = 0; i < strips; i++) {
-          const dy = Math.sin(t * 5 - i * 0.7) * (0.6 + i * 0.45);
+          const dy = Math.sin(t * 5 - i * 0.7) * (0.5 + i * 0.4);
           ctx.drawImage(
             entry.img,
             (i / strips) * natW, 0, natW / strips, natH,
             i * stripW, dy, stripW + 0.6, fh
           );
         }
-        // Subtle crisp outline unless Nepal (double pennant)
         if (course.iso2 !== 'np') {
           ctx.strokeStyle = 'rgba(15, 23, 42, 0.35)';
-          ctx.lineWidth = 1.2;
+          ctx.lineWidth = 1.1;
           ctx.strokeRect(0, wave * 0.15, drawW, fh);
         }
       } else {
-        // Instant procedural tricolor fallback
         ctx.fillStyle = course.colors[0] || '#EF4444';
         ctx.fillRect(0, 0, fw, fh / 3);
         ctx.fillStyle = course.colors[1] || '#FFFFFF';
@@ -923,7 +932,7 @@
         ctx.fillStyle = course.colors[2] || '#2563EB';
         ctx.fillRect(0, (fh * 2) / 3, fw, fh / 3);
         ctx.strokeStyle = 'rgba(15,23,42,0.4)';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.1;
         ctx.strokeRect(0, 0, fw, fh);
       }
       ctx.restore();
@@ -933,8 +942,8 @@
     _drawPins(ctx, sim, course, uiState) {
       const [c1, c2] = course.colors;
       const stripeCol = c1 === '#FFFFFF' ? c2 : c1;
+      const pinScale = (course.pinRadius || 7.8) / 8.8;
 
-      // Draw fallen pins first so standing/tumbling pins render cleanly on top
       const sorted = [...sim.pins].sort((a, b) => {
         const ord = s => (s === 'down' ? 0 : s === 'standing' ? 1 : 2);
         return ord(a.state) - ord(b.state) || a.y - b.y;
@@ -945,6 +954,7 @@
           ctx.save();
           ctx.translate(pin.x, pin.y);
           ctx.rotate(pin.rot);
+          ctx.scale(pinScale, pinScale);
           ctx.globalAlpha = 0.52;
           ctx.fillStyle = '#F8FAFC';
           ctx.strokeStyle = '#475569';
@@ -960,12 +970,11 @@
         }
 
         if (pin.state === 'tumbling') {
-          const lift = 1 + pin.z * 0.008;
+          const lift = (1 + pin.z * 0.008) * pinScale;
           ctx.save();
-          // Ground shadow
           ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
           ctx.beginPath();
-          ctx.ellipse(pin.x + 3, pin.y + 5, 9, 5, 0, 0, Math.PI * 2);
+          ctx.ellipse(pin.x + 3, pin.y + 4, 8 * pinScale, 4.5 * pinScale, 0, 0, Math.PI * 2);
           ctx.fill();
 
           ctx.translate(pin.x, pin.y - pin.z * 0.45);
@@ -976,32 +985,32 @@
           continue;
         }
 
-        // Standing 2.5D bowling pin!
         ctx.save();
         ctx.translate(pin.x, pin.y);
-        // Contact shadow
         ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
         ctx.beginPath();
-        ctx.ellipse(1.5, 4.5, 9.5, 5.5, 0, 0, Math.PI * 2);
+        ctx.ellipse(1.5, 4 * pinScale, 9 * pinScale, 5 * pinScale, 0, 0, Math.PI * 2);
         ctx.fill();
 
+        ctx.save();
+        ctx.scale(pinScale, pinScale);
         this._drawPinBody(ctx, stripeCol, pin.isCapital, false);
+        ctx.restore();
 
-        // Capital City Golden Crown + subtle label before first shot (hidden in Mystery Mode!)
         if (pin.isCapital) {
           ctx.save();
-          ctx.translate(0, -23);
+          ctx.translate(0, -23 * pinScale);
           ctx.fillStyle = '#FACC15';
           ctx.strokeStyle = '#92400E';
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = 1.3;
           ctx.beginPath();
-          ctx.moveTo(-6, 2);
-          ctx.lineTo(-7, -5);
-          ctx.lineTo(-2.5, -1.5);
-          ctx.lineTo(0, -7);
-          ctx.lineTo(2.5, -1.5);
-          ctx.lineTo(7, -5);
-          ctx.lineTo(6, 2);
+          ctx.moveTo(-5.5, 2);
+          ctx.lineTo(-6.5, -4.5);
+          ctx.lineTo(-2.2, -1.2);
+          ctx.lineTo(0, -6.5);
+          ctx.lineTo(2.2, -1.2);
+          ctx.lineTo(6.5, -4.5);
+          ctx.lineTo(5.5, 2);
           ctx.closePath();
           ctx.fill();
           ctx.stroke();
@@ -1012,12 +1021,12 @@
             const tw = ctx.measureText(label).width;
             ctx.fillStyle = 'rgba(27, 42, 78, 0.85)';
             ctx.beginPath();
-            ctx.roundRect(-tw / 2 - 7, -25, tw + 14, 17, 8);
+            ctx.roundRect(-tw / 2 - 7, -24, tw + 14, 17, 8);
             ctx.fill();
             ctx.fillStyle = '#FDE047';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
-            ctx.fillText(label, 0, -16.5);
+            ctx.fillText(label, 0, -15.5);
           }
           ctx.restore();
         }
@@ -1028,7 +1037,6 @@
     _drawPinBody(ctx, stripeCol, isCapital, horizontal) {
       ctx.save();
       if (horizontal) ctx.rotate(Math.PI / 2);
-      // Glossy 2.5D upright bowling pin silhouette (origin at base)
       const grad = ctx.createLinearGradient(-8, -10, 8, -10);
       grad.addColorStop(0, isCapital ? '#FEF9C3' : '#FFFFFF');
       grad.addColorStop(0.65, isCapital ? '#FDE68A' : '#F1F5F9');
@@ -1048,12 +1056,10 @@
       ctx.fill();
       ctx.stroke();
 
-      // Flag-colored twin bowling-pin neck stripes!
       ctx.fillStyle = stripeCol;
       ctx.fillRect(-4.6, -15.2, 9.2, 2.3);
       ctx.fillRect(-5.0, -11.8, 10.0, 2.1);
 
-      // Gloss highlight
       ctx.fillStyle = 'rgba(255,255,255,0.75)';
       ctx.beginPath();
       ctx.ellipse(-3.2, -4.5, 1.8, 4.2, -0.2, 0, Math.PI * 2);
@@ -1065,43 +1071,30 @@
       const { aimAngle, aimPower } = uiState;
       if (aimPower < 0.06) return;
       const tx = sim.truck.x, ty = sim.truck.y;
-
-      // Color shifts Green -> Gold -> Fiery Orange with power
       const col = aimPower < 0.45 ? '#22C55E' : aimPower < 0.78 ? '#FACC15' : '#FF5A36';
-
-      // Slingshot elastic pull-back band behind truck
-      const pullLen = 28 + aimPower * 88;
+      const pullLen = 24 + aimPower * 82;
       const bx = tx - Math.cos(aimAngle) * pullLen;
       const by = ty - Math.sin(aimAngle) * pullLen;
 
       ctx.save();
-      // Power ring around truck
       ctx.strokeStyle = col;
-      ctx.lineWidth = 4;
+      ctx.lineWidth = 3.5;
       ctx.globalAlpha = 0.75;
       ctx.beginPath();
-      ctx.arc(tx, ty, 24, aimAngle - aimPower * 1.1, aimAngle + aimPower * 1.1);
+      ctx.arc(tx, ty, sim.truck.r + 7, aimAngle - aimPower * 1.1, aimAngle + aimPower * 1.1);
       ctx.stroke();
 
-      // Stretched rubber band handle
       ctx.globalAlpha = 0.9;
       ctx.strokeStyle = col;
-      ctx.lineWidth = 6;
+      ctx.lineWidth = 5.5;
       ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(tx, ty);
-      ctx.lineTo(bx, by);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(bx, by); ctx.stroke();
 
       ctx.fillStyle = '#FFFFFF';
       ctx.strokeStyle = col;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.arc(bx, by, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(bx, by, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      // Dotted trajectory preview with 1 bank bounce!
       const preview = sim.computeTrajectoryPreview(aimAngle, aimPower);
       for (let i = 1; i < preview.pts.length; i++) {
         const [px, py] = preview.pts[i];
@@ -1109,12 +1102,9 @@
         ctx.globalAlpha = Math.max(0.18, 0.92 - frac * 0.72);
         ctx.fillStyle = '#FFFFFF';
         ctx.strokeStyle = '#1B2A4E';
-        ctx.lineWidth = 2;
-        const r = Math.max(3, 5.8 - frac * 2.5);
-        ctx.beginPath();
-        ctx.arc(px, py, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        ctx.lineWidth = 1.8;
+        const r = Math.max(2.6, 5.2 - frac * 2.2);
+        ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
       ctx.restore();
     }
@@ -1123,33 +1113,33 @@
       const tx = sim.truck.x, ty = sim.truck.y;
       const ang = sim.truck.angle;
       const pulse = (Math.sin(t * 3.2) + 1) * 0.5;
-      const pull = 28 + pulse * 52;
+      const pull = 24 + pulse * 48;
       const hx = tx - Math.cos(ang) * pull;
       const hy = ty - Math.sin(ang) * pull;
 
       ctx.save();
       ctx.globalAlpha = 0.85;
       ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.2;
       ctx.setLineDash([6, 6]);
       ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx, hy); ctx.stroke();
       ctx.setLineDash([]);
 
       ctx.fillStyle = '#FFD23F';
       ctx.strokeStyle = '#1B2A4E';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(hx, hy, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(hx, hy, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-      ctx.font = '800 14px Fredoka, Nunito, sans-serif';
+      ctx.font = '800 13px Fredoka, Nunito, sans-serif';
       ctx.textAlign = 'center';
       const label = 'Pull back & release!';
       const tw = ctx.measureText(label).width;
       ctx.fillStyle = 'rgba(27, 42, 78, 0.88)';
       ctx.beginPath();
-      ctx.roundRect(hx - tw / 2 - 10, hy + 16, tw + 20, 26, 12);
+      ctx.roundRect(hx - tw / 2 - 10, hy + 15, tw + 20, 24, 11);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(label, hx, hy + 34);
+      ctx.fillText(label, hx, hy + 31.5);
       ctx.restore();
     }
 
@@ -1185,9 +1175,9 @@
         ctx.globalAlpha = a;
         ctx.translate(c.x, c.y);
         ctx.scale(pop, pop);
-        ctx.font = '700 22px Fredoka, Nunito, sans-serif';
+        ctx.font = '700 21px Fredoka, Nunito, sans-serif';
         ctx.textAlign = 'center';
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4.5;
         ctx.strokeStyle = '#1B2A4E';
         ctx.strokeText(c.text, 0, 0);
         ctx.fillStyle = c.color;
@@ -1197,27 +1187,39 @@
     }
   }
 
-  // Tiny crisp country silhouette drawer for Atlas cards!
+  // 100% Pure Exact Cartographic Silhouette Drawer for the 193-Country Atlas!
   function drawMiniSilhouette(canvas, course) {
     const ctx = canvas.getContext('2d');
     const w = canvas.width, h = canvas.height;
     ctx.clearRect(0, 0, w, h);
-    const b = computeCourseBounds(course);
-    const pad = 8;
+    const rings = course.rings && course.rings.length > 0 ? course.rings : [course.wall];
+    const holes = course.holes || [];
+    const b = computeCourseBounds(course, true);
+    const pad = 6;
     const sc = Math.min((w - pad * 2) / Math.max(10, b.w), (h - pad * 2) / Math.max(10, b.h));
     const ox = (w - b.w * sc) * 0.5 - b.minX * sc;
     const oy = (h - b.h * sc) * 0.5 - b.minY * sc;
     ctx.save();
     ctx.translate(ox, oy);
     ctx.scale(sc, sc);
-    tracePoly(ctx, course.wall);
-    const pal = BIOME_PALETTES[course.biome] || BIOME_PALETTES.grass;
-    ctx.fillStyle = pal.turfA;
-    ctx.fill();
-    ctx.strokeStyle = course.colors[0] || '#1B2A4E';
-    ctx.lineWidth = 10 / sc / 4 + 6;
+    // Exterior dark outline first (covers any touching seams cleanly), then exact fill!
+    traceCompoundRings(ctx, rings, []);
+    ctx.strokeStyle = '#1B2A4E';
+    ctx.lineWidth = 2.4 / sc;
     ctx.lineJoin = 'round';
     ctx.stroke();
+
+    traceCompoundRings(ctx, rings, holes);
+    const pal = BIOME_PALETTES[course.biome] || BIOME_PALETTES.grass;
+    ctx.fillStyle = pal.turfA;
+    ctx.fill('evenodd');
+
+    if (holes.length > 0) {
+      traceCompoundRings(ctx, holes, []);
+      ctx.strokeStyle = '#1B2A4E';
+      ctx.lineWidth = 1.4 / sc;
+      ctx.stroke();
+    }
     ctx.restore();
   }
 
