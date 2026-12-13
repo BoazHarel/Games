@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>🪐</title>
+  <link rel="icon" type="image/png" href="../web/favicon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <div id="hud">
+    <div class="hud-top-left">
+      <button id="btn-mood" class="icon-btn" type="button"></button>
+      <button id="btn-mute" class="icon-btn" type="button"></button>
+      <button id="btn-stage" class="icon-btn" type="button"></button>
+    </div>
+
+    <div id="star-pill" class="star-pill">
+      <svg viewBox="0 0 36 36" class="star-svg">
+        <polygon points="18,3 22.6,12.5 33,14 25.5,21.3 27.3,31.7 18,26.8 8.7,31.7 10.5,21.3 3,14 13.4,12.5"
+                 fill="#ffd426" stroke="#c97d00" stroke-width="2.2" stroke-linejoin="round"/>
+      </svg>
+      <span id="star-count">0</span>
+    </div>
+
+    <div class="hud-top-right">
+      <button id="btn-garage" class="icon-btn" type="button"></button>
+    </div>
+
+    <div class="hud-bottom-left">
+      <button id="btn-horn" class="icon-btn horn-btn" type="button"></button>
+    </div>
+  </div>
+
+  <div id="garage-drawer" class="garage-drawer hidden">
+    <div class="garage-rows">
+      <div class="garage-row" id="row-vehicles"></div>
+      <div class="garage-row" id="row-paints"></div>
+      <div class="garage-row" id="row-wheels"></div>
+      <div class="garage-row" id="row-badges"></div>
+      <div class="garage-row" id="row-accessories"></div>
+    </div>
+    <button id="btn-play" class="play-btn" type="button">
+      <svg viewBox="0 0 40 40">
+        <polygon points="12,8 33,20 12,32" fill="#ffffff" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
