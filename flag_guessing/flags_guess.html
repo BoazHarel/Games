@@ -10,6 +10,16 @@
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&family=Varela+Round&display=swap" rel="stylesheet">
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
+        /* Local Fredoka (Hebrew + Latin) so Random country works offline. */
+        @font-face {
+            font-family: 'Fredoka';
+            font-style: normal;
+            font-weight: 300 700;
+            font-stretch: 75% 125%;
+            font-display: swap;
+            src: url('random-country/fonts/Fredoka-Variable.ttf') format('truetype');
+        }
+
         /* =========================================================
            WORLD EXPLORER — travel / adventure art direction
            ========================================================= */
@@ -420,10 +430,10 @@
 
         .modes {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: clamp(14px, 2.4vw, 26px);
             width: 100%;
-            max-width: 980px;
+            max-width: 1200px;
         }
 
         .mode-card {
@@ -454,6 +464,8 @@
 
         .mode-card.m-maps { --accent: var(--leaf); --accent-deep: var(--leaf-deep); }
         .mode-card.m-names { --accent: var(--violet); --accent-deep: var(--violet-deep); }
+        .mode-card.m-random { --accent: #F0A000; --accent-deep: #C47E00; }
+        .mode-card.m-random .mode-go { color: #5E3B00; }
 
         .mode-card::before {
             /* coloured header band */
@@ -1540,6 +1552,192 @@
         .link-btn:active { background: rgba(27, 42, 78, .06); }
 
         /* ---------------------------------------------------------
+           RANDOM COUNTRY
+           --------------------------------------------------------- */
+        #random-screen {
+            z-index: 30;
+            align-items: stretch;
+            justify-content: flex-start;
+            gap: 10px;
+            padding:
+                calc(10px + var(--safe-t))
+                calc(12px + var(--safe-r))
+                calc(12px + var(--safe-b))
+                calc(12px + var(--safe-l));
+            overflow: hidden;
+        }
+
+        .rc-top { display: flex; align-items: center; width: min(1100px, 100%); margin: 0 auto; }
+
+        .rc-main {
+            flex: 1 1 auto;
+            min-height: 0;
+            width: min(1100px, 100%);
+            margin: 0 auto;
+            display: grid;
+            gap: 10px;
+            grid-template-columns: 1fr;
+            grid-template-rows: auto auto minmax(140px, 1fr);
+            grid-template-areas: "flag" "names" "map";
+        }
+
+        .rc-flag-card, .rc-names {
+            background: var(--paper);
+            border-radius: 28px;
+            box-shadow: 0 8px 0 var(--paper-shadow), 0 16px 24px rgba(16, 52, 110, .18);
+            min-width: 0;
+            min-height: 0;
+        }
+
+        .rc-flag-card {
+            grid-area: flag;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px 16px;
+        }
+
+        .rc-flag-card img {
+            display: block;
+            width: auto;
+            height: auto;
+            max-width: min(100%, 560px);
+            max-height: 24vh;
+            object-fit: contain;
+            border-radius: 10px;
+            box-shadow: 0 0 0 1px rgba(27, 42, 78, .12), 0 10px 18px rgba(16, 40, 80, .28);
+        }
+
+        .rc-names {
+            grid-area: names;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            gap: 2px;
+            padding: 12px 18px 14px;
+        }
+
+        #rc-name-he {
+            margin: 0;
+            font-weight: 700;
+            font-size: clamp(2rem, 5.2vh, 3.5rem);
+            line-height: 1.15;
+            text-align: right;
+            color: var(--ink);
+            overflow-wrap: break-word;
+        }
+
+        #rc-name-en {
+            margin: 2px 0 0;
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+            font-weight: 700;
+            font-size: clamp(1.35rem, 3.2vh, 2.15rem);
+            line-height: 1.15;
+            text-align: left;
+            color: var(--ink-soft);
+            overflow-wrap: break-word;
+        }
+
+        .rc-capital {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 3px dashed var(--paper-edge);
+            min-width: 0;
+        }
+
+        .rc-star {
+            flex: 0 0 auto;
+            display: grid;
+            place-items: center;
+            width: 54px;
+            height: 54px;
+            border-radius: 50%;
+            background: var(--sun);
+            color: #fff;
+            font-size: 30px;
+            line-height: 1;
+            box-shadow: 0 4px 0 var(--sun-deep);
+        }
+
+        .rc-cap-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+
+        #rc-cap-he {
+            font-weight: 700;
+            font-size: clamp(1.35rem, 3.2vh, 2.1rem);
+            line-height: 1.2;
+            text-align: right;
+            color: var(--ink);
+            overflow-wrap: break-word;
+        }
+
+        #rc-cap-en {
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+            font-weight: 700;
+            font-size: clamp(1.05rem, 2.4vh, 1.45rem);
+            line-height: 1.2;
+            text-align: left;
+            color: var(--ink-soft);
+            overflow-wrap: break-word;
+        }
+
+        .rc-map-wrap {
+            grid-area: map;
+            min-height: 0;
+            border-radius: 28px;
+            overflow: hidden;
+            background: #1D63B8;
+            box-shadow: 0 8px 0 #164E96, 0 16px 24px rgba(16, 52, 110, .18);
+        }
+
+        #rc-map { width: 100%; height: 100%; display: block; }
+
+        .rc-next {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 14px;
+            width: min(1100px, 100%);
+            min-height: 92px;
+            margin: 0 auto;
+            padding: 12px 22px;
+            border-radius: 28px;
+            background: linear-gradient(180deg, #FFE58A 0%, var(--sun) 100%);
+            color: #5E3B00;
+            font-family: 'Fredoka', 'Nunito', sans-serif;
+            font-weight: 700;
+            font-size: clamp(2rem, 5vh, 3rem);
+            letter-spacing: .02em;
+            box-shadow: 0 8px 0 var(--sun-deep), 0 14px 22px rgba(160, 100, 0, .28);
+        }
+
+        .rc-next svg { width: 54px; height: 54px; flex: 0 0 auto; }
+        .rc-next:active { transform: translateY(7px); box-shadow: 0 1px 0 var(--sun-deep); }
+
+        .rc-pop { animation: rcPop .35s cubic-bezier(.2, .9, .3, 1.3); }
+        @keyframes rcPop {
+            from { transform: scale(.96); }
+            to { transform: none; }
+        }
+
+        @media (orientation: landscape) and (min-width: 800px) {
+            #random-screen { gap: 8px; }
+            .rc-main {
+                grid-template-columns: minmax(280px, 0.9fr) minmax(0, 1.1fr);
+                grid-template-rows: auto minmax(180px, 1fr);
+                grid-template-areas:
+                    "flag names"
+                    "map map";
+            }
+            .rc-flag-card { align-self: stretch; }
+            .rc-flag-card img { width: 100%; max-width: 100%; max-height: 30vh; height: auto; }
+            .rc-next { min-height: 88px; }
+        }
+
+        /* ---------------------------------------------------------
            RESPONSIVE
            --------------------------------------------------------- */
         /* Landscape tablets & laptops: question card left, answers right */
@@ -1581,6 +1779,26 @@
             .mode-icon { width: 70px; height: 70px; margin-top: 2px; }
             .mode-name { margin-top: 12px; font-size: 1.35rem; }
             .mode-go { margin-top: 20px; padding: 6px 18px; font-size: 1rem; }
+        }
+
+        /* Tablet portrait and small windows: two big mode cards per row */
+        @media (max-width: 980px) {
+            .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 720px; }
+        }
+
+        /* Tablet landscape: four mode cards have to share an 800px-tall screen */
+        @media (orientation: landscape) and (min-width: 1000px) and (max-height: 900px) {
+            .menu-hero { flex-direction: row; gap: 16px; margin-bottom: 12px; }
+            .hero-globe { width: 108px; margin: 0; }
+            .title { font-size: clamp(2.4rem, 5vh, 3.4rem); text-align: left; }
+            .tagline { margin-top: 8px; }
+            .mode-card { padding: 12px 12px 12px; }
+            .mode-card::before { height: 46px; }
+            .mode-card::after { bottom: 52px; }
+            .mode-icon { width: 68px; height: 68px; margin-top: 0; }
+            .mode-name { margin-top: 10px; font-size: 1.28rem; }
+            .mode-sub { font-size: .92rem; }
+            .mode-go { margin-top: 14px; padding: 6px 14px; font-size: 1rem; }
         }
 
         /* Narrow portrait phones */
@@ -1640,6 +1858,16 @@
             <stop offset=".8" stop-color="#0B2A5B" stop-opacity=".05"/>
             <stop offset="1" stop-color="#0B2A5B" stop-opacity=".32"/>
         </radialGradient>
+        <symbol id="ico-dice" viewBox="0 0 64 64">
+            <rect x="10" y="10" width="44" height="44" rx="10" fill="none" stroke="currentColor" stroke-width="5"/>
+            <g fill="currentColor">
+                <circle cx="24" cy="24" r="3.3"/>
+                <circle cx="40" cy="24" r="3.3"/>
+                <circle cx="32" cy="32" r="3.3"/>
+                <circle cx="24" cy="40" r="3.3"/>
+                <circle cx="40" cy="40" r="3.3"/>
+            </g>
+        </symbol>
         <symbol id="ico-flag" viewBox="0 0 64 64">
             <rect x="12" y="10" width="6" height="48" rx="3" fill="currentColor"/>
             <circle cx="15" cy="9" r="5" fill="currentColor"/>
@@ -1736,7 +1964,46 @@
             <span class="mode-sub">Identify the name</span>
             <span class="mode-go"><span class="txt">Play</span><svg><use href="#ico-plane"/></svg></span>
         </button>
+
+        <button onclick="startGame('random')" class="mode-card m-random" style="--i:3">
+            <span class="mode-icon"><svg><use href="#ico-dice"/></svg></span>
+            <span class="mode-name">Random country</span>
+            <span class="mode-sub">See a new place</span>
+            <span class="mode-go"><span class="txt">Play</span><svg><use href="#ico-plane"/></svg></span>
+        </button>
     </div>
+</div>
+
+<!-- Random country -->
+<div id="random-screen" class="screen hidden">
+    <div class="rc-top">
+        <button onclick="showMenu()" class="quit-btn" aria-label="Back"><svg><use href="#ico-close"/></svg></button>
+    </div>
+    <div class="rc-main">
+        <div class="rc-flag-card">
+            <img id="rc-flag" alt="" draggable="false">
+        </div>
+        <div class="rc-names" id="rc-names">
+            <h1 id="rc-name-he" class="hebrew-text" lang="he" dir="rtl"></h1>
+            <p id="rc-name-en" lang="en" dir="ltr"></p>
+            <div class="rc-capital">
+                <span class="rc-star" aria-hidden="true">★</span>
+                <div class="rc-cap-text">
+                    <div id="rc-cap-he" class="hebrew-text" lang="he" dir="rtl"></div>
+                    <div id="rc-cap-en" lang="en" dir="ltr"></div>
+                </div>
+            </div>
+        </div>
+        <div class="rc-map-wrap" id="rc-map-wrap">
+            <canvas id="rc-map"></canvas>
+        </div>
+    </div>
+    <button id="rc-next" class="rc-next" type="button" onclick="nextRandomCountry()" aria-label="Next country">
+        <span class="rc-next-word">Next</span>
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+            <path d="M8 32h36M32 14l20 18-20 18" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+    </button>
 </div>
 
 <!-- Gameplay Screen -->
@@ -1890,7 +2157,8 @@
         loading: document.getElementById('loading-screen'),
         menu: document.getElementById('menu-screen'),
         game: document.getElementById('game-screen'),
-        over: document.getElementById('game-over-screen')
+        over: document.getElementById('game-over-screen'),
+        random: document.getElementById('random-screen')
     };
 
     const ui = {
@@ -1961,6 +2229,10 @@
             console.error(e);
             document.getElementById('loading-text').innerHTML =
                 `<span class="err">Error loading data.<br>Please check connection and refresh.</span><span class="err-detail">${e.message}</span>`;
+            /* Random country is bundled, so the menu still opens offline. */
+            screens.loading.classList.add('hidden');
+            screens.menu.classList.remove('hidden');
+            screens.menu.classList.add('flex');
         }
     };
 
@@ -1968,12 +2240,32 @@
         gameActive = false;
         screens.game.classList.add('hidden');
         screens.over.classList.add('hidden');
+        screens.random.classList.add('hidden');
         screens.menu.classList.remove('hidden');
         screens.menu.classList.add('flex');
         startMenuGlobe();
     }
 
+    function openRandomCountry() {
+        gameActive = false;
+        screens.menu.classList.add('hidden');
+        screens.menu.classList.remove('flex');
+        screens.game.classList.add('hidden');
+        screens.over.classList.add('hidden');
+        screens.random.classList.remove('hidden');
+        if (typeof enterRandomCountry === 'function') enterRandomCountry();
+    }
+
     function startGame(mode) {
+        if (mode === 'random') {
+            openRandomCountry();
+            return;
+        }
+        if (!worldGeoJson || allCountries.length < 50) {
+            screens.menu.classList.add('hidden');
+            screens.loading.classList.remove('hidden');
+            return;
+        }
         currentMode = mode;
         score = 0;
         strikes = 0;
@@ -2613,5 +2905,6 @@
         requestAnimationFrame(draw);
     }
 </script>
+<script type="module" src="random-country/boot.mjs"></script>
 </body>
 </html>
