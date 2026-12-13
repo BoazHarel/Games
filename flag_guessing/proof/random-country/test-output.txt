@@ -1,0 +1,148 @@
+=== node --test docs/tests/pronouns.test.mjs flag_guessing/random-country/countries.test.mjs ===
+(node:147059) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:147065) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ AGENTS.md states Gal and Daniel pronouns explicitly [90m(0.802234ms)[39m[39m
+[32m✔ Docs and AGENTS.md never refer to Gal with she/her/hers [90m(2.209514ms)[39m[39m
+(node:147066) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ every random-country record has both names, both capitals, a flag, and a map location [90m(9.758155ms)[39m[39m
+[32m✔ map location lands on the bundled world map, and most countries can be highlighted [90m(3.103163ms)[39m[39m
+[32m✔ Next never repeats the country just shown, and a pass visits every country [90m(0.717192ms)[39m[39m
+[32m✔ a two-country deck still refuses an immediate repeat [90m(0.202349ms)[39m[39m
+[32m✔ the menu offers Random country and the older modes, with Hebrew set to RTL [90m(1.267732ms)[39m[39m
+[34mℹ tests 7[39m
+[34mℹ suites 0[39m
+[34mℹ pass 7[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 84.673716[39m
+
+=== monster-world-tour npm test ===
+(node:147079) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+> test
+> node --test --test-reporter spec && node src/validator.js
+
+(node:147093) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:147099) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ USE_REAL_LOGOS defaults to real badges and null defers to that flag [90m(2.029263ms)[39m[39m
+[32m✔ every checked-in maker flips name and logo key [90m(1.045924ms)[39m[39m
+(node:147100) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ Gal female-pronoun heuristic flags a wrong pronoun and ignores unrelated ones [90m(4.149038ms)[39m[39m
+[32m✔ monster-world-tour text does not refer to Gal with female pronouns [90m(48.008738ms)[39m[39m
+(node:147101) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ sim source stays DOM-free [90m(1.754131ms)[39m[39m
+[32m✔ heading 0 with gas moves toward -Z and a jump lifts Y [90m(2.913671ms)[39m[39m
+[32m✔ positive steer turns counter-clockwise and driving +X climbs the ramp [90m(0.505163ms)[39m[39m
+[32m✔ driving into a target scores once and a logo crush adds the bonus [90m(0.570916ms)[39m[39m
+[32m✔ crushes inside the combo window multiply and then reset [90m(0.513508ms)[39m[39m
+[32m✔ cup ends at 90 seconds and free and logo never end [90m(8.997491ms)[39m[39m
+[32m✔ a correct gate bumps the passport once; wrong, retry, and skip do not [90m(4.849666ms)[39m[39m
+[32m✔ Australia has no neighbour stamp and Japan is not a dead end for counters [90m(0.513831ms)[39m[39m
+[32m✔ behind-this-tap counts ignore cycles and shared neighbours [90m(1.273579ms)[39m[39m
+[32m✔ horn does not change the score and nitro makes the truck faster [90m(0.737531ms)[39m[39m
+[32m✔ the same seed keeps the arena layout stable [90m(0.305894ms)[39m[39m
+(node:147107) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ storage stays on the versioned localStorage key and out of the service worker [90m(2.510804ms)[39m[39m
+[32m✔ named save functions import in Node [90m(0.906624ms)[39m[39m
+[32m✔ save and load round-trip every progress field [90m(2.783752ms)[39m[39m
+[32m✔ a new store over the same backing data keeps the save [90m(0.33339ms)[39m[39m
+[32m✔ migrates mwt_save_v0 to mwt_save_v1 and keeps stamps and unlocks [90m(1.009331ms)[39m[39m
+[32m✔ a version bump runs each older key step by step and writes the new key [90m(0.545925ms)[39m[39m
+[32m✔ a version bump reads the previous key and does not resurrect an older one [90m(0.327579ms)[39m[39m
+[32m✔ the current key wins over an older key [90m(0.221987ms)[39m[39m
+[32m✔ corrupt saves fall back to clean defaults and do not throw [90m(2.108025ms)[39m[39m
+[32m✔ a partial save keeps valid stamps and unlocks and drops bad fields [90m(0.969931ms)[39m[39m
+[32m✔ a storage adapter that throws does not crash the session [90m(1.73902ms)[39m[39m
+[32m✔ a missed geo gate offers retry or skip with no lock and no passport bump [90m(7.238607ms)[39m[39m
+[32m✔ revisits and graph loops do not inflate passport, visit, or behind counts [90m(2.607456ms)[39m[39m
+[32m✔ unlocks, trophies, and cup completion stay deduped [90m(0.640337ms)[39m[39m
+[32m✔ a cache wipe leaves the versioned save in place [90m(0.251533ms)[39m[39m
+[32m✔ full storage at boot still loads a readable save and retries writes [90m(0.768449ms)[39m[39m
+[32m✔ a full disk mid-session keeps the persisted save and the next write sticks [90m(0.299695ms)[39m[39m
+[32m✔ unreadable localStorage plays on in memory and does not pretend the save stuck [90m(0.2399ms)[39m[39m
+[32m✔ crush stars default to 0, persist, and ignore a replayed smash [90m(1.119064ms)[39m[39m
+[32m✔ setWorld drops unknown ids and keeps session progress that could not be written [90m(0.421361ms)[39m[39m
+[32m✔ setTruckConfig merges plural unlocked and singular unlock [90m(0.173108ms)[39m[39m
+(node:147113) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+MWT countries=46 makers=41 continents=6
+[32m✔ checked-in world matches the cited truth table [90m(5.979015ms)[39m[39m
+[32m✔ validator fails when there are fewer than 40 countries [90m(1.26344ms)[39m[39m
+[32m✔ validator fails when there are fewer than 35 makers [90m(1.606803ms)[39m[39m
+[32m✔ validator fails when a continent has no country [90m(2.347998ms)[39m[39m
+[32m✔ validator fails on a dead end with no neighbour and no maker [90m(2.046553ms)[39m[39m
+[32m✔ validator fails when a source url or ISO date is missing [90m(2.593937ms)[39m[39m
+[32m✔ validator fails when a capital disagrees with the truth table [90m(1.37366ms)[39m[39m
+[32m✔ validator fails when borders disagree with the truth table [90m(2.552852ms)[39m[39m
+[32m✔ validator fails on a one-way border [90m(2.283419ms)[39m[39m
+[32m✔ validator fails when a maker homeland disagrees with the truth table [90m(2.352003ms)[39m[39m
+[32m✔ ford fact cites Detroit as the founding city [90m(0.160884ms)[39m[39m
+[32m✔ citroen and skoda source urls are percent-encoded [90m(0.097591ms)[39m[39m
+[32m✔ validator fails when makerIds do not point back at the maker [90m(2.360827ms)[39m[39m
+(node:147119) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ game uses real data/world.json (46 countries, 41 makers) and temp fixture is removed [90m(2.830236ms)[39m[39m
+[32m✔ every one of the 46 countries in world.json loads, themes, renders flag, and enters stadium cleanly [90m(6.830884ms)[39m[39m
+[32m✔ makerView and USE_REAL_LOGOS flip real vs alt maker badges cleanly [90m(3.644509ms)[39m[39m
+[32m✔ unionIds and countGlobeSummary deduplicate and remain loop-safe across revisits [90m(1.188598ms)[39m[39m
+[32m✔ driving sim handles globe spin/zoom, country entry, pedals, crushes, and back-to-globe [90m(4.655861ms)[39m[39m
+[32m✔ globe atlas renders 6 distinct colour-coded continents with ocean gaps and no decorative star [90m(1.410419ms)[39m[39m
+(node:147125) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ SVG audit: every maker in world.json has valid, small real and look-alike SVGs plus ATTRIBUTION.md [90m(6.211346ms)[39m[39m
+[32m✔ USE_REAL_LOGOS & logo-resolver cleanly swap names, logoIds, and isolated asset paths for all 41 makers [90m(7.855615ms)[39m[39m
+[32m✔ Garage sim supports revving, smoke pool, turntable drag, and maker selection without timers or fail states [90m(2.570915ms)[39m[39m
+[32m✔ Free-Smash sim has endless targets, auto-righting, zero timer, and zero fail state over 180s [90m(19.57868ms)[39m[39m
+[32m✔ Logo Hunt sim completes 3+ rounds with any-smash scoring and zero fail state or timer [90m(5.863116ms)[39m[39m
+(node:147148) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ buildGeoGateQuestions builds valid 3-arch Flag/Capital/Neighbor challenges for all 46 countries [90m(4.785683ms)[39m[39m
+[32m✔ buildPassportSummary groups all 46 countries across 6 continents with honest deduplicated counts [90m(8.802224ms)[39m[39m
+[32m✔ companion garage rev persistence uses localStorage safely without altering mwt_save_v1 [90m(0.25236ms)[39m[39m
+[32m✔ computeVisualPinCoords declusters Europe pins without mutating world.json data [90m(5.095658ms)[39m[39m
+[32m✔ World Cup sim + storage: 90s timer, Geo Gate miss/retry/skip/pass, and crush reload persistence [90m(6.386985ms)[39m[39m
+(node:147155) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ Chunk 6 audio-music: 6 distinct regional arena-rock presets + calm globe theme [90m(2.260318ms)[39m[39m
+[32m✔ Chunk 6 zero-external-audio license gate & zero runtime CDNs [90m(4.170291ms)[39m[39m
+[32m✔ Chunk 6 SW scope, versioned caches, localStorage safety, and byte budgets [90m(4.676984ms)[39m[39m
+[32m✔ Chunk 6 first mute tap is silent and a followed redirect is not cacheable [90m(0.689462ms)[39m[39m
+[32m✔ Chunk 6 root Games hub tile & AGENTS.md SW versioning rule [90m(0.301567ms)[39m[39m
+(node:147156) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[32m✔ sim module exports theme, continents, and pins without DOM [90m(0.833717ms)[39m[39m
+[32m✔ sim runs globe for 3s then auto-transitions to stadium and crushes cars [90m(6.029022ms)[39m[39m
+[32m✔ computePerfMetrics passes steady 60fps run [90m(0.672628ms)[39m[39m
+[32m✔ computePerfMetrics counts first measured frame in worst 500ms window (250ms hitch at frame 0 fails) [90m(0.65831ms)[39m[39m
+[32m✔ computePerfMetrics catches single 500ms window dip below 55fps even if avg >= 58 [90m(0.390617ms)[39m[39m
+[32m✔ computePerfMetrics with requireBothScenes rejects globe-only or stadium-only runs [90m(0.697778ms)[39m[39m
+[32m✔ computePerfMetrics fails on p95 > 20ms or errorCount > 0 [90m(0.269022ms)[39m[39m
+[32m✔ getBenchmarkExitCode returns non-zero when either 3D or 2D fails [90m(0.165206ms)[39m[39m
+[34mℹ tests 78[39m
+[34mℹ suites 0[39m
+[34mℹ pass 78[39m
+[34mℹ fail 0[39m
+[34mℹ cancelled 0[39m
+[34mℹ skipped 0[39m
+[34mℹ todo 0[39m
+[34mℹ duration_ms 216.651879[39m
+ok
+countries 46
+makers 41
+continents 6
+npm notice
+npm notice New major version of npm available! 11.21.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
