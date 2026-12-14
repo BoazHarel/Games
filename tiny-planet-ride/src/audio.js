@@ -24,13 +24,12 @@ export class AudioEngine {
       this.masterGain.gain.value = this.muted ? 0 : 0.42;
       this.masterGain.connect(this.ctx.destination);
 
-      // Soft engine purr oscillator
       this.engineOsc = this.ctx.createOscillator();
       this.engineOsc.type = 'triangle';
       this.engineOsc.frequency.value = 68;
       const filter = this.ctx.createBiquadFilter();
       filter.type = 'lowpass';
-      filter.frequency.value = 240;
+      filter.frequency.value = 250;
       this.engineGain = this.ctx.createGain();
       this.engineGain.gain.value = 0.0;
       this.engineOsc.connect(filter);
@@ -60,7 +59,7 @@ export class AudioEngine {
     osc.stop(t + dur + 0.02);
   }
 
-  _noiseBurst(dur, filterFreq, q, vol = 0.2) {
+  _noiseBurst(dur, filterFreq, q, vol = 0.2, filterType = 'bandpass') {
     if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
     const len = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -71,7 +70,7 @@ export class AudioEngine {
     const src = this.ctx.createBufferSource();
     src.buffer = buf;
     const filter = this.ctx.createBiquadFilter();
-    filter.type = 'bandpass';
+    filter.type = filterType;
     filter.frequency.value = filterFreq;
     filter.Q.value = q;
     const g = this.ctx.createGain();
@@ -91,16 +90,21 @@ export class AudioEngine {
 
     if (vehicleType === 'bmx') {
       this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
-      // Soft bicycle freewheel click when airborne or coasting fast
       const interval = isAirborne ? 0.10 : 0.18;
       if (time - this.lastTickAt > interval) {
         this.lastTickAt = time;
         this._tone(1600, 900, 0.025, 'triangle', 0.045);
       }
     } else {
-      const baseHz = vehicleType === 'monster' ? 48 : vehicleType === 'rally' ? 88 : 66;
+      const baseHz =
+        vehicleType === 'monster' ? 46 :
+        vehicleType === 'fire' ? 54 :
+        vehicleType === 'pickup' ? 62 :
+        vehicleType === 'rally' ? 92 : 68;
+      const desiredType = vehicleType === 'monster' || vehicleType === 'rally' ? 'sawtooth' : 'triangle';
+      if (this.engineOsc.type !== desiredType) this.engineOsc.type = desiredType;
       const pitch = baseHz * (0.85 + speedNorm * 0.55 + (isAirborne ? 0.25 : 0));
-      const vol = (isAirborne ? 0.05 : 0.085) * (1 + caveFactor * 0.35);
+      const vol = (isAirborne ? 0.045 : 0.08) * (1 + caveFactor * 0.35);
       this.engineOsc.frequency.setTargetAtTime(pitch, this.ctx.currentTime, 0.06);
       this.engineGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.06);
     }
@@ -132,9 +136,58 @@ export class AudioEngine {
     this._tone(280, 150, 0.05, 'square', 0.09);
   }
 
+  playMudSplash() {
+    // Squelchy mud plop + low resonant gloop
+    this._noiseBurst(0.22, 340, 2.2, 0.24, 'lowpass');
+    this._tone(190, 95, 0.16, 'sine', 0.22);
+    this._tone(130, 240, 0.10, 'triangle', 0.12, 0.06);
+  }
+
+  playWaterSpray() {
+    // Crisp sparkling water rooster-tail spray
+    this._noiseBurst(0.28, 1850, 0.8, 0.22, 'highpass');
+    this._tone(420, 740, 0.14, 'sine', 0.14);
+  }
+
   playPuddleSplash() {
-    this._noiseBurst(0.25, 1100, 0.9, 0.22);
-    this._tone(360, 580, 0.12, 'sine', 0.14);
+    this.playWaterSpray();
+  }
+
+  playBatChirp() {
+    // Cute playful cave bat chirps
+    this._tone(2200, 3400, 0.06, 'sine', 0.11);
+    this._tone(2800, 1900, 0.07, 'sine', 0.10, 0.08);
+    this._tone(2500, 3600, 0.05, 'sine', 0.08, 0.18);
+  }
+
+  playSpaceLaunch() {
+    // Rising rocket whoosh + starry chime
+    this._noiseBurst(0.65, 520, 0.9, 0.26, 'bandpass');
+    this._tone(110, 560, 0.55, 'sawtooth', 0.16);
+    this._tone(523.25, 1046.5, 0.42, 'sine', 0.18, 0.15);
+  }
+
+  playPlanetSplashdown() {
+    // Cushioned shockwave thud + springy boing + celebratory chord
+    this._tone(140, 42, 0.26, 'triangle', 0.34);
+    this._tone(180, 420, 0.18, 'sine', 0.18, 0.06);
+    this._tone(523.25, 523.25, 0.24, 'triangle', 0.14, 0.08);
+    this._tone(659.25, 659.25, 0.24, 'triangle', 0.14, 0.12);
+    this._tone(783.99, 783.99, 0.28, 'triangle', 0.14, 0.16);
+  }
+
+  playPropSmash(propType) {
+    if (propType === 'snowman') {
+      this._noiseBurst(0.18, 1200, 0.7, 0.18, 'lowpass');
+      this._tone(360, 180, 0.12, 'sine', 0.14);
+    } else if (propType === 'crate' || propType === 'lunarCrate') {
+      this._noiseBurst(0.14, 720, 1.4, 0.22);
+      this._tone(240, 110, 0.12, 'square', 0.14);
+    } else if (propType === 'beachball') {
+      this._tone(240, 540, 0.16, 'sine', 0.24);
+    } else {
+      this._tone(340, 210, 0.10, 'sine', 0.22);
+    }
   }
 
   playConeBonk() {
@@ -172,20 +225,16 @@ export class AudioEngine {
   playHorn(vehicleType) {
     this.unlock();
     if (vehicleType === 'bmx') {
-      // Crisp bicycle bell ring-ring!
       this._tone(1980, 1960, 0.18, 'sine', 0.24);
       this._tone(2960, 2940, 0.14, 'sine', 0.12);
       this._tone(1980, 1960, 0.22, 'sine', 0.24, 0.16);
     } else if (vehicleType === 'monster') {
-      // Deep dual-tone airhorn
       this._tone(145, 140, 0.38, 'sawtooth', 0.18);
       this._tone(182, 178, 0.38, 'sawtooth', 0.16);
     } else if (vehicleType === 'fire') {
-      // Playful wee-woo siren chirp
       this._tone(620, 880, 0.18, 'triangle', 0.22);
       this._tone(880, 560, 0.22, 'triangle', 0.22, 0.18);
     } else if (vehicleType === 'rally') {
-      // Punchy turbo rev + exhaust pop!
       this._tone(110, 310, 0.22, 'sawtooth', 0.18);
       this._tone(310, 140, 0.14, 'sawtooth', 0.15, 0.22);
       this._noiseBurst(0.10, 380, 1.2, 0.28);
@@ -194,7 +243,6 @@ export class AudioEngine {
       this._tone(365, 360, 0.16, 'sawtooth', 0.14);
       this._tone(290, 285, 0.22, 'sawtooth', 0.16, 0.20);
     } else {
-      // Bronco classic double-honk
       this._tone(340, 336, 0.14, 'triangle', 0.22);
       this._tone(425, 420, 0.14, 'triangle', 0.20);
       this._tone(340, 336, 0.22, 'triangle', 0.22, 0.18);

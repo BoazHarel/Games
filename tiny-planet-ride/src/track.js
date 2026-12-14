@@ -1,32 +1,12 @@
+import * as THREE from '../vendor/three.module.min.js';
+import { COURSES } from './courses.js';
+
 export const PLANET_R = 12.0;
 export const DEG = Math.PI / 180;
 export const TWO_PI = Math.PI * 2;
 
-export const PORTAL_ANGLE = 0;
-export const BRIDGE_START = 52 * DEG;
-export const BRIDGE_END = 74 * DEG;
-export const POND_CENTER = 63 * DEG;
-
-export const PUDDLE_START = 108 * DEG;
-export const PUDDLE_END = 120 * DEG;
-
-export const CONE_ANGLES = [
-  125 * DEG,
-  128.5 * DEG,
-  132 * DEG,
-  135.5 * DEG,
-];
-
-export const CAVE_START = 230 * DEG;
-export const CAVE_END = 286 * DEG;
-export const CAVE_EXIT_LIP = 302 * DEG;
-
-export const RAMPS = [
-  { start: 18 * DEG, lip: 28 * DEG, height: 1.35, launchVy: 11.2, isCaveExit: false },
-  { start: 92 * DEG, lip: 102 * DEG, height: 1.45, launchVy: 11.8, isCaveExit: false },
-  { start: 195 * DEG, lip: 205 * DEG, height: 0.95, launchVy: 9.2, isCaveExit: false },
-  { start: 292 * DEG, lip: 302 * DEG, height: 1.55, launchVy: 12.8, isCaveExit: true },
-];
+export const SPACE_LAUNCH_START = 340 * DEG;
+export const SPACE_LAUNCH_LIP = 355 * DEG;
 
 export function wrapAngle(a) {
   let r = a % TWO_PI;
@@ -39,66 +19,176 @@ export function smoothstep(edge0, edge1, x) {
   return t * t * (3 - 2 * t);
 }
 
-export function getActiveRamp(angle) {
+export function getCourse(indexOrCourse) {
+  if (typeof indexOrCourse === 'number') {
+    return COURSES[((indexOrCourse % COURSES.length) + COURSES.length) % COURSES.length];
+  }
+  return indexOrCourse || COURSES[0];
+}
+
+/**
+ * Evaluates smooth C-infinity periodic latitude lat(s) in radians for a course's 3D spherical spline.
+ * Gently settles latitude near 0 around the Space Launch ramp so planetary launches align cleanly.
+ */
+export function evaluateCourseLat(courseOrIdx, s) {
+  const c = getCourse(courseOrIdx);
+  let lat = 0;
+  for (const term of c.latTerms) {
+    lat += term.amp * Math.sin(term.freq * s + term.phase);
+  }
+  // Smooth taper right near Space Launch lip (340°..360° -> 0°) for crisp cosmic trajectory
+  const a = wrapAngle(s);
+  if (a > 330 * DEG) {
+    const fade = 1 - smoothstep(332 * DEG, 355 * DEG, a);
+    lat *= fade;
+  } else if (a < 18 * DEG) {
+    const fade = smoothstep(0, 18 * DEG, a);
+    lat *= fade;
+  }
+  return lat;
+}
+
+/**
+ * Computes radial track elevation above PLANET_R at track angle `s`.
+ */
+export function evaluateCourseElevation(courseOrIdx, s) {
+  const c = getCourse(courseOrIdx);
+  const a = wrapAngle(s);
+  let h = 0.04;
+
+  // Gentle rolling hills
+  if (c.hills) {
+    for (const hill of c.hills) {
+      if (a >= hill.start && a <= hill.end) {
+        const t = (a - hill.start) / (hill.end - hill.start);
+        h = Math.max(h, 0.04 + Math.sin(t * Math.PI) * hill.height);
+      }
+    }
+  }
+
+  // Sculpted launch ramps with crisp takeoff lip
+  for (const r of c.ramps) {
+    if (a >= r.start && a <= r.lip) {
+      const t = (a - r.start) / (r.lip - r.start);
+      const shaped = t * t * (1.25 - 0.25 * t);
+      h = Math.max(h, 0.04 + r.height * shaped);
+    } else if (a > r.lip && a < r.lip + 1.8 * DEG) {
+      const dt = (a - r.lip) / (1.8 * DEG);
+      h = Math.max(h, 0.04 + r.height * (1 - dt * dt));
+    }
+  }
+
+  // Bridge arch
+  if (c.bridge && a >= c.bridge.start && a <= c.bridge.end) {
+    const t = (a - c.bridge.start) / (c.bridge.end - c.bridge.start);
+    h = Math.max(h, 0.08 + Math.sin(t * Math.PI) * c.bridge.arch);
+  }
+
+  return h;
+}
+
+export function getActiveRamp(courseOrIdx, angle) {
+  const c = getCourse(courseOrIdx);
   const a = wrapAngle(angle);
-  for (const r of RAMPS) {
+  for (const r of c.ramps) {
     if (a >= r.start && a <= r.lip) return r;
   }
   return null;
 }
 
 /**
- * Compute radial track elevation above PLANET_R at track angle `angle`.
- * Includes sculpted ramps with crisp takeoff lips, gentle wooden bridge arch,
- * and a mild roller before the warp portal.
+ * Evaluates full 3D spherical spline frame at longitude `s`:
+ *   U: outward radial unit vector
+ *   T: forward unit tangent along track
+ *   B: right unit lateral vector (T x U)
+ *   U_banked, B_banked: banked surface normal & lateral vector leaning into S-curves
+ *   lat, bank, elev, slope, pos
  */
-export function getTrackElevation(angle) {
-  const a = wrapAngle(angle);
-  let h = 0.04;
+export function sampleCourse(courseOrIdx, s) {
+  const c = getCourse(courseOrIdx);
+  const eps = 0.005;
 
-  // Ramps: smooth concave-up launch profile with flat takeoff lip
-  for (const r of RAMPS) {
-    if (a >= r.start && a <= r.lip) {
-      const t = (a - r.start) / (r.lip - r.start);
-      // Slight concave scoop into steepening lip
-      const shaped = t * t * (1.25 - 0.25 * t);
-      h = Math.max(h, 0.04 + r.height * shaped);
-    } else if (a > r.lip && a < r.lip + 1.8 * DEG) {
-      // Crisp drop-off face right past the lip
-      const dt = (a - r.lip) / (1.8 * DEG);
-      h = Math.max(h, 0.04 + r.height * (1 - dt * dt));
-    }
-  }
+  const unitAt = (ang) => {
+    const lat = evaluateCourseLat(c, ang);
+    const cosL = Math.cos(lat);
+    return new THREE.Vector3(Math.sin(ang) * cosL, Math.cos(ang) * cosL, Math.sin(lat));
+  };
 
-  // Wooden bridge gentle arch over pond (52° - 74°)
-  if (a >= BRIDGE_START && a <= BRIDGE_END) {
-    const t = (a - BRIDGE_START) / (BRIDGE_END - BRIDGE_START);
-    const arch = Math.sin(t * Math.PI) * 0.56;
-    h = Math.max(h, 0.08 + arch);
-  }
+  const lat = evaluateCourseLat(c, s);
+  const U = unitAt(s);
+  const Up = unitAt(s + eps);
+  const Um = unitAt(s - eps);
 
-  // Gentle roller before warp portal (328° - 348°)
-  if (a >= 328 * DEG && a <= 348 * DEG) {
-    const t = (a - 328 * DEG) / (20 * DEG);
-    h = Math.max(h, 0.04 + Math.sin(t * Math.PI) * 0.42);
-  }
+  const T = new THREE.Vector3().subVectors(Up, Um).normalize();
+  const B = new THREE.Vector3().crossVectors(T, U).normalize();
 
-  return h;
-}
+  // Tangents around s for geodesic curvature
+  const Tp = new THREE.Vector3().subVectors(unitAt(s + eps * 2), U).normalize();
+  const Tm = new THREE.Vector3().subVectors(U, unitAt(s - eps * 2)).normalize();
+  const dTds = new THREE.Vector3().subVectors(Tp, Tm).multiplyScalar(1 / (2 * eps));
+  const kappa = dTds.dot(B);
 
-export function getTrackSlope(angle) {
-  const eps = 0.008;
-  const h1 = getTrackElevation(angle + eps);
-  const h0 = getTrackElevation(angle - eps);
-  return (h1 - h0) / (2 * eps * PLANET_R);
+  const rawBank = Math.max(-0.34, Math.min(0.34, kappa * (c.bankStrength || 0.45)));
+  const cosB = Math.cos(rawBank);
+  const sinB = Math.sin(rawBank);
+
+  const B_banked = new THREE.Vector3()
+    .addScaledVector(B, cosB)
+    .addScaledVector(U, -sinB)
+    .normalize();
+  const U_banked = new THREE.Vector3()
+    .addScaledVector(U, cosB)
+    .addScaledVector(B, sinB)
+    .normalize();
+
+  const elev = evaluateCourseElevation(c, s);
+  const elevP = evaluateCourseElevation(c, s + eps);
+  const elevM = evaluateCourseElevation(c, s - eps);
+  const arcStep = Up.distanceTo(Um) * PLANET_R;
+  const slope = arcStep > 1e-4 ? (elevP - elevM) / arcStep : 0;
+
+  const pos = U.clone().multiplyScalar(PLANET_R + elev);
+
+  return { U, T, B, U_banked, B_banked, lat, bank: rawBank, elev, slope, pos };
 }
 
 /**
  * Returns 0..1 indicating how deep inside the cave lighting/atmosphere zone the vehicle is.
  */
-export function getCaveFactor(angle) {
+export function getCaveFactor(courseOrIdx, angle) {
+  const c = getCourse(courseOrIdx);
   const a = wrapAngle(angle);
-  const enter = smoothstep(225 * DEG, 237 * DEG, a);
-  const exit = 1 - smoothstep(281 * DEG, 291 * DEG, a);
+  const start = c.cave.start;
+  const end = c.cave.end;
+  const enter = smoothstep(start - 5 * DEG, start + 7 * DEG, a);
+  const exit = 1 - smoothstep(end - 5 * DEG, end + 5 * DEG, a);
   return Math.max(0, Math.min(1, enter * exit));
+}
+
+/**
+ * Computes planet rotation quaternion that keeps the current spline position `s`
+ * cleanly centered at the top crown (+Y) without side-rolling behind the sphere.
+ */
+export function getPlanetFrameQuat(courseOrIdx, s) {
+  const lat = evaluateCourseLat(courseOrIdx, s);
+  const qSpin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), s);
+  const qTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.22 * lat);
+  return qTilt.multiply(qSpin);
+}
+
+/**
+ * Helper to place an object aligned to the 3D spline frame on a planet.
+ */
+export function makeSplineMatrix(sample, heightOffset = 0, lateralOffset = 0, scaleX = 1, scaleY = 1, scaleZ = 1, localEuler = null) {
+  const pos = sample.U.clone()
+    .multiplyScalar(PLANET_R + sample.elev + heightOffset)
+    .addScaledVector(sample.B_banked, lateralOffset);
+
+  const basis = new THREE.Matrix4().makeBasis(sample.T, sample.U_banked, sample.B_banked);
+  const q = new THREE.Quaternion().setFromRotationMatrix(basis);
+  if (localEuler) {
+    q.multiply(new THREE.Quaternion().setFromEuler(localEuler));
+  }
+  const s = new THREE.Vector3(scaleX, scaleY, scaleZ);
+  return new THREE.Matrix4().compose(pos, q, s);
 }

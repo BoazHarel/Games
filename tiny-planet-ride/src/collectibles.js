@@ -1,42 +1,15 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { PLANET_R, DEG, wrapAngle, getTrackElevation } from './track.js';
+import {
+  PLANET_R,
+  DEG,
+  wrapAngle,
+  getCourse,
+  sampleCourse,
+} from './track.js';
 import { createStarGeometry } from './geo-utils.js';
 
-const STAR_LAYOUT = [
-  // Ground curve after portal
-  { deg: 10, h: 0.9 },
-  { deg: 14, h: 0.9 },
-  // Ramp #1 arc (lip 28°)
-  { deg: 30, h: 2.5 },
-  { deg: 35, h: 3.6 },
-  { deg: 40, h: 3.2 },
-  // Bridge hop (52°-74°)
-  { deg: 58, h: 1.5 },
-  { deg: 63, h: 1.8 },
-  { deg: 68, h: 1.5 },
-  // Ramp #2 arc (lip 102°)
-  { deg: 104, h: 2.7 },
-  { deg: 109, h: 3.8 },
-  { deg: 114, h: 2.6 },
-  // Campsite stretch
-  { deg: 155, h: 0.95 },
-  { deg: 165, h: 0.95 },
-  // Approach Ramp #3 arc (lip 205°)
-  { deg: 208, h: 2.3 },
-  // Inside Cave gentle star line
-  { deg: 252, h: 1.15 },
-  { deg: 264, h: 1.15 },
-  // Cave Exit Hero Flip arc (lip 302°)
-  { deg: 307, h: 3.4 },
-  { deg: 314, h: 3.9 },
-];
-
-const RING_LAYOUT = [
-  { deg: 40, h: 3.1, color: 0x3ef5c5 },
-  { deg: 112, h: 3.2, color: 0xffd23f },
-  { deg: 212, h: 2.3, color: 0x52c7ff },
-  { deg: 318, h: 3.4, color: 0xff7ae6 },
-];
+const MAX_STARS = 24;
+const MAX_RINGS = 8;
 
 export class CollectiblesSystem {
   constructor(scene, planetGroup) {
@@ -44,47 +17,31 @@ export class CollectiblesSystem {
     this.planetGroup = planetGroup;
 
     // 1) Floating 3D Stars (1 draw call)
-    const starGeo = createStarGeometry(0.46, 0.21, 0.14);
+    const starGeo = createStarGeometry(0.48, 0.22, 0.15);
     this.starMat = new THREE.MeshStandardMaterial({
       color: 0xffd426,
       emissive: 0xffaa00,
-      emissiveIntensity: 0.48,
-      roughness: 0.22,
-      metalness: 0.3,
+      emissiveIntensity: 0.55,
+      roughness: 0.20,
+      metalness: 0.35,
     });
-    this.stars = STAR_LAYOUT.map((s) => ({
-      angle: s.deg * DEG,
-      baseH: s.h,
-      collected: false,
-      popT: 1,
-    }));
-    this.starInstanced = new THREE.InstancedMesh(starGeo, this.starMat, this.stars.length);
+    this.stars = [];
+    this.starInstanced = new THREE.InstancedMesh(starGeo, this.starMat, MAX_STARS);
     this.starInstanced.frustumCulled = false;
     this.planetGroup.add(this.starInstanced);
 
     // 2) Boost Rings (1 draw call)
-    const ringGeo = new THREE.TorusGeometry(1.18, 0.11, 8, 22);
-    ringGeo.rotateY(Math.PI / 2); // face along track
-    this.ringMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-    });
-    this.rings = RING_LAYOUT.map((r) => ({
-      angle: r.deg * DEG,
-      h: r.h,
-      color: new THREE.Color(r.color),
-      hitCooldown: 0,
-    }));
-    this.ringInstanced = new THREE.InstancedMesh(ringGeo, this.ringMat, this.rings.length);
+    const ringGeo = new THREE.TorusGeometry(1.25, 0.12, 8, 22);
+    ringGeo.rotateY(Math.PI / 2);
+    this.ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    this.rings = [];
+    this.ringInstanced = new THREE.InstancedMesh(ringGeo, this.ringMat, MAX_RINGS);
     this.ringInstanced.frustumCulled = false;
-    for (let i = 0; i < this.rings.length; i++) {
-      this.ringInstanced.setColorAt(i, this.rings[i].color);
-    }
-    if (this.ringInstanced.instanceColor) this.ringInstanced.instanceColor.needsUpdate = true;
     this.planetGroup.add(this.ringInstanced);
 
-    // 3) Unified Particle Pool (160 low-poly icosahedrons, 1 draw call)
-    this.maxParticles = 160;
-    const pGeo = new THREE.IcosahedronGeometry(0.095, 0);
+    // 3) Unified Particle Pool (260 instances, 1 draw call)
+    this.maxParticles = 260;
+    const pGeo = new THREE.IcosahedronGeometry(0.11, 0);
     this.pMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.particleInstanced = new THREE.InstancedMesh(pGeo, this.pMat, this.maxParticles);
     this.particleInstanced.frustumCulled = false;
@@ -109,6 +66,41 @@ export class CollectiblesSystem {
     this._dummyQuat = new THREE.Quaternion();
     this._dummyScale = new THREE.Vector3();
     this._dummyEuler = new THREE.Euler();
+
+    this.setCourse(0);
+  }
+
+  setCourse(courseIndex) {
+    this.course = getCourse(courseIndex);
+    this.stars = this.course.stars.map((s) => {
+      const ang = wrapAngle(s.deg * DEG);
+      const samp = sampleCourse(this.course, ang);
+      return {
+        angle: ang,
+        samp,
+        baseH: s.h,
+        collected: false,
+        popT: 1,
+      };
+    });
+    this.starInstanced.count = Math.min(MAX_STARS, this.stars.length);
+
+    this.rings = this.course.rings.map((r) => {
+      const ang = wrapAngle(r.deg * DEG);
+      const samp = sampleCourse(this.course, ang);
+      return {
+        angle: ang,
+        samp,
+        h: r.h,
+        color: new THREE.Color(r.color),
+        hitCooldown: 0,
+      };
+    });
+    this.ringInstanced.count = Math.min(MAX_RINGS, this.rings.length);
+    for (let i = 0; i < this.ringInstanced.count; i++) {
+      this.ringInstanced.setColorAt(i, this.rings[i].color);
+    }
+    if (this.ringInstanced.instanceColor) this.ringInstanced.instanceColor.needsUpdate = true;
   }
 
   resetLapCollectibles() {
@@ -119,6 +111,10 @@ export class CollectiblesSystem {
     for (const r of this.rings) {
       r.hitCooldown = 0;
     }
+  }
+
+  clearParticles() {
+    for (const p of this.particles) p.active = false;
   }
 
   spawnParticle(x, y, z, vx, vy, vz, colorHex, size = 1.0, life = 0.65, gravity = -6.0) {
@@ -141,9 +137,9 @@ export class CollectiblesSystem {
       const sp = speed * (0.55 + Math.random() * 0.65);
       const col = colors[i % colors.length];
       this.spawnParticle(
-        x + (Math.random() - 0.5) * 0.3,
-        y + (Math.random() - 0.5) * 0.3,
-        z + (Math.random() - 0.5) * 0.3,
+        x + (Math.random() - 0.5) * 0.35,
+        y + (Math.random() - 0.5) * 0.35,
+        z + (Math.random() - 0.5) * 0.35,
         Math.cos(a) * sp,
         up * sp,
         Math.sin(a) * sp,
@@ -155,62 +151,195 @@ export class CollectiblesSystem {
     }
   }
 
-  update(dt, time, vehicleAngle, vehicleHeightAboveR, stageOffsetDeg = 0, snowFlurries = false) {
+  spawnMudSplash(worldPos, forwardVec, count = 18) {
+    const colors = ['#4e2f1b', '#6b4024', '#8b5732', '#3a2112'];
+    for (let i = 0; i < count; i++) {
+      const spreadZ = (Math.random() - 0.5) * 4.6;
+      const backX = -forwardVec.x * (2.2 + Math.random() * 2.8);
+      const backZ = -forwardVec.z * (2.2 + Math.random() * 2.8);
+      this.spawnParticle(
+        worldPos.x - forwardVec.x * 0.55 + (Math.random() - 0.5) * 0.8,
+        worldPos.y + 0.22,
+        worldPos.z - forwardVec.z * 0.55 + (Math.random() - 0.5) * 1.1,
+        backX + (Math.random() - 0.5) * 1.6,
+        3.8 + Math.random() * 4.2,
+        backZ + spreadZ,
+        colors[i % colors.length],
+        1.35 + Math.random() * 0.85,
+        0.65 + Math.random() * 0.25,
+        -12.5
+      );
+    }
+  }
+
+  spawnWaterRoosterTail(worldPos, forwardVec, tint = '#4be8ff', count = 20) {
+    const colors = [tint, '#a8f7ff', '#ffffff'];
+    for (let i = 0; i < count; i++) {
+      const side = (i % 2 === 0 ? 1 : -1) * (1.8 + Math.random() * 2.8);
+      this.spawnParticle(
+        worldPos.x - forwardVec.x * 0.50 + (Math.random() - 0.5) * 0.5,
+        worldPos.y + 0.24,
+        worldPos.z + (Math.random() - 0.5) * 1.1,
+        -forwardVec.x * (2.4 + Math.random() * 2.8) + (Math.random() - 0.5) * 1.4,
+        4.4 + Math.random() * 4.2,
+        side - forwardVec.z * 1.8,
+        colors[i % colors.length],
+        1.25 + Math.random() * 0.75,
+        0.60 + Math.random() * 0.25,
+        -11.0
+      );
+    }
+  }
+
+  spawnClayDust(worldPos, trackHex) {
+    this.spawnBurst(worldPos.x, worldPos.y + 0.18, worldPos.z, 10, [trackHex, '#e2c5a6', '#ffffff'], 4.2, 0.95, 0.50, -5.5);
+  }
+
+  spawnPropSmash(worldPos, propType) {
+    const palettes = {
+      cone: ['#ff6d1f', '#ffffff', '#ffd426'],
+      crate: ['#d49456', '#8d5524', '#f2cfa0'],
+      snowman: ['#ffffff', '#d9f2ff', '#ff7b1c'],
+      beachball: ['#ff595e', '#ffca3a', '#38bdf8', '#ffffff'],
+      lunarCrate: ['#b86bff', '#4de8ff', '#ffffff'],
+      crystalShard: ['#7ceeff', '#ffffff', '#ffe5a3'],
+      plasmaOrb: ['#ff9e2c', '#ffe047', '#38bdf8', '#f472b6'],
+    };
+    const cols = palettes[propType] || palettes.cone;
+    this.spawnBurst(worldPos.x, worldPos.y + 0.45, worldPos.z, 16, cols, 5.8, 1.05, 0.65, -7.5);
+  }
+
+  spawnAmbientEffect(dt, ambientEffect, vehiclePos) {
+    if (!ambientEffect || ambientEffect === 'none') return;
+    if (ambientEffect === 'diamondRain' && Math.random() < dt * 36) {
+      this.spawnParticle(
+        (Math.random() - 0.5) * 32, 24 + Math.random() * 6, (Math.random() - 0.5) * 14,
+        -2.8, -7.2 - Math.random() * 2.5, (Math.random() - 0.5) * 0.6,
+        Math.random() > 0.4 ? '#c5f6fa' : '#ffffff', 0.72, 1.8, -1.0
+      );
+    } else if (ambientEffect === 'solarSparks' && Math.random() < dt * 28) {
+      const a = Math.random() * Math.PI * 2;
+      this.spawnParticle(
+        Math.sin(a) * 13.5, Math.cos(a) * 13.5, (Math.random() - 0.5) * 8,
+        Math.sin(a) * 4.5, Math.cos(a) * 4.5, (Math.random() - 0.5) * 1.5,
+        Math.random() > 0.4 ? '#ffe047' : '#ff6a00', 0.85, 1.1, 0.0
+      );
+    } else if (ambientEffect === 'ringGlitter' && Math.random() < dt * 26) {
+      this.spawnParticle(
+        (Math.random() - 0.5) * 26, 8 + Math.random() * 14, (Math.random() - 0.5) * 10,
+        -1.5, 0.4, (Math.random() - 0.5) * 0.6,
+        Math.random() > 0.45 ? '#7ceeff' : '#ffe5a3', 0.68, 1.4, 0.0
+      );
+    } else if (ambientEffect === 'lavaPlumes' && Math.random() < dt * 24) {
+      this.spawnParticle(
+        (Math.random() - 0.5) * 14, 13 + Math.random() * 3, (Math.random() - 0.5) * 8,
+        (Math.random() - 0.5) * 2.2, 5.5 + Math.random() * 3.0, (Math.random() - 0.5) * 2.2,
+        Math.random() > 0.35 ? '#ff5900' : '#ffe047', 0.85, 1.1, -6.5
+      );
+    } else if ((ambientEffect === 'iceGeysers' || ambientEffect === 'cometJets') && Math.random() < dt * 28) {
+      this.spawnParticle(
+        (Math.random() - 0.5) * 16, 13 + Math.random() * 2, (Math.random() - 0.5) * 8,
+        -1.8 + (Math.random() - 0.5) * 1.6, 5.8 + Math.random() * 2.8, (Math.random() - 0.5) * 1.6,
+        Math.random() > 0.4 ? '#99f0ff' : '#ffffff', 0.78, 1.25, -4.5
+      );
+    } else if (ambientEffect === 'stardust' && Math.random() < dt * 28) {
+      const cols = ['#f472b6', '#38bdf8', '#e879f9', '#ffe066'];
+      this.spawnParticle(
+        (Math.random() - 0.5) * 30, 6 + Math.random() * 18, (Math.random() - 0.5) * 12,
+        -1.0, 0.6, (Math.random() - 0.5) * 0.6,
+        cols[Math.floor(Math.random() * cols.length)], 0.72, 1.6, 0.0
+      );
+    } else if (ambientEffect === 'warpSparks' && Math.random() < dt * 32) {
+      const cols = ['#ff9e2c', '#ffe066', '#38bdf8', '#a855f7'];
+      const a = Math.random() * Math.PI * 2;
+      this.spawnParticle(
+        Math.cos(a) * 18, 4 + Math.sin(a) * 10, (Math.random() - 0.5) * 8,
+        -Math.sin(a) * 6.5, Math.cos(a) * 3.5, (Math.random() - 0.5) * 1.2,
+        cols[Math.floor(Math.random() * cols.length)], 0.82, 0.9, 0.0
+      );
+    }
+  }
+
+  spawnRocketTrail(worldPos, forwardVec) {
+    const cols = ['#ff9f1c', '#ffd426', '#3ef5c5', '#ff595e', '#ffffff'];
+    for (let i = 0; i < 8; i++) {
+      this.spawnParticle(
+        worldPos.x - forwardVec.x * 1.1 + (Math.random() - 0.5) * 0.5,
+        worldPos.y - forwardVec.y * 1.1 + (Math.random() - 0.5) * 0.5,
+        worldPos.z - forwardVec.z * 1.1 + (Math.random() - 0.5) * 0.5,
+        -forwardVec.x * (5.2 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.0,
+        -forwardVec.y * (5.2 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.0,
+        -forwardVec.z * (5.2 + Math.random() * 2.5) + (Math.random() - 0.5) * 2.0,
+        cols[(Math.floor(Math.random() * cols.length))],
+        1.45 + Math.random() * 0.85,
+        0.72,
+        -0.8
+      );
+    }
+  }
+
+  update(dt, time, vehicleAngle, vehicleHeightAboveR, vehicleWorldPos, snowFlurries = false, isSpaceJumping = false) {
     const a = wrapAngle(vehicleAngle);
     const vRad = vehicleHeightAboveR;
     let starsCollected = 0;
     let ringTriggered = false;
 
-    // Update & check stars
-    for (let i = 0; i < this.stars.length; i++) {
+    const basis = new THREE.Matrix4();
+    const spinQ = new THREE.Quaternion();
+    const baseQ = new THREE.Quaternion();
+
+    // Update & check stars along the 3D spherical spline
+    for (let i = 0; i < this.starInstanced.count; i++) {
       const s = this.stars[i];
       if (s.popT < 1) s.popT = Math.min(1, s.popT + dt * 3.0);
 
-      const starAng = wrapAngle(s.angle + ((i % 2 === 0 ? 1 : -1) * stageOffsetDeg * DEG));
-      const groundH = getTrackElevation(starAng);
-      const h = Math.max(s.baseH, groundH + 0.65) + Math.sin(time * 3.4 + i) * 0.16;
+      const h = Math.max(s.baseH, s.samp.elev + 0.68) + Math.sin(time * 3.4 + i) * 0.16;
 
-      if (!s.collected) {
-        let dAng = Math.abs(a - starAng);
+      if (!isSpaceJumping && !s.collected) {
+        let dAng = Math.abs(a - s.angle);
         if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
         const arcDist = dAng * PLANET_R;
         const dh = Math.abs(vRad - h);
-        if (arcDist < 1.55 && dh < 1.75) {
+        if (arcDist < 1.85 && dh < 2.1) {
           s.collected = true;
           starsCollected++;
-          this.spawnBurst(0, PLANET_R + vRad + 0.4, 0, 9, ['#ffe033', '#fff5a6', '#ff9f1c'], 5.2, 0.95, 0.55, -3.5);
+          const wp = vehicleWorldPos || new THREE.Vector3(0, PLANET_R + vRad, 0);
+          this.spawnBurst(wp.x, wp.y + 0.45, wp.z, 10, ['#ffe033', '#fff5a6', '#ff9f1c'], 5.2, 1.0, 0.55, -3.5);
         }
       }
 
       const scale = s.collected ? 0 : s.popT * (1.0 + Math.sin(time * 4 + i) * 0.08);
-      const r = PLANET_R + h;
-      this._dummyPos.set(r * Math.sin(starAng), r * Math.cos(starAng), 0);
-      this._dummyEuler.set(0, time * 2.4 + i * 0.5, -starAng);
-      this._dummyQuat.setFromEuler(this._dummyEuler);
+      this._dummyPos.copy(s.samp.U).multiplyScalar(PLANET_R + h);
+      basis.makeBasis(s.samp.T, s.samp.U_banked, s.samp.B_banked);
+      baseQ.setFromRotationMatrix(basis);
+      spinQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), time * 2.5 + i * 0.5);
+      this._dummyQuat.copy(baseQ).multiply(spinQ);
       this._dummyScale.setScalar(scale);
       this._dummyMatrix.compose(this._dummyPos, this._dummyQuat, this._dummyScale);
       this.starInstanced.setMatrixAt(i, this._dummyMatrix);
     }
     this.starInstanced.instanceMatrix.needsUpdate = true;
 
-    // Update & check boost rings
-    for (let i = 0; i < this.rings.length; i++) {
+    // Update & check boost rings along the 3D spherical spline
+    for (let i = 0; i < this.ringInstanced.count; i++) {
       const ring = this.rings[i];
       if (ring.hitCooldown > 0) ring.hitCooldown = Math.max(0, ring.hitCooldown - dt);
 
-      let dAng = Math.abs(a - ring.angle);
-      if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
-      if (ring.hitCooldown <= 0 && dAng * PLANET_R < 1.45 && Math.abs(vRad - ring.h) < 1.85) {
-        ring.hitCooldown = 3.0;
-        ringTriggered = true;
-        this.spawnBurst(0, PLANET_R + vRad + 0.5, 0, 14, ['#3ef5c5', '#ffd23f', '#ffffff'], 6.5, 1.15, 0.7, -2.5);
+      if (!isSpaceJumping) {
+        let dAng = Math.abs(a - ring.angle);
+        if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
+        if (ring.hitCooldown <= 0 && dAng * PLANET_R < 1.75 && Math.abs(vRad - ring.h) < 2.15) {
+          ring.hitCooldown = 3.0;
+          ringTriggered = true;
+          const wp = vehicleWorldPos || new THREE.Vector3(0, PLANET_R + vRad, 0);
+          this.spawnBurst(wp.x, wp.y + 0.5, wp.z, 15, ['#3ef5c5', '#ffd23f', '#ffffff'], 6.6, 1.15, 0.7, -2.5);
+        }
       }
 
-      const r = PLANET_R + ring.h;
       const pulse = ring.hitCooldown > 2.2 ? 1.35 : 1.0 + Math.sin(time * 4.5 + i) * 0.06;
-      this._dummyPos.set(r * Math.sin(ring.angle), r * Math.cos(ring.angle), 0);
-      this._dummyEuler.set(0, 0, -ring.angle);
-      this._dummyQuat.setFromEuler(this._dummyEuler);
+      this._dummyPos.copy(ring.samp.U).multiplyScalar(PLANET_R + ring.h);
+      basis.makeBasis(ring.samp.T, ring.samp.U_banked, ring.samp.B_banked);
+      this._dummyQuat.setFromRotationMatrix(basis);
       this._dummyScale.setScalar(pulse);
       this._dummyMatrix.compose(this._dummyPos, this._dummyQuat, this._dummyScale);
       this.ringInstanced.setMatrixAt(i, this._dummyMatrix);
@@ -218,7 +347,7 @@ export class CollectiblesSystem {
     this.ringInstanced.instanceMatrix.needsUpdate = true;
 
     // Gentle snow flurries on Snowy Alps stage
-    if (snowFlurries && Math.random() < dt * 26) {
+    if (snowFlurries && !isSpaceJumping && Math.random() < dt * 28) {
       this.spawnParticle(
         (Math.random() - 0.5) * 32,
         24 + Math.random() * 6,
