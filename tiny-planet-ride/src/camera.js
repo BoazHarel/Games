@@ -15,7 +15,6 @@ import {
 export const CAM_STATES = {
   ACTION_CHASE: 'ACTION_CHASE',
   SPACE_JUMP: 'SPACE_JUMP',
-  GARAGE_TURNTABLE: 'GARAGE_TURNTABLE',
 };
 
 function smoothDampScalar(current, target, velObj, key, smoothTime, dt) {
@@ -67,7 +66,6 @@ export class CameraController {
       isCaveFlip: false,
       isSpaceJump: false,
       spaceJumpProgress: 0,
-      garageOpen: false,
       planetPos: new THREE.Vector3(0, 0, 0),
     });
   }
@@ -78,8 +76,7 @@ export class CameraController {
     this.camera.updateProjectionMatrix();
   }
 
-  determineState(isSpaceJump, garageOpen) {
-    if (garageOpen) return CAM_STATES.GARAGE_TURNTABLE;
+  determineState(isSpaceJump) {
     if (isSpaceJump) return CAM_STATES.SPACE_JUMP;
     return CAM_STATES.ACTION_CHASE;
   }
@@ -107,20 +104,7 @@ export class CameraController {
     const speedMult = ctx.speedMult || 1.0;
     const planetPos = ctx.planetPos || new THREE.Vector3(0, 0, 0);
 
-    // 1) Icon-Only Garage Turntable Showcase (responsive for tablet, mobile portrait & mobile landscape)
-    if (state === CAM_STATES.GARAGE_TURNTABLE) {
-      const distMult = isPortrait ? 1.25 : isShortLandscape ? 1.12 : 1.0;
-      this._targetPos.copy(wp)
-        .addScaledVector(right, 8.2 * distMult)
-        .addScaledVector(fwd, 5.6 * distMult)
-        .addScaledVector(up, (isPortrait ? 3.4 : 2.95) * distMult);
-      this._targetLook.copy(wp).addScaledVector(up, isPortrait ? 0.0 : isShortLandscape ? 0.15 : 0.35);
-      this._targetUp.set(0, 1, 0);
-      this._targetFov = isPortrait ? 48 : 42;
-      return 0.24;
-    }
-
-    // 2) Continuous 3D Space Transition (hands off smoothly out of & back into ACTION_CHASE!)
+    // 1) Continuous 3D Space Transition (hands off smoothly out of & back into ACTION_CHASE!)
     if (state === CAM_STATES.SPACE_JUMP) {
       const p = Math.max(0, Math.min(1, ctx.spaceJumpProgress || 0));
       // Pull out smoothly to a dramatic rear-3/4 cosmic view during mid-flight, then tuck back behind rider for splashdown!

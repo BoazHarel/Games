@@ -7,9 +7,13 @@ import {
   CAVE_CROWN_H,
   SPACE_LAUNCH_START,
   SPACE_LAUNCH_LIP,
+  LAUNCH_CUE_DEG,
   getCourse,
   sampleCourse,
   makeSplineMatrix,
+  getRampLaunchCueInfo,
+  computeSightlineVisibility,
+  isOccludingRiderSightline,
   wrapAngle,
 } from './track.js';
 import { BIOMES, DEFAULT_BIOME_INDEX, TIME_MOODS } from './biomes.js';
@@ -75,6 +79,10 @@ export class PlanetWorld {
     this.crystalMat = null;
     this.portalGlowMat = null;
     this.launchChevronMat = null;
+    this.jumpCuePadMat = null;
+    this.jumpCueRingInstanced = null;
+    this.jumpCueRingData = [];
+    this.overheadArches = [];
     this.pondMat = null;
     this.splashMat = null;
     this.foliageInstanced = null;
@@ -179,7 +187,7 @@ export class PlanetWorld {
     this.scene.add(this.starPoints);
 
     // Pure-white / volcanic / nebula backdrop clouds with per-instance opacity & strict backdrop placement
-    const puffGeo = new THREE.IcosahedronGeometry(1.0, 1);
+    const puffGeo = new THREE.SphereGeometry(1.0, 7, 5);
     const cloudCount = 14;
     const puffsPerCloud = 4;
     const totalPuffs = cloudCount * puffsPerCloud;
@@ -433,6 +441,7 @@ export class PlanetWorld {
     this._buildSetPiece(biome, course);
     this._buildCaveAndBats(biome, course);
     this._buildWarpAndSpaceRamp(biome, course);
+    this._buildJumpLaunchCues(biome, course);
     this._buildFoliage(biome, course, minSplineDist);
     this._buildAstronomicalEffects(biome, course);
 
@@ -443,7 +452,9 @@ export class PlanetWorld {
   }
 
   _buildPlanetSphere(biome, course, minSplineDist) {
-    const planetGeo = new THREE.SphereGeometry(PLANET_R, 72, 48);
+    const planetGeo = new THREE.SphereGeometry(PLANET_R, 56, 38);
+    // Rotate sphere UV poles to +/-Z (latitude +/-90 deg) so NO UV pinch ever appears near the driving spline!
+    planetGeo.rotateX(Math.PI / 2);
     const pos = planetGeo.attributes.position;
     const v = new THREE.Vector3();
     const pondSamp = course.pond ? sampleCourse(course, course.pond.center) : null;
@@ -488,16 +499,21 @@ export class PlanetWorld {
 
     const isBlackHole = biome.id === 'blackhole';
     const terrainMap = isBlackHole ? null : this.tex.getTerrainTexture(biome.id);
+    const terrainBump = isBlackHole ? null : this.tex.getTerrainBump(biome.id);
+    const bumpStrength = biome.craggyCore ? 0.30
+      : (biome.propStyle === 'crater' || biome.id === 'europa' || biome.id === 'ganymede' || biome.id === 'io') ? 0.26
+      : (biome.id === 'mars' || biome.id === 'venus' || biome.id === 'pluto') ? 0.22
+      : 0.16;
     const planetMat = new THREE.MeshStandardMaterial({
       map: terrainMap,
-      bumpMap: isBlackHole ? null : this.tex.terrainBump,
-      bumpScale: biome.craggyCore ? 0.24 : 0.14,
+      bumpMap: terrainBump,
+      bumpScale: bumpStrength,
       color: isBlackHole ? 0x030408 : 0xffffff,
       emissive: biome.emissivePlanet ? new THREE.Color(biome.emissivePlanet) : new THREE.Color(0x000000),
       emissiveIntensity: biome.emissivePlanetIntensity || 0.0,
-      roughness: isBlackHole ? 1.0 : (biome.id === 'europa' || biome.id === 'uranus' ? 0.55 : 0.84),
-      metalness: isBlackHole ? 0.0 : 0.02,
-      envMapIntensity: isBlackHole ? 0.05 : 1.0,
+      roughness: isBlackHole ? 1.0 : (biome.id === 'europa' || biome.id === 'uranus' ? 0.48 : 0.82),
+      metalness: isBlackHole ? 0.0 : 0.03,
+      envMapIntensity: isBlackHole ? 0.05 : 1.05,
       flatShading: false,
     });
     const planetMesh = new THREE.Mesh(planetGeo, planetMat);
@@ -507,7 +523,7 @@ export class PlanetWorld {
   }
 
   _buildSplineTrack(biome, course) {
-    const segs = 320;
+    const segs = 240;
     const halfW = 2.65;
     const skirtW = 3.85;
     const verts = [];
@@ -672,7 +688,7 @@ export class PlanetWorld {
         metalness: isWood ? 0.04 : 0.35,
       });
       const bridgeMesh = new THREE.Mesh(mergeColoredGeometries(bridgeParts), bridgeMat);
-      bridgeMesh.castShadow = true;
+      bridgeMesh.castShadow = false;
       bridgeMesh.receiveShadow = true;
       this.courseGroup.add(bridgeMesh);
     }
@@ -891,20 +907,36 @@ export class PlanetWorld {
       hit: false,
       flyT: 0,
       dirZ: idx % 2 === 0 ? 1 : -1,
+      lastVis: 1,
+      lastWorldPos: new THREE.Vector3(),
     }));
     this._syncProps();
     this.courseGroup.add(this.propInstanced);
   }
 
-  _syncProps() {
+  _syncProps(cameraPos = null, riderCenter = null, planetQuat = null, planetPos = null) {
     if (!this.propInstanced) return;
+    const tmpW = new THREE.Vector3();
     for (let i = 0; i < this.props.length; i++) {
       const c = this.props[i];
       const t = c.flyT;
       const zOff = c.z + c.dirZ * t * 3.5;
       const hOff = Math.sin(Math.min(1, t) * Math.PI) * 2.3;
       const spin = t * 8.5 * c.dirZ;
-      const scale = c.hit && this.propType === 'snowman' ? Math.max(0.01, 1 - t * 0.85) : 1;
+      const baseScale = c.hit && this.propType === 'snowman' ? Math.max(0.01, 1 - t * 0.85) : 1;
+
+      let vis = 1.0;
+      if (cameraPos && riderCenter && planetQuat) {
+        tmpW.copy(c.samp.U).multiplyScalar(PLANET_R + c.samp.elev + hOff + 0.45)
+          .addScaledVector(c.samp.B_banked, zOff)
+          .applyQuaternion(planetQuat);
+        if (planetPos) tmpW.add(planetPos);
+        c.lastWorldPos.copy(tmpW);
+        vis = computeSightlineVisibility(tmpW, cameraPos, riderCenter, 0.85, true);
+      }
+      c.lastVis = vis;
+
+      const scale = baseScale * vis;
       const m = makeSplineMatrix(
         c.samp, hOff, zOff, scale, scale, scale,
         new THREE.Euler(spin, spin * 0.6, spin * 0.4)
@@ -961,6 +993,24 @@ export class PlanetWorld {
       addTent(156 * DEG, 5.2);
       addTent(174 * DEG, -5.2);
 
+      // Charming wooden roadside fence posts & rails grounded cleanly onto Earth's meadow (never near bridge/ramps!)
+      for (let fi = 0; fi < 14; fi++) {
+        const fa = (10 + fi * 9) * DEG;
+        if (course.bridge && fa >= course.bridge.start - 6 * DEG && fa <= course.bridge.end + 6 * DEG) continue;
+        const fs = sampleCourse(course, fa);
+        if (fs.elev > 0.28) continue;
+        const side = fi % 2 === 0 ? 4.6 : -4.6;
+        const fm2 = makeSplineMatrix(fs, -fs.elev - 0.14, side);
+        const postA = new THREE.BoxGeometry(0.18, 1.05, 0.18).translate(-0.75, 0.52, 0);
+        const postB = new THREE.BoxGeometry(0.18, 1.05, 0.18).translate(0.75, 0.52, 0);
+        const railTop = new THREE.BoxGeometry(1.85, 0.12, 0.10).translate(0, 0.82, 0);
+        const railMid = new THREE.BoxGeometry(1.85, 0.12, 0.10).translate(0, 0.45, 0);
+        for (const p of [postA, postB, railTop, railMid]) {
+          p.applyMatrix4(fm2);
+          parts.push(paintGeometry(p, '#a66b3c', 0.04, rng));
+        }
+      }
+
       const fireAng = 165 * DEG;
       const fireS = sampleCourse(course, fireAng);
       const fireZ = 4.8;
@@ -993,14 +1043,31 @@ export class PlanetWorld {
       this.courseGroup.add(this.campfireLight);
       this.campfireAnchor = { localPos: fPos.clone(), up: fireS.U.clone() };
     } else if (sp.type === 'solarFlares') {
-      // Huge leaping solar-flare plasma arches to jump through!
+      // Huge leaping solar-flare plasma arches (fade smoothly when passing behind rider into chase sightline!)
       for (const ang of sp.angles) {
         const s = sampleCourse(course, ang);
         const m = makeSplineMatrix(s, -0.4, 0);
         const arch = new THREE.TorusGeometry(6.6, 0.54, 8, 22, Math.PI);
         arch.rotateY(Math.PI / 2);
         arch.applyMatrix4(m);
-        emissiveParts.push(paintGeometry(arch, '#ffae19'));
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xffae19,
+          emissive: new THREE.Color('#ff7b00'),
+          emissiveIntensity: 0.72,
+          roughness: 0.24,
+          transparent: true,
+          opacity: 1.0,
+        });
+        const mesh = new THREE.Mesh(arch, mat);
+        this.courseGroup.add(mesh);
+        this.overheadArches.push({
+          obj: mesh,
+          mats: [mat],
+          localPos: s.U.clone().multiplyScalar(PLANET_R + s.elev + 3.0),
+          radius: 5.8,
+          lastVis: 1,
+          lastWorldPos: new THREE.Vector3(),
+        });
       }
     } else if (sp.type === 'marsRovers') {
       for (const ang of sp.archAngles) {
@@ -1009,7 +1076,23 @@ export class PlanetWorld {
         const arch = new THREE.TorusGeometry(5.0, 0.85, 7, 16, Math.PI);
         arch.rotateY(Math.PI / 2);
         arch.applyMatrix4(m);
-        parts.push(paintGeometry(arch, '#b8542e', 0.08, rng));
+        const mat = new THREE.MeshStandardMaterial({
+          color: 0xb8542e,
+          roughness: 0.84,
+          flatShading: true,
+          transparent: true,
+          opacity: 1.0,
+        });
+        const mesh = new THREE.Mesh(arch, mat);
+        this.courseGroup.add(mesh);
+        this.overheadArches.push({
+          obj: mesh,
+          mats: [mat],
+          localPos: s.U.clone().multiplyScalar(PLANET_R + s.elev + 2.5),
+          radius: 4.8,
+          lastVis: 1,
+          lastWorldPos: new THREE.Vector3(),
+        });
       }
       // Cute 6-wheeled Mini Mars Rovers beside the track!
       for (let idx = 0; idx < sp.roverAngles.length; idx++) {
@@ -1107,7 +1190,24 @@ export class PlanetWorld {
         const arch = new THREE.TorusGeometry(4.8, 0.30, 8, 20, Math.PI);
         arch.rotateY(Math.PI / 2);
         arch.applyMatrix4(m);
-        emissiveParts.push(paintGeometry(arch, biome.portalColor));
+        const mat = new THREE.MeshStandardMaterial({
+          color: biome.portalColor,
+          emissive: new THREE.Color(biome.portalColor),
+          emissiveIntensity: 0.68,
+          roughness: 0.25,
+          transparent: true,
+          opacity: 1.0,
+        });
+        const mesh = new THREE.Mesh(arch, mat);
+        this.courseGroup.add(mesh);
+        this.overheadArches.push({
+          obj: mesh,
+          mats: [mat],
+          localPos: s.U.clone().multiplyScalar(PLANET_R + s.elev + 2.4),
+          radius: 4.8,
+          lastVis: 1,
+          lastWorldPos: new THREE.Vector3(),
+        });
       }
     } else if (sp.type === 'saltCraters') {
       for (let idx = 0; idx < sp.angles.length; idx++) {
@@ -1123,22 +1223,40 @@ export class PlanetWorld {
       }
     } else if (sp.type === 'lander') {
       const s = sampleCourse(course, sp.angle);
-      const m = makeSplineMatrix(s, 0.1, 3.7);
-      const pod = new THREE.OctahedronGeometry(0.85, 0).translate(0, 1.25, 0);
+      // Anchor Apollo Lunar Lander firmly into the planet surface (ignoring track hill elevation)
+      const m = makeSplineMatrix(s, -s.elev - 0.18, 4.4);
+      // Gold foil octagonal descent stage + silver ascent cabin + dish antenna + planted starry flag!
+      const pod = new THREE.CylinderGeometry(1.05, 1.15, 0.82, 8).translate(0, 1.12, 0);
       pod.applyMatrix4(m);
       parts.push(paintGeometry(pod, '#f59e0b'));
-      const cabin = new THREE.CylinderGeometry(0.55, 0.65, 0.85, 8).translate(0, 1.95, 0);
+      const cabin = new THREE.CylinderGeometry(0.62, 0.78, 0.92, 8).translate(0, 1.98, 0);
       cabin.applyMatrix4(m);
       parts.push(paintGeometry(cabin, '#f4f6fa'));
+      const windowVisor = new THREE.BoxGeometry(0.32, 0.24, 0.52).translate(0.62, 2.02, 0);
+      windowVisor.applyMatrix4(m);
+      parts.push(paintGeometry(windowVisor, '#1e3a8a'));
+      const dish = new THREE.ConeGeometry(0.45, 0.22, 10).rotateZ(-0.6).translate(-0.35, 2.70, 0.25);
+      dish.applyMatrix4(m);
+      parts.push(paintGeometry(dish, '#e2e8f0'));
       for (let i = 0; i < 4; i++) {
         const la = (i / 4) * TWO_PI + Math.PI / 4;
-        const leg = new THREE.CylinderGeometry(0.06, 0.08, 1.2, 6);
+        const leg = new THREE.CylinderGeometry(0.06, 0.08, 1.35, 6);
         leg.rotateZ(0.45);
         leg.rotateY(la);
-        leg.translate(Math.cos(la) * 0.75, 0.55, Math.sin(la) * 0.75);
+        leg.translate(Math.cos(la) * 0.92, 0.55, Math.sin(la) * 0.92);
         leg.applyMatrix4(m);
         parts.push(paintGeometry(leg, '#cbd5e1'));
+        const pad = new THREE.CylinderGeometry(0.26, 0.30, 0.08, 8).translate(Math.cos(la) * 1.28, 0.04, Math.sin(la) * 1.28);
+        pad.applyMatrix4(m);
+        parts.push(paintGeometry(pad, '#f59e0b'));
       }
+      // Planted lunar explorer flag beside lander!
+      const fPole = new THREE.CylinderGeometry(0.04, 0.04, 2.0, 6).translate(1.8, 1.0, -0.6);
+      fPole.applyMatrix4(m);
+      parts.push(paintGeometry(fPole, '#e2e8f0'));
+      const fBanner = new THREE.BoxGeometry(0.95, 0.55, 0.05).translate(2.28, 1.72, -0.6);
+      fBanner.applyMatrix4(m);
+      emissiveParts.push(paintGeometry(fBanner, '#38bdf8'));
     } else if (sp.type === 'icePillars' || sp.type === 'auroraArch' || sp.type === 'boulderHops') {
       const ang = sp.angle || (sp.angles ? sp.angles[0] : 174 * DEG);
       const s = sampleCourse(course, ang);
@@ -1461,8 +1579,8 @@ export class PlanetWorld {
   _buildCaveAndBats(biome, course) {
     const caveStart = course.cave.start;
     const caveEnd = course.cave.end;
-    const lenSegs = 40;
-    const archSegs = 16;
+    const lenSegs = 28;
+    const archSegs = 12;
     const halfW = CAVE_HALF_W;
     const crownH = CAVE_CROWN_H;
     const rng = mulberry32(5150 + this.biomeIndex * 17);
@@ -1735,7 +1853,13 @@ export class PlanetWorld {
     portalGroup.quaternion.setFromRotationMatrix(pm);
 
     const archGeo = new THREE.TorusGeometry(4.2, 0.34, 8, 22, Math.PI);
-    const archMat = new THREE.MeshStandardMaterial({ color: 0xe8eff8, roughness: 0.28, metalness: 0.45 });
+    const archMat = new THREE.MeshStandardMaterial({
+      color: 0xe8eff8,
+      roughness: 0.28,
+      metalness: 0.45,
+      transparent: true,
+      opacity: 1.0,
+    });
     const archMesh = new THREE.Mesh(archGeo, archMat);
     archMesh.rotation.y = Math.PI / 2;
     archMesh.position.y = 0.2;
@@ -1747,12 +1871,22 @@ export class PlanetWorld {
       emissive: biome.portalColor,
       emissiveIntensity: 0.55,
       roughness: 0.2,
+      transparent: true,
+      opacity: 1.0,
     });
     const ringMesh = new THREE.Mesh(ringGeo, this.portalGlowMat);
     ringMesh.rotation.y = Math.PI / 2;
     ringMesh.position.y = 0.2;
     portalGroup.add(ringMesh);
     this.courseGroup.add(portalGroup);
+    this.overheadArches.push({
+      obj: portalGroup,
+      mats: [archMat, this.portalGlowMat],
+      localPos: s0.U.clone().multiplyScalar(PLANET_R + s0.elev + 2.1),
+      radius: 4.2,
+      lastVis: 1,
+      lastWorldPos: new THREE.Vector3(),
+    });
 
     this.launchChevronMat = new THREE.MeshStandardMaterial({
       color: biome.portalColor,
@@ -1781,21 +1915,104 @@ export class PlanetWorld {
     this.courseGroup.add(chevMesh);
   }
 
+  /**
+   * Kid-readable glowing skill-jump launch zones on EVERY jump ramp!
+   * Zero text: glowing launch strip + 3 forward chevron arrows + twin lip beacons
+   * + animated pulsing vertical launch arch ring that flares bright gold-green in the sweet spot!
+   */
+  _buildJumpLaunchCues(biome, course) {
+    const padParts = [];
+    this.jumpCueRingData = [];
+
+    for (let i = 0; i < course.ramps.length; i++) {
+      const r = course.ramps[i];
+      if (r.isSpaceLaunch) continue;
+
+      const cueStart = r.lip - LAUNCH_CUE_DEG * DEG;
+      // 3 bold glowing chevron arrow strips painted cleanly across the sweet spot
+      for (let k = 0; k < 3; k++) {
+        const t = 0.16 + k * 0.34;
+        const a = cueStart + (r.lip - cueStart) * t;
+        const s = sampleCourse(course, a);
+        const m = makeSplineMatrix(s, 0.065, 0);
+        // V-shaped forward pointing chevron neatly inset within track width!
+        const leftBar = new THREE.BoxGeometry(0.50, 0.06, 1.32);
+        leftBar.rotateY(0.46);
+        leftBar.translate(0, 0, -0.56);
+        leftBar.applyMatrix4(m);
+        padParts.push(paintGeometry(leftBar, k === 2 ? '#ffe033' : '#3ef5c5'));
+
+        const rightBar = new THREE.BoxGeometry(0.50, 0.06, 1.32);
+        rightBar.rotateY(-0.46);
+        rightBar.translate(0, 0, 0.56);
+        rightBar.applyMatrix4(m);
+        padParts.push(paintGeometry(rightBar, k === 2 ? '#ffe033' : '#3ef5c5'));
+      }
+
+      // Twin glowing launch posts flanking the ramp lip
+      const lipS = sampleCourse(course, r.lip - 0.5 * DEG);
+      const lipM = makeSplineMatrix(lipS, 0.0, 0);
+      for (const pz of [-2.72, 2.72]) {
+        const post = new THREE.CylinderGeometry(0.16, 0.24, 1.55, 8);
+        post.translate(0, 0.78, pz);
+        post.applyMatrix4(lipM);
+        padParts.push(paintGeometry(post, '#ffd426'));
+
+        const orb = new THREE.OctahedronGeometry(0.32, 0);
+        orb.translate(0, 1.65, pz);
+        orb.applyMatrix4(lipM);
+        padParts.push(paintGeometry(orb, '#3ef5c5'));
+      }
+
+      this.jumpCueRingData.push({
+        rampIndex: i,
+        ramp: r,
+        samp: lipS,
+        lastVis: 1,
+        lastWorldPos: new THREE.Vector3(),
+      });
+    }
+
+    if (padParts.length) {
+      this.jumpCuePadMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        emissive: new THREE.Color('#ffd426'),
+        emissiveIntensity: 0.95,
+        roughness: 0.2,
+      });
+      const padMesh = new THREE.Mesh(mergeColoredGeometries(padParts), this.jumpCuePadMat);
+      this.courseGroup.add(padMesh);
+    }
+
+    if (this.jumpCueRingData.length) {
+      const archGeo = new THREE.TorusGeometry(2.75, 0.16, 8, 22, Math.PI);
+      archGeo.rotateY(Math.PI / 2);
+      const archMat = new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.92,
+      });
+      this.jumpCueRingInstanced = new THREE.InstancedMesh(archGeo, archMat, this.jumpCueRingData.length);
+      this.jumpCueRingInstanced.frustumCulled = false;
+      this.courseGroup.add(this.jumpCueRingInstanced);
+    }
+  }
+
   _buildFoliage(biome, course, minSplineDist) {
     // Skip surface trees on Black Hole so its clean cosmic silhouette shines!
     if (biome.id === 'blackhole') return;
 
     const rng = mulberry32(2026 + this.biomeIndex * 101);
-    const treeCount = biome.propStyle === 'leafy' ? 76 : 52;
+    const treeCount = biome.propStyle === 'leafy' ? 46 : 42;
 
     let crownGeo;
     if (biome.propStyle === 'leafy') {
+      // Smooth painterly 4-lobe rounded trees (144 tris/tree -> keeps Earth comfortably under 45k tris!)
       crownGeo = mergeColoredGeometries([
-        paintGeometry(new THREE.IcosahedronGeometry(1.12, 1).translate(0, 1.62, 0), biome.foliageColor, 0.03, rng),
-        paintGeometry(new THREE.IcosahedronGeometry(0.84, 1).translate(0.68, 1.32, 0.36), biome.foliageAltColor, 0.03, rng),
-        paintGeometry(new THREE.IcosahedronGeometry(0.80, 1).translate(-0.62, 1.40, -0.34), biome.foliageAltColor, 0.03, rng),
-        paintGeometry(new THREE.IcosahedronGeometry(0.72, 1).translate(0.12, 2.15, -0.22), biome.foliageAltColor, 0.03, rng),
-        paintGeometry(new THREE.IcosahedronGeometry(0.68, 1).translate(-0.22, 1.30, 0.62), biome.foliageColor, 0.03, rng),
+        paintGeometry(new THREE.SphereGeometry(1.14, 6, 4).translate(0, 1.64, 0), biome.foliageColor, 0.03, rng),
+        paintGeometry(new THREE.SphereGeometry(0.84, 6, 4).translate(0.66, 1.34, 0.36), biome.foliageAltColor, 0.03, rng),
+        paintGeometry(new THREE.SphereGeometry(0.80, 6, 4).translate(-0.62, 1.42, -0.34), biome.foliageAltColor, 0.03, rng),
+        paintGeometry(new THREE.SphereGeometry(0.74, 6, 4).translate(0.08, 2.18, -0.18), biome.foliageAltColor, 0.03, rng),
       ]);
     } else if (biome.propStyle === 'pine') {
       crownGeo = mergeColoredGeometries([
@@ -1805,13 +2022,22 @@ export class PlanetWorld {
       ]);
     } else if (biome.propStyle === 'volcano') {
       crownGeo = mergeColoredGeometries([
-        paintGeometry(new THREE.CylinderGeometry(0.32, 1.05, 1.45, 7).translate(0, 0.72, 0), biome.rockOuterColor),
-        paintGeometry(new THREE.CylinderGeometry(0.26, 0.26, 0.14, 7).translate(0, 1.45, 0), biome.foliageColor),
+        paintGeometry(new THREE.CylinderGeometry(0.32, 1.08, 1.55, 7).translate(0, 0.76, 0), biome.rockOuterColor),
+        paintGeometry(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 7).translate(0, 1.55, 0), biome.foliageColor),
       ]);
     } else if (biome.propStyle === 'mesa') {
       crownGeo = mergeColoredGeometries([
-        paintGeometry(new THREE.CylinderGeometry(0.85, 1.15, 1.55, 7).translate(0, 0.78, 0), biome.foliageColor),
-        paintGeometry(new THREE.CylinderGeometry(0.55, 0.72, 0.65, 7).translate(0.25, 1.65, 0.12), biome.foliageAltColor),
+        paintGeometry(new THREE.CylinderGeometry(0.90, 1.25, 1.55, 7).translate(0, 0.78, 0), biome.foliageColor),
+        paintGeometry(new THREE.CylinderGeometry(0.58, 0.76, 0.72, 7).translate(0.25, 1.68, 0.12), biome.foliageAltColor),
+      ]);
+    } else if (biome.propStyle === 'crater') {
+      // Authentic 3D raised crater-rim bowls + flanking moon boulders (much richer lunar/planetary detail!)
+      const rim = new THREE.TorusGeometry(1.18, 0.24, 6, 12);
+      rim.rotateX(Math.PI / 2);
+      rim.translate(0, 0.14, 0);
+      crownGeo = mergeColoredGeometries([
+        paintGeometry(rim, biome.rockCapColor),
+        paintGeometry(new THREE.DodecahedronGeometry(0.42, 0).translate(0.95, 0.30, 0.45), biome.rockOuterColor),
       ]);
     } else if (biome.propStyle === 'plasma' || biome.propStyle === 'storm') {
       crownGeo = mergeColoredGeometries([
@@ -1819,7 +2045,7 @@ export class PlanetWorld {
         paintGeometry(new THREE.OctahedronGeometry(0.42, 0).scale(0.8, 1.5, 0.8).rotateZ(0.35).translate(0.42, 0.72, 0.15), biome.foliageAltColor),
       ]);
     } else {
-      // Crystal / Crater spires
+      // Crystal spires
       crownGeo = mergeColoredGeometries([
         paintGeometry(new THREE.ConeGeometry(0.46, 2.05, 6).translate(0, 1.0, 0), biome.crystalColor),
         paintGeometry(new THREE.ConeGeometry(0.32, 1.40, 6).rotateZ(0.38).translate(0.35, 0.70, 0.18), biome.foliageAltColor),
@@ -1830,7 +2056,7 @@ export class PlanetWorld {
     const showTrunks = biome.propStyle === 'leafy';
     let trunkInstanced = null;
     if (showTrunks) {
-      const trunkGeo = new THREE.CylinderGeometry(0.21, 0.32, 1.40, 8).translate(0, 0.68, 0);
+      const trunkGeo = new THREE.CylinderGeometry(0.21, 0.32, 1.40, 7).translate(0, 0.68, 0);
       const trunkMat = new THREE.MeshStandardMaterial({ color: biome.trunkColor, roughness: 0.88 });
       trunkInstanced = new THREE.InstancedMesh(trunkGeo, trunkMat, treeCount);
       trunkInstanced.receiveShadow = true;
@@ -1847,7 +2073,8 @@ export class PlanetWorld {
       flatShading: biome.propStyle !== 'leafy',
     });
     this.foliageInstanced = new THREE.InstancedMesh(crownGeo, foliageMat, treeCount);
-    this.foliageInstanced.castShadow = true;
+    // Keep hero bike & bridge shadows crisp while saving ~25k shadow-pass triangles on instanced background foliage!
+    this.foliageInstanced.castShadow = false;
     this.foliageInstanced.receiveShadow = true;
 
     const pondSamp = course.pond ? sampleCourse(course, course.pond.center) : null;
@@ -1914,16 +2141,16 @@ export class PlanetWorld {
     rockInstanced.instanceMatrix.needsUpdate = true;
     this.courseGroup.add(rockInstanced);
 
-    // Wildflowers on Earth
+    // Wildflowers on Earth (lean geometry -> <500 tris total!)
     if (biome.id === 'earth') {
       const tuftGeo = mergeColoredGeometries([
-        paintGeometry(new THREE.ConeGeometry(0.24, 0.72, 5).translate(0, 0.34, 0), biome.foliageAltColor),
-        paintGeometry(new THREE.SphereGeometry(0.15, 6, 5).translate(0.12, 0.70, 0), '#ffd43b'),
+        paintGeometry(new THREE.ConeGeometry(0.24, 0.72, 4).translate(0, 0.34, 0), biome.foliageAltColor),
+        paintGeometry(new THREE.OctahedronGeometry(0.16, 0).translate(0.12, 0.70, 0), '#ffd43b'),
       ]);
       const tuftMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
-      const tuftInstanced = new THREE.InstancedMesh(tuftGeo, tuftMat, 52);
+      const tuftInstanced = new THREE.InstancedMesh(tuftGeo, tuftMat, 40);
       let tPlaced = 0;
-      for (let i = 0; i < 280 && tPlaced < 52; i++) {
+      for (let i = 0; i < 240 && tPlaced < 40; i++) {
         const ang = rng() * TWO_PI;
         const lat = (rng() * 2 - 1) * 0.82;
         dir.set(Math.sin(ang) * Math.cos(lat), Math.cos(ang) * Math.cos(lat), Math.sin(lat)).normalize();
@@ -1975,7 +2202,28 @@ export class PlanetWorld {
     return count;
   }
 
-  update(dt, time, planetQuat, caveFactor, cameraPos = null, vehicleWorldPos = null, spaceJumpInfo = null) {
+  getOccludingCounts(cameraPos, vehicleWorldPos, vehicleUp = null) {
+    const clouds = this.getOccludingCloudCount(cameraPos, vehicleWorldPos);
+    if (!cameraPos || !vehicleWorldPos) return { clouds, arches: 0, props: 0 };
+    const rc = vehicleWorldPos.clone();
+    if (vehicleUp) rc.addScaledVector(vehicleUp, 1.1);
+    else rc.y += 1.1;
+
+    let arches = 0;
+    for (const a of this.overheadArches) {
+      if (a.lastVis > 0.05 && isOccludingRiderSightline(a.lastWorldPos, cameraPos, rc, a.radius)) arches++;
+    }
+    for (const jc of this.jumpCueRingData) {
+      if (jc.lastVis > 0.05 && isOccludingRiderSightline(jc.lastWorldPos, cameraPos, rc, 2.9)) arches++;
+    }
+    let props = 0;
+    for (const p of this.props) {
+      if (p.lastVis > 0.05 && isOccludingRiderSightline(p.lastWorldPos, cameraPos, rc, 0.85)) props++;
+    }
+    return { clouds, arches, props };
+  }
+
+  update(dt, time, planetQuat, caveFactor, cameraPos = null, vehicleWorldPos = null, spaceJumpInfo = null, vehicleAngle = 0, vehicleUp = null) {
     if (planetQuat) this.planetGroup.quaternion.copy(planetQuat);
     this.worldFxGroup.position.copy(this.planetGroup.position);
     this.worldFxGroup.scale.copy(this.planetGroup.scale);
@@ -2242,15 +2490,35 @@ export class PlanetWorld {
       ring.material.opacity = 0.85 * (1 - cyc);
     }
 
-    // Tumbling destructible props
-    let propsDirty = false;
+    // Tumbling destructible props (with chase-cam sightline fade so passed props never block the lens!)
+    const riderCenter = (cameraPos && vehicleWorldPos && !isSpaceJump)
+      ? vehicleWorldPos.clone().addScaledVector(vehicleUp || new THREE.Vector3(0, 1, 0), 1.1)
+      : null;
     for (const c of this.props) {
       if (c.hit && c.flyT < 1.4) {
         c.flyT += dt * 1.8;
-        propsDirty = true;
       }
     }
-    if (propsDirty) this._syncProps();
+    this._syncProps(cameraPos, riderCenter, planetQuat, this.planetGroup.position);
+
+    // Fade overhead track-spanning arches (Warp Portal, Supersonic Gates, Solar Flares, Mars Canyon Arches)
+    // smoothly to opacity=0 / hidden as soon as they pass behind the rider into the camera sightline!
+    if (this.overheadArches.length) {
+      const tmpW = new THREE.Vector3();
+      for (const a of this.overheadArches) {
+        let vis = 1.0;
+        if (riderCenter && planetQuat) {
+          tmpW.copy(a.localPos).applyQuaternion(planetQuat).add(this.planetGroup.position);
+          a.lastWorldPos.copy(tmpW);
+          vis = computeSightlineVisibility(tmpW, cameraPos, riderCenter, a.radius, true);
+        }
+        a.lastVis = vis;
+        a.obj.visible = vis > 0.03;
+        for (const m of a.mats) {
+          m.opacity = vis;
+        }
+      }
+    }
 
     // Campfire flicker
     if (this.campfireFlame && this.campfireLight) {
@@ -2272,6 +2540,50 @@ export class PlanetWorld {
       this.launchChevronMat.emissiveIntensity = this.portalPrimed
         ? 1.85 + Math.sin(time * 10) * 0.6
         : 0.55 + Math.sin(time * 3.5) * 0.2;
+    }
+
+    // Animate Kid-Readable Glowing Jump Launch Cues (pulses & flares bright gold-green in sweet spot!)
+    const cueInfo = !isSpaceJump ? getRampLaunchCueInfo(course, vehicleAngle) : null;
+    if (this.jumpCuePadMat) {
+      const activeBoost = cueInfo && cueInfo.inSweetSpot ? 2.1 : cueInfo ? 1.05 + cueInfo.approach * 0.6 : 0.85;
+      this.jumpCuePadMat.emissiveIntensity = activeBoost + Math.sin(time * (cueInfo && cueInfo.inSweetSpot ? 18 : 7)) * 0.30;
+    }
+    if (this.jumpCueRingInstanced && this.jumpCueRingData.length) {
+      const colIdle = new THREE.Color('#3ef5c5');
+      const colApproach = new THREE.Color('#ffd426');
+      const colSweet = new THREE.Color('#7dff47');
+      const tmpCol = new THREE.Color();
+      const tmpW = new THREE.Vector3();
+      for (let i = 0; i < this.jumpCueRingData.length; i++) {
+        const item = this.jumpCueRingData[i];
+        const isTarget = cueInfo && cueInfo.rampIndex === item.rampIndex;
+        const inSweet = isTarget && cueInfo.inSweetSpot;
+        const app = isTarget ? cueInfo.approach : 0;
+
+        let vis = 1.0;
+        if (riderCenter && planetQuat) {
+          tmpW.copy(item.samp.U).multiplyScalar(PLANET_R + item.samp.elev + 1.45)
+            .applyQuaternion(planetQuat)
+            .add(this.planetGroup.position);
+          item.lastWorldPos.copy(tmpW);
+          vis = computeSightlineVisibility(tmpW, cameraPos, riderCenter, 2.9, true);
+        }
+        item.lastVis = vis;
+
+        const basePulse = inSweet
+          ? 1.14 + Math.sin(time * 20) * 0.10
+          : 1.0 + app * 0.10 + Math.sin(time * 5.2 + i * 1.1) * 0.05;
+        const pulse = basePulse * vis;
+        const rm = makeSplineMatrix(item.samp, 0.12, 0, pulse, pulse, pulse);
+        this.jumpCueRingInstanced.setMatrixAt(i, rm);
+        if (inSweet) tmpCol.copy(colSweet);
+        else tmpCol.copy(colIdle).lerp(colApproach, app);
+        this.jumpCueRingInstanced.setColorAt(i, tmpCol);
+      }
+      this.jumpCueRingInstanced.instanceMatrix.needsUpdate = true;
+      if (this.jumpCueRingInstanced.instanceColor) {
+        this.jumpCueRingInstanced.instanceColor.needsUpdate = true;
+      }
     }
 
     // Space Jump Preview Globe & Rushing Asteroids

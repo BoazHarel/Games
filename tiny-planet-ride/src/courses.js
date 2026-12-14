@@ -1,11 +1,24 @@
+import { BIOMES } from './biomes.js';
+
 const DEG = Math.PI / 180;
+const PLANET_R = 28.0;
+const BASE_LINEAR_SPEED = 10.6;
+const BASE_GRAVITY = 32.0;
 
 // Helper for standard ramp list + guaranteed cave-exit backflip & space launch mega-ramp
-function withExitAndLaunch(midRamps, launchHeight = 1.95, caveVy = 13.0) {
+function withExitAndLaunch(midRamps, launchHeight = 1.85, caveVy = 11.2) {
+  // Position the final pre-cave ramp cleanly right before the cave portal (204° -> 216°)
+  const adjusted = midRamps.map((r, idx) => {
+    const lipDeg = r.lip / DEG;
+    if (idx === midRamps.length - 1 && lipDeg >= 188 && lipDeg <= 205) {
+      return { ...r, start: 204 * DEG, lip: 216 * DEG, height: Math.min(1.36, Math.max(1.22, r.height)), isPreCave: true };
+    }
+    return { ...r, height: Math.min(1.56, r.height) };
+  });
   return [
-    ...midRamps,
-    { start: 292 * DEG, lip: 303 * DEG, height: 1.62, launchVy: caveVy, isCaveExit: true, isSpaceLaunch: false },
-    { start: 340 * DEG, lip: 355 * DEG, height: launchHeight, launchVy: 14.0, isCaveExit: false, isSpaceLaunch: true },
+    ...adjusted,
+    { start: 292 * DEG, lip: 303 * DEG, height: 1.48, launchVy: caveVy, isCaveExit: true, isSpaceLaunch: false },
+    { start: 340 * DEG, lip: 355 * DEG, height: launchHeight, launchVy: 11.8, isCaveExit: false, isSpaceLaunch: true },
   ];
 }
 
@@ -671,3 +684,88 @@ export const COURSES = [
     ],
   },
 ];
+
+// Deterministic v4 skill-jump calibration:
+// Calibrates each ramp's exact perfect launchVy and places stars/boost rings along
+// each world's true ballistic perfect-jump arc (grounded riding, zero passive vacuum!).
+(function calibrateSkillCourses() {
+  for (let i = 0; i < COURSES.length; i++) {
+    const c = COURSES[i];
+    const b = BIOMES[i] || BIOMES[0];
+    const G = BASE_GRAVITY * (b.gravityMult || 1.0);
+    const lowGBonus = Math.max(0, (1.0 - (b.gravityMult || 1.0)) * 1.45);
+    const omegaDeg = ((BASE_LINEAR_SPEED * (b.speedMult || 1.0)) / PLANET_R) * (180 / Math.PI);
+
+    const ringColors = [
+      parseInt((b.portalColor || '#3ef5c5').replace('#', ''), 16),
+      0xffd23f,
+      parseInt((b.crystalColor || '#52c7ff').replace('#', ''), 16),
+    ];
+
+    const skillStars = [];
+    const skillRings = [];
+    let ringIdx = 0;
+
+    for (const r of c.ramps) {
+      if (r.isSpaceLaunch) continue;
+
+      const isPreCave = !!r.isPreCave || (!r.isCaveExit && (r.lip / DEG) >= 200 && (r.lip / DEG) < 230);
+      const deltaH = isPreCave
+        ? 1.48 + lowGBonus * 0.48
+        : (r.isCaveExit ? 1.82 : 1.72) + lowGBonus * 0.88;
+
+      r.perfectDeltaH = deltaH;
+      r.launchVy = Math.sqrt(2 * G * deltaH);
+
+      const tPeak = r.launchVy / G;
+      const lipDeg = r.lip / DEG;
+      const h0 = 0.04 + r.height;
+
+      // 3-star perfect-jump arc along exact ballistic parabola
+      const fracs = isPreCave ? [0.58, 0.88, 1.15] : [0.64, 1.00, 1.36];
+      for (const f of fracs) {
+        const t = tPeak * f;
+        const deg = lipDeg + omegaDeg * t;
+        let h = h0 + r.launchVy * t - 0.5 * G * t * t;
+        // Keep pre-cave arc stars safely inside the cave approach funnel so a perfect jump scoops all 3!
+        if (isPreCave && deg >= 220) {
+          const caveStartDeg = c.cave.start / DEG;
+          const ft = Math.max(0, Math.min(1, (deg - (caveStartDeg - 10)) / 7.5));
+          const funnelCap = 14.0 + (2.18 - 14.0) * (ft * ft * (3 - 2 * ft));
+          h = Math.min(h, Math.max(2.12, funnelCap - 0.06));
+        }
+        skillStars.push({
+          deg: Math.round(deg * 10) / 10,
+          h: Math.round(h * 100) / 100,
+          isJumpStar: true,
+        });
+      }
+
+      // Boost ring cleanly framing the apex of each non-pre-cave jump ramp
+      if (!isPreCave) {
+        const apexDeg = lipDeg + omegaDeg * tPeak;
+        const apexH = h0 + deltaH;
+        skillRings.push({
+          deg: Math.round(apexDeg * 10) / 10,
+          h: Math.round(apexH * 100) / 100,
+          color: ringColors[ringIdx % ringColors.length],
+        });
+        ringIdx++;
+      }
+    }
+
+    // Add 1 fun mid-air ground-hop star over the bridge (unreachable without jumping!)
+    if (c.bridge) {
+      const midDeg = ((c.bridge.start + c.bridge.end) * 0.5) / DEG;
+      const bridgeH = 0.08 + c.bridge.arch;
+      skillStars.push({
+        deg: Math.round(midDeg * 10) / 10,
+        h: Math.round((bridgeH + 1.46) * 100) / 100,
+        isHopStar: true,
+      });
+    }
+
+    c.stars = skillStars;
+    c.rings = skillRings;
+  }
+})();

@@ -5,7 +5,10 @@ import {
   wrapAngle,
   getCourse,
   sampleCourse,
+  computeSightlineVisibility,
+  isOccludingRiderSightline,
 } from './track.js';
+import { isStarCollectedAt } from './sim.js';
 import { createStarGeometry } from './geo-utils.js';
 
 const MAX_STARS = 24;
@@ -66,6 +69,8 @@ export class CollectiblesSystem {
     this._dummyQuat = new THREE.Quaternion();
     this._dummyScale = new THREE.Vector3();
     this._dummyEuler = new THREE.Euler();
+    this._tmpWorld = new THREE.Vector3();
+    this._riderCenter = new THREE.Vector3();
 
     this.setCourse(0);
   }
@@ -81,6 +86,8 @@ export class CollectiblesSystem {
         baseH: s.h,
         collected: false,
         popT: 1,
+        lastVis: 1,
+        lastWorldPos: new THREE.Vector3(),
       };
     });
     this.starInstanced.count = Math.min(MAX_STARS, this.stars.length);
@@ -94,6 +101,8 @@ export class CollectiblesSystem {
         h: r.h,
         color: new THREE.Color(r.color),
         hitCooldown: 0,
+        lastVis: 1,
+        lastWorldPos: new THREE.Vector3(),
       };
     });
     this.ringInstanced.count = Math.min(MAX_RINGS, this.rings.length);
@@ -195,6 +204,32 @@ export class CollectiblesSystem {
     this.spawnBurst(worldPos.x, worldPos.y + 0.18, worldPos.z, 10, [trackHex, '#e2c5a6', '#ffffff'], 4.2, 0.95, 0.50, -5.5);
   }
 
+  spawnPerfectJumpBurst(worldPos) {
+    // Celebratory golden-emerald radial ring + star sparks for a PERFECT timed jump!
+    const ringColors = ['#ffe033', '#3ef5c5', '#ffffff', '#ff9f1c'];
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const spd = 5.4 + (i % 2) * 1.4;
+      this.spawnParticle(
+        worldPos.x + Math.cos(a) * 0.4,
+        worldPos.y + 0.25,
+        worldPos.z + Math.sin(a) * 0.4,
+        Math.cos(a) * spd,
+        2.6 + (i % 3) * 1.2,
+        Math.sin(a) * spd,
+        ringColors[i % ringColors.length],
+        1.25,
+        0.68,
+        -4.5
+      );
+    }
+  }
+
+  spawnOkayJumpPuff(worldPos) {
+    // Lighter white/sky puff for an okay/mistimed hop
+    this.spawnBurst(worldPos.x, worldPos.y + 0.12, worldPos.z, 6, ['#e2e8f0', '#93c5fd'], 2.8, 0.72, 0.38, -5.0);
+  }
+
   spawnPropSmash(worldPos, propType) {
     const palettes = {
       cone: ['#ff6d1f', '#ffffff', '#ffd426'],
@@ -279,7 +314,7 @@ export class CollectiblesSystem {
     }
   }
 
-  update(dt, time, vehicleAngle, vehicleHeightAboveR, vehicleWorldPos, snowFlurries = false, isSpaceJumping = false) {
+  update(dt, time, vehicleAngle, vehicleHeightAboveR, vehicleWorldPos, snowFlurries = false, isSpaceJumping = false, sightline = null) {
     const a = wrapAngle(vehicleAngle);
     const vRad = vehicleHeightAboveR;
     let starsCollected = 0;
@@ -289,7 +324,14 @@ export class CollectiblesSystem {
     const spinQ = new THREE.Quaternion();
     const baseQ = new THREE.Quaternion();
 
-    // Update & check stars along the 3D spherical spline
+    const hasSight = !!(sightline && sightline.cameraPos && vehicleWorldPos && !isSpaceJumping);
+    if (hasSight) {
+      this._riderCenter.copy(vehicleWorldPos);
+      if (sightline.vehicleUp) this._riderCenter.addScaledVector(sightline.vehicleUp, 1.1);
+      else this._riderCenter.y += 1.1;
+    }
+
+    // Update & check stars along the 3D spherical spline (with strict chase-cam sightline fade!)
     for (let i = 0; i < this.starInstanced.count; i++) {
       const s = this.stars[i];
       if (s.popT < 1) s.popT = Math.min(1, s.popT + dt * 3.0);
@@ -297,20 +339,26 @@ export class CollectiblesSystem {
       const h = Math.max(s.baseH, s.samp.elev + 0.68) + Math.sin(time * 3.4 + i) * 0.16;
 
       if (!isSpaceJumping && !s.collected) {
-        let dAng = Math.abs(a - s.angle);
-        if (dAng > Math.PI) dAng = Math.PI * 2 - dAng;
-        const arcDist = dAng * PLANET_R;
-        const dh = Math.abs(vRad - h);
-        if (arcDist < 1.85 && dh < 2.1) {
+        if (isStarCollectedAt(a, vRad, s.angle, h, true)) {
           s.collected = true;
           starsCollected++;
           const wp = vehicleWorldPos || new THREE.Vector3(0, PLANET_R + vRad, 0);
-          this.spawnBurst(wp.x, wp.y + 0.45, wp.z, 10, ['#ffe033', '#fff5a6', '#ff9f1c'], 5.2, 1.0, 0.55, -3.5);
+          this.spawnBurst(wp.x, wp.y + 0.45, wp.z, 12, ['#ffe033', '#fff5a6', '#ff9f1c'], 5.6, 1.08, 0.58, -3.5);
         }
       }
 
-      const scale = s.collected ? 0 : s.popT * (1.0 + Math.sin(time * 4 + i) * 0.08);
       this._dummyPos.copy(s.samp.U).multiplyScalar(PLANET_R + h);
+      let vis = 1.0;
+      if (hasSight && !s.collected) {
+        this._tmpWorld.copy(this._dummyPos);
+        if (sightline.planetQuat) this._tmpWorld.applyQuaternion(sightline.planetQuat);
+        if (sightline.planetPos) this._tmpWorld.add(sightline.planetPos);
+        s.lastWorldPos.copy(this._tmpWorld);
+        vis = computeSightlineVisibility(this._tmpWorld, sightline.cameraPos, this._riderCenter, 0.65, true);
+      }
+      s.lastVis = s.collected ? 0 : vis;
+
+      const scale = s.collected ? 0 : s.popT * vis * (1.0 + Math.sin(time * 4 + i) * 0.08);
       basis.makeBasis(s.samp.T, s.samp.U_banked, s.samp.B_banked);
       baseQ.setFromRotationMatrix(basis);
       spinQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), time * 2.5 + i * 0.5);
@@ -321,7 +369,7 @@ export class CollectiblesSystem {
     }
     this.starInstanced.instanceMatrix.needsUpdate = true;
 
-    // Update & check boost rings along the 3D spherical spline
+    // Update & check boost rings along the 3D spherical spline (with strict chase-cam sightline fade!)
     for (let i = 0; i < this.ringInstanced.count; i++) {
       const ring = this.rings[i];
       if (ring.hitCooldown > 0) ring.hitCooldown = Math.max(0, ring.hitCooldown - dt);
@@ -337,8 +385,18 @@ export class CollectiblesSystem {
         }
       }
 
-      const pulse = ring.hitCooldown > 2.2 ? 1.35 : 1.0 + Math.sin(time * 4.5 + i) * 0.06;
       this._dummyPos.copy(ring.samp.U).multiplyScalar(PLANET_R + ring.h);
+      let vis = 1.0;
+      if (hasSight) {
+        this._tmpWorld.copy(this._dummyPos);
+        if (sightline.planetQuat) this._tmpWorld.applyQuaternion(sightline.planetQuat);
+        if (sightline.planetPos) this._tmpWorld.add(sightline.planetPos);
+        ring.lastWorldPos.copy(this._tmpWorld);
+        vis = computeSightlineVisibility(this._tmpWorld, sightline.cameraPos, this._riderCenter, 1.55, true);
+      }
+      ring.lastVis = vis;
+
+      const pulse = (ring.hitCooldown > 2.2 ? 1.35 : 1.0 + Math.sin(time * 4.5 + i) * 0.06) * vis;
       basis.makeBasis(ring.samp.T, ring.samp.U_banked, ring.samp.B_banked);
       this._dummyQuat.setFromRotationMatrix(basis);
       this._dummyScale.setScalar(pulse);
@@ -398,5 +456,28 @@ export class CollectiblesSystem {
     }
 
     return { starsCollected, ringTriggered };
+  }
+
+  getOccludingCounts(cameraPos, vehicleWorldPos, vehicleUp = null) {
+    if (!cameraPos || !vehicleWorldPos) return { stars: 0, rings: 0 };
+    const rc = vehicleWorldPos.clone();
+    if (vehicleUp) rc.addScaledVector(vehicleUp, 1.1);
+    else rc.y += 1.1;
+
+    let stars = 0;
+    for (let i = 0; i < this.starInstanced.count; i++) {
+      const s = this.stars[i];
+      if (!s.collected && s.lastVis > 0.05 && isOccludingRiderSightline(s.lastWorldPos, cameraPos, rc, 0.65)) {
+        stars++;
+      }
+    }
+    let rings = 0;
+    for (let i = 0; i < this.ringInstanced.count; i++) {
+      const r = this.rings[i];
+      if (r.lastVis > 0.05 && isOccludingRiderSightline(r.lastWorldPos, cameraPos, rc, 1.55)) {
+        rings++;
+      }
+    }
+    return { stars, rings };
   }
 }

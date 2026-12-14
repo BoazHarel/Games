@@ -11,16 +11,17 @@ import {
   wrapAngle,
 } from './track.js';
 import { BIOMES, DEFAULT_BIOME_INDEX, TIME_ORDER } from './biomes.js';
-import { stepRiderPhysics } from './sim.js';
+import { stepRiderPhysics, getWorldJumpBudget } from './sim.js';
 import { createTextureLibrary, createStudioEnvMap } from './textures.js';
-import { VehicleRig, DEFAULT_CUSTOMIZATION } from './vehicles.js';
+import { VehicleRig } from './vehicles.js';
 import { PlanetWorld } from './world.js';
 import { CollectiblesSystem } from './collectibles.js';
 import { CameraController, CAM_STATES } from './camera.js';
 import { AudioEngine } from './audio.js';
-import { GarageUI } from './garage-ui.js';
+import { HudUI } from './hud-ui.js';
 
-const STORAGE_KEY = 'tiny-planet-ride-v1';
+const STORAGE_KEY = 'tiny-planet-ride-v4';
+const showFpsOverlay = new URLSearchParams(window.location.search).get('fps') === '1';
 
 function loadSavedState() {
   try {
@@ -41,10 +42,9 @@ function saveState(data) {
 }
 
 const saved = loadSavedState() || {};
-const startAngle = 12 * DEG;
+const startAngle = 8 * DEG;
 
 const state = {
-  customization: { ...DEFAULT_CUSTOMIZATION, ...(saved.customization || {}) },
   moodIndex: Math.max(0, TIME_ORDER.indexOf(saved.mood || 'day')),
   muted: !!saved.muted,
   biomeIndex: DEFAULT_BIOME_INDEX, // Starts on Earth!
@@ -62,6 +62,9 @@ const state = {
   coyoteTimer: 0,
   lastRampLip: null,
   lastRampSuperUsed: false,
+  perfectLaunchPrimed: null,
+  lastJumpQuality: 'none',
+  perfectAirTimer: 0,
   caveFlipTimer: 0,
   superSlowMoTimer: 0,
   boostTimer: 0,
@@ -69,8 +72,6 @@ const state = {
   suspOffset: 0,
   suspVel: 0,
   pitch: 0,
-  turntableYaw: 0.25,
-  garageOpen: false,
   lastClackAngle: -1,
   lastSplashTime: -10,
   caveBatsScattered: false,
@@ -79,7 +80,7 @@ const state = {
   spaceJump: {
     active: false,
     progress: 0,
-    duration: 2.8,
+    duration: 2.6,
     fromBiome: DEFAULT_BIOME_INDEX,
     toBiome: (DEFAULT_BIOME_INDEX + 1) % BIOMES.length,
     swapped: false,
@@ -89,13 +90,12 @@ const state = {
 
 function persist() {
   saveState({
-    customization: state.customization,
     mood: TIME_ORDER[state.moodIndex],
     muted: state.muted,
   });
 }
 
-// Renderer, PMREM Studio Env & Lazy-Cached Procedural PBR Textures
+// Renderer, PMREM Studio Env & LRU-Cached Procedural PBR Textures
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -122,7 +122,6 @@ const world = new PlanetWorld(scene, textures);
 world.setTimeMood(TIME_ORDER[state.moodIndex]);
 
 const vehicle = new VehicleRig(textures);
-vehicle.rebuild(state.customization);
 scene.add(vehicle.group);
 scene.add(vehicle.shadowMesh);
 
@@ -134,8 +133,7 @@ const audio = new AudioEngine();
 audio.setMuted(state.muted);
 
 function syncUI() {
-  garageUI.syncState(
-    state.customization,
+  hudUI.syncState(
     TIME_ORDER[state.moodIndex],
     state.muted,
     state.biomeIndex,
@@ -152,7 +150,7 @@ function applyCourseImmediate(idx, showArrival = false) {
   world.resetProps();
   syncUI();
   if (showArrival) {
-    garageUI.showArrivalPop(state.biomeIndex, 2400);
+    hudUI.showArrivalPop(state.biomeIndex, 2400);
   }
 }
 
@@ -160,10 +158,8 @@ function beginSpaceJump(targetBiomeIdx) {
   const nextIdx = ((targetBiomeIdx % BIOMES.length) + BIOMES.length) % BIOMES.length;
   if (state.spaceJump.active) return;
 
-  state.garageOpen = false;
-  garageUI.setOpen(false);
-  garageUI.setPickerOpen(false);
-  garageUI.hideArrivalPop();
+  hudUI.setPickerOpen(false);
+  hudUI.hideArrivalPop();
 
   state.spaceJump.active = true;
   state.spaceJump.progress = 0;
@@ -175,16 +171,17 @@ function beginSpaceJump(targetBiomeIdx) {
   state.isAirborne = true;
   state.caveFlipTimer = 0;
   state.superSlowMoTimer = 0;
+  state.perfectLaunchPrimed = null;
   state.flipAngle = 0;
   audio.playSpaceLaunch();
 }
 
-const garageUI = new GarageUI({
+const hudUI = new HudUI({
   onCycleMood: () => {
     audio.unlock();
     state.moodIndex = (state.moodIndex + 1) % TIME_ORDER.length;
     world.setTimeMood(TIME_ORDER[state.moodIndex]);
-    audio.playGaragePop();
+    audio.playUiPop();
     persist();
     syncUI();
   },
@@ -193,7 +190,7 @@ const garageUI = new GarageUI({
     audio.setMuted(state.muted);
     if (!state.muted) {
       audio.unlock();
-      audio.playGaragePop();
+      audio.playUiPop();
     }
     persist();
     syncUI();
@@ -201,45 +198,13 @@ const garageUI = new GarageUI({
   onSelectStage: (idx) => {
     audio.unlock();
     if (idx === state.biomeIndex) {
-      garageUI.showArrivalPop(state.biomeIndex, 1800);
+      hudUI.showArrivalPop(state.biomeIndex, 1800);
       return;
     }
     beginSpaceJump(idx);
   },
-  onGarageToggle: (open) => {
-    audio.unlock();
-    if (state.spaceJump.active && open) {
-      finishSpaceJumpImmediate();
-    }
-    state.garageOpen = open;
-    if (open) {
-      garageUI.hideArrivalPop();
-      state.turntableYaw = 0.2;
-      state.isAirborne = false;
-      state.vy = 0;
-      state.flipAngle = 0;
-      state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
-      audio.playGaragePop();
-    } else {
-      state.suspVel = -3.8;
-      audio.playLand(0.7, 0);
-    }
-  },
-  onCustomize: (partial) => {
-    audio.unlock();
-    state.customization = { ...state.customization, ...partial };
-    vehicle.rebuild(state.customization);
-    vehicle.triggerHornBounce();
-    if (partial.vehicle) {
-      audio.playHorn(state.customization.vehicle);
-    } else {
-      audio.playGaragePop();
-    }
-    persist();
-    syncUI();
-  },
   onHorn: () => {
-    audio.playHorn(state.customization.vehicle);
+    audio.playHorn();
     vehicle.triggerHornBounce();
     world.scatterBirds();
     if (getCaveFactor(state.biomeIndex, state.angle) > 0.2) {
@@ -251,6 +216,8 @@ const garageUI = new GarageUI({
   },
 });
 
+hudUI.setFpsVisible(showFpsOverlay);
+
 function finishSpaceJumpImmediate() {
   if (!state.spaceJump.active) return;
   if (!state.spaceJump.swapped) {
@@ -260,11 +227,12 @@ function finishSpaceJumpImmediate() {
   state.spaceJump.progress = 1;
   world.planetGroup.position.set(0, 0, 0);
   world.planetGroup.scale.setScalar(1);
-  state.angle = 12 * DEG;
+  state.angle = 8 * DEG;
   state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
   state.vy = 0;
   state.isAirborne = false;
   state.flipAngle = 0;
+  syncUI();
 }
 
 function addStars(n) {
@@ -296,18 +264,16 @@ window.addEventListener('resize', handleResize);
 handleResize();
 
 let activePointerId = null;
-let lastPointerX = 0;
 let spaceDown = false;
 
 function onJumpPress() {
   audio.unlock();
-  if (garageUI.pickerOpen) {
-    garageUI.setPickerOpen(false);
+  if (hudUI.pickerOpen) {
+    hudUI.setPickerOpen(false);
     return;
   }
-  if (state.garageOpen) return;
   state.isHoldingJump = true;
-  state.jumpBufferTimer = 0.15;
+  state.jumpBufferTimer = 0.16;
 }
 
 function onJumpRelease() {
@@ -317,14 +283,8 @@ function onJumpRelease() {
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   audio.unlock();
-  if (garageUI.pickerOpen) {
-    garageUI.setPickerOpen(false);
-    return;
-  }
-  if (state.garageOpen) {
-    activePointerId = e.pointerId;
-    lastPointerX = e.clientX;
-    canvas._dragMoved = false;
+  if (hudUI.pickerOpen) {
+    hudUI.setPickerOpen(false);
     return;
   }
   if (activePointerId !== null) return;
@@ -332,23 +292,10 @@ canvas.addEventListener('pointerdown', (e) => {
   onJumpPress();
 });
 
-canvas.addEventListener('pointermove', (e) => {
-  if (state.garageOpen && activePointerId === e.pointerId) {
-    const dx = e.clientX - lastPointerX;
-    lastPointerX = e.clientX;
-    if (Math.abs(dx) > 2) canvas._dragMoved = true;
-    state.turntableYaw += dx * 0.012;
-  }
-});
-
 const endPointer = (e) => {
   if (activePointerId === e.pointerId) {
     activePointerId = null;
-    if (state.garageOpen) {
-      if (!canvas._dragMoved) garageUI.setOpen(false);
-    } else {
-      onJumpRelease();
-    }
+    onJumpRelease();
   }
 };
 canvas.addEventListener('pointerup', endPointer);
@@ -378,11 +325,11 @@ let prevTime = performance.now();
 let simTime = 0;
 let emaFrameMs = 16.6;
 let slowFrames = 0;
+let customCameraOverride = false;
 
 const _basis = new THREE.Matrix4();
 const _localQuat = new THREE.Quaternion();
 const _leanQuat = new THREE.Quaternion();
-const _yawQuat = new THREE.Quaternion();
 const _planetQuat = new THREE.Quaternion();
 const _worldPos = new THREE.Vector3();
 const _worldGround = new THREE.Vector3();
@@ -398,12 +345,12 @@ function stepSimulation(rawDt) {
     timeScale = 0.72;
   } else if (state.caveFlipTimer > 0) {
     state.caveFlipTimer = Math.max(0, state.caveFlipTimer - clampedDt);
-    const p = 1 - state.caveFlipTimer / 1.45;
-    timeScale = 1.0 - 0.70 * Math.sin(p * Math.PI);
+    const p = 1 - state.caveFlipTimer / 0.78;
+    timeScale = 1.0 - 0.55 * Math.sin(p * Math.PI);
   } else if (state.superSlowMoTimer > 0) {
     state.superSlowMoTimer = Math.max(0, state.superSlowMoTimer - clampedDt);
-    const p = 1 - state.superSlowMoTimer / 0.65;
-    timeScale = 1.0 - 0.58 * Math.sin(p * Math.PI);
+    const p = 1 - state.superSlowMoTimer / 0.22;
+    timeScale = 1.0 - 0.35 * Math.sin(p * Math.PI);
   }
 
   const dt = clampedDt * timeScale;
@@ -419,10 +366,12 @@ function stepSimulation(rawDt) {
     sj.progress = Math.min(1, sj.progress + clampedDt / sj.duration);
     const p = sj.progress;
 
+    // Mid-flight handoff at p >= 0.5: swap world, update stage-name HUD badge & show arrival banner together!
     if (p >= 0.5 && !sj.swapped) {
       sj.swapped = true;
       applyCourseImmediate(sj.toBiome, false);
-      state.angle = 12 * DEG;
+      hudUI.showArrivalPop(state.biomeIndex, 2600);
+      state.angle = 8 * DEG;
     }
 
     if (!sj.swapped) {
@@ -459,12 +408,12 @@ function stepSimulation(rawDt) {
       sj.active = false;
       world.planetGroup.position.set(0, 0, 0);
       world.planetGroup.scale.setScalar(1);
-      state.angle = 12 * DEG;
+      state.angle = 8 * DEG;
       state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
       state.vy = 0;
       state.isAirborne = false;
       state.flipAngle = 0;
-      state.suspVel = -6.4;
+      state.suspVel = -5.8;
 
       const landSamp = sampleCourse(state.biomeIndex, state.angle);
       const lq = getPlanetFrameQuat(state.biomeIndex, state.angle);
@@ -473,13 +422,15 @@ function stepSimulation(rawDt) {
       world.triggerSplashdownShockwave(lwp, lwu, BIOMES[state.biomeIndex].portalColor);
       audio.playPlanetSplashdown();
       collectibles.spawnBurst(lwp.x, lwp.y + 0.6, lwp.z, 26, ['#3ef5c5', '#ffd426', '#ffffff', '#ff7ae6'], 7.8, 1.15, 0.85, -5.0);
-      garageUI.showArrivalPop(state.biomeIndex, 2400);
+      syncUI();
     }
 
     vehicle.group.position.copy(_worldPos);
     vehicle.group.quaternion.identity();
     vehicle.updateContactShadow(_worldGround, _worldUp, 10, true);
-    vehicle.update(dt, 10.5, true, state.pitch, 0, 1.0, 0.0, simTime, state.flipAngle);
+    vehicle.update(dt, 10.5, true, state.pitch, 0, 1.0, 0.0, simTime, state.flipAngle, {
+      perfectAirTimer: 0.5,
+    });
 
     collectibles.update(dt, simTime, state.angle, state.heightAboveR, _worldPos, false, true);
     const targetBiome = BIOMES[sj.toBiome];
@@ -488,163 +439,166 @@ function stepSimulation(rawDt) {
       progress: sj.progress,
       showPreview: !sj.swapped,
       targetBiome,
-    });
-    camCtrl.update(clampedDt, {
-      angle: state.angle,
-      courseIndex: state.biomeIndex,
-      isAirborne: true,
-      isCaveFlip: false,
-      isSpaceJump: true,
-      spaceJumpProgress: sj.progress,
-      garageOpen: false,
-      vehicleWorldPos: _worldPos,
-      vehicleGroundPos: _worldGround,
-      vehicleForward: _worldFwd,
-      vehicleUp: _worldUp,
-      vehicleRight: _worldRight,
-      bank: 0,
-      jumpHeight: arcY,
-      speedMult: 1.25,
-      planetPos: world.planetGroup.position,
-      time: simTime,
-    });
+    }, state.angle);
+    if (!customCameraOverride) {
+      camCtrl.update(clampedDt, {
+        angle: state.angle,
+        courseIndex: state.biomeIndex,
+        isAirborne: true,
+        isCaveFlip: false,
+        isSpaceJump: true,
+        spaceJumpProgress: sj.progress,
+        vehicleWorldPos: _worldPos,
+        vehicleGroundPos: _worldGround,
+        vehicleForward: _worldFwd,
+        vehicleUp: _worldUp,
+        vehicleRight: _worldRight,
+        bank: 0,
+        jumpHeight: arcY,
+        speedMult: 1.25,
+        planetPos: world.planetGroup.position,
+        time: simTime,
+      });
+    }
     return;
   }
 
-  // 2) Normal Driving (Action-Cam Chase) or Garage Turntable
+  // 2) Normal Grounded Action-Cam Riding
   world.planetGroup.position.set(0, 0, 0);
   world.planetGroup.scale.setScalar(1);
 
-  if (!state.garageOpen) {
-    const simRes = stepRiderPhysics(
-      state,
-      clampedDt,
-      dt,
-      { isHoldingJump: state.isHoldingJump },
-      { portalPrimed: world.portalPrimed, enableCaveCeilingGuard: true }
-    );
-    const ev = simRes.events;
-    state.lastSpeedMult = simRes.speedMult;
+  const simRes = stepRiderPhysics(
+    state,
+    clampedDt,
+    dt,
+    { isHoldingJump: state.isHoldingJump },
+    { portalPrimed: world.portalPrimed, enableCaveCeilingGuard: true }
+  );
+  const ev = simRes.events;
+  state.lastSpeedMult = simRes.speedMult;
 
-    if (ev.spaceLaunch) {
-      beginSpaceJump((state.biomeIndex + 1) % BIOMES.length);
-      return;
-    }
-
-    if (ev.lapCompleted) {
-      collectibles.resetLapCollectibles();
-      world.resetProps();
-      state.caveBatsScattered = false;
-      if (!world.portalPrimed && state.laps >= 1) {
-        world.portalPrimed = true;
-      }
-    }
-
-    if (!state.caveBatsScattered && state.angle >= course.cave.start && state.angle <= course.cave.start + 10 * DEG) {
-      state.caveBatsScattered = true;
-      world.scatterCaveBats();
-      audio.playBatChirp();
-    }
-
-    const wpNow = vehicle.group.position;
-    if (ev.caveExitFlip) {
-      state.suspVel = 5.0;
-      audio.playSuperLaunch();
-      audio.playFlipWhoosh();
-    } else if (ev.superJumped) {
-      state.suspVel = 4.5;
-      audio.playSuperLaunch();
-      collectibles.spawnBurst(wpNow.x, wpNow.y, wpNow.z, 12, ['#ffd23f', '#ffffff', '#ff9f1c'], 5.2, 1.0, 0.55, -5.0);
-      if (caveFactor > 0.25) { world.scatterCaveBats(); audio.playBatChirp(); }
-    } else if (ev.jumped) {
-      state.suspVel = 4.2;
-      audio.playJump();
-      collectibles.spawnBurst(wpNow.x, wpNow.y, wpNow.z, 6, ['#e09f67', '#ffffff'], 3.4, 0.75, 0.45, -5.0);
-      if (caveFactor > 0.25) { world.scatterCaveBats(); audio.playBatChirp(); }
-    }
-    if (ev.flipStarted) {
-      audio.playFlipWhoosh();
-    }
-
-    if (state.isAirborne && (state.isHoldingJump || state.caveFlipTimer > 0) && (state.airHoldTime > 0.09 || state.caveFlipTimer > 0)) {
-      if (Math.random() < 0.65) {
-        collectibles.spawnParticle(
-          wpNow.x + (Math.random() - 0.5) * 0.6,
-          wpNow.y + 0.4,
-          wpNow.z + (Math.random() - 0.5) * 0.4,
-          -1.2, -0.4, (Math.random() - 0.5) * 0.5,
-          '#ffe047', 0.85, 0.45, -1.5
-        );
-      }
-    }
-
-    const sz = course.splashZone;
-    const inSplash = sz && state.angle >= sz.start && state.angle <= sz.end;
-
-    if (ev.landed) {
-      state.suspVel = -Math.min(6.4, ev.impactVy * 0.56);
-      audio.playLand(ev.impactVy * 0.08, caveFactor);
-      if (inSplash) {
-        _triggerSplashVfx(sz.type, 1.3);
-      } else {
-        collectibles.spawnClayDust(wpNow, biome.trackColor);
-      }
-    } else if (!state.isAirborne) {
-      if (course.bridge && state.angle >= course.bridge.start && state.angle <= course.bridge.end) {
-        if (state.lastClackAngle < 0 || Math.abs(state.angle - state.lastClackAngle) > 2.0 * DEG) {
-          state.lastClackAngle = state.angle;
-          audio.playBridgeClack();
-        }
-      } else {
-        state.lastClackAngle = -1;
-      }
-
-      if (inSplash && simTime - state.lastSplashTime > 0.18) {
-        state.lastSplashTime = simTime;
-        _triggerSplashVfx(sz.type, 1.0);
-      }
-    }
-
-    const hitInfo = world.checkPropHits(state.angle, state.heightAboveR - simRes.groundH);
-    if (hitInfo) {
-      audio.playPropSmash(hitInfo.propType);
-      collectibles.spawnPropSmash(hitInfo.worldPos, hitInfo.propType);
-      state.suspVel = -2.3;
-    }
-
-    if (state.celebrationTimer > 0 && caveFactor < 0.35) {
-      const rainbow = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#b5179e'];
-      const col = rainbow[Math.floor(simTime * 16) % rainbow.length];
-      collectibles.spawnParticle(wpNow.x - _worldFwd.x * 0.9, wpNow.y + 0.5, wpNow.z - _worldFwd.z * 0.9, -2.5, 0.4, (Math.random() - 0.5) * 0.6, col, 0.85, 0.45, 0);
-      if (Math.random() < 0.10) {
-        collectibles.spawnBurst(wpNow.x + 8 + (Math.random() - 0.5) * 8, wpNow.y + 4 + Math.random() * 4, wpNow.z + (Math.random() - 0.5) * 8, 12, rainbow, 6.2, 0.85, 0.75, -4.5);
-      }
-    }
-
-    if (caveFactor < 0.35) {
-      collectibles.spawnAmbientEffect(dt, biome.ambientEffect, wpNow);
-    }
-
-    const sampSlope = sampleCourse(course, state.angle);
-    const targetPitch = state.isAirborne
-      ? Math.max(-0.45, Math.min(0.55, state.vy * 0.042))
-      : Math.atan(sampSlope.slope);
-    state.pitch += (targetPitch - state.pitch) * Math.min(1, dt * 12);
-
-    audio.updateContinuous(
-      dt, simTime, state.customization.vehicle, simRes.speedMult, state.isAirborne, caveFactor, false
-    );
-  } else {
-    state.turntableYaw += dt * 0.55;
-    state.pitch += (0 - state.pitch) * Math.min(1, dt * 10);
-    audio.updateContinuous(dt, simTime, state.customization.vehicle, 0, false, 0, true);
+  if (ev.spaceLaunch) {
+    beginSpaceJump((state.biomeIndex + 1) % BIOMES.length);
+    return;
   }
+
+  if (ev.lapCompleted) {
+    collectibles.resetLapCollectibles();
+    world.resetProps();
+    state.caveBatsScattered = false;
+    if (!world.portalPrimed && state.laps >= 1) {
+      world.portalPrimed = true;
+    }
+  }
+
+  if (!state.caveBatsScattered && state.angle >= course.cave.start && state.angle <= course.cave.start + 10 * DEG) {
+    state.caveBatsScattered = true;
+    world.scatterCaveBats();
+    audio.playBatChirp();
+  }
+
+  const wpNow = vehicle.group.position;
+  if (ev.jumpPrimed) {
+    state.suspVel = -2.4;
+    audio.playPrimeTick();
+    collectibles.spawnBurst(wpNow.x, wpNow.y + 0.15, wpNow.z, 6, ['#7dff47', '#ffe033'], 3.2, 0.75, 0.35, -3.5);
+  }
+  if (ev.perfectJumped) {
+    state.suspVel = 4.6;
+    audio.playPerfectJump();
+    if (ev.caveExitFlip) audio.playFlipWhoosh();
+    collectibles.spawnPerfectJumpBurst(wpNow);
+    world.triggerSplashdownShockwave(wpNow, _worldUp, '#ffe033');
+    if (caveFactor > 0.25) { world.scatterCaveBats(); audio.playBatChirp(); }
+  } else if (ev.okayJumped) {
+    state.suspVel = 3.2;
+    audio.playOkayJump();
+    collectibles.spawnOkayJumpPuff(wpNow);
+    if (caveFactor > 0.25) { world.scatterCaveBats(); audio.playBatChirp(); }
+  } else if (ev.jumped) {
+    state.suspVel = 3.8;
+    audio.playJump();
+    collectibles.spawnOkayJumpPuff(wpNow);
+    if (caveFactor > 0.25) { world.scatterCaveBats(); audio.playBatChirp(); }
+  }
+  if (ev.flipStarted) {
+    audio.playFlipWhoosh();
+  }
+
+  // Golden sparkle trail during PERFECT jump arcs or flips!
+  if (state.isAirborne && (state.perfectAirTimer > 0.12 || state.isHoldingJump || state.caveFlipTimer > 0)) {
+    if (Math.random() < 0.65) {
+      collectibles.spawnParticle(
+        wpNow.x + (Math.random() - 0.5) * 0.5,
+        wpNow.y + 0.35,
+        wpNow.z + (Math.random() - 0.5) * 0.4,
+        -1.2, -0.3, (Math.random() - 0.5) * 0.5,
+        state.perfectAirTimer > 0.12 ? '#7dff47' : '#ffe047',
+        0.85, 0.42, -1.5
+      );
+    }
+  }
+
+  const sz = course.splashZone;
+  const inSplash = sz && state.angle >= sz.start && state.angle <= sz.end;
+
+  if (ev.landed) {
+    state.suspVel = -Math.min(6.0, ev.impactVy * 0.48);
+    audio.playLand(ev.impactVy * 0.075, caveFactor);
+    if (inSplash) {
+      _triggerSplashVfx(sz.type, 1.3);
+    } else {
+      collectibles.spawnClayDust(wpNow, biome.trackColor);
+    }
+  } else if (!state.isAirborne) {
+    if (course.bridge && state.angle >= course.bridge.start && state.angle <= course.bridge.end) {
+      if (state.lastClackAngle < 0 || Math.abs(state.angle - state.lastClackAngle) > 2.0 * DEG) {
+        state.lastClackAngle = state.angle;
+        audio.playBridgeClack();
+      }
+    } else {
+      state.lastClackAngle = -1;
+    }
+
+    if (inSplash && simTime - state.lastSplashTime > 0.18) {
+      state.lastSplashTime = simTime;
+      _triggerSplashVfx(sz.type, 1.0);
+    }
+  }
+
+  const hitInfo = world.checkPropHits(state.angle, state.heightAboveR - simRes.groundH);
+  if (hitInfo) {
+    audio.playPropSmash(hitInfo.propType);
+    collectibles.spawnPropSmash(hitInfo.worldPos, hitInfo.propType);
+    state.suspVel = -2.3;
+  }
+
+  if (state.celebrationTimer > 0 && caveFactor < 0.35) {
+    const rainbow = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#b5179e'];
+    const col = rainbow[Math.floor(simTime * 16) % rainbow.length];
+    collectibles.spawnParticle(wpNow.x - _worldFwd.x * 0.9, wpNow.y + 0.5, wpNow.z - _worldFwd.z * 0.9, -2.5, 0.4, (Math.random() - 0.5) * 0.6, col, 0.85, 0.45, 0);
+    if (Math.random() < 0.10) {
+      collectibles.spawnBurst(wpNow.x + 8 + (Math.random() - 0.5) * 8, wpNow.y + 4 + Math.random() * 4, wpNow.z + (Math.random() - 0.5) * 8, 12, rainbow, 6.2, 0.85, 0.75, -4.5);
+    }
+  }
+
+  if (caveFactor < 0.35) {
+    collectibles.spawnAmbientEffect(dt, biome.ambientEffect, wpNow);
+  }
+
+  const sampSlope = sampleCourse(course, state.angle);
+  const targetPitch = state.isAirborne
+    ? Math.max(-0.42, Math.min(0.50, state.vy * 0.044))
+    : Math.atan(sampSlope.slope);
+  state.pitch += (targetPitch - state.pitch) * Math.min(1, dt * 13);
+
+  audio.updateContinuous(dt, simTime, simRes.speedMult, state.isAirborne, caveFactor);
 
   // Spring-damper suspension
   const springForce = -185 * state.suspOffset - 16 * state.suspVel;
   state.suspVel += springForce * clampedDt;
-  state.suspOffset = Math.max(-0.36, Math.min(0.32, state.suspOffset + state.suspVel * clampedDt));
-  const squashScale = 1.0 + state.suspOffset * 0.65;
+  state.suspOffset = Math.max(-0.34, Math.min(0.30, state.suspOffset + state.suspVel * clampedDt));
+  const squashScale = 1.0 + state.suspOffset * 0.58;
 
   // 3D spline world transform
   _planetQuat.copy(getPlanetFrameQuat(course, state.angle));
@@ -658,13 +612,8 @@ function stepSimulation(rawDt) {
 
   _basis.makeBasis(sampNow.T, sampNow.U_banked, sampNow.B_banked);
   _localQuat.setFromRotationMatrix(_basis);
-  if (state.garageOpen) {
-    _yawQuat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), state.turntableYaw);
-    _localQuat.multiply(_yawQuat);
-  } else {
-    _leanQuat.setFromAxisAngle(new THREE.Vector3(1, 0, 0), sampNow.bank * 0.45);
-    _localQuat.multiply(_leanQuat);
-  }
+  _leanQuat.setFromAxisAngle(new THREE.Vector3(1, 0, 0), sampNow.bank * 0.45);
+  _localQuat.multiply(_leanQuat);
 
   vehicle.group.position.copy(_worldPos);
   vehicle.group.quaternion.copy(_planetQuat).multiply(_localQuat);
@@ -672,23 +621,51 @@ function stepSimulation(rawDt) {
   const jumpClearance = Math.max(0, state.heightAboveR - sampNow.elev);
   vehicle.updateContactShadow(_worldGround, _worldUp, jumpClearance, false);
 
-  const hlStrength = state.garageOpen ? 0.0 : world.getHeadlightStrength(caveFactor);
+  const hlStrength = world.getHeadlightStrength(caveFactor);
   vehicle.update(
-    dt, state.garageOpen ? 0 : 10.6 * state.lastSpeedMult, state.isAirborne, state.pitch,
-    state.suspOffset, squashScale, hlStrength, simTime, state.flipAngle
+    dt, 10.6 * state.lastSpeedMult, state.isAirborne, state.pitch,
+    state.suspOffset, squashScale, hlStrength, simTime, state.flipAngle,
+    {
+      isPrimed: !!state.perfectLaunchPrimed,
+      perfectAirTimer: state.perfectAirTimer,
+      bank: sampNow.bank,
+    }
   );
 
-  if (!state.garageOpen) {
-    const res = collectibles.update(
-      dt, simTime, state.angle, state.heightAboveR, _worldPos, biome.snowFlurries, false
-    );
-    if (res.starsCollected > 0) addStars(res.starsCollected);
-    if (res.ringTriggered) {
-      state.boostTimer = 1.65;
-      audio.playBoostRing();
-    }
-  } else {
-    collectibles.update(dt, simTime, state.angle, state.heightAboveR, _worldPos, false, false);
+  if (!customCameraOverride) {
+    camCtrl.update(clampedDt, {
+      angle: state.angle,
+      courseIndex: state.biomeIndex,
+      isAirborne: state.isAirborne,
+      isCaveFlip: state.caveFlipTimer > 0,
+      isSpaceJump: false,
+      spaceJumpProgress: 0,
+      vehicleWorldPos: _worldPos,
+      vehicleGroundPos: _worldGround,
+      vehicleForward: _worldFwd,
+      vehicleUp: _worldUp,
+      vehicleRight: _worldRight,
+      bank: sampNow.bank,
+      jumpHeight: jumpClearance,
+      speedMult: state.lastSpeedMult,
+      planetPos: world.planetGroup.position,
+      time: simTime,
+    });
+  }
+
+  const sightlineInfo = {
+    cameraPos: camera.position,
+    vehicleUp: _worldUp,
+    planetQuat: _planetQuat,
+    planetPos: world.planetGroup.position,
+  };
+  const res = collectibles.update(
+    dt, simTime, state.angle, state.heightAboveR, _worldPos, biome.snowFlurries, false, sightlineInfo
+  );
+  if (res.starsCollected > 0) addStars(res.starsCollected);
+  if (res.ringTriggered) {
+    state.boostTimer = 1.35;
+    audio.playBoostRing();
   }
 
   if (world.campfireAnchor && Math.random() < dt * 10) {
@@ -702,26 +679,7 @@ function stepSimulation(rawDt) {
     }
   }
 
-  world.update(dt, simTime, _planetQuat, caveFactor, camera.position, _worldPos, null);
-  camCtrl.update(clampedDt, {
-    angle: state.angle,
-    courseIndex: state.biomeIndex,
-    isAirborne: state.isAirborne,
-    isCaveFlip: state.caveFlipTimer > 0,
-    isSpaceJump: false,
-    spaceJumpProgress: 0,
-    garageOpen: state.garageOpen,
-    vehicleWorldPos: _worldPos,
-    vehicleGroundPos: _worldGround,
-    vehicleForward: _worldFwd,
-    vehicleUp: _worldUp,
-    vehicleRight: _worldRight,
-    bank: sampNow.bank,
-    jumpHeight: jumpClearance,
-    speedMult: state.lastSpeedMult,
-    planetPos: world.planetGroup.position,
-    time: simTime,
-  });
+  world.update(dt, simTime, _planetQuat, caveFactor, camera.position, _worldPos, null, state.angle, _worldUp);
 }
 
 function _triggerSplashVfx(type, mult = 1.0) {
@@ -751,10 +709,18 @@ function animate(now) {
   prevTime = now;
 
   fpsFrames++;
-  if (now - fpsLastTime >= 500) {
-    measuredFps = Math.round((fpsFrames * 1000) / (now - fpsLastTime) * 10) / 10;
+  if (now - fpsLastTime >= 350) {
+    measuredFps = Math.round(((fpsFrames * 1000) / (now - fpsLastTime)) * 10) / 10;
     fpsFrames = 0;
     fpsLastTime = now;
+    if (showFpsOverlay) {
+      hudUI.updateFpsReadout(
+        measuredFps,
+        emaFrameMs,
+        renderer.info.render.calls,
+        renderer.info.render.triangles
+      );
+    }
   }
 
   const frameMs = rawDt * 1000;
@@ -776,6 +742,7 @@ function animate(now) {
 requestAnimationFrame(animate);
 
 function snapCameraToCurrent() {
+  customCameraOverride = false;
   const course = getCourse(state.biomeIndex);
   const pq = getPlanetFrameQuat(course, state.angle);
   const samp = sampleCourse(course, state.angle);
@@ -784,7 +751,7 @@ function snapCameraToCurrent() {
   const fwd = samp.T.clone().applyQuaternion(pq).normalize();
   const up = samp.U_banked.clone().applyQuaternion(pq).normalize();
   const right = samp.B_banked.clone().applyQuaternion(pq).normalize();
-  const nextCam = camCtrl.determineState(state.spaceJump.active, state.garageOpen);
+  const nextCam = camCtrl.determineState(state.spaceJump.active);
   camCtrl.snapToState(nextCam, {
     angle: state.angle,
     courseIndex: state.biomeIndex,
@@ -806,38 +773,59 @@ window.__TPR__ = {
   getBodies: () => BIOMES.map((b, idx) => ({ idx, id: b.id, name: b.name })),
   getStats: () => {
     const caveF = getCaveFactor(state.biomeIndex, state.angle);
+    const biome = BIOMES[state.biomeIndex];
+    const texStats = textures.getMemoryStats(biome.id);
+    const budget = getWorldJumpBudget(state.biomeIndex);
+    const fpsEl = document.getElementById('fps-overlay');
+    const fpsVisible = !!(fpsEl && !fpsEl.classList.contains('hidden') && fpsEl.offsetParent !== null);
+    const wOcc = world.getOccludingCounts(camera.position, vehicle.group.position, _worldUp);
+    const cOcc = collectibles.getOccludingCounts(camera.position, vehicle.group.position, _worldUp);
+    const occludingTotal = wOcc.clouds + wOcc.arches + wOcc.props + cOcc.stars + cOcc.rings;
     return {
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
+      maxTextureSize: texStats.maxTextureSize,
+      perWorldTextureMB: texStats.perWorldTextureMB,
+      totalCachedTextureMB: texStats.totalCachedTextureMB,
+      gravity: budget.gravity,
+      maxJumpHeightAboveR: budget.maxJumpHeightAboveR,
       dpr: currentDpr,
       fps: measuredFps,
       emaFrameMs: Math.round(emaFrameMs * 10) / 10,
+      fpsOverlayVisible: fpsVisible,
       angleDeg: Math.round((state.angle / DEG) * 10) / 10,
-      stageId: BIOMES[state.biomeIndex].id,
-      stageName: BIOMES[state.biomeIndex].name,
+      stageId: biome.id,
+      stageName: biome.name,
+      hudStageName: document.getElementById('stage-name')?.textContent || '',
       stageIndex: state.biomeIndex,
       totalStages: BIOMES.length,
       stars: state.stars,
       cameraState: camCtrl.state,
-      garageOpen: state.garageOpen,
-      pickerOpen: garageUI.pickerOpen,
+      pickerOpen: hudUI.pickerOpen,
       timeOfDay: TIME_ORDER[state.moodIndex],
       heightAboveR: Math.round(state.heightAboveR * 100) / 100,
       flipAngle: Math.round(state.flipAngle * 100) / 100,
       caveFactor: Math.round(caveF * 100) / 100,
       headlightStrength: Math.round(world.getHeadlightStrength(caveF) * 100) / 100,
-      occludingClouds: world.getOccludingCloudCount(camera.position, vehicle.group.position),
+      occludingClouds: wOcc.clouds,
+      occludingStars: cOcc.stars,
+      occludingRings: cOcc.rings,
+      occludingArches: wOcc.arches,
+      occludingProps: wOcc.props,
+      occludingTotal,
       spaceJumping: state.spaceJump.active,
     };
   },
   setAngleDeg: (deg, snapCam = true) => {
     finishSpaceJumpImmediate();
+    customCameraOverride = false;
     state.angle = wrapAngle(deg * DEG);
     state.isAirborne = false;
     state.vy = 0;
     state.flipAngle = 0;
     state.caveFlipTimer = 0;
     state.celebrationTimer = 0;
+    state.perfectLaunchPrimed = null;
     collectibles.clearParticles();
     state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
     if (snapCam) snapCameraToCurrent();
@@ -846,11 +834,12 @@ window.__TPR__ = {
   },
   setStage: (idxOrId, showArrival = false) => {
     finishSpaceJumpImmediate();
+    customCameraOverride = false;
     const idx = typeof idxOrId === 'string'
       ? Math.max(0, BIOMES.findIndex((b) => b.id === idxOrId))
       : idxOrId;
     applyCourseImmediate(idx, showArrival);
-    state.angle = 12 * DEG;
+    state.angle = 8 * DEG;
     state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
     snapCameraToCurrent();
     stepSimulation(0.016);
@@ -866,34 +855,19 @@ window.__TPR__ = {
       renderer.render(scene, camera);
     }
   },
-  setGarageOpen: (open) => {
-    garageUI.setOpen(!!open);
-    collectibles.clearParticles();
-    snapCameraToCurrent();
-    stepSimulation(0.016);
-    renderer.render(scene, camera);
-  },
   setPickerOpen: (open) => {
-    garageUI.setPickerOpen(!!open);
+    hudUI.setPickerOpen(!!open);
   },
   showArrival: (durationMs = 0) => {
-    garageUI.showArrivalPop(state.biomeIndex, durationMs);
+    hudUI.showArrivalPop(state.biomeIndex, durationMs);
   },
   hideArrival: () => {
-    garageUI.hideArrivalPop();
+    hudUI.hideArrivalPop();
   },
-  setCustomization: (partial) => {
-    state.customization = { ...state.customization, ...partial };
-    vehicle.rebuild(state.customization);
-    syncUI();
-    stepSimulation(0.016);
-    renderer.render(scene, camera);
-  },
-  poseCaveBats: (stageOrId = 'earth', deg = 250) => {
+  poseCloseUpRider: (stageOrId = 'earth', deg = 16) => {
     finishSpaceJumpImmediate();
-    state.garageOpen = false;
-    garageUI.setOpen(false);
-    garageUI.hideArrivalPop();
+    hudUI.setPickerOpen(false);
+    hudUI.hideArrivalPop();
     const idx = typeof stageOrId === 'string'
       ? Math.max(0, BIOMES.findIndex((b) => b.id === stageOrId))
       : stageOrId;
@@ -901,51 +875,96 @@ window.__TPR__ = {
     state.angle = wrapAngle(deg * DEG);
     state.isAirborne = false;
     state.vy = 0;
-    state.flipAngle = 0;
-    state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
+    state.perfectLaunchPrimed = null;
     collectibles.clearParticles();
+    state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
+    customCameraOverride = true;
+    stepSimulation(0.016);
+    // Crisp side-rear 3/4 hero close-up showcasing full helmet, goggles, racing suit, suspension forks & spoked wheels!
+    const wp = vehicle.group.position;
+    camera.fov = 38;
+    camera.updateProjectionMatrix();
+    camera.position.copy(wp)
+      .addScaledVector(_worldFwd, -2.85)
+      .addScaledVector(_worldRight, 4.45)
+      .addScaledVector(_worldUp, 2.15);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(wp.clone().addScaledVector(_worldUp, 1.05).addScaledVector(_worldFwd, 0.15));
+    renderer.render(scene, camera);
+  },
+  poseJumpCue: (stageOrId = 'earth', rampIdx = 0) => {
+    finishSpaceJumpImmediate();
+    hudUI.setPickerOpen(false);
+    hudUI.hideArrivalPop();
+    customCameraOverride = false;
+    const idx = typeof stageOrId === 'string'
+      ? Math.max(0, BIOMES.findIndex((b) => b.id === stageOrId))
+      : stageOrId;
+    applyCourseImmediate(idx, false);
+    const c = getCourse(state.biomeIndex);
+    const r = c.ramps[rampIdx] || c.ramps[0];
+    // Place rider right inside the glowing launch zone approaching the lip with golden chevrons, pulsing green-gold arch, and 3 stars ahead!
+    state.angle = wrapAngle(r.lip - 4.5 * DEG);
+    state.isAirborne = false;
+    state.vy = 0;
+    state.perfectLaunchPrimed = r;
+    state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
     snapCameraToCurrent();
     stepSimulation(0.016);
     renderer.render(scene, camera);
   },
-  poseSpaceJump: (fromId = 'earth', toId = 'saturn', progress = 0.36) => {
-    state.garageOpen = false;
-    garageUI.setOpen(false);
-    garageUI.hideArrivalPop();
+  poseCaveBats: (stageOrId = 'earth', deg = 250) => {
+    finishSpaceJumpImmediate();
+    hudUI.setPickerOpen(false);
+    hudUI.hideArrivalPop();
+    customCameraOverride = false;
+    const idx = typeof stageOrId === 'string'
+      ? Math.max(0, BIOMES.findIndex((b) => b.id === stageOrId))
+      : stageOrId;
+    applyCourseImmediate(idx, false);
+    state.angle = wrapAngle(deg * DEG);
+    state.isAirborne = false;
+    state.vy = 0;
+    state.heightAboveR = evaluateCourseElevation(state.biomeIndex, state.angle);
+    snapCameraToCurrent();
+    stepSimulation(0.016);
+    renderer.render(scene, camera);
+  },
+  poseSpaceJump: (fromId = 'earth', toId = 'saturn', progress = 0.56) => {
+    finishSpaceJumpImmediate();
+    hudUI.setPickerOpen(false);
+    hudUI.hideArrivalPop();
+    customCameraOverride = false;
     const fromIdx = typeof fromId === 'string' ? Math.max(0, BIOMES.findIndex((b) => b.id === fromId)) : fromId;
     const toIdx = typeof toId === 'string' ? Math.max(0, BIOMES.findIndex((b) => b.id === toId)) : toId;
     applyCourseImmediate(fromIdx, false);
-    collectibles.clearParticles();
-    state.spaceJump.active = true;
-    state.spaceJump.fromBiome = fromIdx;
-    state.spaceJump.toBiome = toIdx;
-    state.spaceJump.swapped = progress >= 0.5;
-    state.spaceJump.progress = progress;
-    if (state.spaceJump.swapped) applyCourseImmediate(toIdx, false);
-    const arcY = Math.sin(progress * Math.PI) * 14.5;
-    const arcX = Math.sin(progress * Math.PI) * 3.5;
-    camCtrl.snapToState(CAM_STATES.SPACE_JUMP, {
-      angle: state.angle,
-      courseIndex: state.biomeIndex,
-      vehicleWorldPos: new THREE.Vector3(arcX, PLANET_R + 1.2 + arcY, 0),
-      vehicleGroundPos: new THREE.Vector3(0, PLANET_R, 0),
-      vehicleForward: new THREE.Vector3(1, 0.2, 0).normalize(),
-      vehicleUp: new THREE.Vector3(0, 1, 0),
-      vehicleRight: new THREE.Vector3(0, 0, 1),
-      bank: 0,
-      jumpHeight: arcY,
-      spaceJumpProgress: progress,
-      planetPos: world.planetGroup.position,
-    });
-    for (let k = 0; k < 6; k++) stepSimulation(0.016);
+    beginSpaceJump(toIdx);
+    state.spaceJump.progress = Math.max(0.02, Math.min(0.95, progress));
+    if (state.spaceJump.progress >= 0.5) {
+      state.spaceJump.swapped = true;
+      applyCourseImmediate(toIdx, false);
+      hudUI.showArrivalPop(toIdx, 0);
+      state.angle = 8 * DEG;
+    }
+    stepSimulation(0.016);
+    snapCameraToCurrent();
+    for (let i = 0; i < 4; i++) stepSimulation(0.016);
     renderer.render(scene, camera);
   },
-  triggerSpaceJump: (nextStage = null) => {
-    const target = nextStage === null
-      ? (state.biomeIndex + 1) % BIOMES.length
-      : (typeof nextStage === 'string' ? Math.max(0, BIOMES.findIndex((b) => b.id === nextStage)) : nextStage);
-    beginSpaceJump(target);
+  triggerJump: () => {
+    onJumpPress();
+    stepSimulation(0.016);
+    onJumpRelease();
+    renderer.render(scene, camera);
   },
-  addStars: (n) => addStars(n),
-  pressHorn: () => document.getElementById('btn-horn').dispatchEvent(new PointerEvent('pointerdown')),
+  refreshFpsOverlay: () => {
+    if (showFpsOverlay) {
+      hudUI.updateFpsReadout(
+        measuredFps,
+        emaFrameMs,
+        renderer.info.render.calls,
+        renderer.info.render.triangles
+      );
+    }
+  },
 };
