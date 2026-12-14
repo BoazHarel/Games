@@ -198,9 +198,9 @@ function bakeTrackTextures() {
   }
 
   return {
-    trackAlbedo: finalizeTex(alb.canvas, { repeatX: 1, repeatY: 16, isColor: true }),
-    trackBump: finalizeTex(bmp.canvas, { repeatX: 1, repeatY: 16, isColor: false }),
-    trackRoughness: finalizeTex(rgh.canvas, { repeatX: 1, repeatY: 16, isColor: false }),
+    trackAlbedo: finalizeTex(alb.canvas, { repeatX: 1, repeatY: 36, isColor: true }),
+    trackBump: finalizeTex(bmp.canvas, { repeatX: 1, repeatY: 36, isColor: false }),
+    trackRoughness: finalizeTex(rgh.canvas, { repeatX: 1, repeatY: 36, isColor: false }),
   };
 }
 
@@ -252,7 +252,7 @@ function bakeBodyTerrain(id) {
   let repeatY = 3;
 
   if (id === 'earth') {
-    repeatX = 6; repeatY = 4;
+    repeatX = 10; repeatY = 7;
     ctx.fillStyle = '#5da838';
     ctx.fillRect(0, 0, size, size);
     for (let i = 0; i < 320; i++) {
@@ -482,7 +482,7 @@ function bakeTerrainBump() {
     bmp.ctx.arc(rng() * size, rng() * size, 2 + rng() * 6, 0, Math.PI * 2);
     bmp.ctx.fill();
   }
-  return finalizeTex(bmp.canvas, { repeatX: 6, repeatY: 4, isColor: false });
+  return finalizeTex(bmp.canvas, { repeatX: 10, repeatY: 7, isColor: false });
 }
 
 function bakeWoodTextures() {

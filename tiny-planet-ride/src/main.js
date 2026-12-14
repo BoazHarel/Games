@@ -11,11 +11,12 @@ import {
   wrapAngle,
 } from './track.js';
 import { BIOMES, DEFAULT_BIOME_INDEX, TIME_ORDER } from './biomes.js';
+import { stepRiderPhysics } from './sim.js';
 import { createTextureLibrary, createStudioEnvMap } from './textures.js';
 import { VehicleRig, DEFAULT_CUSTOMIZATION } from './vehicles.js';
 import { PlanetWorld } from './world.js';
 import { CollectiblesSystem } from './collectibles.js';
-import { CameraController } from './camera.js';
+import { CameraController, CAM_STATES } from './camera.js';
 import { AudioEngine } from './audio.js';
 import { GarageUI } from './garage-ui.js';
 
@@ -54,6 +55,7 @@ const state = {
   vy: 0,
   isAirborne: false,
   flipAngle: 0,
+  flippedThisAir: false,
   isHoldingJump: false,
   airHoldTime: 0,
   jumpBufferTimer: 0,
@@ -72,7 +74,8 @@ const state = {
   lastClackAngle: -1,
   lastSplashTime: -10,
   caveBatsScattered: false,
-  // Continuous 3D Space Transition state
+  lastSpeedMult: 1.0,
+  // Continuous 3D Space Transition state (hands off smoothly out of & back into ACTION_CHASE)
   spaceJump: {
     active: false,
     progress: 0,
@@ -113,7 +116,7 @@ const studioEnvMap = createStudioEnvMap(renderer);
 const scene = new THREE.Scene();
 scene.environment = studioEnvMap;
 
-const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.25, 280);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.25, 380);
 
 const world = new PlanetWorld(scene, textures);
 world.setTimeMood(TIME_ORDER[state.moodIndex]);
@@ -371,46 +374,10 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-function executeJump(isSuper = false, customVy = null) {
-  const baseVy = customVy !== null ? customVy : (isSuper ? 12.2 : 9.4);
-  state.vy = baseVy;
-  state.isAirborne = true;
-  state.airHoldTime = 0;
-  state.jumpBufferTimer = 0;
-  state.coyoteTimer = 0;
-  state.suspVel = 4.4;
-
-  const wp = vehicle.group.position;
-  if (isSuper) {
-    state.superSlowMoTimer = 0.65;
-    audio.playSuperLaunch();
-    collectibles.spawnBurst(wp.x, wp.y, wp.z, 12, ['#ffd23f', '#ffffff', '#ff9f1c'], 5.2, 1.0, 0.55, -5.0);
-  } else {
-    audio.playJump();
-    collectibles.spawnBurst(wp.x, wp.y, wp.z, 6, ['#e09f67', '#ffffff'], 3.4, 0.75, 0.45, -5.0);
-  }
-
-  if (getCaveFactor(state.biomeIndex, state.angle) > 0.25) {
-    world.scatterCaveBats();
-    audio.playBatChirp();
-  }
-}
-
-function triggerCaveExitFlip() {
-  state.vy = 13.4;
-  state.isAirborne = true;
-  state.airHoldTime = 0.25;
-  state.caveFlipTimer = 1.45;
-  state.suspVel = 5.0;
-  audio.playSuperLaunch();
-  audio.playFlipWhoosh();
-}
-
 let prevTime = performance.now();
 let simTime = 0;
 let emaFrameMs = 16.6;
 let slowFrames = 0;
-let flippedThisAir = false;
 
 const _basis = new THREE.Matrix4();
 const _localQuat = new THREE.Quaternion();
@@ -446,13 +413,12 @@ function stepSimulation(rawDt) {
   const course = getCourse(state.biomeIndex);
   const caveFactor = state.spaceJump.active ? 0 : getCaveFactor(course, state.angle);
 
-  // 1) Continuous 3D Space Transition between celestial bodies
+  // 1) Continuous 3D Space Transition (smoothly hands off from & back into ACTION_CHASE!)
   if (state.spaceJump.active) {
     const sj = state.spaceJump;
     sj.progress = Math.min(1, sj.progress + clampedDt / sj.duration);
     const p = sj.progress;
 
-    // Seamless handoff at exact matching position (15, -10, -8) & scale 0.62!
     if (p >= 0.5 && !sj.swapped) {
       sj.swapped = true;
       applyCourseImmediate(sj.toBiome, false);
@@ -462,13 +428,13 @@ function stepSimulation(rawDt) {
     if (!sj.swapped) {
       const k = p / 0.5;
       const ease = k * k * (3 - 2 * k);
-      world.planetGroup.position.set(-18 * ease, -4 * ease, -10 * ease);
-      world.planetGroup.scale.setScalar(1.0 - 0.50 * ease);
+      world.planetGroup.position.set(-28 * ease, -14 * ease, -6 * ease);
+      world.planetGroup.scale.setScalar(1.0 - 0.48 * ease);
     } else {
       const k = 1 - (p - 0.5) / 0.5;
       const ease = k * k * (3 - 2 * k);
-      world.planetGroup.position.set(14 * ease, 3 * ease, -8 * ease);
-      world.planetGroup.scale.setScalar(1.0 - 0.36 * ease);
+      world.planetGroup.position.set(24 * ease, -8 * ease, -2 * ease);
+      world.planetGroup.scale.setScalar(1.0 - 0.34 * ease);
     }
 
     _planetQuat.copy(getPlanetFrameQuat(state.biomeIndex, state.angle));
@@ -476,15 +442,15 @@ function stepSimulation(rawDt) {
     const landPos = samp.U.clone().multiplyScalar(PLANET_R + samp.elev);
 
     const arcY = Math.sin(p * Math.PI) * 14.5;
-    const arcX = Math.sin(p * Math.PI) * 3.2;
-    _worldPos.set(arcX, PLANET_R + 1.5 + arcY, 0);
+    const arcX = Math.sin(p * Math.PI) * 3.5;
+    _worldPos.set(arcX, PLANET_R + 1.2 + arcY, 0);
     _worldGround.copy(landPos).applyQuaternion(_planetQuat).add(world.planetGroup.position);
-    _worldFwd.set(1, Math.cos(p * Math.PI) * 0.65, 0).normalize();
+    _worldFwd.set(1, Math.cos(p * Math.PI) * 0.42, 0).normalize();
     _worldUp.set(0, 1, 0);
     _worldRight.set(0, 0, 1);
 
     state.flipAngle = p * TWO_PI * 2;
-    state.pitch = Math.cos(p * Math.PI) * 0.45;
+    state.pitch = Math.cos(p * Math.PI) * 0.38;
     state.heightAboveR = samp.elev + arcY;
 
     collectibles.spawnRocketTrail(_worldPos, _worldFwd);
@@ -513,7 +479,7 @@ function stepSimulation(rawDt) {
     vehicle.group.position.copy(_worldPos);
     vehicle.group.quaternion.identity();
     vehicle.updateContactShadow(_worldGround, _worldUp, 10, true);
-    vehicle.update(dt, 9.0, true, state.pitch, 0, 1.0, 0.0, simTime, state.flipAngle);
+    vehicle.update(dt, 10.5, true, state.pitch, 0, 1.0, 0.0, simTime, state.flipAngle);
 
     collectibles.update(dt, simTime, state.angle, state.heightAboveR, _worldPos, false, true);
     const targetBiome = BIOMES[sj.toBiome];
@@ -525,42 +491,47 @@ function stepSimulation(rawDt) {
     });
     camCtrl.update(clampedDt, {
       angle: state.angle,
+      courseIndex: state.biomeIndex,
       isAirborne: true,
       isCaveFlip: false,
       isSpaceJump: true,
+      spaceJumpProgress: sj.progress,
       garageOpen: false,
       vehicleWorldPos: _worldPos,
+      vehicleGroundPos: _worldGround,
       vehicleForward: _worldFwd,
       vehicleUp: _worldUp,
       vehicleRight: _worldRight,
       bank: 0,
       jumpHeight: arcY,
+      speedMult: 1.25,
+      planetPos: world.planetGroup.position,
       time: simTime,
     });
     return;
   }
 
-  // 2) Normal Driving or Garage Turntable
+  // 2) Normal Driving (Action-Cam Chase) or Garage Turntable
   world.planetGroup.position.set(0, 0, 0);
   world.planetGroup.scale.setScalar(1);
 
   if (!state.garageOpen) {
-    if (state.boostTimer > 0) state.boostTimer = Math.max(0, state.boostTimer - clampedDt);
-    if (state.celebrationTimer > 0) state.celebrationTimer = Math.max(0, state.celebrationTimer - clampedDt);
-    if (state.jumpBufferTimer > 0) state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - clampedDt);
-    if (state.coyoteTimer > 0) state.coyoteTimer = Math.max(0, state.coyoteTimer - clampedDt);
+    const simRes = stepRiderPhysics(
+      state,
+      clampedDt,
+      dt,
+      { isHoldingJump: state.isHoldingJump },
+      { portalPrimed: world.portalPrimed, enableCaveCeilingGuard: true }
+    );
+    const ev = simRes.events;
+    state.lastSpeedMult = simRes.speedMult;
 
-    const speedMult =
-      (biome.speedMult || 1.0) *
-      (state.boostTimer > 0 ? 1.38 : 1.0) *
-      (state.celebrationTimer > 0 ? 1.18 : 1.0);
-    const angSpeed = 0.42 * speedMult;
+    if (ev.spaceLaunch) {
+      beginSpaceJump((state.biomeIndex + 1) % BIOMES.length);
+      return;
+    }
 
-    const prevAngle = state.angle;
-    state.angle = wrapAngle(state.angle + angSpeed * dt);
-
-    if (prevAngle > 300 * DEG && state.angle < 60 * DEG) {
-      state.laps++;
+    if (ev.lapCompleted) {
       collectibles.resetLapCollectibles();
       world.resetProps();
       state.caveBatsScattered = false;
@@ -575,108 +546,52 @@ function stepSimulation(rawDt) {
       audio.playBatChirp();
     }
 
-    const groundH = evaluateCourseElevation(course, state.angle);
-    const samp = sampleCourse(course, state.angle);
-
-    for (const ramp of course.ramps) {
-      if (prevAngle <= ramp.lip && state.angle > ramp.lip) {
-        if (ramp.isSpaceLaunch && world.portalPrimed) {
-          beginSpaceJump((state.biomeIndex + 1) % BIOMES.length);
-          return;
-        }
-        state.lastRampLip = ramp;
-        state.coyoteTimer = 0.16;
-        state.lastRampSuperUsed = false;
-
-        if (!state.isAirborne || state.heightAboveR <= groundH + 0.35) {
-          if (ramp.isCaveExit) {
-            triggerCaveExitFlip();
-            state.lastRampSuperUsed = true;
-          } else if (state.jumpBufferTimer > 0) {
-            executeJump(true, ramp.launchVy * 1.24);
-            state.lastRampSuperUsed = true;
-          } else {
-            executeJump(false, ramp.launchVy * 0.94);
-          }
-        }
-      }
+    const wpNow = vehicle.group.position;
+    if (ev.caveExitFlip) {
+      state.suspVel = 5.0;
+      audio.playSuperLaunch();
+      audio.playFlipWhoosh();
+    } else if (ev.superJumped) {
+      state.suspVel = 4.5;
+      audio.playSuperLaunch();
+      collectibles.spawnBurst(wpNow.x, wpNow.y, wpNow.z, 12, ['#ffd23f', '#ffffff', '#ff9f1c'], 5.2, 1.0, 0.55, -5.0);
+      if (caveFactor > 0.25) { world.scatterCaveBats(); audio.playBatChirp(); }
+    } else if (ev.jumped) {
+      state.suspVel = 4.2;
+      audio.playJump();
+      collectibles.spawnBurst(wpNow.x, wpNow.y, wpNow.z, 6, ['#e09f67', '#ffffff'], 3.4, 0.75, 0.45, -5.0);
+      if (caveFactor > 0.25) { world.scatterCaveBats(); audio.playBatChirp(); }
+    }
+    if (ev.flipStarted) {
+      audio.playFlipWhoosh();
     }
 
-    if (state.coyoteTimer > 0 && state.jumpBufferTimer > 0 && !state.lastRampSuperUsed && state.lastRampLip) {
-      state.lastRampSuperUsed = true;
-      executeJump(true, state.lastRampLip.launchVy * 1.24);
-    }
-
-    if (!state.isAirborne && state.jumpBufferTimer > 0) {
-      const onRamp = course.ramps.find((r) => state.angle >= r.start && state.angle <= r.lip);
-      if (onRamp) {
-        executeJump(true, onRamp.launchVy * 1.15);
-      } else {
-        executeJump(false, 9.4);
+    if (state.isAirborne && (state.isHoldingJump || state.caveFlipTimer > 0) && (state.airHoldTime > 0.09 || state.caveFlipTimer > 0)) {
+      if (Math.random() < 0.65) {
+        collectibles.spawnParticle(
+          wpNow.x + (Math.random() - 0.5) * 0.6,
+          wpNow.y + 0.4,
+          wpNow.z + (Math.random() - 0.5) * 0.4,
+          -1.2, -0.4, (Math.random() - 0.5) * 0.5,
+          '#ffe047', 0.85, 0.45, -1.5
+        );
       }
     }
 
     const sz = course.splashZone;
     const inSplash = sz && state.angle >= sz.start && state.angle <= sz.end;
 
-    if (state.isAirborne) {
-      const G = 21.5 * biome.gravityMult;
-      state.vy -= G * dt;
-      state.heightAboveR += state.vy * dt;
-
-      if (state.isHoldingJump || state.caveFlipTimer > 0) {
-        state.airHoldTime += dt;
-        if (state.airHoldTime > 0.09 || state.caveFlipTimer > 0) {
-          const spinRate = state.caveFlipTimer > 0 ? 6.6 : 8.6;
-          state.flipAngle += spinRate * dt;
-          if (!flippedThisAir) {
-            flippedThisAir = true;
-            audio.playFlipWhoosh();
-          }
-          if (Math.random() < 0.65) {
-            const wp = vehicle.group.position;
-            collectibles.spawnParticle(
-              wp.x + (Math.random() - 0.5) * 0.6,
-              wp.y + 0.4,
-              wp.z + (Math.random() - 0.5) * 0.4,
-              -1.2, -0.4, (Math.random() - 0.5) * 0.5,
-              '#ffe047', 0.85, 0.45, -1.5
-            );
-          }
-        }
+    if (ev.landed) {
+      state.suspVel = -Math.min(6.4, ev.impactVy * 0.56);
+      audio.playLand(ev.impactVy * 0.08, caveFactor);
+      if (inSplash) {
+        _triggerSplashVfx(sz.type, 1.3);
+      } else {
+        collectibles.spawnClayDust(wpNow, biome.trackColor);
       }
-
-      const distToGround = state.heightAboveR - groundH;
-      if (state.vy < 0 && distToGround < 1.8 && state.flipAngle !== 0) {
-        const nearestTurn = Math.round(state.flipAngle / TWO_PI) * TWO_PI;
-        state.flipAngle += (nearestTurn - state.flipAngle) * Math.min(1, dt * 15);
-      }
-
-      if (state.heightAboveR <= groundH) {
-        const impactVy = Math.abs(state.vy);
-        state.heightAboveR = groundH;
-        state.vy = 0;
-        state.isAirborne = false;
-        state.flipAngle = 0;
-        flippedThisAir = false;
-        state.airHoldTime = 0;
-
-        state.suspVel = -Math.min(6.4, impactVy * 0.56);
-        audio.playLand(impactVy * 0.08, caveFactor);
-
-        if (inSplash) {
-          _triggerSplashVfx(sz.type, 1.3);
-        } else {
-          collectibles.spawnClayDust(vehicle.group.position, biome.trackColor);
-        }
-      }
-    } else {
-      state.heightAboveR = groundH;
-      state.flipAngle = 0;
-      flippedThisAir = false;
-
+    } else if (!state.isAirborne) {
       if (course.bridge && state.angle >= course.bridge.start && state.angle <= course.bridge.end) {
-        if (state.lastClackAngle < 0 || Math.abs(state.angle - state.lastClackAngle) > 2.6 * DEG) {
+        if (state.lastClackAngle < 0 || Math.abs(state.angle - state.lastClackAngle) > 2.0 * DEG) {
           state.lastClackAngle = state.angle;
           audio.playBridgeClack();
         }
@@ -690,7 +605,7 @@ function stepSimulation(rawDt) {
       }
     }
 
-    const hitInfo = world.checkPropHits(state.angle, state.heightAboveR - groundH);
+    const hitInfo = world.checkPropHits(state.angle, state.heightAboveR - simRes.groundH);
     if (hitInfo) {
       audio.playPropSmash(hitInfo.propType);
       collectibles.spawnPropSmash(hitInfo.worldPos, hitInfo.propType);
@@ -700,25 +615,24 @@ function stepSimulation(rawDt) {
     if (state.celebrationTimer > 0 && caveFactor < 0.35) {
       const rainbow = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#b5179e'];
       const col = rainbow[Math.floor(simTime * 16) % rainbow.length];
-      const wp = vehicle.group.position;
-      collectibles.spawnParticle(wp.x - _worldFwd.x * 0.9, wp.y + 0.5, wp.z - _worldFwd.z * 0.9, -2.5, 0.4, (Math.random() - 0.5) * 0.6, col, 0.85, 0.45, 0);
+      collectibles.spawnParticle(wpNow.x - _worldFwd.x * 0.9, wpNow.y + 0.5, wpNow.z - _worldFwd.z * 0.9, -2.5, 0.4, (Math.random() - 0.5) * 0.6, col, 0.85, 0.45, 0);
       if (Math.random() < 0.10) {
-        collectibles.spawnBurst(wp.x + (Math.random() - 0.5) * 8, wp.y + 4 + Math.random() * 4, (Math.random() - 0.5) * 4, 12, rainbow, 6.2, 0.85, 0.75, -4.5);
+        collectibles.spawnBurst(wpNow.x + 8 + (Math.random() - 0.5) * 8, wpNow.y + 4 + Math.random() * 4, wpNow.z + (Math.random() - 0.5) * 8, 12, rainbow, 6.2, 0.85, 0.75, -4.5);
       }
     }
 
-    // Location-specific ambient cosmic VFX (diamond rain, solar sparks, lava plumes, ring glitter, warp sparks)
     if (caveFactor < 0.35) {
-      collectibles.spawnAmbientEffect(dt, biome.ambientEffect, vehicle.group.position);
+      collectibles.spawnAmbientEffect(dt, biome.ambientEffect, wpNow);
     }
 
+    const sampSlope = sampleCourse(course, state.angle);
     const targetPitch = state.isAirborne
       ? Math.max(-0.45, Math.min(0.55, state.vy * 0.042))
-      : Math.atan(samp.slope);
+      : Math.atan(sampSlope.slope);
     state.pitch += (targetPitch - state.pitch) * Math.min(1, dt * 12);
 
     audio.updateContinuous(
-      dt, simTime, state.customization.vehicle, speedMult, state.isAirborne, caveFactor, false
+      dt, simTime, state.customization.vehicle, simRes.speedMult, state.isAirborne, caveFactor, false
     );
   } else {
     state.turntableYaw += dt * 0.55;
@@ -760,7 +674,7 @@ function stepSimulation(rawDt) {
 
   const hlStrength = state.garageOpen ? 0.0 : world.getHeadlightStrength(caveFactor);
   vehicle.update(
-    dt, state.garageOpen ? 0 : 6.0, state.isAirborne, state.pitch,
+    dt, state.garageOpen ? 0 : 10.6 * state.lastSpeedMult, state.isAirborne, state.pitch,
     state.suspOffset, squashScale, hlStrength, simTime, state.flipAngle
   );
 
@@ -779,7 +693,7 @@ function stepSimulation(rawDt) {
 
   if (world.campfireAnchor && Math.random() < dt * 10) {
     const worldCamp = world.campfireAnchor.localPos.clone().applyQuaternion(_planetQuat);
-    if (worldCamp.y > 4) {
+    if (worldCamp.y > PLANET_R - 4) {
       collectibles.spawnParticle(
         worldCamp.x, worldCamp.y + 0.35, worldCamp.z,
         (Math.random() - 0.5) * 0.4, 1.6 + Math.random() * 0.9, (Math.random() - 0.5) * 0.4,
@@ -791,16 +705,21 @@ function stepSimulation(rawDt) {
   world.update(dt, simTime, _planetQuat, caveFactor, camera.position, _worldPos, null);
   camCtrl.update(clampedDt, {
     angle: state.angle,
+    courseIndex: state.biomeIndex,
     isAirborne: state.isAirborne,
     isCaveFlip: state.caveFlipTimer > 0,
     isSpaceJump: false,
+    spaceJumpProgress: 0,
     garageOpen: state.garageOpen,
     vehicleWorldPos: _worldPos,
+    vehicleGroundPos: _worldGround,
     vehicleForward: _worldFwd,
     vehicleUp: _worldUp,
     vehicleRight: _worldRight,
     bank: sampNow.bank,
     jumpHeight: jumpClearance,
+    speedMult: state.lastSpeedMult,
+    planetPos: world.planetGroup.position,
     time: simTime,
   });
 }
@@ -822,10 +741,21 @@ function _triggerSplashVfx(type, mult = 1.0) {
   }
 }
 
+let fpsFrames = 0;
+let fpsLastTime = performance.now();
+let measuredFps = 60;
+
 function animate(now) {
   requestAnimationFrame(animate);
   const rawDt = (now - prevTime) / 1000;
   prevTime = now;
+
+  fpsFrames++;
+  if (now - fpsLastTime >= 500) {
+    measuredFps = Math.round((fpsFrames * 1000) / (now - fpsLastTime) * 10) / 10;
+    fpsFrames = 0;
+    fpsLastTime = now;
+  }
 
   const frameMs = rawDt * 1000;
   emaFrameMs = emaFrameMs * 0.92 + frameMs * 0.08;
@@ -850,17 +780,24 @@ function snapCameraToCurrent() {
   const pq = getPlanetFrameQuat(course, state.angle);
   const samp = sampleCourse(course, state.angle);
   const wp = samp.U.clone().multiplyScalar(PLANET_R + state.heightAboveR).applyQuaternion(pq);
+  const gp = samp.U.clone().multiplyScalar(PLANET_R + samp.elev).applyQuaternion(pq);
   const fwd = samp.T.clone().applyQuaternion(pq).normalize();
   const up = samp.U_banked.clone().applyQuaternion(pq).normalize();
   const right = samp.B_banked.clone().applyQuaternion(pq).normalize();
-  const nextCam = camCtrl.determineState(state.angle, state.isAirborne, state.caveFlipTimer > 0, state.spaceJump.active, state.garageOpen);
+  const nextCam = camCtrl.determineState(state.spaceJump.active, state.garageOpen);
   camCtrl.snapToState(nextCam, {
+    angle: state.angle,
+    courseIndex: state.biomeIndex,
     vehicleWorldPos: wp,
+    vehicleGroundPos: gp,
     vehicleForward: fwd,
     vehicleUp: up,
     vehicleRight: right,
     bank: samp.bank,
     jumpHeight: Math.max(0, state.heightAboveR - samp.elev),
+    speedMult: state.lastSpeedMult,
+    planetPos: world.planetGroup.position,
+    spaceJumpProgress: state.spaceJump.progress,
   });
 }
 
@@ -873,6 +810,8 @@ window.__TPR__ = {
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       dpr: currentDpr,
+      fps: measuredFps,
+      emaFrameMs: Math.round(emaFrameMs * 10) / 10,
       angleDeg: Math.round((state.angle / DEG) * 10) / 10,
       stageId: BIOMES[state.biomeIndex].id,
       stageName: BIOMES[state.biomeIndex].name,
@@ -950,7 +889,7 @@ window.__TPR__ = {
     stepSimulation(0.016);
     renderer.render(scene, camera);
   },
-  poseCaveBats: (stageOrId = 'earth', deg = 252) => {
+  poseCaveBats: (stageOrId = 'earth', deg = 250) => {
     finishSpaceJumpImmediate();
     state.garageOpen = false;
     garageUI.setOpen(false);
@@ -969,7 +908,7 @@ window.__TPR__ = {
     stepSimulation(0.016);
     renderer.render(scene, camera);
   },
-  poseSpaceJump: (fromId = 'earth', toId = 'saturn', progress = 0.38) => {
+  poseSpaceJump: (fromId = 'earth', toId = 'saturn', progress = 0.36) => {
     state.garageOpen = false;
     garageUI.setOpen(false);
     garageUI.hideArrivalPop();
@@ -983,13 +922,20 @@ window.__TPR__ = {
     state.spaceJump.swapped = progress >= 0.5;
     state.spaceJump.progress = progress;
     if (state.spaceJump.swapped) applyCourseImmediate(toIdx, false);
-    camCtrl.snapToState('SPACE_JUMP', {
-      vehicleWorldPos: new THREE.Vector3(2, 22, 0),
-      vehicleForward: new THREE.Vector3(1, 0.2, 0),
+    const arcY = Math.sin(progress * Math.PI) * 14.5;
+    const arcX = Math.sin(progress * Math.PI) * 3.5;
+    camCtrl.snapToState(CAM_STATES.SPACE_JUMP, {
+      angle: state.angle,
+      courseIndex: state.biomeIndex,
+      vehicleWorldPos: new THREE.Vector3(arcX, PLANET_R + 1.2 + arcY, 0),
+      vehicleGroundPos: new THREE.Vector3(0, PLANET_R, 0),
+      vehicleForward: new THREE.Vector3(1, 0.2, 0).normalize(),
       vehicleUp: new THREE.Vector3(0, 1, 0),
       vehicleRight: new THREE.Vector3(0, 0, 1),
       bank: 0,
-      jumpHeight: 10,
+      jumpHeight: arcY,
+      spaceJumpProgress: progress,
+      planetPos: world.planetGroup.position,
     });
     for (let k = 0; k < 6; k++) stepSimulation(0.016);
     renderer.render(scene, camera);

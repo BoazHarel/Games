@@ -1,12 +1,21 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { COURSES } from './courses.js';
 
-export const PLANET_R = 12.0;
+export const PLANET_R = 28.0;
 export const DEG = Math.PI / 180;
 export const TWO_PI = Math.PI * 2;
 
 export const SPACE_LAUNCH_START = 340 * DEG;
 export const SPACE_LAUNCH_LIP = 355 * DEG;
+
+// Shared cave bore & clearance geometry constants (single source of truth for world.js, sim.js, camera.js)
+export const CAVE_HALF_W = 4.6;
+export const CAVE_CROWN_H = 6.2;
+export const VEHICLE_TOP_CLEARANCE = 2.45;
+export const CAVE_CEILING_SAFETY = 0.35;
+export const CAVE_APPROACH_FUNNEL_DEG = 14;
+export const CAVE_ENTRANCE_MARGIN_DEG = 2.5;
+export const CAVE_EXIT_MARGIN_DEG = 1.5;
 
 export function wrapAngle(a) {
   let r = a % TWO_PI;
@@ -36,7 +45,6 @@ export function evaluateCourseLat(courseOrIdx, s) {
   for (const term of c.latTerms) {
     lat += term.amp * Math.sin(term.freq * s + term.phase);
   }
-  // Smooth taper right near Space Launch lip (340°..360° -> 0°) for crisp cosmic trajectory
   const a = wrapAngle(s);
   if (a > 330 * DEG) {
     const fade = 1 - smoothstep(332 * DEG, 355 * DEG, a);
@@ -128,7 +136,7 @@ export function sampleCourse(courseOrIdx, s) {
   const dTds = new THREE.Vector3().subVectors(Tp, Tm).multiplyScalar(1 / (2 * eps));
   const kappa = dTds.dot(B);
 
-  const rawBank = Math.max(-0.34, Math.min(0.34, kappa * (c.bankStrength || 0.45)));
+  const rawBank = Math.max(-0.32, Math.min(0.32, kappa * (c.bankStrength || 0.45)));
   const cosB = Math.cos(rawBank);
   const sinB = Math.sin(rawBank);
 
@@ -160,9 +168,55 @@ export function getCaveFactor(courseOrIdx, angle) {
   const a = wrapAngle(angle);
   const start = c.cave.start;
   const end = c.cave.end;
-  const enter = smoothstep(start - 5 * DEG, start + 7 * DEG, a);
+  const enter = smoothstep(start - 5 * DEG, start + 6 * DEG, a);
   const exit = 1 - smoothstep(end - 5 * DEG, end + 5 * DEG, a);
   return Math.max(0, Math.min(1, enter * exit));
+}
+
+/**
+ * Computes exact cave ceiling clearance envelope (above PLANET_R) at angle `angle`.
+ * Matches the inner bore built in world.js (PLANET_R + elev - 0.18 + CAVE_CROWN_H).
+ * Returns null outside the cave + approach funnel zone.
+ */
+export function getCaveCeilingClearance(courseOrIdx, angle, vehicleTopClearance = VEHICLE_TOP_CLEARANCE) {
+  const c = getCourse(courseOrIdx);
+  const a = wrapAngle(angle);
+  const start = c.cave.start;
+  const end = c.cave.end;
+  const funnelStart = start - CAVE_APPROACH_FUNNEL_DEG * DEG;
+  const hardStart = start - CAVE_ENTRANCE_MARGIN_DEG * DEG;
+  const hardEnd = end + CAVE_EXIT_MARGIN_DEG * DEG;
+
+  if (a < funnelStart || a > hardEnd) return null;
+
+  const groundH = evaluateCourseElevation(c, a);
+  // Inner bore roof center height above PLANET_R (accounting for -0.18 base tuck in world.js)
+  const innerCeilingH = groundH - 0.18 + CAVE_CROWN_H;
+  const hardMaxVehicleH = Math.max(groundH + 0.4, innerCeilingH - vehicleTopClearance - CAVE_CEILING_SAFETY);
+
+  if (a >= hardStart) {
+    return {
+      inCave: a >= start && a <= end,
+      inHardZone: true,
+      inFunnel: false,
+      groundH,
+      innerCeilingH,
+      maxVehicleHeight: hardMaxVehicleH,
+    };
+  }
+
+  // Smooth approach funnel guiding high pre-cave jumps cleanly underneath the cave portal arch
+  const t = smoothstep(funnelStart, hardStart, a);
+  const skyCap = groundH + 14.0;
+  const funnelMaxH = skyCap + (hardMaxVehicleH - skyCap) * t;
+  return {
+    inCave: false,
+    inHardZone: false,
+    inFunnel: true,
+    groundH,
+    innerCeilingH,
+    maxVehicleHeight: funnelMaxH,
+  };
 }
 
 /**
@@ -172,7 +226,7 @@ export function getCaveFactor(courseOrIdx, angle) {
 export function getPlanetFrameQuat(courseOrIdx, s) {
   const lat = evaluateCourseLat(courseOrIdx, s);
   const qSpin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), s);
-  const qTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.22 * lat);
+  const qTilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.32 * lat);
   return qTilt.multiply(qSpin);
 }
 
