@@ -211,50 +211,51 @@ export class CollectiblesSystem {
 
   spawnAmbientEffect(dt, ambientEffect, vehiclePos) {
     if (!ambientEffect || ambientEffect === 'none') return;
+    const vx = vehiclePos ? vehiclePos.x : 0;
+    const vy = vehiclePos ? vehiclePos.y : PLANET_R;
+    const vz = vehiclePos ? vehiclePos.z : 0;
     if (ambientEffect === 'diamondRain' && Math.random() < dt * 36) {
       this.spawnParticle(
-        (Math.random() - 0.5) * 32, 24 + Math.random() * 6, (Math.random() - 0.5) * 14,
+        vx + 6 + Math.random() * 28, vy + 10 + Math.random() * 8, vz + (Math.random() - 0.5) * 20,
         -2.8, -7.2 - Math.random() * 2.5, (Math.random() - 0.5) * 0.6,
         Math.random() > 0.4 ? '#c5f6fa' : '#ffffff', 0.72, 1.8, -1.0
       );
     } else if (ambientEffect === 'solarSparks' && Math.random() < dt * 28) {
-      const a = Math.random() * Math.PI * 2;
       this.spawnParticle(
-        Math.sin(a) * 13.5, Math.cos(a) * 13.5, (Math.random() - 0.5) * 8,
-        Math.sin(a) * 4.5, Math.cos(a) * 4.5, (Math.random() - 0.5) * 1.5,
+        vx + 4 + Math.random() * 24, vy + Math.random() * 4, vz + (Math.random() - 0.5) * 18,
+        -1.5 + (Math.random() - 0.5) * 2.0, 4.5 + Math.random() * 3.5, (Math.random() - 0.5) * 1.5,
         Math.random() > 0.4 ? '#ffe047' : '#ff6a00', 0.85, 1.1, 0.0
       );
-    } else if (ambientEffect === 'ringGlitter' && Math.random() < dt * 26) {
+    } else if (ambientEffect === 'ringGlitter' && Math.random() < dt * 28) {
       this.spawnParticle(
-        (Math.random() - 0.5) * 26, 8 + Math.random() * 14, (Math.random() - 0.5) * 10,
-        -1.5, 0.4, (Math.random() - 0.5) * 0.6,
+        vx + 4 + Math.random() * 28, vy + 1 + Math.random() * 12, vz + (Math.random() - 0.5) * 18,
+        -2.0, 0.4, (Math.random() - 0.5) * 0.6,
         Math.random() > 0.45 ? '#7ceeff' : '#ffe5a3', 0.68, 1.4, 0.0
       );
     } else if (ambientEffect === 'lavaPlumes' && Math.random() < dt * 24) {
       this.spawnParticle(
-        (Math.random() - 0.5) * 14, 13 + Math.random() * 3, (Math.random() - 0.5) * 8,
+        vx + 6 + Math.random() * 20, vy + Math.random() * 3, vz + (Math.random() - 0.5) * 14,
         (Math.random() - 0.5) * 2.2, 5.5 + Math.random() * 3.0, (Math.random() - 0.5) * 2.2,
         Math.random() > 0.35 ? '#ff5900' : '#ffe047', 0.85, 1.1, -6.5
       );
     } else if ((ambientEffect === 'iceGeysers' || ambientEffect === 'cometJets') && Math.random() < dt * 28) {
       this.spawnParticle(
-        (Math.random() - 0.5) * 16, 13 + Math.random() * 2, (Math.random() - 0.5) * 8,
+        vx + 6 + Math.random() * 22, vy + Math.random() * 3, vz + (Math.random() - 0.5) * 16,
         -1.8 + (Math.random() - 0.5) * 1.6, 5.8 + Math.random() * 2.8, (Math.random() - 0.5) * 1.6,
         Math.random() > 0.4 ? '#99f0ff' : '#ffffff', 0.78, 1.25, -4.5
       );
     } else if (ambientEffect === 'stardust' && Math.random() < dt * 28) {
       const cols = ['#f472b6', '#38bdf8', '#e879f9', '#ffe066'];
       this.spawnParticle(
-        (Math.random() - 0.5) * 30, 6 + Math.random() * 18, (Math.random() - 0.5) * 12,
-        -1.0, 0.6, (Math.random() - 0.5) * 0.6,
+        vx + 4 + Math.random() * 28, vy + 1 + Math.random() * 14, vz + (Math.random() - 0.5) * 20,
+        -1.5, 0.6, (Math.random() - 0.5) * 0.6,
         cols[Math.floor(Math.random() * cols.length)], 0.72, 1.6, 0.0
       );
     } else if (ambientEffect === 'warpSparks' && Math.random() < dt * 32) {
       const cols = ['#ff9e2c', '#ffe066', '#38bdf8', '#a855f7'];
-      const a = Math.random() * Math.PI * 2;
       this.spawnParticle(
-        Math.cos(a) * 18, 4 + Math.sin(a) * 10, (Math.random() - 0.5) * 8,
-        -Math.sin(a) * 6.5, Math.cos(a) * 3.5, (Math.random() - 0.5) * 1.2,
+        vx + 6 + Math.random() * 26, vy + 1 + Math.random() * 10, vz + (Math.random() - 0.5) * 18,
+        -5.5, 1.5, (Math.random() - 0.5) * 1.2,
         cols[Math.floor(Math.random() * cols.length)], 0.82, 0.9, 0.0
       );
     }
@@ -346,18 +347,21 @@ export class CollectiblesSystem {
     }
     this.ringInstanced.instanceMatrix.needsUpdate = true;
 
-    // Gentle snow flurries on Snowy Alps stage
-    if (snowFlurries && !isSpaceJumping && Math.random() < dt * 28) {
+    // Gentle snow flurries in chase-cam forward sky
+    if (snowFlurries && !isSpaceJumping && Math.random() < dt * 30) {
+      const vx = vehicleWorldPos ? vehicleWorldPos.x : 0;
+      const vy = vehicleWorldPos ? vehicleWorldPos.y : PLANET_R;
+      const vz = vehicleWorldPos ? vehicleWorldPos.z : 0;
       this.spawnParticle(
-        (Math.random() - 0.5) * 32,
-        24 + Math.random() * 6,
-        (Math.random() - 0.5) * 18,
-        -1.2 + Math.random() * 0.8,
-        -2.4 - Math.random() * 1.4,
+        vx + 4 + Math.random() * 26,
+        vy + 8 + Math.random() * 8,
+        vz + (Math.random() - 0.5) * 20,
+        -1.8 + Math.random() * 0.8,
+        -2.6 - Math.random() * 1.4,
         (Math.random() - 0.5) * 0.8,
         '#ffffff',
         0.55,
-        2.6,
+        2.4,
         -0.3
       );
     }

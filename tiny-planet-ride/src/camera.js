@@ -1,10 +1,19 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { PLANET_R, DEG, wrapAngle } from './track.js';
+import {
+  PLANET_R,
+  DEG,
+  CAVE_HALF_W,
+  CAVE_CROWN_H,
+  wrapAngle,
+  smoothstep,
+  getCourse,
+  evaluateCourseElevation,
+  getCaveFactor,
+  getCaveCeilingClearance,
+} from './track.js';
 
 export const CAM_STATES = {
-  ORBIT_DIORAMA: 'ORBIT_DIORAMA',
-  CAVE_CHASE: 'CAVE_CHASE',
-  FLIP_HERO: 'FLIP_HERO',
+  ACTION_CHASE: 'ACTION_CHASE',
   SPACE_JUMP: 'SPACE_JUMP',
   GARAGE_TURNTABLE: 'GARAGE_TURNTABLE',
 };
@@ -23,120 +32,200 @@ function smoothDampScalar(current, target, velObj, key, smoothTime, dt) {
 export class CameraController {
   constructor(camera) {
     this.camera = camera;
-    this.state = CAM_STATES.ORBIT_DIORAMA;
+    this.state = CAM_STATES.ACTION_CHASE;
 
-    this.pos = new THREE.Vector3(-3.6, 20.6, 36.0);
-    this.look = new THREE.Vector3(0.5, 2.1, 0.0);
+    this.pos = new THREE.Vector3(-8.0, PLANET_R + 3.4, 0.0);
+    this.look = new THREE.Vector3(12.0, PLANET_R + 1.4, 0.0);
     this.up = new THREE.Vector3(0, 1, 0);
-    this.fov = 45;
+    this.fov = 58;
+    this.curveSwing = 0;
 
     this.posVel = new THREE.Vector3();
     this.lookVel = new THREE.Vector3();
     this.upVel = new THREE.Vector3();
     this.fovVel = { v: 0 };
+    this.swingVel = { v: 0 };
 
     this._targetPos = new THREE.Vector3();
     this._targetLook = new THREE.Vector3();
     this._targetUp = new THREE.Vector3(0, 1, 0);
-    this._targetFov = 45;
+    this._targetFov = 58;
 
     this.aspect = 1340 / 800;
-    this.snapToState(CAM_STATES.ORBIT_DIORAMA, {
+    this.snapToState(CAM_STATES.ACTION_CHASE, {
+      angle: 12 * DEG,
+      courseIndex: 3,
       vehicleWorldPos: new THREE.Vector3(0, PLANET_R, 0),
+      vehicleGroundPos: new THREE.Vector3(0, PLANET_R, 0),
       vehicleForward: new THREE.Vector3(1, 0, 0),
       vehicleUp: new THREE.Vector3(0, 1, 0),
       vehicleRight: new THREE.Vector3(0, 0, 1),
       bank: 0,
       jumpHeight: 0,
+      speedMult: 1,
+      isAirborne: false,
+      isCaveFlip: false,
+      isSpaceJump: false,
+      spaceJumpProgress: 0,
+      garageOpen: false,
+      planetPos: new THREE.Vector3(0, 0, 0),
     });
   }
 
   setAspect(aspect) {
-    this.aspect = Math.max(0.5, aspect);
+    this.aspect = Math.max(0.4, aspect);
     this.camera.aspect = this.aspect;
     this.camera.updateProjectionMatrix();
   }
 
-  determineState(angle, isAirborne, isCaveFlip, isSpaceJump, garageOpen) {
+  determineState(isSpaceJump, garageOpen) {
     if (garageOpen) return CAM_STATES.GARAGE_TURNTABLE;
     if (isSpaceJump) return CAM_STATES.SPACE_JUMP;
-    const a = wrapAngle(angle);
-    if (a >= 218 * DEG && a <= 292 * DEG) return CAM_STATES.CAVE_CHASE;
-    if (isCaveFlip || (a >= 298 * DEG && a <= 324 * DEG && isAirborne)) return CAM_STATES.FLIP_HERO;
-    return CAM_STATES.ORBIT_DIORAMA;
+    return CAM_STATES.ACTION_CHASE;
   }
 
-  _computeTargets(state, ctx, time = 0) {
-    const portraitScale = this.aspect < 1.15 ? 1.15 / this.aspect : 1.0;
+  _computeCaveTighten(courseOrIdx, angle) {
+    const c = getCourse(courseOrIdx);
+    const a = wrapAngle(angle);
+    const enter = smoothstep(c.cave.start - 15 * DEG, c.cave.start - 1 * DEG, a);
+    const exit = 1 - smoothstep(c.cave.end - 2 * DEG, c.cave.end + 8 * DEG, a);
+    return Math.max(0, Math.min(1, enter * exit));
+  }
+
+  _computeTargets(state, ctx, dtForSwing = 0.016) {
+    const isPortrait = this.aspect < 0.95;
+    const isShortLandscape = this.aspect > 1.85;
+    const portraitScale = isPortrait ? Math.min(1.45, 1.05 / Math.max(0.45, this.aspect)) : 1.0;
+
     const wp = ctx.vehicleWorldPos;
+    const gp = ctx.vehicleGroundPos || wp;
     const fwd = ctx.vehicleForward;
     const up = ctx.vehicleUp;
     const right = ctx.vehicleRight;
     const bank = ctx.bank || 0;
-    const jumpHeight = ctx.jumpHeight || 0;
+    const jumpHeight = Math.max(0, ctx.jumpHeight || 0);
+    const speedMult = ctx.speedMult || 1.0;
+    const planetPos = ctx.planetPos || new THREE.Vector3(0, 0, 0);
 
+    // 1) Icon-Only Garage Turntable Showcase (responsive for tablet, mobile portrait & mobile landscape)
     if (state === CAM_STATES.GARAGE_TURNTABLE) {
+      const distMult = isPortrait ? 1.25 : isShortLandscape ? 1.12 : 1.0;
       this._targetPos.copy(wp)
-        .addScaledVector(right, 8.6 * portraitScale)
-        .addScaledVector(fwd, 5.8)
-        .addScaledVector(up, 3.05);
-      this._targetLook.copy(wp).addScaledVector(up, 0.35);
+        .addScaledVector(right, 8.2 * distMult)
+        .addScaledVector(fwd, 5.6 * distMult)
+        .addScaledVector(up, (isPortrait ? 3.4 : 2.95) * distMult);
+      this._targetLook.copy(wp).addScaledVector(up, isPortrait ? 0.0 : isShortLandscape ? 0.15 : 0.35);
       this._targetUp.set(0, 1, 0);
-      this._targetFov = 42;
-      return 0.22;
+      this._targetFov = isPortrait ? 48 : 42;
+      return 0.24;
     }
 
+    // 2) Continuous 3D Space Transition (hands off smoothly out of & back into ACTION_CHASE!)
     if (state === CAM_STATES.SPACE_JUMP) {
-      this._targetPos.set(-3.0, 18.5, 34.0 * portraitScale);
-      this._targetLook.set(wp.x * 0.35, Math.max(8.5, wp.y * 0.58 + 3.0), 0);
-      this._targetUp.set(0, 1, 0);
-      this._targetFov = 50;
-      return 0.28;
-    }
+      const p = Math.max(0, Math.min(1, ctx.spaceJumpProgress || 0));
+      // Pull out smoothly to a dramatic rear-3/4 cosmic view during mid-flight, then tuck back behind rider for splashdown!
+      const cosmicWeight = Math.sin(p * Math.PI);
+      const backD = (isPortrait ? 11.2 : 8.4) + cosmicWeight * (isPortrait ? 7.5 : 6.2);
+      const sideD = cosmicWeight * (isPortrait ? 6.5 : 8.5);
+      const upD = (isPortrait ? 4.4 : 3.4) + cosmicWeight * 2.4;
 
-    if (state === CAM_STATES.CAVE_CHASE) {
       this._targetPos.copy(wp)
-        .addScaledVector(fwd, -5.0)
-        .addScaledVector(up, 2.25 + jumpHeight * 0.24);
+        .addScaledVector(fwd, -backD)
+        .addScaledVector(right, sideD)
+        .addScaledVector(up, upD);
+
+      // Look forward past the flipping rider toward the rushing incoming celestial body ahead!
       this._targetLook.copy(wp)
-        .addScaledVector(fwd, 6.2)
-        .addScaledVector(up, 0.95 + jumpHeight * 0.18);
-      this._targetUp.copy(up).lerp(new THREE.Vector3(0, 1, 0), 0.35).normalize();
-      this._targetFov = 56;
+        .addScaledVector(fwd, 11.0 + cosmicWeight * 8.0)
+        .addScaledVector(up, 0.5 - cosmicWeight * 2.2);
+
+      this._targetUp.set(0, 1, 0);
+      this._targetFov = (isPortrait ? 66 : 58) + cosmicWeight * 7;
       return 0.26;
     }
 
-    if (state === CAM_STATES.FLIP_HERO) {
-      this._targetPos.copy(wp)
-        .addScaledVector(right, 10.2 * portraitScale)
-        .addScaledVector(fwd, -2.0)
-        .addScaledVector(up, 0.85);
-      this._targetLook.copy(wp)
-        .addScaledVector(fwd, 0.8)
-        .addScaledVector(up, 0.6);
-      this._targetUp.set(0, 1, 0);
-      this._targetFov = 48;
-      return 0.22;
+    // 3) Primary Action-Cam Chase View (behind & slightly above rider, swings smoothly into curves!)
+    const course = getCourse(ctx.courseIndex !== undefined ? ctx.courseIndex : 3);
+    const angle = ctx.angle || 0;
+    const caveTight = this._computeCaveTighten(course, angle);
+    const caveFactor = getCaveFactor(course, angle);
+
+    // Smooth lateral curve swing: swings gently outside the turn to frame the curving course ahead
+    const targetSwing = -bank * (isPortrait ? 2.8 : 4.2) * (1 - caveTight * 0.72);
+    this.curveSwing = smoothDampScalar(this.curveSwing, targetSwing, this.swingVel, 'v', 0.34, Math.min(0.05, Math.max(0.001, dtForSwing)));
+    const clampedSwing = Math.max(-(CAVE_HALF_W - 1.4), Math.min(CAVE_HALF_W - 1.4, this.curveSwing));
+
+    // Dynamic zoom & FOV for speed thrills and big jumps (no snapping!)
+    const airLift = Math.min(3.4, jumpHeight * 0.42);
+    const airPull = Math.min(2.6, jumpHeight * 0.32) * (1 - caveTight * 0.8);
+    const baseBack = isPortrait ? 9.6 : isShortLandscape ? 7.2 : 7.8;
+    const baseUp = isPortrait ? 4.25 : isShortLandscape ? 3.15 : 3.40;
+
+    const backDist = (baseBack + airPull) * (1 - caveTight * 0.28);
+    const upOffset = (baseUp + airLift * 0.55) * (1 - caveTight * 0.26);
+
+    // Anchor smoothly between ground track and airborne rider so jumps feel huge while road ahead stays readable
+    const anchorPos = gp.clone().lerp(wp, 0.52);
+
+    this._targetPos.copy(anchorPos)
+      .addScaledVector(fwd, -backDist)
+      .addScaledVector(up, upOffset)
+      .addScaledVector(right, clampedSwing);
+
+    // Enforce strict terrain & cave-ceiling clearance on camera position (NEVER clips terrain or cave roof!)
+    const backAngle = wrapAngle(angle - backDist / PLANET_R);
+    const backGroundH = evaluateCourseElevation(course, backAngle);
+    const currGroundH = evaluateCourseElevation(course, angle);
+    const minCamR = PLANET_R + Math.max(backGroundH, currGroundH) + 1.45;
+
+    const radialVec = this._targetPos.clone().sub(planetPos);
+    let camR = radialVec.length();
+    if (camR < minCamR && camR > 0.001) {
+      radialVec.multiplyScalar(minCamR / camR);
+      this._targetPos.copy(planetPos).add(radialVec);
+      camR = minCamR;
     }
 
-    // ORBIT_DIORAMA with subtle curve look-ahead & banking roll
-    const swayX = Math.sin(time * 0.45) * 0.45;
-    const swayY = Math.cos(time * 0.38) * 0.3;
-    const elevPush = Math.max(0, (wp.y - PLANET_R - 1.0) * 1.4);
-    this._targetPos.set(-3.6 + swayX, 20.8 + swayY + elevPush * 0.35, (36.8 + elevPush) * portraitScale);
-    this._targetLook.set(
-      0.45 + fwd.x * 1.15,
-      2.3 + Math.max(0, jumpHeight - 1.5) * 0.25 + elevPush * 0.25,
-      wp.z * 0.32
-    );
-    this._targetUp.set(-bank * 0.14, 1, 0).normalize();
-    this._targetFov = 45;
-    return 0.42;
+    // Clamp camera height strictly inside the cave bore roof whenever approaching or inside a cave!
+    const backCave = getCaveCeilingClearance(course, backAngle, 0);
+    const currCave = getCaveCeilingClearance(course, angle, 0);
+    if ((backCave && backCave.inHardZone) || (currCave && currCave.inHardZone) || caveTight > 0.45) {
+      const refCeiling = Math.min(
+        backCave ? backCave.innerCeilingH : 999,
+        currCave ? currCave.innerCeilingH : 999,
+        currGroundH - 0.18 + CAVE_CROWN_H
+      );
+      const maxCamR = PLANET_R + refCeiling - 1.20;
+      if (camR > maxCamR && camR > 0.001) {
+        radialVec.multiplyScalar(maxCamR / camR);
+        this._targetPos.copy(planetPos).add(radialVec);
+      }
+    }
+
+    // Look ahead along the curving road so upcoming jumps, ramps, caves, bridges & collectibles read clearly!
+    const lookAheadDist = (isPortrait ? 13.5 : 12.2) * (1 - caveTight * 0.18);
+    const lookCurvePeek = bank * 4.8 * (1 - caveTight * 0.65);
+    const lookUp = (isPortrait ? 1.55 : 1.38) + jumpHeight * 0.34 - caveTight * 0.22;
+
+    this._targetLook.copy(anchorPos)
+      .addScaledVector(fwd, lookAheadDist)
+      .addScaledVector(up, lookUp)
+      .addScaledVector(right, lookCurvePeek);
+
+    // Gentle bank-aligned up vector (feels exhilarating in turns without ever flipping or jittering)
+    this._targetUp.copy(up).lerp(new THREE.Vector3(0, 1, 0), 0.68).normalize();
+
+    const boostFov = Math.max(0, speedMult - 1.0) * 10 + Math.min(5, jumpHeight * 0.7) + caveFactor * 3;
+    this._targetFov = (isPortrait ? 65 : 58) + boostFov;
+
+    return caveTight > 0.3 ? 0.18 : 0.24;
   }
 
   snapToState(state, ctx) {
     this.state = state;
-    this._computeTargets(state, ctx, 0);
+    this.curveSwing = -(ctx.bank || 0) * 3.0;
+    this.swingVel.v = 0;
+    this._computeTargets(state, ctx, 0.016);
     this.pos.copy(this._targetPos);
     this.look.copy(this._targetLook);
     this.up.copy(this._targetUp);
@@ -154,20 +243,43 @@ export class CameraController {
   }
 
   update(dt, ctx) {
-    const nextState = this.determineState(
-      ctx.angle,
-      ctx.isAirborne,
-      ctx.isCaveFlip,
-      ctx.isSpaceJump,
-      ctx.garageOpen
-    );
+    const nextState = this.determineState(ctx.isSpaceJump, ctx.garageOpen);
     this.state = nextState;
-    const smoothTime = this._computeTargets(nextState, ctx, ctx.time || 0);
-
     const stepDt = Math.min(0.05, Math.max(0.001, dt));
+    const smoothTime = this._computeTargets(nextState, ctx, stepDt);
+
     this.pos.x = smoothDampScalar(this.pos.x, this._targetPos.x, this.posVel, 'x', smoothTime, stepDt);
     this.pos.y = smoothDampScalar(this.pos.y, this._targetPos.y, this.posVel, 'y', smoothTime, stepDt);
     this.pos.z = smoothDampScalar(this.pos.z, this._targetPos.z, this.posVel, 'z', smoothTime, stepDt);
+
+    // Post-damp hard clamp inside cave & above terrain so smoothDamp overshoot can NEVER clip!
+    if (nextState === CAM_STATES.ACTION_CHASE) {
+      const planetPos = ctx.planetPos || new THREE.Vector3(0, 0, 0);
+      const course = getCourse(ctx.courseIndex !== undefined ? ctx.courseIndex : 3);
+      const angle = ctx.angle || 0;
+      const backAngle = wrapAngle(angle - 6.5 / PLANET_R);
+      const minR = PLANET_R + Math.max(evaluateCourseElevation(course, backAngle), evaluateCourseElevation(course, angle)) + 1.25;
+      const radVec = this.pos.clone().sub(planetPos);
+      let r = radVec.length();
+      if (r < minR && r > 0.001) {
+        radVec.multiplyScalar(minR / r);
+        this.pos.copy(planetPos).add(radVec);
+        r = minR;
+      }
+      const backCave = getCaveCeilingClearance(course, backAngle, 0);
+      const currCave = getCaveCeilingClearance(course, angle, 0);
+      if ((backCave && backCave.inHardZone) || (currCave && currCave.inHardZone)) {
+        const ceilH = Math.min(
+          backCave ? backCave.innerCeilingH : 999,
+          currCave ? currCave.innerCeilingH : 999
+        );
+        const maxR = PLANET_R + ceilH - 1.05;
+        if (r > maxR && r > 0.001) {
+          radVec.multiplyScalar(maxR / r);
+          this.pos.copy(planetPos).add(radVec);
+        }
+      }
+    }
 
     this.look.x = smoothDampScalar(this.look.x, this._targetLook.x, this.lookVel, 'x', smoothTime, stepDt);
     this.look.y = smoothDampScalar(this.look.y, this._targetLook.y, this.lookVel, 'y', smoothTime, stepDt);

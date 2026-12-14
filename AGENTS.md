@@ -11,3 +11,8 @@
 - **Mistake-to-Guardrail Rule:** Every `[blocking]` review fix adds an automated regression test or one-line rule in the same PR.
 - **Architecture & Budget:** Static HTML/ES modules, `$0` total cost, zero runtime CDNs; keep simulation and world data DOM-free (`monster-world-tour/src/sim.js`, `monster-world-tour/data/*`).
 - **Service Worker Cache Versioning:** Bump `CACHE_VERSION` in `monster-world-tour/service-worker.js` whenever shipped files change, prune only old `mwt-*` caches on activate, and never touch `localStorage`.
+
+## Tiny Planet Ride — Guardrails
+
+- **Automated Test Runner:** Run `node tiny-planet-ride/tests/run-tests.mjs` from repo root to verify the 20-world cave-ceiling regression suite, course/spline/headlight invariants, and action-cam chase clearance & smoothness.
+- **Cave/Jump Ceiling Guardrail:** Never allow a pre-cave jump or in-cave bounce to exceed `getCaveCeilingClearance(course, angle, VEHICLE_TOP_CLEARANCE)` (`innerCeilingH - VEHICLE_TOP_CLEARANCE - CAVE_CEILING_SAFETY`); enforce via the shared cave approach funnel and ceiling clamp in `tiny-planet-ride/src/sim.js` plus camera ceiling clamping in `tiny-planet-ride/src/camera.js`, verified across all 20 worlds by `node tiny-planet-ride/tests/run-tests.mjs`.

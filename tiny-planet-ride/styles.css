@@ -401,15 +401,183 @@ html, body {
 }
 
 @media (max-width: 720px) {
+  .hud-top-left {
+    top: 12px;
+    left: 12px;
+    gap: 8px;
+  }
+  .hud-top-right {
+    top: 12px;
+    right: 12px;
+  }
+  .icon-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    padding: 7px;
+  }
+  .horn-btn {
+    width: 60px;
+    height: 60px;
+    border-radius: 20px;
+  }
+  .hud-top-center {
+    top: 68px;
+    gap: 8px;
+    max-width: calc(100vw - 24px);
+  }
+  .stage-badge {
+    height: 44px;
+    padding: 0 14px 0 9px;
+    gap: 7px;
+  }
+  .stage-badge-icon {
+    width: 26px;
+    height: 26px;
+  }
+  #stage-name {
+    font-size: 19px;
+  }
+  .star-pill {
+    height: 44px;
+    padding: 0 13px 0 9px;
+    gap: 6px;
+  }
+  .star-svg {
+    width: 24px;
+    height: 24px;
+  }
+  #star-count {
+    font-size: 21px;
+  }
+  .arrival-banner {
+    bottom: 22px;
+    padding: 9px 20px 9px 14px;
+    gap: 10px;
+  }
+  .arrival-icon {
+    width: 32px;
+    height: 32px;
+  }
+  #arrival-title {
+    font-size: 24px;
+  }
+  .celestial-drawer {
+    top: 122px;
+    left: 12px;
+    width: calc(100vw - 24px);
+    padding: 10px;
+  }
   .celestial-grid {
     grid-template-columns: repeat(5, 1fr);
+    gap: 7px;
   }
   .garage-drawer {
     flex-direction: column;
     padding: 10px 12px;
+    gap: 10px;
+    bottom: 10px;
+  }
+  .garage-rows {
+    width: 100%;
+    gap: 6px;
+  }
+  .g-item {
+    width: 44px;
+    height: 38px;
+  }
+  .g-paint {
+    width: 34px;
+    height: 34px;
   }
   .play-btn {
-    width: 64px;
-    height: 64px;
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (max-height: 460px) {
+  .hud-top-left {
+    top: 10px;
+    left: 12px;
+    gap: 8px;
+  }
+  .hud-top-center {
+    top: 10px;
+    gap: 8px;
+  }
+  .hud-top-right {
+    top: 10px;
+    right: 12px;
+  }
+  .hud-bottom-left {
+    bottom: 12px;
+    left: 12px;
+  }
+  .icon-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 15px;
+    padding: 7px;
+  }
+  .horn-btn {
+    width: 54px;
+    height: 54px;
+    border-radius: 18px;
+  }
+  .stage-badge,
+  .star-pill {
+    height: 44px;
+  }
+  .stage-badge {
+    padding: 0 14px 0 9px;
+    gap: 7px;
+  }
+  .stage-badge-icon {
+    width: 26px;
+    height: 26px;
+  }
+  #stage-name {
+    font-size: 19px;
+  }
+  .star-svg {
+    width: 24px;
+    height: 24px;
+  }
+  #star-count {
+    font-size: 21px;
+  }
+  .celestial-drawer {
+    top: 64px;
+    left: 12px;
+    width: min(560px, calc(100vw - 24px));
+    padding: 8px;
+  }
+  .garage-drawer {
+    bottom: 8px;
+    padding: 8px 12px;
+    gap: 10px;
+    border-radius: 22px;
+  }
+  .garage-rows {
+    gap: 4px;
+  }
+  .g-item {
+    width: 40px;
+    height: 32px;
+    border-radius: 10px;
+    padding: 3px;
+  }
+  .g-paint {
+    width: 30px;
+    height: 30px;
+  }
+  .play-btn {
+    width: 58px;
+    height: 58px;
+  }
+  .play-btn svg {
+    width: 34px;
+    height: 34px;
   }
 }
