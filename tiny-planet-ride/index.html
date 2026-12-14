@@ -17,16 +17,27 @@
       <button id="btn-stage" class="icon-btn" type="button"></button>
     </div>
 
-    <div id="star-pill" class="star-pill">
-      <svg viewBox="0 0 36 36" class="star-svg">
-        <polygon points="18,3 22.6,12.5 33,14 25.5,21.3 27.3,31.7 18,26.8 8.7,31.7 10.5,21.3 3,14 13.4,12.5"
-                 fill="#ffd426" stroke="#c97d00" stroke-width="2.2" stroke-linejoin="round"/>
-      </svg>
-      <span id="star-count">0</span>
+    <div class="hud-top-center">
+      <div id="stage-badge" class="stage-badge">
+        <span id="stage-badge-icon" class="stage-badge-icon"></span>
+        <span id="stage-name">Earth</span>
+      </div>
+      <div id="star-pill" class="star-pill">
+        <svg viewBox="0 0 36 36" class="star-svg">
+          <polygon points="18,3 22.6,12.5 33,14 25.5,21.3 27.3,31.7 18,26.8 8.7,31.7 10.5,21.3 3,14 13.4,12.5"
+                   fill="#ffd426" stroke="#c97d00" stroke-width="2.2" stroke-linejoin="round"/>
+        </svg>
+        <span id="star-count">0</span>
+      </div>
     </div>
 
     <div class="hud-top-right">
       <button id="btn-garage" class="icon-btn" type="button"></button>
+    </div>
+
+    <div id="arrival-banner" class="arrival-banner hidden">
+      <span id="arrival-icon" class="arrival-icon"></span>
+      <span id="arrival-title"></span>
     </div>
 
     <div class="hud-bottom-left">
@@ -34,6 +45,12 @@
     </div>
   </div>
 
+  <!-- Icon-only 20-Celestial-Body Picker Drawer -->
+  <div id="celestial-drawer" class="celestial-drawer hidden">
+    <div class="celestial-grid" id="celestial-grid"></div>
+  </div>
+
+  <!-- Icon-only Garage Drawer -->
   <div id="garage-drawer" class="garage-drawer hidden">
     <div class="garage-rows">
       <div class="garage-row" id="row-vehicles"></div>

@@ -46,24 +46,25 @@ export function paintGeometry(geo, hexOrColor, variance = 0, rng = null) {
     }
   }
   g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  if (g.attributes.uv) g.deleteAttribute('uv');
   return g;
 }
 
 /**
- * Merge non-indexed BufferGeometries containing position, normal, and optional color attributes.
+ * Merge non-indexed BufferGeometries containing position, normal, optional color and optional uv attributes.
  * Normalizes attributes cleanly so draw calls stay minimal.
  */
 export function mergeColoredGeometries(geometries) {
   const prepared = [];
   let totalVerts = 0;
   let hasColor = false;
+  let hasUv = false;
 
   for (const src of geometries) {
     if (!src) continue;
     const g = src.index ? src.toNonIndexed() : src.clone();
     if (!g.attributes.normal) g.computeVertexNormals();
     if (g.attributes.color) hasColor = true;
+    if (g.attributes.uv) hasUv = true;
     prepared.push(g);
     totalVerts += g.attributes.position.count;
   }
@@ -74,6 +75,7 @@ export function mergeColoredGeometries(geometries) {
   const posArr = new Float32Array(totalVerts * 3);
   const normArr = new Float32Array(totalVerts * 3);
   const colArr = hasColor ? new Float32Array(totalVerts * 3) : null;
+  const uvArr = hasUv ? new Float32Array(totalVerts * 2) : null;
 
   let offset = 0;
   for (const g of prepared) {
@@ -90,6 +92,9 @@ export function mergeColoredGeometries(geometries) {
         colArr.fill(1, offset * 3, (offset + count) * 3);
       }
     }
+    if (uvArr && g.attributes.uv) {
+      uvArr.set(g.attributes.uv.array, offset * 2);
+    }
     offset += count;
     g.dispose();
   }
@@ -98,6 +103,9 @@ export function mergeColoredGeometries(geometries) {
   out.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
   if (colArr) {
     out.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
+  }
+  if (uvArr) {
+    out.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
   }
   out.computeBoundingSphere();
   return out;
