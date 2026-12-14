@@ -10,12 +10,15 @@ export const SPACE_LAUNCH_LIP = 355 * DEG;
 
 // Shared cave bore & clearance geometry constants (single source of truth for world.js, sim.js, camera.js)
 export const CAVE_HALF_W = 4.6;
-export const CAVE_CROWN_H = 6.2;
+export const CAVE_CROWN_H = 5.15;
 export const VEHICLE_TOP_CLEARANCE = 2.45;
 export const CAVE_CEILING_SAFETY = 0.35;
-export const CAVE_APPROACH_FUNNEL_DEG = 14;
+export const CAVE_APPROACH_FUNNEL_DEG = 10;
 export const CAVE_ENTRANCE_MARGIN_DEG = 2.5;
 export const CAVE_EXIT_MARGIN_DEG = 1.5;
+
+// Shared skill-jump launch zone width (degrees before ramp lip)
+export const LAUNCH_CUE_DEG = 7.5;
 
 export function wrapAngle(a) {
   let r = a % TWO_PI;
@@ -102,6 +105,32 @@ export function getActiveRamp(courseOrIdx, angle) {
     if (a >= r.start && a <= r.lip) return r;
   }
   return null;
+}
+
+/**
+ * Returns glowing launch-cue proximity info for the nearest upcoming non-space jump ramp.
+ * - inSweetSpot: true inside [ramp.lip - LAUNCH_CUE_DEG, ramp.lip] (perfect jump window!)
+ * - approach: 0..1 glow ramp-up as rider nears within 22 deg of the launch zone
+ */
+export function getRampLaunchCueInfo(courseOrIdx, angle) {
+  const c = getCourse(courseOrIdx);
+  const a = wrapAngle(angle);
+  let best = null;
+  let bestDist = Infinity;
+
+  for (let i = 0; i < c.ramps.length; i++) {
+    const r = c.ramps[i];
+    if (r.isSpaceLaunch) continue;
+    const cueStart = r.lip - LAUNCH_CUE_DEG * DEG;
+    const distToLip = r.lip - a;
+    if (distToLip >= -2.5 * DEG && distToLip <= 24 * DEG && Math.abs(distToLip) < bestDist) {
+      bestDist = Math.abs(distToLip);
+      const inSweetSpot = a >= cueStart && a <= r.lip + 1.5 * DEG;
+      const approach = 1 - Math.max(0, Math.min(1, (cueStart - a) / (18 * DEG)));
+      best = { ramp: r, rampIndex: i, cueStart, distToLip, inSweetSpot, approach };
+    }
+  }
+  return best;
 }
 
 /**
@@ -245,4 +274,81 @@ export function makeSplineMatrix(sample, heightOffset = 0, lateralOffset = 0, sc
   }
   const s = new THREE.Vector3(scaleX, scaleY, scaleZ);
   return new THREE.Matrix4().compose(pos, q, s);
+}
+
+/**
+ * Shared chase-cam sightline occlusion check (single source of truth for collectibles,
+ * arches/props, and the automated 20-world sightline regression test).
+ * Returns true if an object of radius `objRadius` at `objPos` sits between `camPos`
+ * and `riderCenter` blocking the rider or crowding the camera lens.
+ */
+export function isOccludingRiderSightline(objPos, camPos, riderCenter, objRadius = 0.6) {
+  if (!objPos || !camPos || !riderCenter) return false;
+  const abX = riderCenter.x - camPos.x;
+  const abY = riderCenter.y - camPos.y;
+  const abZ = riderCenter.z - camPos.z;
+  const lenSq = abX * abX + abY * abY + abZ * abZ;
+  if (lenSq < 1e-4) return false;
+
+  const apX = objPos.x - camPos.x;
+  const apY = objPos.y - camPos.y;
+  const apZ = objPos.z - camPos.z;
+  const t = (apX * abX + apY * abY + apZ * abZ) / lenSq;
+
+  if (t < -0.35 || t > 0.90) return false;
+
+  const distToCam = Math.hypot(apX, apY, apZ);
+  if (distToCam < objRadius + 3.0) return true;
+
+  const tc = Math.max(0, Math.min(1, t));
+  const dx = apX - abX * tc;
+  const dy = apY - abY * tc;
+  const dz = apZ - abZ * tc;
+  const perpDist = Math.hypot(dx, dy, dz);
+  const coneR = 1.05 + 1.45 * Math.max(0, t) + objRadius;
+
+  return t >= -0.25 && perpDist < coneR;
+}
+
+/**
+ * Returns 0..1 visibility multiplier for stars, boost rings, jump-cue arches, overhead arches,
+ * and props relative to the chase camera's sightline to the rider.
+ * - Ahead of the rider (t >= 0.97): returns 1.0 (100% crisp & readable).
+ * - Passing behind the rider into the camera-to-rider corridor or near lens: smoothly fades to 0.0
+ *   strictly BEFORE `isOccludingRiderSightline(...)` becomes true.
+ */
+export function computeSightlineVisibility(objPos, camPos, riderCenter, objRadius = 0.6, enabled = true) {
+  if (!enabled || !objPos || !camPos || !riderCenter) return 1.0;
+
+  const abX = riderCenter.x - camPos.x;
+  const abY = riderCenter.y - camPos.y;
+  const abZ = riderCenter.z - camPos.z;
+  const lenSq = abX * abX + abY * abY + abZ * abZ;
+  if (lenSq < 1e-4) return 1.0;
+
+  const apX = objPos.x - camPos.x;
+  const apY = objPos.y - camPos.y;
+  const apZ = objPos.z - camPos.z;
+  const t = (apX * abX + apY * abY + apZ * abZ) / lenSq;
+
+  // Strictly ahead of rider or well behind camera frustum -> fully visible
+  if (t >= 0.97 || t < -0.55) return 1.0;
+
+  const distToCam = Math.hypot(apX, apY, apZ);
+  const lensClear = smoothstep(objRadius + 3.05, objRadius + 3.9, distToCam);
+
+  const tc = Math.max(0, Math.min(1, t));
+  const dx = apX - abX * tc;
+  const dy = apY - abY * tc;
+  const dz = apZ - abZ * tc;
+  const perpDist = Math.hypot(dx, dy, dz);
+
+  const coneR = 1.10 + 1.50 * Math.max(0, t) + objRadius;
+  const fadeR = coneR + 1.15;
+  const radialClear = smoothstep(coneR, fadeR, perpDist);
+  const tClear = smoothstep(0.905, 0.97, t);
+
+  const coneVis = Math.max(radialClear, tClear);
+  const lensVis = Math.max(lensClear, tClear);
+  return Math.min(coneVis, lensVis);
 }

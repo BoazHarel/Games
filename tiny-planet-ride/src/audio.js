@@ -81,43 +81,46 @@ export class AudioEngine {
     src.start();
   }
 
-  updateContinuous(dt, time, vehicleType, speedNorm, isAirborne, caveFactor, garageOpen) {
+  updateContinuous(dt, time, speedNorm, isAirborne, caveFactor) {
     if (!this.ctx || this.ctx.state !== 'running' || !this.engineGain) return;
-    if (this.muted || garageOpen) {
+    if (this.muted) {
       this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
       return;
     }
 
-    if (vehicleType === 'bmx') {
-      this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
-      const interval = isAirborne ? 0.10 : 0.18;
-      if (time - this.lastTickAt > interval) {
-        this.lastTickAt = time;
-        this._tone(1600, 900, 0.025, 'triangle', 0.045);
-      }
-    } else {
-      const baseHz =
-        vehicleType === 'monster' ? 46 :
-        vehicleType === 'fire' ? 54 :
-        vehicleType === 'pickup' ? 62 :
-        vehicleType === 'rally' ? 92 : 68;
-      const desiredType = vehicleType === 'monster' || vehicleType === 'rally' ? 'sawtooth' : 'triangle';
-      if (this.engineOsc.type !== desiredType) this.engineOsc.type = desiredType;
-      const pitch = baseHz * (0.85 + speedNorm * 0.55 + (isAirborne ? 0.25 : 0));
-      const vol = (isAirborne ? 0.045 : 0.08) * (1 + caveFactor * 0.35);
-      this.engineOsc.frequency.setTargetAtTime(pitch, this.ctx.currentTime, 0.06);
-      this.engineGain.gain.setTargetAtTime(vol, this.ctx.currentTime, 0.06);
+    // Crisp freewheel bike clicks + subtle wind/tire hum
+    this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.05);
+    const interval = isAirborne ? 0.095 : 0.175 / Math.max(0.7, speedNorm);
+    if (time - this.lastTickAt > interval) {
+      this.lastTickAt = time;
+      this._tone(1620, 920, 0.024, 'triangle', isAirborne ? 0.032 : 0.045);
     }
   }
 
   playJump() {
-    this._tone(210, 520, 0.18, 'sine', 0.26);
-    this._tone(320, 680, 0.14, 'triangle', 0.12, 0.02);
+    this._tone(220, 520, 0.16, 'sine', 0.24);
+    this._tone(330, 660, 0.12, 'triangle', 0.11, 0.02);
+  }
+
+  playOkayJump() {
+    // Softer, lower bounce sound for a mistimed/okay hop
+    this._tone(190, 390, 0.13, 'sine', 0.18);
+  }
+
+  playPrimeTick() {
+    // Crisp tactile spring-load ping when tapping inside the glowing launch zone
+    this._tone(520, 780, 0.07, 'triangle', 0.15);
+  }
+
+  playPerfectJump() {
+    // Bright, joyful rising harmonic chord + launch whoosh for PERFECT timed jump!
+    this._tone(280, 840, 0.24, 'sine', 0.30);
+    this._tone(523.25, 1046.5, 0.22, 'triangle', 0.20, 0.03);
+    this._tone(659.25, 1318.5, 0.24, 'sine', 0.16, 0.07);
   }
 
   playSuperLaunch() {
-    this._tone(260, 780, 0.24, 'sine', 0.30);
-    this._tone(520, 1040, 0.20, 'triangle', 0.16, 0.05);
+    this.playPerfectJump();
   }
 
   playFlipWhoosh() {
@@ -218,35 +221,15 @@ export class AudioEngine {
     this._tone(495, 1320, 0.35, 'triangle', 0.16, 0.08);
   }
 
-  playGaragePop() {
+  playUiPop() {
     this._tone(420, 640, 0.09, 'sine', 0.18);
   }
 
-  playHorn(vehicleType) {
+  playHorn() {
     this.unlock();
-    if (vehicleType === 'bmx') {
-      this._tone(1980, 1960, 0.18, 'sine', 0.24);
-      this._tone(2960, 2940, 0.14, 'sine', 0.12);
-      this._tone(1980, 1960, 0.22, 'sine', 0.24, 0.16);
-    } else if (vehicleType === 'monster') {
-      this._tone(145, 140, 0.38, 'sawtooth', 0.18);
-      this._tone(182, 178, 0.38, 'sawtooth', 0.16);
-    } else if (vehicleType === 'fire') {
-      this._tone(620, 880, 0.18, 'triangle', 0.22);
-      this._tone(880, 560, 0.22, 'triangle', 0.22, 0.18);
-    } else if (vehicleType === 'rally') {
-      this._tone(110, 310, 0.22, 'sawtooth', 0.18);
-      this._tone(310, 140, 0.14, 'sawtooth', 0.15, 0.22);
-      this._noiseBurst(0.10, 380, 1.2, 0.28);
-    } else if (vehicleType === 'pickup') {
-      this._tone(290, 285, 0.16, 'sawtooth', 0.16);
-      this._tone(365, 360, 0.16, 'sawtooth', 0.14);
-      this._tone(290, 285, 0.22, 'sawtooth', 0.16, 0.20);
-    } else {
-      this._tone(340, 336, 0.14, 'triangle', 0.22);
-      this._tone(425, 420, 0.14, 'triangle', 0.20);
-      this._tone(340, 336, 0.22, 'triangle', 0.22, 0.18);
-      this._tone(425, 420, 0.22, 'triangle', 0.20, 0.18);
-    }
+    // Cheerful double bicycle bell ring!
+    this._tone(1980, 1960, 0.18, 'sine', 0.24);
+    this._tone(2960, 2940, 0.14, 'sine', 0.12);
+    this._tone(1980, 1960, 0.22, 'sine', 0.24, 0.16);
   }
 }
