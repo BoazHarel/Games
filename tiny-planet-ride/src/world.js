@@ -2290,17 +2290,21 @@ export class PlanetWorld {
         }
       }
     } else if (sp.type === 'enceladusTigerStripes') {
-      // Enceladus glowing cyan Tiger-Stripe rift walls & soaring translucent water-ice geyser plumes!
+      // Enceladus glowing cyan Tiger-Stripe rift walls & multi-layered wispy water-ice geyser plumes!
       for (let idx = 0; idx < sp.geyserAngles.length; idx++) {
         const s = sampleCourse(course, sp.geyserAngles[idx]);
-        for (const side of [-4.4, 4.4]) {
-          const m = makeSplineMatrix(s, -0.4, side, 1, 1, 1, new THREE.Euler(side > 0 ? 0.14 : -0.14, 0, 0));
-          const rift = new THREE.BoxGeometry(2.6, 0.45, 1.2).translate(0, 0.2, 0);
+        for (const side of [-4.5, 4.5]) {
+          const m = makeSplineMatrix(s, -0.45, side, 1, 1, 1, new THREE.Euler(side > 0 ? 0.16 : -0.16, 0, 0));
+          const rift = new THREE.BoxGeometry(2.8, 0.45, 1.3).translate(0, 0.2, 0);
           rift.applyMatrix4(m);
-          emissiveParts.push(paintGeometry(rift, '#22d3ee'));
-          const plume = new THREE.ConeGeometry(1.05, 6.2 + (idx % 2) * 1.4, 8, 1, true).translate(0, 3.3, 0);
-          plume.applyMatrix4(m);
-          emissiveParts.push(paintGeometry(plume, idx % 2 === 0 ? '#d8fbff' : '#7df9ff'));
+          emissiveParts.push(paintGeometry(rift, '#06b6d4'));
+          // Sleek tall sparkling geyser spire + wider misty base skirt!
+          const innerJet = new THREE.ConeGeometry(0.95, 6.4 + (idx % 2) * 1.4, 8, 1, true).translate(0, 3.3, 0);
+          innerJet.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(innerJet, '#d8fbff'));
+          const outerMist = new THREE.ConeGeometry(1.65, 3.2 + (idx % 2) * 0.6, 8, 1, true).translate(0, 1.7, 0);
+          outerMist.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(outerMist, '#38f2ff'));
         }
       }
     } else if (sp.type === 'tritonNitrogenGeysers') {
@@ -2452,11 +2456,12 @@ export class PlanetWorld {
 
             if (uMode > 2.5) {
               // Haumea Sparkling Rose-Silver Crystalline Ice Ring!
-              float sparkle = 0.65 + 0.35 * sin(ang * 24.0 + uTime * 3.0 + t * 18.0);
-              vec3 pearl = vec3(1.0, 0.94, 0.98);
-              vec3 rose = vec3(0.96, 0.48, 0.74);
-              vec3 col = mix(rose, pearl, 0.45 + 0.55 * sparkle);
-              float a = edge * (0.58 + 0.25 * sparkle) * sight;
+              float sparkle = 0.60 + 0.40 * sin(ang * 24.0 + uTime * 3.0 + t * 18.0);
+              float band = 0.65 + 0.35 * sin(t * 28.0);
+              vec3 pearl = vec3(1.0, 0.95, 0.99);
+              vec3 rose = vec3(0.98, 0.46, 0.76);
+              vec3 col = mix(rose, pearl, 0.42 + 0.58 * sparkle);
+              float a = edge * (0.68 + 0.26 * band) * sight;
               if (a < 0.01) discard;
               gl_FragColor = vec4(col, a);
             } else if (uMode > 1.5) {
@@ -2501,8 +2506,8 @@ export class PlanetWorld {
         // Iconic tilted vertical rings arching high over the chase-cam sky!
         this.ringMesh.rotation.set(0.22, 0.78, 0.14);
       } else if (isHaumea) {
-        // Sleek shimmering crystalline ring sweeping obliquely around fast-spinning Haumea!
-        this.ringMesh.rotation.set(Math.PI * 0.36, -0.35, 0.28);
+        // Sleek shimmering crystalline ring arching high across the starry sky around fast-spinning Haumea!
+        this.ringMesh.rotation.set(0.28, 0.66, 0.22);
       } else if (isBlackHole) {
         // Sweeping Interstellar accretion disk rising dramatically across the chase-cam forward sky!
         this.ringMesh.rotation.set(Math.PI * 0.34, 0.28, -0.32);
@@ -2706,7 +2711,7 @@ export class PlanetWorld {
             vec3 col = mix(vec3(0.95, 0.99, 1.0), vec3(0.18, 0.88, 1.0), smoothstep(0.0, 0.6, vUv.y));
             col = mix(col, vec3(0.68, 0.28, 1.0), smoothstep(0.55, 1.0, vUv.y));
             float sight = sightlineAlpha(vWorldPos, uCamPos, uVehPos, 6.5);
-            float a = lenFade * pulse * 0.56 * sight;
+            float a = lenFade * pulse * 0.78 * sight;
             if (a < 0.01) discard;
             gl_FragColor = vec4(col, a);
           }
@@ -2714,18 +2719,39 @@ export class PlanetWorld {
       });
 
       this.pulsarBeamsGroup = new THREE.Group();
-      // Place twin sweeping lighthouse jets in the forward-upper pulsar beacon + core poles!
+      // Place dramatic blazing twin-beamed Pulsar Lighthouse directly in the forward starry sky (like Black Hole Gargantua)
+      // PLUS twin beams emerging from the compact neutron star core below so sweeping beams fill the sky on desktop & mobile!
+      this.pulsarBeamsGroup.position.set(66, PLANET_R + 13, -6);
+      const starHeart = new THREE.Mesh(
+        new THREE.SphereGeometry(5.2, 20, 14),
+        new THREE.MeshBasicMaterial({ color: 0xf0fdff })
+      );
+      const starGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(8.4, 20, 14),
+        haloMat
+      );
+      this.pulsarBeamsGroup.add(starHeart, starGlow);
+
       for (const dir of [1, -1]) {
-        const coneGeo = new THREE.CylinderGeometry(8.5, 1.6, 86, 16, 1, true);
+        const coneGeo = new THREE.CylinderGeometry(9.5, 1.4, 72, 16, 1, true);
         if (dir === 1) {
-          coneGeo.translate(0, 43 + coreR * 0.72, 0);
+          coneGeo.translate(0, 38, 0);
         } else {
           coneGeo.rotateZ(Math.PI);
-          coneGeo.translate(0, -(43 + coreR * 0.72), 0);
+          coneGeo.translate(0, -38, 0);
         }
         this.pulsarBeamsGroup.add(new THREE.Mesh(coneGeo, beamMat));
       }
-      this.pulsarBeamsGroup.rotation.set(0.45, 0.25, 0.58);
+      // Glowing violet magnetic dipole rings wrapping the pulsar lighthouse!
+      for (const rRot of [0.55, -0.55]) {
+        const magLoop = new THREE.Mesh(
+          new THREE.TorusGeometry(13.5, 0.42, 8, 32),
+          new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        magLoop.rotation.set(rRot, 0.35, 0);
+        this.pulsarBeamsGroup.add(magLoop);
+      }
+      this.pulsarBeamsGroup.rotation.set(0.18, 0.22, 0.62);
       this.worldFxGroup.add(this.pulsarBeamsGroup);
     }
 
@@ -3004,49 +3030,49 @@ export class PlanetWorld {
           new THREE.MeshBasicMaterial({ color: 0xff9e68, transparent: true, opacity: 0.22, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })
         );
         this.skyCompanionGroup.add(marsBall, marsAtmo);
-        this.skyCompanionGroup.position.set(80, PLANET_R + 17, -16);
+        this.skyCompanionGroup.position.set(84, PLANET_R + 20, -8);
       } else if (kind === 'giantSaturn') {
         const satBall = new THREE.Mesh(
-          new THREE.SphereGeometry(14.0, 26, 18),
+          new THREE.SphereGeometry(13.0, 26, 18),
           new THREE.MeshStandardMaterial({
             map: this.tex.getTerrainTexture('saturn'),
             color: 0xffffff,
             emissive: new THREE.Color('#6b5224'),
-            emissiveIntensity: 0.34,
+            emissiveIntensity: 0.36,
             roughness: 0.72,
           })
         );
         satBall.scale.set(1.0, 0.90, 1.0);
         const satRing = new THREE.Mesh(
-          new THREE.RingGeometry(18.5, 32.0, 48),
+          new THREE.RingGeometry(16.8, 30.0, 48),
           new THREE.MeshBasicMaterial({
             color: 0xffe4a8,
             transparent: true,
-            opacity: 0.74,
+            opacity: 0.80,
             side: THREE.DoubleSide,
             depthWrite: false,
           })
         );
-        satRing.rotation.set(Math.PI * 0.42, 0.18, -0.28);
+        satRing.rotation.set(Math.PI * 0.30, 0.28, -0.34);
         this.skyCompanionGroup.add(satBall, satRing);
-        this.skyCompanionGroup.position.set(86, PLANET_R + 18, -18);
+        this.skyCompanionGroup.position.set(92, PLANET_R + 22, -6);
       } else if (kind === 'giantNeptune') {
         const nepBall = new THREE.Mesh(
-          new THREE.SphereGeometry(17.5, 26, 18),
+          new THREE.SphereGeometry(16.0, 26, 18),
           new THREE.MeshStandardMaterial({
             map: this.tex.getTerrainTexture('neptune'),
             color: 0xffffff,
             emissive: new THREE.Color('#143c9c'),
-            emissiveIntensity: 0.42,
+            emissiveIntensity: 0.44,
             roughness: 0.65,
           })
         );
         const nepAtmo = new THREE.Mesh(
-          new THREE.SphereGeometry(18.8, 20, 14),
-          new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.26, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })
+          new THREE.SphereGeometry(17.2, 20, 14),
+          new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.28, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })
         );
         this.skyCompanionGroup.add(nepBall, nepAtmo);
-        this.skyCompanionGroup.position.set(82, PLANET_R + 18, -16);
+        this.skyCompanionGroup.position.set(86, PLANET_R + 21, -4);
       } else if (kind === 'giantCharon') {
         const charonBall = new THREE.Mesh(
           new THREE.SphereGeometry(11.5, 22, 16),
