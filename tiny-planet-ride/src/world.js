@@ -10,6 +10,7 @@ import {
   LAUNCH_CUE_DEG,
   getCourse,
   sampleCourse,
+  evaluateBaseProfile,
   makeSplineMatrix,
   getRampLaunchCueInfo,
   computeSightlineVisibility,
@@ -93,6 +94,9 @@ export class PlanetWorld {
     this.companionAsteroids = null;
     this.companionAstData = [];
     this.cometTailMesh = null;
+    this.speedStripMat = null;
+    this.updraftRings = [];
+    this.skyCompanionGroup = null;
   }
 
   _initLights() {
@@ -127,6 +131,8 @@ export class PlanetWorld {
       uHorizon: { value: new THREE.Color('#cde9ff') },
       uSunDir: { value: new THREE.Vector3(0.45, 0.72, 0.52).normalize() },
       uSunColor: { value: new THREE.Color('#fff4d4') },
+      uSkyMode: { value: 0.0 },
+      uTime: { value: 0.0 },
     };
 
     const skyMat = new THREE.ShaderMaterial({
@@ -146,12 +152,49 @@ export class PlanetWorld {
         uniform vec3 uHorizon;
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
+        uniform float uSkyMode;
+        uniform float uTime;
         varying vec3 vWorldPos;
         void main() {
           vec3 d = normalize(vWorldPos);
           float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
           float t = smoothstep(0.18, 0.88, h);
           vec3 col = mix(uHorizon, uZenith, t);
+
+          if (uSkyMode > 0.5 && uSkyMode < 1.5) {
+            // Mode 1: Jupiter Banded Swirling Crimson/Ochre/Cream Gas-Giant Storm Sky!
+            float swirl = sin(d.z * 5.0 + d.x * 3.0 + uTime * 0.15) * 0.06;
+            float bands = sin((d.y + swirl) * 28.0) * 0.5 + 0.5;
+            float fine = sin((d.y - swirl * 1.5) * 56.0 + d.z * 4.0) * 0.5 + 0.5;
+            vec3 cream = vec3(0.95, 0.82, 0.64);
+            vec3 rust = vec3(0.76, 0.28, 0.12);
+            vec3 ochre = vec3(0.88, 0.54, 0.24);
+            vec3 bandCol = mix(rust, ochre, bands);
+            bandCol = mix(bandCol, cream, smoothstep(0.62, 0.92, bands * 0.75 + fine * 0.25) * 0.65);
+            col = mix(col, bandCol, smoothstep(0.35, 0.78, 1.0 - abs(d.y - 0.15)) * 0.82);
+          } else if (uSkyMode > 1.5 && uSkyMode < 2.5) {
+            // Mode 2: Nebula Luminous Hubble Cosmic Gas-Cloud Sky (magenta, electric cyan, violet, gold)!
+            float w1 = sin(d.x * 5.0 + d.y * 6.0 + uTime * 0.12) * cos(d.z * 5.0 - d.y * 4.0);
+            float w2 = sin(d.z * 7.0 + d.y * 5.0 - uTime * 0.10) * cos(d.x * 4.0 + d.z * 3.0);
+            vec3 mag = vec3(0.92, 0.18, 0.78);
+            vec3 cyan = vec3(0.12, 0.78, 0.98);
+            vec3 gold = vec3(1.0, 0.74, 0.28);
+            col += mag * smoothstep(-0.1, 0.75, w1) * 0.55;
+            col += cyan * smoothstep(-0.05, 0.8, w2) * 0.48;
+            col += gold * smoothstep(0.45, 0.95, w1 * w2 + 0.35) * 0.32;
+          } else if (uSkyMode > 2.5 && uSkyMode < 3.5) {
+            // Mode 3: Venus Sulfuric Chartreuse-Gold Acid Haze Bands!
+            float haze = sin(d.y * 22.0 + sin(d.z * 4.0) * 0.8) * 0.5 + 0.5;
+            vec3 acid = vec3(0.82, 0.86, 0.22);
+            vec3 amber = vec3(0.68, 0.44, 0.08);
+            col = mix(col, mix(amber, acid, haze), 0.45);
+          } else if (uSkyMode > 3.5) {
+            // Mode 4: The Sun Blazing Coronal Fire Sky!
+            float flare = pow(max(0.0, 1.0 - abs(d.y - 0.05) * 1.4), 2.0);
+            float rays = 0.5 + 0.5 * sin(atan(d.z, d.x) * 10.0 + d.y * 8.0 + uTime * 0.6);
+            col += vec3(1.0, 0.48, 0.06) * flare * (0.45 + 0.35 * rays);
+          }
+
           float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
           col += uSunColor * pow(sunDot, 18.0) * 0.24;
           gl_FragColor = vec4(col, 1.0);
@@ -418,25 +461,31 @@ export class PlanetWorld {
     for (let i = 0; i < 120; i++) {
       const a = (i / 120) * TWO_PI;
       const samp = sampleCourse(course, a);
-      const inCave = a >= course.cave.start - 5 * DEG && a <= course.cave.end + 5 * DEG;
-      splinePts.push({ a, u: samp.U, elev: samp.elev, inCave });
+      const baseElev = evaluateBaseProfile(course, a);
+      const inCave = course.cave ? (a >= course.cave.start - 5 * DEG && a <= course.cave.end + 5 * DEG) : false;
+      splinePts.push({ a, u: samp.U, elev: samp.elev, baseElev, inCave });
     }
     const minSplineDist = (unitDir) => {
       let minD = 999;
       let nearCave = false;
+      let nearestElev = 0.04;
+      let nearestA = 0;
       for (let i = 0; i < splinePts.length; i++) {
         const d = unitDir.distanceTo(splinePts[i].u) * PLANET_R;
         if (d < minD) {
           minD = d;
           nearCave = splinePts[i].inCave;
+          nearestElev = splinePts[i].baseElev;
+          nearestA = splinePts[i].a;
         }
       }
-      return { dist: minD, nearCave };
+      return { dist: minD, nearCave, elev: nearestElev, a: nearestA };
     };
 
     this._buildPlanetSphere(biome, course, minSplineDist);
     this._buildSplineTrack(biome, course);
     this._buildBridgeAndWater(biome, course);
+    this._buildMechanicMarkers(biome, course);
     this._buildDestructibleProps(biome, course);
     this._buildSetPiece(biome, course);
     this._buildCaveAndBats(biome, course);
@@ -452,8 +501,171 @@ export class PlanetWorld {
   }
 
   _buildPlanetSphere(biome, course, minSplineDist) {
-    const planetGeo = new THREE.SphereGeometry(PLANET_R, 56, 38);
-    // Rotate sphere UV poles to +/-Z (latitude +/-90 deg) so NO UV pinch ever appears near the driving spline!
+    const shape = biome.worldShape || 'valleySphere';
+
+    // 1) NEBULA — ZERO central planet sphere! Pure open cosmic Stellar Nursery!
+    if (shape === 'nebulaFilaments') {
+      return;
+    }
+
+    // 2) ASTEROIDS — ZERO central planet sphere! 7-8 sculpted floating jagged rock islands in open space!
+    if (shape === 'asteroidArchipelago') {
+      const rng = mulberry32(1616);
+      const islands = (course.setPiece && course.setPiece.islands) || [];
+      const islandParts = [];
+      for (let idx = 0; idx < islands.length; idx++) {
+        const isl = islands[idx];
+        const midA = (isl.start + isl.end) * 0.5;
+        const arcLen = Math.max(0.25, isl.end - isl.start) * PLANET_R;
+        const s = sampleCourse(course, midA);
+        const baseE = evaluateBaseProfile(course, midA);
+
+        // Sculpt a craggy faceted floating asteroid boulder directly beneath this island track segment
+        const rockGeo = new THREE.IcosahedronGeometry(1.0, 1);
+        const pos = rockGeo.attributes.position;
+        const v = new THREE.Vector3();
+        for (let vi = 0; vi < pos.count; vi++) {
+          v.fromBufferAttribute(pos, vi);
+          const n = 0.80 + 0.34 * Math.sin(v.x * 4.3 + idx * 1.9) * Math.cos(v.y * 3.7 - v.z * 3.1);
+          // Flatten upper riding crown slightly, taper craggy underside deep into open space!
+          const yScale = v.y > 0 ? 0.35 : 1.15;
+          v.set(v.x * arcLen * 0.54 * n, v.y * (3.4 * (isl.scale || 1.0)) * yScale * n, v.z * 4.9 * n);
+          pos.setXYZ(vi, v.x, v.y, v.z);
+        }
+        rockGeo.computeVertexNormals();
+        const m = makeSplineMatrix(s, baseE - s.elev - 1.55, 0);
+        rockGeo.applyMatrix4(m);
+        islandParts.push(paintGeometry(rockGeo, idx % 2 === 0 ? '#7e7064' : '#6b5e54', 0.08, rng));
+
+        // Flanking craggy asteroid sub-boulders hanging underneath/beside each floating island
+        for (let sub = 0; sub < 2; sub++) {
+          const subA = isl.start + (isl.end - isl.start) * (sub === 0 ? 0.25 : 0.75);
+          const ss = sampleCourse(course, subA);
+          const subGeo = new THREE.DodecahedronGeometry(1.55 + rng() * 0.9, 0);
+          const sm = makeSplineMatrix(ss, -2.5 - rng() * 1.8, (sub === 0 ? 1 : -1) * (3.6 + rng() * 1.4), 1.3, 0.9, 1.1, new THREE.Euler(rng() * 3, rng() * 3, 0));
+          subGeo.applyMatrix4(sm);
+          islandParts.push(paintGeometry(subGeo, '#5c5148', 0.07, rng));
+        }
+      }
+      const islandsMesh = new THREE.Mesh(
+        mergeColoredGeometries(islandParts),
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.90, flatShading: true })
+      );
+      islandsMesh.receiveShadow = true;
+      this.courseGroup.add(islandsMesh);
+      return;
+    }
+
+    // 3) BLACK HOLE — Keep core clean; the dramatic visible Event Horizon + Einstein Photon Ring + Swirling Spiral Accretion Disk are built in _buildAstronomicalEffects!
+    if (shape === 'singularityDisk') {
+      const coreR = biome.coreRadius || 15.5;
+      const ehGeo = new THREE.SphereGeometry(coreR, 32, 20);
+      const ehMat = new THREE.MeshBasicMaterial({ color: 0x010104 });
+      this.courseGroup.add(new THREE.Mesh(ehGeo, ehMat));
+      return;
+    }
+
+    // 4) THE SUN — Blazing roiling golden-orange star core (R = 25.0u) filling the lower horizon right beneath the glowing plasma beam!
+    if (shape === 'solarCorona') {
+      const coreR = biome.coreRadius || 25.0;
+      const sunGeo = new THREE.SphereGeometry(coreR, 42, 28);
+      sunGeo.rotateX(Math.PI / 2);
+      const pos = sunGeo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const unit = v.clone().normalize();
+        const boil = Math.sin(v.x * 0.35) * Math.cos(v.y * 0.35) * Math.sin(v.z * 0.35) * 0.85;
+        v.copy(unit).multiplyScalar(coreR + boil);
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      sunGeo.computeVertexNormals();
+      const sunMat = new THREE.MeshStandardMaterial({
+        map: this.tex.getTerrainTexture('sun'),
+        bumpMap: this.tex.getTerrainBump('sun'),
+        bumpScale: 0.20,
+        color: 0xffffff,
+        emissive: new THREE.Color('#ff6a00'),
+        emissiveIntensity: 0.72,
+        roughness: 0.55,
+      });
+      this.courseGroup.add(new THREE.Mesh(sunGeo, sunMat));
+      return;
+    }
+
+    // 5) SATURN — Compact oblate golden-banded gas giant (R = 22.8u) inside its vast rings & below the soaring Ring Highway!
+    if (shape === 'ringCore') {
+      const coreR = biome.coreRadius || 22.8;
+      const satGeo = new THREE.SphereGeometry(coreR, 44, 30);
+      satGeo.rotateX(Math.PI / 2);
+      satGeo.scale(1.0, 1.0, 0.89); // Authentic oblate gas-giant squash!
+      const satMat = new THREE.MeshStandardMaterial({
+        map: this.tex.getTerrainTexture('saturn'),
+        bumpMap: this.tex.getTerrainBump('saturn'),
+        bumpScale: 0.12,
+        color: 0xffffff,
+        roughness: 0.70,
+        metalness: 0.04,
+      });
+      const satMesh = new THREE.Mesh(satGeo, satMat);
+      satMesh.receiveShadow = true;
+      this.courseGroup.add(satMesh);
+      return;
+    }
+
+    // 6) COMET — Sculpted Bilobed 67P "Rubber-Duck" Twin-Lobe Icy Comet Nucleus (NOT a round sphere!)
+    if (shape === 'cometNucleus') {
+      const cometGeo = new THREE.SphereGeometry(PLANET_R, 48, 32);
+      cometGeo.rotateX(Math.PI / 2);
+      const pos = cometGeo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const unit = v.clone().normalize();
+        const { dist: dTrack, elev: trackElev } = minSplineDist(unit);
+        const lon = wrapAngle(Math.atan2(unit.x, unit.y));
+        // Twin-lobe silhouette: broad primary lobe around 85°, deep pinched neck around 192° & 355°, secondary lobe around 278°!
+        const lobe1 = Math.exp(-Math.pow(Math.sin((lon - 90 * DEG) * 0.5), 2) * 3.8);
+        const lobe2 = Math.exp(-Math.pow(Math.sin((lon - 275 * DEG) * 0.5), 2) * 4.5) * 0.88;
+        const neckPinch = Math.exp(-Math.pow(Math.sin((lon - 192 * DEG) * 0.5), 2) * 18.0) * 5.2
+          + Math.exp(-Math.pow(Math.sin((lon - 355 * DEG) * 0.5), 2) * 14.0) * 3.8;
+        const latAbs = Math.abs(unit.z);
+        const crag = Math.sin(v.x * 0.36 + 1.2) * Math.cos(v.y * 0.34) * 1.15 + Math.cos(v.z * 0.45 - v.x * 0.25) * 0.85;
+
+        let rTarget;
+        if (dTrack < 3.4) {
+          rTarget = PLANET_R + trackElev - 1.12;
+        } else if (dTrack < 6.0) {
+          const t = (dTrack - 3.4) / 2.6;
+          const sm = t * t * (3 - 2 * t);
+          const outerR = PLANET_R - 1.4 + (lobe1 + lobe2) * 1.8 - neckPinch - latAbs * 6.5 + crag;
+          rTarget = (PLANET_R + trackElev - 1.12) * (1 - sm) + outerR * sm;
+        } else {
+          rTarget = PLANET_R - 1.4 + (lobe1 + lobe2) * 1.8 - neckPinch - latAbs * 6.5 + crag;
+        }
+        v.copy(unit).multiplyScalar(Math.max(15.5, rTarget));
+        // Elongate slightly & compress laterally so the bilobed comet silhouette is unmistakable!
+        v.z *= 0.82;
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      cometGeo.computeVertexNormals();
+      const cometMat = new THREE.MeshStandardMaterial({
+        map: this.tex.getTerrainTexture('comet'),
+        bumpMap: this.tex.getTerrainBump('comet'),
+        bumpScale: 0.34,
+        color: 0xffffff,
+        roughness: 0.72,
+        metalness: 0.08,
+        flatShading: true,
+      });
+      const cometMesh = new THREE.Mesh(cometGeo, cometMat);
+      cometMesh.receiveShadow = true;
+      this.courseGroup.add(cometMesh);
+      return;
+    }
+
+    // 7) ALL 14 SCULPTED PLANETS & MOONS — terrain vertices follow each world's real baseProfile & landform relief!
+    const planetGeo = new THREE.SphereGeometry(PLANET_R, 48, 32);
     planetGeo.rotateX(Math.PI / 2);
     const pos = planetGeo.attributes.position;
     const v = new THREE.Vector3();
@@ -464,32 +676,69 @@ export class PlanetWorld {
       ? pondSamp.U.clone().multiplyScalar(PLANET_R).addScaledVector(pondSamp.B, pondOffset).normalize()
       : null;
 
-    const dispAmp = biome.craggyCore ? 1.45 : 0.62;
+    const dispAmp = shape === 'duneSphere' ? 1.05
+      : shape === 'waveSphere' ? 1.15
+      : shape === 'canyonSphere' ? 0.95
+      : shape === 'scarpSphere' ? 0.85
+      : 0.62;
+
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
       const unit = v.clone().normalize();
-      const { dist: dTrack, nearCave } = minSplineDist(unit);
+      const { dist: dTrack, nearCave, elev: trackElev, a: nearA } = minSplineDist(unit);
       const dPond = pondCenterUnit ? unit.distanceTo(pondCenterUnit) * PLANET_R : 999;
+
+      // Compute world-specific off-track landform relief
+      let landform = 0;
+      if (shape === 'canyonSphere' && nearA >= 124 * DEG && nearA <= 244 * DEG) {
+        // Towering Valles Marineris canyon rim walls outside the sunken floor!
+        landform = 3.2;
+      } else if (shape === 'craterSphere' && nearA >= 88 * DEG && nearA <= 146 * DEG) {
+        // Raised Tycho impact crater rim surrounding the sunken bowl!
+        landform = 1.9;
+      } else if (shape === 'saltDomeSphere' && nearA >= 36 * DEG && nearA <= 168 * DEG) {
+        // Stepped bright Occator salt-brine dome uplift!
+        landform = 1.1;
+      } else if (shape === 'heartSphere' && nearA >= 20 * DEG && nearA <= 158 * DEG) {
+        // Mirror-flat Sputnik Planitia Heart Plain!
+        landform = -0.15;
+      } else if (shape === 'heartSphere' && nearA >= 174 * DEG && nearA <= 310 * DEG) {
+        // Jagged Norgay Montes water-ice peaks!
+        landform = 1.8 * Math.abs(Math.sin(v.x * 0.32) * Math.cos(v.y * 0.30));
+      } else if (shape === 'duneSphere') {
+        // Rolling golden sand dune ridges!
+        landform = Math.sin(nearA * 18.0 + unit.z * 5.0) * 0.85;
+      } else if (shape === 'waveSphere') {
+        // Sweeping supersonic ocean-cloud wave crests!
+        landform = Math.sin(nearA * 14.0 - unit.z * 6.0) * 1.05;
+      } else if (shape === 'groovedSphere') {
+        // Ganymede parallel grooved tectonic ridges!
+        landform = Math.sin(unit.z * 26.0) * 0.65;
+      } else if (shape === 'stormSphere') {
+        // Jupiter layered cloud bands!
+        landform = Math.sin(unit.z * 18.0 + Math.sin(nearA * 6.0) * 0.8) * 0.85;
+      }
 
       let rOffset = 0;
       if (nearCave && dTrack < 7.8) {
-        rOffset = -1.35;
+        rOffset = trackElev - 1.35;
       } else if (dPond < pondRadius * 0.96) {
-        rOffset = -0.72;
-      } else if (dTrack < 3.6) {
-        rOffset = -1.12;
-      } else if (dTrack < 5.4) {
-        const t = (dTrack - 3.6) / 1.8;
+        rOffset = trackElev - 0.78;
+      } else if (dTrack < 3.5) {
+        rOffset = trackElev - 1.12;
+      } else if (dTrack < 6.0) {
+        const t = (dTrack - 3.5) / 2.5;
         const smooth = t * t * (3 - 2 * t);
-        rOffset = -1.12 * (1 - smooth) - 0.16 * smooth;
+        const outerBase = trackElev - 0.16 + landform * 0.55;
+        rOffset = (trackElev - 1.12) * (1 - smooth) + outerBase * smooth;
       } else {
-        const blend = Math.min(1, (dTrack - 5.4) / 2.6);
+        const blend = Math.min(1, (dTrack - 6.0) / 3.2);
         const wave =
           Math.sin(v.x * 0.24 + this.biomeIndex) *
           Math.cos(v.y * 0.24) *
           Math.sin(v.z * 0.24);
-        const crag = biome.craggyCore ? Math.cos(v.x * 0.45 - v.z * 0.42) * 0.55 : 0;
-        rOffset = -0.16 * (1 - blend) + (wave + crag) * dispAmp * blend;
+        const offTrackTrackFollow = trackElev * Math.max(0, 1 - (dTrack - 6.0) / 10.0);
+        rOffset = (trackElev - 0.16) * (1 - blend) + (offTrackTrackFollow + landform + wave * dispAmp) * blend;
       }
 
       v.copy(unit).multiplyScalar(PLANET_R + rOffset);
@@ -497,23 +746,21 @@ export class PlanetWorld {
     }
     planetGeo.computeVertexNormals();
 
-    const isBlackHole = biome.id === 'blackhole';
-    const terrainMap = isBlackHole ? null : this.tex.getTerrainTexture(biome.id);
-    const terrainBump = isBlackHole ? null : this.tex.getTerrainBump(biome.id);
-    const bumpStrength = biome.craggyCore ? 0.30
-      : (biome.propStyle === 'crater' || biome.id === 'europa' || biome.id === 'ganymede' || biome.id === 'io') ? 0.26
-      : (biome.id === 'mars' || biome.id === 'venus' || biome.id === 'pluto') ? 0.22
-      : 0.16;
+    const terrainMap = this.tex.getTerrainTexture(biome.id);
+    const terrainBump = this.tex.getTerrainBump(biome.id);
+    const bumpStrength = (biome.propStyle === 'crater' || biome.id === 'europa' || biome.id === 'ganymede' || biome.id === 'io') ? 0.28
+      : (biome.id === 'mars' || biome.id === 'venus' || biome.id === 'pluto' || biome.id === 'ceres') ? 0.24
+      : 0.17;
     const planetMat = new THREE.MeshStandardMaterial({
       map: terrainMap,
       bumpMap: terrainBump,
       bumpScale: bumpStrength,
-      color: isBlackHole ? 0x030408 : 0xffffff,
+      color: 0xffffff,
       emissive: biome.emissivePlanet ? new THREE.Color(biome.emissivePlanet) : new THREE.Color(0x000000),
       emissiveIntensity: biome.emissivePlanetIntensity || 0.0,
-      roughness: isBlackHole ? 1.0 : (biome.id === 'europa' || biome.id === 'uranus' ? 0.48 : 0.82),
-      metalness: isBlackHole ? 0.0 : 0.03,
-      envMapIntensity: isBlackHole ? 0.05 : 1.05,
+      roughness: (biome.id === 'europa' || biome.id === 'uranus' || biome.id === 'pluto') ? 0.44 : 0.80,
+      metalness: 0.03,
+      envMapIntensity: 1.05,
       flatShading: false,
     });
     const planetMesh = new THREE.Mesh(planetGeo, planetMat);
@@ -524,8 +771,15 @@ export class PlanetWorld {
 
   _buildSplineTrack(biome, course) {
     const segs = 240;
-    const halfW = 2.65;
-    const skirtW = 3.85;
+    const isEnergyBeam =
+      biome.trackStyle === 'plasmaRibbon' ||
+      biome.trackStyle === 'starlightRibbon' ||
+      biome.trackStyle === 'accretionRunway';
+    const halfW = biome.trackStyle === 'nitrogenIce' ? 3.10
+      : isEnergyBeam ? 2.10
+      : biome.trackStyle === 'magmaCauseway' ? 2.25
+      : 2.65;
+    const skirtW = biome.trackStyle === 'nitrogenIce' ? 4.20 : 3.85;
     const verts = [];
     const norms = [];
     const cols = [];
@@ -533,40 +787,64 @@ export class PlanetWorld {
 
     const topCol = new THREE.Color(biome.trackColor);
     const edgeCol = new THREE.Color(biome.trackEdgeColor);
+    const ringGlowCol = new THREE.Color(biome.bridgeColor);
+    const heartCol = new THREE.Color('#f7e2d8');
     const ringPoints = [];
 
     const br = course.bridge;
-    const isElevatedRingBridge = br && (br.style === 'saturnRing' || br.style === 'starlight');
+    const allBridges = [...(br ? [br] : []), ...(course.bridges || [])];
+    const isFloatingWorld =
+      biome.worldShape === 'solarCorona' ||
+      biome.worldShape === 'ringCore' ||
+      biome.worldShape === 'nebulaFilaments' ||
+      biome.worldShape === 'singularityDisk';
+    const isAsteroids = biome.worldShape === 'asteroidArchipelago';
+
+    const inAnyTether = (a) => {
+      for (const bItem of allBridges) {
+        if (bItem.style === 'tether' && a >= bItem.start && a <= bItem.end) return true;
+      }
+      return false;
+    };
 
     for (let i = 0; i <= segs; i++) {
       const a = (i / segs) * TWO_PI;
-      const inCave = a >= course.cave.start - 2 * DEG && a <= course.cave.end + 2 * DEG;
-      const onRingTrack = isElevatedRingBridge && a >= br.start && a <= br.end;
-      const localSkirtW = inCave ? 5.85 : skirtW;
+      const inCave = course.cave ? (a >= course.cave.start - 2 * DEG && a <= course.cave.end + 2 * DEG) : false;
+      const inGap = isAsteroids && inAnyTether(a);
+      const onFloatingSpan =
+        isFloatingWorld ||
+        inGap ||
+        (br && (br.style === 'saturnRing' || br.style === 'starlight' || br.style === 'glassIce') && a >= br.start && a <= br.end);
+      const onHeartPlain = biome.id === 'pluto' && a >= 20 * DEG && a <= 158 * DEG;
+
+      const localHalfW = halfW;
+      const localSkirtW = inCave ? 5.85 : (onFloatingSpan ? localHalfW * 1.12 : skirtW);
       const s = sampleCourse(course, a);
+      const baseElev = evaluateBaseProfile(course, a);
       const rTop = PLANET_R + s.elev;
-      // On Saturn/Nebula soaring ring bridges, keep the underside sleek & thin (floating ribbon!)
-      // Elsewhere anchor skirts deeply below the banked-turn depression so terrain never pokes through inner corners
-      const rBase = onRingTrack ? (rTop - 0.34) : (inCave ? (PLANET_R - 1.38) : (PLANET_R - 1.18));
+      const rBase = onFloatingSpan
+        ? (rTop - 0.30)
+        : (inCave ? (PLANET_R + baseElev - 1.38) : (PLANET_R + baseElev - 1.22));
       const topCenter = s.U.clone().multiplyScalar(rTop);
       const baseCenter = s.U.clone().multiplyScalar(rBase);
 
       ringPoints.push({
         pts: [
-          baseCenter.clone().addScaledVector(s.B_banked, onRingTrack ? -halfW * 1.12 : -localSkirtW),
-          topCenter.clone().addScaledVector(s.B_banked, -halfW),
-          topCenter.clone().addScaledVector(s.B_banked, halfW),
-          baseCenter.clone().addScaledVector(s.B_banked, onRingTrack ? halfW * 1.12 : localSkirtW),
+          baseCenter.clone().addScaledVector(s.B_banked, -localSkirtW),
+          topCenter.clone().addScaledVector(s.B_banked, -localHalfW),
+          topCenter.clone().addScaledVector(s.B_banked, localHalfW),
+          baseCenter.clone().addScaledVector(s.B_banked, localSkirtW),
         ],
         up: s.U_banked,
         b: s.B_banked,
         v: i / segs,
-        onRingTrack,
+        onFloatingSpan,
+        onHeartPlain,
+        inGap,
       });
     }
 
     const uCoords = [0.0, 0.14, 0.86, 1.0];
-    const ringGlowCol = new THREE.Color(biome.bridgeColor);
     const pushQuad = (r0, r1, i0, i1, isSkirt, skirtSign) => {
       const p00 = r0.pts[i0], p01 = r0.pts[i1], p10 = r1.pts[i0], p11 = r1.pts[i1];
       let n0, n1;
@@ -576,7 +854,11 @@ export class PlanetWorld {
         n0 = new THREE.Vector3().addScaledVector(r0.up, 0.7).addScaledVector(r0.b, skirtSign * 0.7).normalize();
         n1 = new THREE.Vector3().addScaledVector(r1.up, 0.7).addScaledVector(r1.b, skirtSign * 0.7).normalize();
       }
-      const c = r0.onRingTrack ? ringGlowCol : (isSkirt ? edgeCol : topCol);
+      const c = r0.onFloatingSpan
+        ? (isSkirt ? edgeCol : ringGlowCol)
+        : r0.onHeartPlain
+        ? (isSkirt ? edgeCol : heartCol)
+        : (isSkirt ? edgeCol : topCol);
       const pushVert = (p, n, u, v) => {
         verts.push(p.x, p.y, p.z);
         norms.push(n.x, n.y, n.z);
@@ -593,9 +875,12 @@ export class PlanetWorld {
 
     for (let i = 0; i < segs; i++) {
       const r0 = ringPoints[i], r1 = ringPoints[i + 1];
-      pushQuad(r0, r1, 0, 1, true, -1);
+      // On Asteroids, leave inter-island gaps VISUALLY OPEN to starry space (thin laser tether rails built in _buildBridgeAndWater)!
+      if (isAsteroids && (r0.inGap || r1.inGap)) continue;
+      // On glowing energy-beam worlds (Sun, Nebula, Black Hole), render sleek glowing ribbon deck without chunky dirt skirts!
+      if (!isEnergyBeam) pushQuad(r0, r1, 0, 1, true, -1);
       pushQuad(r0, r1, 1, 2, false, 0);
-      pushQuad(r0, r1, 2, 3, true, 1);
+      if (!isEnergyBeam) pushQuad(r0, r1, 2, 3, true, 1);
     }
 
     const trackGeo = new THREE.BufferGeometry();
@@ -604,17 +889,117 @@ export class PlanetWorld {
     trackGeo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     trackGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
 
-    const isGlowingTrack = biome.id === 'sun' || biome.id === 'nebula' || biome.id === 'blackhole';
+    // Custom animated GLSL energy ribbon materials for Sun (boiling solar plasma), Nebula (iridescent starlight filament), Black Hole (relativistic spiral light-stream)!
+    if (isEnergyBeam) {
+      const modeVal = biome.trackStyle === 'plasmaRibbon' ? 0.0
+        : biome.trackStyle === 'starlightRibbon' ? 1.0
+        : 2.0;
+      const trackUniforms = {
+        uTime: { value: 0 },
+        uMode: { value: modeVal },
+      };
+      this.specialUniforms.push(trackUniforms);
+      const energyMat = new THREE.ShaderMaterial({
+        uniforms: trackUniforms,
+        transparent: true,
+        side: THREE.DoubleSide,
+        depthWrite: true,
+        vertexShader: `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform float uMode;
+          varying vec2 vUv;
+          void main() {
+            float u = clamp((vUv.x - 0.14) / 0.72, 0.0, 1.0);
+            float center = 1.0 - abs(u * 2.0 - 1.0);
+            float edge = smoothstep(0.18, 0.0, center);
+            float v = vUv.y;
+
+            if (uMode < 0.5) {
+              // The Sun: Blazing animated solar magnetic plasma ribbon (NOT an orange dirt road!)
+              float flow = sin(v * 180.0 - uTime * 6.5 + sin(u * 12.0) * 1.4) * 0.5 + 0.5;
+              float arcs = sin(u * 18.0 + sin(v * 90.0 - uTime * 4.0) * 1.6) * 0.5 + 0.5;
+              vec3 core = vec3(1.0, 0.96, 0.65);
+              vec3 mid = vec3(1.0, 0.52, 0.05);
+              vec3 rim = vec3(1.0, 0.22, 0.02);
+              vec3 col = mix(mid, core, pow(center, 1.2) * (0.55 + 0.45 * flow));
+              col = mix(col, rim, edge * 0.85);
+              col += vec3(1.0, 0.85, 0.3) * arcs * 0.25;
+              float alpha = clamp(0.62 + edge * 0.36 + center * 0.22, 0.0, 0.96);
+              gl_FragColor = vec4(col, alpha);
+            } else if (uMode < 1.5) {
+              // Nebula: Translucent iridescent cosmic Starlight Filament Ribbon!
+              float wave = sin(v * 140.0 - uTime * 4.5 + u * 8.0) * 0.5 + 0.5;
+              vec3 mag = vec3(0.96, 0.30, 0.88);
+              vec3 cyan = vec3(0.22, 0.90, 1.0);
+              vec3 violet = vec3(0.58, 0.28, 0.98);
+              vec3 col = mix(mag, cyan, smoothstep(0.15, 0.85, u * 0.6 + wave * 0.4));
+              col = mix(col, violet, (1.0 - center) * 0.45);
+              col += vec3(0.95, 0.98, 1.0) * edge * 0.85;
+              float alpha = clamp(0.46 + edge * 0.50 + wave * 0.14, 0.0, 0.94);
+              gl_FragColor = vec4(col, alpha);
+            } else {
+              // Black Hole: Blazing relativistic accretion-disk photon light-stream!
+              float streak = sin(v * 220.0 - uTime * 11.0 + u * 6.0) * 0.5 + 0.5;
+              float lane = smoothstep(0.75, 0.98, sin(u * 18.84955) * 0.5 + 0.5);
+              vec3 hot = vec3(1.0, 0.94, 0.72);
+              vec3 fire = vec3(1.0, 0.48, 0.08);
+              vec3 uvCol = vec3(0.56, 0.20, 0.96);
+              vec3 col = mix(uvCol, fire, smoothstep(0.0, 0.65, u));
+              col = mix(col, hot, pow(center, 1.8) * (0.5 + 0.5 * streak) + edge * 0.65 + lane * 0.35);
+              float alpha = clamp(0.58 + edge * 0.38 + streak * 0.18, 0.0, 0.95);
+              gl_FragColor = vec4(col, alpha);
+            }
+          }
+        `,
+      });
+      const trackMesh = new THREE.Mesh(trackGeo, energyMat);
+      this.courseGroup.add(trackMesh);
+      return;
+    }
+
+    // Distinct non-dirt surfaces for ice, obsidian, crystal, basalt, wave, and carbonaceous rock worlds!
+    const useDirtTexture =
+      biome.id === 'earth' ||
+      biome.id === 'mars' ||
+      biome.id === 'titan' ||
+      biome.id === 'moon' ||
+      biome.id === 'mercury' ||
+      biome.id === 'ganymede' ||
+      biome.id === 'pluto' ||
+      biome.id === 'asteroids';
+
+    const isTransparentGlass = biome.id === 'europa';
+    const isGlossyIce = biome.id === 'uranus' || biome.id === 'europa' || biome.id === 'neptune' || biome.id === 'saturn';
+    const isVolcanic = biome.id === 'venus' || biome.id === 'io';
     const trackMat = new THREE.MeshStandardMaterial({
-      map: this.tex.trackAlbedo,
-      bumpMap: this.tex.trackBump,
-      bumpScale: 0.16,
-      roughnessMap: this.tex.trackRoughness,
+      map: useDirtTexture ? this.tex.trackAlbedo : null,
+      bumpMap: useDirtTexture ? this.tex.trackBump : (isGlossyIce ? null : this.tex.caveBump),
+      bumpScale: useDirtTexture ? 0.16 : 0.12,
+      roughnessMap: useDirtTexture ? this.tex.trackRoughness : null,
       vertexColors: true,
-      emissive: isGlowingTrack ? new THREE.Color(biome.trackColor) : new THREE.Color(0x000000),
-      emissiveIntensity: isGlowingTrack ? 0.35 : 0.0,
-      roughness: 0.85,
-      metalness: 0.05,
+      emissive: biome.id === 'saturn' ? new THREE.Color('#ffae19')
+        : biome.id === 'uranus' ? new THREE.Color('#0c7b93')
+        : biome.id === 'europa' ? new THREE.Color('#1ad4f5')
+        : biome.id === 'neptune' ? new THREE.Color('#1452d4')
+        : isVolcanic ? new THREE.Color('#3b1206')
+        : biome.id === 'comet' ? new THREE.Color('#0e2f4d')
+        : new THREE.Color(0x000000),
+      emissiveIntensity: biome.id === 'saturn' ? 0.34
+        : biome.id === 'europa' ? 0.28
+        : biome.id === 'uranus' || biome.id === 'neptune' ? 0.22
+        : isVolcanic || biome.id === 'comet' ? 0.25
+        : 0.0,
+      roughness: isGlossyIce ? 0.18 : (biome.id === 'pluto' ? 0.38 : 0.80),
+      metalness: biome.id === 'saturn' ? 0.42 : (isGlossyIce ? 0.22 : 0.06),
+      transparent: isTransparentGlass,
+      opacity: isTransparentGlass ? 0.72 : 1.0,
       flatShading: false,
     });
 
@@ -625,67 +1010,125 @@ export class PlanetWorld {
   }
 
   _buildBridgeAndWater(biome, course) {
-    // 1) Bridge / Crystalline Ring Viaduct / Starlight Deck
-    if (course.bridge) {
-      const br = course.bridge;
+    // 1) Bridge / Crystalline Ring Viaduct / Glass-Ice / Pontoon / Ultra-Open Magnetic Laser Tether Bridges
+    const allBridges = [...(course.bridge ? [course.bridge] : []), ...(course.bridges || [])];
+    if (allBridges.length) {
       const bridgeParts = [];
-      const isSaturnRing = br.style === 'saturnRing';
-      const isStarlight = br.style === 'starlight';
-      const isCrystal = br.style === 'crystal' || isSaturnRing;
-      const isPlasma = br.style === 'plasma';
-      const isWood = br.style === 'rope' || br.style === 'trestle';
+      const primaryStyle = allBridges[0].style;
+      const isSaturnRing = primaryStyle === 'saturnRing';
+      const isStarlight = primaryStyle === 'starlight';
+      const isGlassIce = primaryStyle === 'glassIce';
+      const isTether = primaryStyle === 'tether';
+      const isPontoon = primaryStyle === 'pontoon';
+      const isPlasma = primaryStyle === 'plasma';
+      const isWood = primaryStyle === 'rope' || primaryStyle === 'trestle' || isPontoon;
 
-      const plankCount = isSaturnRing || isStarlight ? 42 : 24;
-      const cA = isSaturnRing ? '#aef2ff' : isStarlight ? '#66f0ff' : isPlasma ? '#ff9e2c' : isCrystal ? '#b3f2ff' : br.style === 'lavaRock' ? '#5c2b18' : isWood ? '#d49456' : '#b8c4d8';
-      const cB = isSaturnRing ? '#ffe9a8' : isStarlight ? '#f472b6' : isPlasma ? '#ffe066' : isCrystal ? '#8ce3ff' : br.style === 'lavaRock' ? '#ff6a1a' : isWood ? '#b8763c' : '#9aa8bf';
-      const postCol = isSaturnRing ? '#ffe5a3' : isStarlight ? '#e879f9' : isPlasma ? '#ff7b1c' : isWood ? '#7c4820' : '#64748b';
-      const railCol = isSaturnRing ? '#7ceeff' : isStarlight ? '#38bdf8' : isPlasma ? '#ffe066' : isCrystal ? '#ffffff' : isWood ? '#d6a46d' : '#60a5fa';
+      for (const br of allBridges) {
+        const st = br.style;
+        const spanDeg = (br.end - br.start) / DEG;
 
-      for (let i = 0; i <= plankCount; i++) {
-        const t = i / plankCount;
-        const a = br.start + (br.end - br.start) * t;
-        const s = sampleCourse(course, a);
-        const m = makeSplineMatrix(s, 0.03, 0);
+        // ASTEROIDS OPEN-VOID TETHER BRIDGES: ultra-thin twin glowing laser rails + sparse holographic rungs so starry space shows right under your wheels!
+        if (st === 'tether') {
+          const rungCount = Math.max(4, Math.round(spanDeg * 0.24));
+          for (let i = 0; i <= rungCount; i++) {
+            const t = i / rungCount;
+            const a = br.start + (br.end - br.start) * t;
+            const s = sampleCourse(course, a);
+            const m = makeSplineMatrix(s, 0.02, 0);
+            // Thin glowing cross-rung (leaves big open starry gaps between rungs!)
+            const rung = new THREE.BoxGeometry(0.22, 0.08, 3.6);
+            rung.applyMatrix4(m);
+            bridgeParts.push(paintGeometry(rung, i % 2 === 0 ? '#ffd43b' : '#5ce8ff'));
+            // Anchor beacons at island cliff edges
+            if (i === 0 || i === rungCount) {
+              for (const pz of [-2.05, 2.05]) {
+                const pm = makeSplineMatrix(s, 0.65, pz);
+                const pylon = new THREE.CylinderGeometry(0.14, 0.22, 1.35, 6);
+                pylon.applyMatrix4(pm);
+                bridgeParts.push(paintGeometry(pylon, '#ffae19'));
+              }
+            }
+          }
+          // Sleek continuous twin glowing laser guide rails spanning the open starry chasm
+          const railSegs = Math.max(6, Math.round(spanDeg * 0.45));
+          for (let i = 0; i < railSegs; i++) {
+            const am = br.start + (br.end - br.start) * ((i + 0.5) / railSegs);
+            const s = sampleCourse(course, am);
+            for (const pz of [-1.85, 1.85]) {
+              const rm = makeSplineMatrix(s, 0.14, pz);
+              const beam = new THREE.BoxGeometry(1.15, 0.10, 0.12);
+              beam.applyMatrix4(rm);
+              bridgeParts.push(paintGeometry(beam, '#5ce8ff'));
+            }
+          }
+          continue;
+        }
 
-        const plank = new THREE.BoxGeometry(isSaturnRing || isStarlight ? 0.65 : 0.45, 0.14, 5.45);
-        plank.applyMatrix4(m);
-        bridgeParts.push(paintGeometry(plank, i % 2 === 0 ? cA : cB));
+        const plankCount = Math.max(8, Math.min(34, Math.round(spanDeg * 0.45)));
+        const cA = st === 'saturnRing' ? '#ffcf54' : st === 'starlight' ? '#66f0ff' : st === 'glassIce' ? '#38e8ff' : st === 'plasma' ? '#ff9e2c' : st === 'crystal' ? '#b3f2ff' : st === 'lavaRock' ? '#362622' : isWood ? '#d49456' : '#b8c4d8';
+        const cB = st === 'saturnRing' ? '#f5a623' : st === 'starlight' ? '#f472b6' : st === 'glassIce' ? '#99f6ff' : st === 'plasma' ? '#ffe066' : st === 'crystal' ? '#8ce3ff' : st === 'lavaRock' ? '#ff5900' : isWood ? '#b8763c' : '#9aa8bf';
+        const postCol = st === 'saturnRing' ? '#7ceeff' : st === 'starlight' ? '#e879f9' : st === 'glassIce' ? '#38e8ff' : st === 'plasma' ? '#ff7b1c' : isWood ? '#7c4820' : '#64748b';
+        const railCol = st === 'saturnRing' ? '#ffe066' : st === 'starlight' ? '#38bdf8' : st === 'glassIce' ? '#7ceeff' : st === 'plasma' ? '#ffe066' : st === 'crystal' ? '#ffffff' : isWood ? '#d6a46d' : '#60a5fa';
+        const deckW = 5.45;
+        const postZ = 2.68;
 
-        if (i % 3 === 0) {
-          for (const pz of [-2.68, 2.68]) {
-            const pm = makeSplineMatrix(s, 0.38, pz);
-            const post = isSaturnRing
-              ? new THREE.OctahedronGeometry(0.32, 0)
-              : new THREE.BoxGeometry(0.20, 0.85, 0.20);
-            post.applyMatrix4(pm);
-            bridgeParts.push(paintGeometry(post, postCol));
+        for (let i = 0; i <= plankCount; i++) {
+          const t = i / plankCount;
+          const a = br.start + (br.end - br.start) * t;
+          const s = sampleCourse(course, a);
+          const m = makeSplineMatrix(s, 0.03, 0);
+
+          const plank = new THREE.BoxGeometry(st === 'saturnRing' ? 0.62 : 0.45, 0.14, deckW);
+          plank.applyMatrix4(m);
+          bridgeParts.push(paintGeometry(plank, i % 2 === 0 ? cA : cB));
+
+          if (i % 3 === 0) {
+            for (const pz of [-postZ, postZ]) {
+              const pm = makeSplineMatrix(s, 0.38, pz);
+              const post = st === 'saturnRing'
+                ? new THREE.OctahedronGeometry(0.34, 0)
+                : new THREE.BoxGeometry(0.20, 0.82, 0.20);
+              post.applyMatrix4(pm);
+              bridgeParts.push(paintGeometry(post, postCol));
+            }
+          }
+          if (st === 'pontoon' && i % 4 === 0) {
+            for (const pz of [-2.4, 2.4]) {
+              const fm = makeSplineMatrix(s, -0.22, pz);
+              const drum = new THREE.CylinderGeometry(0.28, 0.28, 0.72, 6).rotateZ(Math.PI / 2);
+              drum.applyMatrix4(fm);
+              bridgeParts.push(paintGeometry(drum, '#f59f00'));
+            }
+          }
+        }
+
+        for (let i = 0; i < plankCount; i++) {
+          const t0 = i / plankCount;
+          const t1 = (i + 1) / plankCount;
+          const am = br.start + (br.end - br.start) * ((t0 + t1) * 0.5);
+          const s = sampleCourse(course, am);
+          const sag = Math.sin(((i % 3) + 0.5) / 3 * Math.PI) * (st === 'rope' ? -0.06 : 0.0);
+          for (const pz of [-postZ, postZ]) {
+            const rm = makeSplineMatrix(s, 0.66 + sag, pz);
+            const rail = new THREE.BoxGeometry(0.92, 0.11, 0.14);
+            rail.applyMatrix4(rm);
+            bridgeParts.push(paintGeometry(rail, railCol));
           }
         }
       }
 
-      for (let i = 0; i < plankCount; i++) {
-        const t0 = i / plankCount;
-        const t1 = (i + 1) / plankCount;
-        const am = br.start + (br.end - br.start) * ((t0 + t1) * 0.5);
-        const s = sampleCourse(course, am);
-        const sag = Math.sin(((i % 3) + 0.5) / 3 * Math.PI) * (br.style === 'rope' ? -0.06 : 0.0);
-        for (const pz of [-2.68, 2.68]) {
-          const rm = makeSplineMatrix(s, 0.68 + sag, pz);
-          const rail = new THREE.BoxGeometry(0.86, 0.11, 0.13);
-          rail.applyMatrix4(rm);
-          bridgeParts.push(paintGeometry(rail, railCol));
-        }
-      }
-
+      const isGlowingBridge = isSaturnRing || isStarlight || isPlasma || isTether || isGlassIce;
       const bridgeMat = new THREE.MeshStandardMaterial({
         map: isWood ? this.tex.woodAlbedo : null,
         bumpMap: isWood ? this.tex.woodBump : null,
         bumpScale: 0.10,
         vertexColors: true,
-        emissive: (isSaturnRing || isStarlight || isPlasma) ? new THREE.Color(railCol) : new THREE.Color(0x000000),
-        emissiveIntensity: (isSaturnRing || isStarlight || isPlasma) ? 0.42 : 0.0,
-        roughness: isWood ? 0.78 : 0.22,
-        metalness: isWood ? 0.04 : 0.35,
+        emissive: isGlowingBridge ? new THREE.Color(isTether ? '#5ce8ff' : isSaturnRing ? '#ffae19' : isGlassIce ? '#00d8ff' : biome.bridgeColor) : new THREE.Color(0x000000),
+        emissiveIntensity: isTether ? 0.95 : isSaturnRing ? 0.36 : isGlowingBridge ? 0.45 : 0.0,
+        roughness: isWood ? 0.78 : 0.18,
+        metalness: isWood ? 0.04 : 0.42,
+        transparent: isGlassIce,
+        opacity: isGlassIce ? 0.62 : 1.0,
       });
       const bridgeMesh = new THREE.Mesh(mergeColoredGeometries(bridgeParts), bridgeMat);
       bridgeMesh.castShadow = false;
@@ -700,7 +1143,8 @@ export class PlanetWorld {
       const pondOffset = course.pond.sideOffset * 1.65;
       const pondCenterDir = pSamp.U.clone().multiplyScalar(PLANET_R).addScaledVector(pSamp.B, pondOffset).normalize();
       const angRad = (pondRadius * 0.92) / PLANET_R;
-      const pondGeo = new THREE.SphereGeometry(PLANET_R - 0.06, 20, 12, 0, TWO_PI, 0, angRad);
+      const pondBaseH = evaluateBaseProfile(course, course.pond.center);
+      const pondGeo = new THREE.SphereGeometry(PLANET_R + pondBaseH - 0.14, 20, 12, 0, TWO_PI, 0, angRad);
       const isLavaPond = biome.id === 'io' || biome.id === 'venus';
       const pondMat = new THREE.MeshPhysicalMaterial({
         map: this.tex.waterAlbedo,
@@ -852,6 +1296,79 @@ export class PlanetWorld {
     }
   }
 
+  _buildMechanicMarkers(biome, course) {
+    // 1) Glowing Speed-Zone Turbo Chevrons + Spring Bounce Pads (merged into 1 draw call!)
+    const markerParts = [];
+    if (course.speedZones && course.speedZones.length) {
+      for (const z of course.speedZones) {
+        const spanDeg = (z.end - z.start) / DEG;
+        const count = Math.max(3, Math.min(8, Math.floor(spanDeg / 9)));
+        const col = z.kind === 'solarWind' || z.kind === 'heatRush' ? '#ffe047'
+          : z.kind === 'supersonicWind' || z.kind === 'iceGlide' || z.kind === 'nitrogenGlide' ? '#73e8ff'
+          : z.kind === 'magneticPulse' ? '#3ef59e'
+          : z.kind === 'warpSlingshot' ? '#ff9e2c'
+          : '#a6f4ff';
+        for (let k = 0; k < count; k++) {
+          const t = (k + 0.5) / count;
+          const a = z.start + (z.end - z.start) * t;
+          const s = sampleCourse(course, a);
+          const m = makeSplineMatrix(s, 0.055, 0);
+          const bL = new THREE.BoxGeometry(0.42, 0.05, 1.15).rotateY(0.5).translate(0, 0, -0.5);
+          const bR = new THREE.BoxGeometry(0.42, 0.05, 1.15).rotateY(-0.5).translate(0, 0, 0.5);
+          bL.applyMatrix4(m);
+          bR.applyMatrix4(m);
+          markerParts.push(paintGeometry(bL, col), paintGeometry(bR, col));
+        }
+      }
+    }
+
+    if (course.springPads && course.springPads.length) {
+      for (const pad of course.springPads) {
+        const s = sampleCourse(course, pad.angle);
+        const m = makeSplineMatrix(s, 0.08, 0);
+        const col = pad.kind === 'magmaPlume' ? '#ff5900' : pad.kind === 'saltSpring' ? '#e0fbff' : '#ffd43b';
+        const disc = new THREE.CylinderGeometry(1.45, 1.65, 0.16, 12);
+        disc.applyMatrix4(m);
+        markerParts.push(paintGeometry(disc, col));
+        const ring = new THREE.TorusGeometry(1.55, 0.14, 6, 14).rotateX(Math.PI / 2).translate(0, 0.12, 0);
+        ring.applyMatrix4(m);
+        markerParts.push(paintGeometry(ring, '#ffffff'));
+      }
+    }
+
+    if (markerParts.length) {
+      this.speedStripMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        emissive: new THREE.Color(biome.portalColor),
+        emissiveIntensity: 0.95,
+        roughness: 0.2,
+      });
+      this.courseGroup.add(new THREE.Mesh(mergeColoredGeometries(markerParts), this.speedStripMat));
+    }
+
+    // 2) Rising Translucent Updraft Rings (Sun thermals, Venus steam, Jupiter cyclone, Europa geysers, Comet jets, Nebula lift)
+    if (course.updrafts && course.updrafts.length) {
+      for (let ui = 0; ui < course.updrafts.length; ui++) {
+        const u = course.updrafts[ui];
+        const midA = (u.start + u.end) * 0.5;
+        const s = sampleCourse(course, midA);
+        const colHex = u.kind === 'cryoGeyser' || u.kind === 'cometJet' ? 0x99f0ff
+          : u.kind === 'nebulaLift' ? 0xf472b6
+          : u.kind === 'cycloneVortex' ? 0xff6b35
+          : 0xffd43b;
+        const ringGeo = new THREE.TorusGeometry(1.7, 0.11, 6, 18);
+        ringGeo.rotateX(Math.PI / 2);
+        const mesh = new THREE.Mesh(
+          ringGeo,
+          new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.65 })
+        );
+        mesh.userData = { samp: s, phase: ui * 1.4 };
+        this.courseGroup.add(mesh);
+        this.updraftRings.push(mesh);
+      }
+    }
+  }
+
   _buildDestructibleProps(biome, course) {
     if (!course.props || !course.props.angles.length) return;
     const type = course.props.type;
@@ -974,6 +1491,71 @@ export class PlanetWorld {
     const parts = [];
     const emissiveParts = [];
 
+    // Helper to add a sightline-faded overhead arch spanning the track
+    const addOverheadArch = (ang, radius, tube, colorHex, emissiveHex = null, emissiveInt = 0.65, flat = false) => {
+      const s = sampleCourse(course, ang);
+      const m = makeSplineMatrix(s, -0.25, 0);
+      const arch = new THREE.TorusGeometry(radius, tube, 7, 18, Math.PI);
+      arch.rotateY(Math.PI / 2);
+      arch.applyMatrix4(m);
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: emissiveHex ? new THREE.Color(emissiveHex) : new THREE.Color(0x000000),
+        emissiveIntensity: emissiveHex ? emissiveInt : 0.0,
+        roughness: flat ? 0.84 : 0.24,
+        flatShading: flat,
+        transparent: true,
+        opacity: 1.0,
+      });
+      const mesh = new THREE.Mesh(arch, mat);
+      this.courseGroup.add(mesh);
+      this.overheadArches.push({
+        obj: mesh,
+        mats: [mat],
+        localPos: s.U.clone().multiplyScalar(PLANET_R + s.elev + radius * 0.48),
+        radius: Math.max(4.6, radius * 0.92),
+        lastVis: 1,
+        lastWorldPos: new THREE.Vector3(),
+      });
+    };
+
+    // Helper for Apollo / Huygens style gold-foil lander
+    const addLander = (ang, sideOffset, flagCol = '#38bdf8') => {
+      const s = sampleCourse(course, ang);
+      const baseE = evaluateBaseProfile(course, ang);
+      const m = makeSplineMatrix(s, baseE - s.elev - 0.14, sideOffset);
+      const pod = new THREE.CylinderGeometry(1.05, 1.15, 0.82, 8).translate(0, 1.12, 0);
+      pod.applyMatrix4(m);
+      parts.push(paintGeometry(pod, '#f59e0b'));
+      const cabin = new THREE.CylinderGeometry(0.62, 0.78, 0.92, 8).translate(0, 1.98, 0);
+      cabin.applyMatrix4(m);
+      parts.push(paintGeometry(cabin, '#f4f6fa'));
+      const windowVisor = new THREE.BoxGeometry(0.32, 0.24, 0.52).translate(0.62, 2.02, 0);
+      windowVisor.applyMatrix4(m);
+      parts.push(paintGeometry(windowVisor, '#1e3a8a'));
+      const dish = new THREE.ConeGeometry(0.45, 0.22, 10).rotateZ(-0.6).translate(-0.35, 2.70, 0.25);
+      dish.applyMatrix4(m);
+      parts.push(paintGeometry(dish, '#e2e8f0'));
+      for (let i = 0; i < 4; i++) {
+        const la = (i / 4) * TWO_PI + Math.PI / 4;
+        const leg = new THREE.CylinderGeometry(0.06, 0.08, 1.35, 6);
+        leg.rotateZ(0.45);
+        leg.rotateY(la);
+        leg.translate(Math.cos(la) * 0.92, 0.55, Math.sin(la) * 0.92);
+        leg.applyMatrix4(m);
+        parts.push(paintGeometry(leg, '#cbd5e1'));
+        const pad = new THREE.CylinderGeometry(0.26, 0.30, 0.08, 8).translate(Math.cos(la) * 1.28, 0.04, Math.sin(la) * 1.28);
+        pad.applyMatrix4(m);
+        parts.push(paintGeometry(pad, '#f59e0b'));
+      }
+      const fPole = new THREE.CylinderGeometry(0.04, 0.04, 2.0, 6).translate(1.8, 1.0, -0.6);
+      fPole.applyMatrix4(m);
+      parts.push(paintGeometry(fPole, '#e2e8f0'));
+      const fBanner = new THREE.BoxGeometry(0.95, 0.55, 0.05).translate(2.28, 1.72, -0.6);
+      fBanner.applyMatrix4(m);
+      emissiveParts.push(paintGeometry(fBanner, flagCol));
+    };
+
     if (sp.type === 'campsite') {
       const addTent = (ang, zSide) => {
         const s = sampleCourse(course, ang);
@@ -993,14 +1575,14 @@ export class PlanetWorld {
       addTent(156 * DEG, 5.2);
       addTent(174 * DEG, -5.2);
 
-      // Charming wooden roadside fence posts & rails grounded cleanly onto Earth's meadow (never near bridge/ramps!)
       for (let fi = 0; fi < 14; fi++) {
         const fa = (10 + fi * 9) * DEG;
         if (course.bridge && fa >= course.bridge.start - 6 * DEG && fa <= course.bridge.end + 6 * DEG) continue;
         const fs = sampleCourse(course, fa);
-        if (fs.elev > 0.28) continue;
+        const baseE = evaluateBaseProfile(course, fa);
+        if (fs.elev - baseE > 0.25) continue;
         const side = fi % 2 === 0 ? 4.6 : -4.6;
-        const fm2 = makeSplineMatrix(fs, -fs.elev - 0.14, side);
+        const fm2 = makeSplineMatrix(fs, baseE - fs.elev - 0.14, side);
         const postA = new THREE.BoxGeometry(0.18, 1.05, 0.18).translate(-0.75, 0.52, 0);
         const postB = new THREE.BoxGeometry(0.18, 1.05, 0.18).translate(0.75, 0.52, 0);
         const railTop = new THREE.BoxGeometry(1.85, 0.12, 0.10).translate(0, 0.82, 0);
@@ -1033,71 +1615,109 @@ export class PlanetWorld {
         paintGeometry(new THREE.ConeGeometry(0.16, 0.48, 5).translate(0.05, 0.28, 0.04), '#ffd438'),
       ]);
       this.campfireFlame = new THREE.Mesh(flameGeo, new THREE.MeshBasicMaterial({ vertexColors: true }));
-      const fPos = fireS.U.clone().multiplyScalar(PLANET_R + 0.05).addScaledVector(fireS.B, fireZ);
+      const fPos = fireS.U.clone().multiplyScalar(PLANET_R + fireS.elev + 0.05).addScaledVector(fireS.B, fireZ);
       this.campfireFlame.position.copy(fPos);
       this.campfireFlame.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), fireS.U);
       this.courseGroup.add(this.campfireFlame);
 
       this.campfireLight = new THREE.PointLight(0xff7b29, 0.6, 8.5);
-      this.campfireLight.position.copy(fireS.U.clone().multiplyScalar(PLANET_R + 0.85).addScaledVector(fireS.B, fireZ));
+      this.campfireLight.position.copy(fireS.U.clone().multiplyScalar(PLANET_R + fireS.elev + 0.85).addScaledVector(fireS.B, fireZ));
       this.courseGroup.add(this.campfireLight);
       this.campfireAnchor = { localPos: fPos.clone(), up: fireS.U.clone() };
-    } else if (sp.type === 'solarFlares') {
-      // Huge leaping solar-flare plasma arches (fade smoothly when passing behind rider into chase sightline!)
-      for (const ang of sp.angles) {
-        const s = sampleCourse(course, ang);
-        const m = makeSplineMatrix(s, -0.4, 0);
-        const arch = new THREE.TorusGeometry(6.6, 0.54, 8, 22, Math.PI);
-        arch.rotateY(Math.PI / 2);
-        arch.applyMatrix4(m);
-        const mat = new THREE.MeshStandardMaterial({
-          color: 0xffae19,
-          emissive: new THREE.Color('#ff7b00'),
-          emissiveIntensity: 0.72,
-          roughness: 0.24,
-          transparent: true,
-          opacity: 1.0,
-        });
-        const mesh = new THREE.Mesh(arch, mat);
-        this.courseGroup.add(mesh);
-        this.overheadArches.push({
-          obj: mesh,
-          mats: [mat],
-          localPos: s.U.clone().multiplyScalar(PLANET_R + s.elev + 3.0),
-          radius: 5.8,
-          lastVis: 1,
-          lastWorldPos: new THREE.Vector3(),
-        });
-      }
-    } else if (sp.type === 'marsRovers') {
+    } else if (sp.type === 'solarProminences') {
+      // Huge leaping solar-flare plasma arches + fiery flaming prominence plumes & magnetic support loops dipping down into the blazing star!
       for (const ang of sp.archAngles) {
-        const s = sampleCourse(course, ang);
-        const m = makeSplineMatrix(s, -0.2, 0);
-        const arch = new THREE.TorusGeometry(5.0, 0.85, 7, 16, Math.PI);
-        arch.rotateY(Math.PI / 2);
-        arch.applyMatrix4(m);
-        const mat = new THREE.MeshStandardMaterial({
-          color: 0xb8542e,
-          roughness: 0.84,
-          flatShading: true,
-          transparent: true,
-          opacity: 1.0,
-        });
-        const mesh = new THREE.Mesh(arch, mat);
-        this.courseGroup.add(mesh);
-        this.overheadArches.push({
-          obj: mesh,
-          mats: [mat],
-          localPos: s.U.clone().multiplyScalar(PLANET_R + s.elev + 2.5),
-          radius: 4.8,
-          lastVis: 1,
-          lastWorldPos: new THREE.Vector3(),
-        });
+        addOverheadArch(ang, 6.4, 0.52, 0xffae19, '#ff6a00', 0.85, false);
       }
-      // Cute 6-wheeled Mini Mars Rovers beside the track!
+      for (let i = 0; i < 20; i++) {
+        const a = (i / 20) * TWO_PI;
+        const s = sampleCourse(course, a);
+        const hDrop = (PLANET_R + s.elev) - 23.4 + 0.8;
+        for (const side of [-2.4, 2.4]) {
+          const m = makeSplineMatrix(s, -hDrop * 0.5, side);
+          const col = new THREE.CylinderGeometry(0.28, 0.58, hDrop, 6);
+          col.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(col, i % 2 === 0 ? '#ff7b00' : '#ffe047'));
+        }
+        // Flaming solar plasma jets leaping beside the suspended prominence track!
+        const fSide = i % 2 === 0 ? 5.6 : -5.6;
+        const fm = makeSplineMatrix(s, -1.8, fSide, 1, 1, 1, new THREE.Euler(fSide > 0 ? 0.25 : -0.25, 0, 0));
+        const flare = new THREE.ConeGeometry(1.4, 5.2 + (i % 3) * 1.4, 7).translate(0, 2.6, 0);
+        flare.applyMatrix4(fm);
+        emissiveParts.push(paintGeometry(flare, i % 2 === 0 ? '#ff5e00' : '#ffae19'));
+      }
+    } else if (sp.type === 'lobateScarps') {
+      // Mercury metallic speed gates + dramatic terraced iron Lobate Scarp cliff outcrops!
+      for (const ang of sp.gateAngles) {
+        addOverheadArch(ang, 4.9, 0.28, 0xffe066, '#ffae42', 0.75, false);
+      }
+      for (let i = 0; i < 18; i++) {
+        const a = (18 + i * 18) * DEG;
+        const s = sampleCourse(course, a);
+        const side = i % 2 === 0 ? 5.6 : -5.6;
+        const m = makeSplineMatrix(s, -0.4, side);
+        const slab = new THREE.BoxGeometry(4.2, 2.6 + (i % 3) * 0.9, 2.8);
+        slab.translate(0, 1.1, 0);
+        slab.applyMatrix4(m);
+        parts.push(paintGeometry(slab, i % 2 === 0 ? '#787069' : '#9c9288', 0.06, rng));
+      }
+    } else if (sp.type === 'venusCalderas') {
+      // Towering dark basalt shield volcano cones + glowing molten calderas + rising acid-yellow-green sulfuric mist plumes!
+      for (let idx = 0; idx < sp.angles.length; idx++) {
+        const s = sampleCourse(course, sp.angles[idx]);
+        for (const side of [5.2, -5.2]) {
+          const m = makeSplineMatrix(s, -0.45, side);
+          const cone = new THREE.CylinderGeometry(0.95, 3.0, 3.8, 9).translate(0, 1.9, 0);
+          cone.applyMatrix4(m);
+          parts.push(paintGeometry(cone, '#2d1812', 0.06, rng));
+          const magma = new THREE.CylinderGeometry(0.85, 0.85, 0.24, 9).translate(0, 3.78, 0);
+          magma.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(magma, '#ff5900'));
+          // Glowing sulfuric acid-green/yellow gas plume rising from caldera!
+          const plume = new THREE.ConeGeometry(1.4, 4.8, 8, 1, true).translate(0, 6.0, 0);
+          plume.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(plume, '#d9f238'));
+        }
+      }
+    } else if (sp.type === 'apolloTycho') {
+      // Gold-foil Apollo Lunar Lander + planted explorer flag + dramatic raised terraced Tycho crater rim rocks!
+      addLander(sp.landerAngle, 4.6, '#38bdf8');
+      for (let i = 0; i < 16; i++) {
+        const a = sp.craterStart + (sp.craterEnd - sp.craterStart) * (i / 15);
+        const s = sampleCourse(course, a);
+        for (const side of [-5.8, 5.8]) {
+          const m = makeSplineMatrix(s, 0.2, side, 1, 1, 1, new THREE.Euler(0, i * 0.8, 0));
+          const rimRock = new THREE.CylinderGeometry(1.1, 2.1, 2.6 + (i % 3) * 0.7, 6).translate(0, 1.3, 0);
+          rimRock.applyMatrix4(m);
+          parts.push(paintGeometry(rimRock, i % 2 === 0 ? '#9aa3ba' : '#7b849b', 0.06, rng));
+        }
+      }
+    } else if (sp.type === 'vallesMarineris') {
+      // Towering stratified red-ochre Valles Marineris canyon walls + natural stone arches + 6-wheel Rovers + Dust Devils!
+      for (const ang of sp.archAngles) {
+        addOverheadArch(ang, 5.2, 0.88, 0xb8542e, null, 0, true);
+      }
+      const wallSegs = 22;
+      for (let i = 0; i <= wallSegs; i++) {
+        const t = i / wallSegs;
+        const a = sp.canyonStart + (sp.canyonEnd - sp.canyonStart) * t;
+        const s = sampleCourse(course, a);
+        const env = Math.sin(t * Math.PI);
+        const hWall = 2.4 + env * 3.6 + (i % 3) * 0.55;
+        for (const side of [-5.6, 5.6]) {
+          const m = makeSplineMatrix(s, -0.35, side);
+          const lower = new THREE.BoxGeometry(3.8, hWall * 0.55, 3.2).translate(0, hWall * 0.27, 0);
+          lower.applyMatrix4(m);
+          parts.push(paintGeometry(lower, '#9e3e1e', 0.05, rng));
+          const upper = new THREE.BoxGeometry(3.2, hWall * 0.45, 2.5).translate(0, hWall * 0.76, side > 0 ? 0.35 : -0.35);
+          upper.applyMatrix4(m);
+          parts.push(paintGeometry(upper, '#d9703c', 0.05, rng));
+        }
+      }
+      // Cute 6-wheeled Mini Mars Rovers!
       for (let idx = 0; idx < sp.roverAngles.length; idx++) {
         const s = sampleCourse(course, sp.roverAngles[idx]);
-        const m = makeSplineMatrix(s, 0.0, idx % 2 === 0 ? 4.8 : -4.8);
+        const m = makeSplineMatrix(s, 0.0, idx % 2 === 0 ? 4.2 : -4.2);
         const chassis = new THREE.BoxGeometry(1.1, 0.42, 0.72).translate(0, 0.45, 0);
         chassis.applyMatrix4(m);
         parts.push(paintGeometry(chassis, '#f4f6fa'));
@@ -1112,159 +1732,418 @@ export class PlanetWorld {
         parts.push(paintGeometry(camHead, '#f59e0b'));
         for (const wx of [-0.42, 0, 0.42]) {
           for (const wz of [-0.44, 0.44]) {
-            const wh = new THREE.CylinderGeometry(0.18, 0.18, 0.14, 8).rotateX(Math.PI / 2).translate(wx, 0.18, wz);
+            const wh = new THREE.CylinderGeometry(0.18, 0.18, 0.14, 7).rotateX(Math.PI / 2).translate(wx, 0.18, wz);
             wh.applyMatrix4(m);
             parts.push(paintGeometry(wh, '#262c36'));
           }
         }
       }
       // Animated Dust Devils
-      for (let d = 0; d < 2; d++) {
-        const ds = sampleCourse(course, (d === 0 ? 115 : 185) * DEG);
-        const cone = new THREE.ConeGeometry(0.85, 2.8, 10, 1, true);
+      for (let d = 0; d < sp.devilAngles.length; d++) {
+        const ds = sampleCourse(course, sp.devilAngles[d]);
+        const cone = new THREE.ConeGeometry(0.95, 3.4, 10, 1, true);
         cone.rotateX(Math.PI);
-        cone.translate(0, 1.4, 0);
+        cone.translate(0, 1.7, 0);
         const devil = new THREE.Mesh(
           cone,
-          new THREE.MeshBasicMaterial({ color: 0xe68b58, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({ color: 0xe68b58, transparent: true, opacity: 0.48, side: THREE.DoubleSide })
         );
-        devil.userData = { samp: ds, side: d === 0 ? 3.4 : -3.4 };
+        devil.userData = { samp: ds, side: d === 0 ? 3.5 : -3.5 };
         this.courseGroup.add(devil);
         this.dustDevils.push(devil);
       }
-    } else if (sp.type === 'redSpot') {
-      // Swirling Great Red Spot Vortex right under Jupiter's Mega-Ramp!
-      const s = sampleCourse(course, sp.angle);
-      const discGeo = new THREE.CylinderGeometry(3.8, 3.8, 0.12, 24);
+    } else if (sp.type === 'jupiterStorms') {
+      // Giant swirling Great Red Spot mega-cyclone recessed cleanly in the sunken vortex bowl + sculpted smooth 3D storm-cloud banks + open-sky lightning!
+      const s = sampleCourse(course, sp.redSpotAngle);
+      const discGeo = new THREE.CylinderGeometry(4.8, 4.8, 0.14, 24);
       this.redSpotMesh = new THREE.Mesh(
         discGeo,
         new THREE.MeshStandardMaterial({
           map: this.tex.waterAlbedo,
           color: 0xe6451e,
-          emissive: 0xb8280d,
-          emissiveIntensity: 0.45,
+          emissive: 0xc22b0e,
+          emissiveIntensity: 0.55,
           roughness: 0.35,
         })
       );
-      const rm = makeSplineMatrix(s, -0.05, 0);
+      const rm = makeSplineMatrix(s, -0.34, 0);
       this.redSpotMesh.position.setFromMatrixPosition(rm);
       this.redSpotMesh.quaternion.setFromRotationMatrix(rm);
       this.courseGroup.add(this.redSpotMesh);
-    } else if (sp.type === 'volcanoes') {
-      for (let idx = 0; idx < sp.angles.length; idx++) {
-        const s = sampleCourse(course, sp.angles[idx]);
-        const m = makeSplineMatrix(s, -0.25, idx % 2 === 0 ? 3.8 : -3.8);
-        const cone = new THREE.CylinderGeometry(0.65, 2.1, 2.6, 10).translate(0, 1.3, 0);
+
+      // Smoothly shaded billowing terracotta/cream/ochre 3D storm-cloud canyon banks (merged into 1 smooth draw call!)
+      const stormCols = ['#f5d2a4', '#e08b50', '#c45228', '#ffe4bd'];
+      const cloudParts = [];
+      for (let i = 0; i < 24; i++) {
+        const a = (20 + i * 14) * DEG;
+        const cs = sampleCourse(course, a);
+        for (const side of [-6.0, 6.0]) {
+          const m = makeSplineMatrix(cs, -0.5, side + (rng() - 0.5) * 1.2);
+          const puff = new THREE.SphereGeometry(1.75 + rng() * 0.9, 10, 7);
+          puff.scale(1.45, 0.9, 1.15);
+          puff.translate(0, 1.1 + rng() * 0.9, 0);
+          puff.applyMatrix4(m);
+          cloudParts.push(paintGeometry(puff, stormCols[(i + (side > 0 ? 0 : 2)) % stormCols.length]));
+        }
+      }
+      const stormCloudMesh = new THREE.Mesh(
+        mergeColoredGeometries(cloudParts),
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, flatShading: false })
+      );
+      stormCloudMesh.receiveShadow = true;
+      this.courseGroup.add(stormCloudMesh);
+
+      // Dramatic glowing electric-cyan storm lightning bolts crackling in Jupiter's banded sky!
+      for (let li = 0; li < 6; li++) {
+        const la = (68 + li * 42) * DEG;
+        const ls = sampleCourse(course, la);
+        const side = li % 2 === 0 ? 7.8 : -7.8;
+        const lm = makeSplineMatrix(ls, 2.5, side);
+        const seg1 = new THREE.BoxGeometry(0.24, 3.6, 0.24).rotateZ(0.28).translate(0, 4.6, 0);
+        const seg2 = new THREE.BoxGeometry(0.22, 3.2, 0.22).rotateZ(-0.34).translate(0.55, 2.2, 0);
+        const seg3 = new THREE.BoxGeometry(0.18, 2.6, 0.18).rotateZ(0.24).translate(0.15, 0.2, 0);
+        for (const seg of [seg1, seg2, seg3]) {
+          seg.applyMatrix4(lm);
+          emissiveParts.push(paintGeometry(seg, '#73f0ff'));
+        }
+      }
+
+      // Open-sky lightning flash PointLight
+      const midS = sampleCourse(course, 215 * DEG);
+      this.caveLightningLight = new THREE.PointLight(0x73e8ff, 0, 28);
+      this.caveLightningLight.position.copy(midS.U).multiplyScalar(PLANET_R + 7.5);
+      this.courseGroup.add(this.caveLightningLight);
+    } else if (sp.type === 'saturnRingHighway') {
+      // Tumbling translucent turquoise & gold ring-icebergs framing BOTH soaring Ring Highways!
+      for (const [segS, segE] of [[sp.start, sp.end], [sp.secondStart, sp.secondEnd]]) {
+        for (let i = 0; i < 14; i++) {
+          const a = segS + (segE - segS) * (i / 13);
+          const s = sampleCourse(course, a);
+          const side = i % 2 === 0 ? 5.2 : -5.2;
+          const m = makeSplineMatrix(s, 0.35 + (i % 3) * 0.7, side, 1.35, 1.15, 1.35, new THREE.Euler(i, i * 0.7, 0.4));
+          const berg = i % 3 === 0 ? new THREE.DodecahedronGeometry(0.95, 0) : new THREE.OctahedronGeometry(0.82, 0);
+          berg.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(berg, i % 2 === 0 ? '#7ceeff' : '#ffe5a3'));
+        }
+      }
+      // Sleek crystalline support struts beneath non-highway spans
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TWO_PI;
+        if (a >= sp.start && a <= sp.end) continue;
+        const s = sampleCourse(course, a);
+        const hDrop = (PLANET_R + s.elev) - (biome.coreRadius || 22.8) + 0.5;
+        const m = makeSplineMatrix(s, -hDrop * 0.5, 0);
+        const strut = new THREE.CylinderGeometry(0.18, 0.35, hDrop, 6);
+        strut.applyMatrix4(m);
+        emissiveParts.push(paintGeometry(strut, '#ffe5a3'));
+      }
+    } else if (sp.type === 'uranusHalfPipe') {
+      // Continuous smooth curved frost-cyan bobsled half-pipe curb ribbons + glowing crystal slalom beacons!
+      const segs = 72;
+      const curbVerts = [];
+      const curbCols = [];
+      const cLow = new THREE.Color('#66d8e8');
+      const cHi = new THREE.Color('#e6fdff');
+      const pushCurbQuad = (p00, p01, p10, p11, c0, c1) => {
+        curbVerts.push(p00.x, p00.y, p00.z, p01.x, p01.y, p01.z, p11.x, p11.y, p11.z);
+        curbCols.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c1.r, c1.g, c1.b);
+        curbVerts.push(p00.x, p00.y, p00.z, p11.x, p11.y, p11.z, p10.x, p10.y, p10.z);
+        curbCols.push(c0.r, c0.g, c0.b, c1.r, c1.g, c1.b, c0.r, c0.g, c0.b);
+      };
+      for (const side of [-1, 1]) {
+        const ring = [];
+        for (let i = 0; i <= segs; i++) {
+          const a = sp.start + (sp.end - sp.start) * (i / segs);
+          const s = sampleCourse(course, a);
+          const baseP = s.U.clone().multiplyScalar(PLANET_R + s.elev - 0.25).addScaledVector(s.B_banked, side * 2.85);
+          const topP = s.U.clone().multiplyScalar(PLANET_R + s.elev + 1.15).addScaledVector(s.B_banked, side * 3.75);
+          ring.push({ baseP, topP });
+          if (i % 5 === 0) {
+            const bm = makeSplineMatrix(s, 1.35, side * 3.8);
+            const beacon = new THREE.OctahedronGeometry(0.32, 0);
+            beacon.applyMatrix4(bm);
+            emissiveParts.push(paintGeometry(beacon, '#66f7ff'));
+          }
+        }
+        for (let i = 0; i < segs; i++) {
+          pushCurbQuad(ring[i].baseP, ring[i].topP, ring[i + 1].baseP, ring[i + 1].topP, cLow, cHi);
+        }
+      }
+      const curbGeo = new THREE.BufferGeometry();
+      curbGeo.setAttribute('position', new THREE.Float32BufferAttribute(curbVerts, 3));
+      curbGeo.setAttribute('color', new THREE.Float32BufferAttribute(curbCols, 3));
+      curbGeo.computeVertexNormals();
+      const curbMesh = new THREE.Mesh(
+        curbGeo,
+        new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.15, side: THREE.DoubleSide })
+      );
+      this.courseGroup.add(curbMesh);
+    } else if (sp.type === 'neptuneWaves') {
+      // Glowing Supersonic Slipstream Ring Gates + sleek sculpted curling ocean wave fins + 3D diagonal sparkling Diamond Rain streaks!
+      for (const ang of sp.gateAngles) {
+        addOverheadArch(ang, 4.9, 0.28, 0x73e8ff, '#38bdf8', 0.85, false);
+      }
+      for (let i = 0; i < 24; i++) {
+        const a = (14 + i * 14) * DEG;
+        const s = sampleCourse(course, a);
+        const side = i % 2 === 0 ? 5.0 : -5.0;
+        const m = makeSplineMatrix(s, -1.2, side, 1, 1, 1, new THREE.Euler(side > 0 ? -0.35 : 0.35, 0, 0));
+        // Sweeping smooth scalloped ocean wave crest (deeply anchored so zero floating!)
+        const swell = new THREE.SphereGeometry(2.2, 8, 6);
+        swell.scale(1.8, 1.15, 0.72);
+        swell.translate(0, 1.4, 0);
+        swell.applyMatrix4(m);
+        parts.push(paintGeometry(swell, '#1b56cf', 0.04, rng));
+        const crest = new THREE.SphereGeometry(0.95, 7, 5);
+        crest.scale(1.9, 0.45, 0.55);
+        crest.translate(0.15, 3.2, side > 0 ? -0.45 : 0.45);
+        crest.applyMatrix4(m);
+        emissiveParts.push(paintGeometry(crest, '#b8f4ff'));
+      }
+      // Diagonal sparkling Diamond Rain streaks in forward sky (clearly visible off-track!)
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * TWO_PI;
+        const s = sampleCourse(course, a);
+        const side = (i % 2 === 0 ? 1 : -1) * (5.5 + (i % 4) * 2.2);
+        const m = makeSplineMatrix(s, 2.8 + (i % 4) * 1.6, side, 1, 1, 1, new THREE.Euler(0, 0, 0.55));
+        const streak = new THREE.OctahedronGeometry(0.22, 0).scale(0.55, 3.8, 0.55);
+        streak.applyMatrix4(m);
+        emissiveParts.push(paintGeometry(streak, i % 2 === 0 ? '#ffffff' : '#99f0ff'));
+      }
+    } else if (sp.type === 'ioMagmaCaldera') {
+      // Glowing molten orange magma pools tucked cleanly into Io's surface + active volcanic cones!
+      for (let idx = 0; idx < sp.volcanoAngles.length; idx++) {
+        const s = sampleCourse(course, sp.volcanoAngles[idx]);
+        const side = idx % 2 === 0 ? 4.8 : -4.8;
+        const m = makeSplineMatrix(s, -0.55, side);
+        const cone = new THREE.CylinderGeometry(0.75, 2.5, 3.4, 9).translate(0, 1.7, 0);
         cone.applyMatrix4(m);
-        parts.push(paintGeometry(cone, '#5c2814', 0.08, rng));
-        const magma = new THREE.CylinderGeometry(0.55, 0.55, 0.18, 10).translate(0, 2.55, 0);
+        parts.push(paintGeometry(cone, '#6b2810', 0.07, rng));
+        const magma = new THREE.CylinderGeometry(0.66, 0.66, 0.22, 9).translate(0, 3.38, 0);
         magma.applyMatrix4(m);
         emissiveParts.push(paintGeometry(magma, '#ff5900'));
       }
-    } else if (sp.type === 'iceGeysers') {
-      for (let idx = 0; idx < sp.angles.length; idx++) {
-        const s = sampleCourse(course, sp.angles[idx]);
-        const m = makeSplineMatrix(s, -0.1, idx % 2 === 0 ? 3.2 : -3.2);
-        const vent = new THREE.CylinderGeometry(0.45, 0.95, 0.9, 8).translate(0, 0.45, 0);
-        vent.applyMatrix4(m);
-        parts.push(paintGeometry(vent, '#8ce3ff'));
-        const jet = new THREE.ConeGeometry(0.55, 3.6, 10, 1, true).translate(0, 2.3, 0);
-        jet.applyMatrix4(m);
-        emissiveParts.push(paintGeometry(jet, '#ccf7ff'));
-      }
-    } else if (sp.type === 'saturnRingTrack') {
-      // Glittering floating crystal shards framing the soaring Saturn crystalline ring track!
-      for (let i = 0; i < 14; i++) {
-        const a = sp.start + (sp.end - sp.start) * (i / 13);
-        const s = sampleCourse(course, a);
-        const side = i % 2 === 0 ? 4.4 : -4.4;
-        const m = makeSplineMatrix(s, 0.55 + (i % 3) * 0.55, side, 1.35, 1.35, 1.35, new THREE.Euler(i, i * 0.7, 0));
-        const shard = new THREE.OctahedronGeometry(0.58, 0);
-        shard.applyMatrix4(m);
-        emissiveParts.push(paintGeometry(shard, i % 2 === 0 ? '#7ceeff' : '#ffe5a3'));
-      }
-    } else if (sp.type === 'supersonicGates' || sp.type === 'speedRidges') {
-      for (const ang of sp.angles) {
+      for (const ang of sp.lakeAngles) {
         const s = sampleCourse(course, ang);
-        const m = makeSplineMatrix(s, 0, 0);
-        const arch = new THREE.TorusGeometry(4.8, 0.30, 8, 20, Math.PI);
-        arch.rotateY(Math.PI / 2);
-        arch.applyMatrix4(m);
-        const mat = new THREE.MeshStandardMaterial({
-          color: biome.portalColor,
-          emissive: new THREE.Color(biome.portalColor),
-          emissiveIntensity: 0.68,
-          roughness: 0.25,
+        for (const side of [-3.6, 3.6]) {
+          const m = makeSplineMatrix(s, -0.72, side);
+          const pool = new THREE.CylinderGeometry(2.0, 2.2, 0.25, 12);
+          pool.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(pool, '#ff6200'));
+        }
+      }
+    } else if (sp.type === 'europaOceanCracks') {
+      // Huge spherically-curved bioluminescent electric-cyan subsurface ocean right under Europa's glass-ice bridge + bold crimson linea ridges + tall cryo-geysers!
+      const os = sampleCourse(course, sp.oceanCenter);
+      const baseE = evaluateBaseProfile(course, sp.oceanCenter);
+      const oceanGeo = new THREE.SphereGeometry(PLANET_R + baseE - 0.22, 24, 14, 0, TWO_PI, 0, 0.34);
+      const oceanMesh = new THREE.Mesh(
+        oceanGeo,
+        new THREE.MeshBasicMaterial({ color: 0x00dcff })
+      );
+      oceanMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), os.U);
+      this.courseGroup.add(oceanMesh);
+
+      for (let idx = 0; idx < sp.geyserAngles.length; idx++) {
+        const s = sampleCourse(course, sp.geyserAngles[idx]);
+        const m = makeSplineMatrix(s, -0.25, idx % 2 === 0 ? 3.8 : -3.8);
+        const vent = new THREE.CylinderGeometry(0.48, 1.05, 1.0, 8).translate(0, 0.5, 0);
+        vent.applyMatrix4(m);
+        parts.push(paintGeometry(vent, '#66d9ff'));
+        const jet = new THREE.ConeGeometry(0.75, 5.4, 9, 1, true).translate(0, 3.2, 0);
+        jet.applyMatrix4(m);
+        emissiveParts.push(paintGeometry(jet, '#99f7ff'));
+      }
+      // Bold rust-crimson linea fracture ridges deeply tucked beside the track
+      for (let i = 0; i < 16; i++) {
+        const a = (15 + i * 20) * DEG;
+        if (course.cave && a >= course.cave.start - 6 * DEG && a <= course.cave.end + 6 * DEG) continue;
+        const s = sampleCourse(course, a);
+        const m = makeSplineMatrix(s, -0.45, i % 2 === 0 ? 4.4 : -4.4, 1, 1, 1, new THREE.Euler(0, 0.4, 0));
+        const ridge = new THREE.BoxGeometry(4.4, 1.05, 0.82).translate(0, 0.5, 0);
+        ridge.applyMatrix4(m);
+        parts.push(paintGeometry(ridge, '#8c2d23', 0.05, rng));
+      }
+    } else if (sp.type === 'ganymedeGrooves') {
+      // Parallel grooved tectonic ridges deeply rooted into Ganymede's crust + glowing emerald-cyan magnetic resonance pylons!
+      for (let i = 0; i < 20; i++) {
+        const a = (14 + i * 16) * DEG;
+        const s = sampleCourse(course, a);
+        for (const side of [-4.6, 4.6]) {
+          const m = makeSplineMatrix(s, -0.82, side);
+          const ridge = new THREE.BoxGeometry(4.0, 1.75 + (i % 2) * 0.55, 1.25).translate(0, 0.85, 0);
+          ridge.applyMatrix4(m);
+          parts.push(paintGeometry(ridge, i % 2 === 0 ? '#cfc9be' : '#635d54', 0.04, rng));
+        }
+      }
+      for (const ang of sp.stripAngles) {
+        const s = sampleCourse(course, ang);
+        for (const side of [-3.5, 3.5]) {
+          const m = makeSplineMatrix(s, -0.25, side);
+          const spire = new THREE.ConeGeometry(0.55, 3.4, 6).translate(0, 1.7, 0);
+          spire.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(spire, '#3ef59e'));
+        }
+      }
+    } else if (sp.type === 'titanMethaneCoast') {
+      // Huygens probe lander + HUGE mirror-glossy golden-amber Kraken Mare liquid methane sea filling BOTH sides of the pontoon boardwalk + dark hydrocarbon dunes!
+      addLander(sp.huygensAngle, 4.8, '#ffc947');
+      const ls = sampleCourse(course, sp.lakeCenter);
+      const lBase = evaluateBaseProfile(course, sp.lakeCenter);
+      const seaGeo = new THREE.SphereGeometry(PLANET_R + lBase - 0.06, 26, 16, 0, TWO_PI, 0, 0.42);
+      const seaMat = new THREE.MeshPhysicalMaterial({
+        map: this.tex.waterAlbedo,
+        bumpMap: this.tex.waterBump,
+        bumpScale: 0.06,
+        color: 0xf0a818,
+        emissive: new THREE.Color('#6b3b06'),
+        emissiveIntensity: 0.35,
+        roughness: 0.06,
+        metalness: 0.32,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+        envMapIntensity: 1.8,
+      });
+      const seaMesh = new THREE.Mesh(seaGeo, seaMat);
+      seaMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ls.U);
+      this.courseGroup.add(seaMesh);
+
+      for (let i = 0; i < 16; i++) {
+        const a = (20 + i * 9) * DEG;
+        const s = sampleCourse(course, a);
+        const side = i % 2 === 0 ? 5.2 : -5.2;
+        const m = makeSplineMatrix(s, -0.55, side);
+        const dune = new THREE.CylinderGeometry(0.6, 2.8, 2.0, 7).scale(1.6, 1.0, 0.9).translate(0, 0.9, 0);
+        dune.applyMatrix4(m);
+        parts.push(paintGeometry(dune, i % 2 === 0 ? '#783c0c' : '#5e2c08', 0.05, rng));
+      }
+    } else if (sp.type === 'plutoHeartAndPeaks') {
+      // Low glowing nitrogen-ice frost mounds flush with the Sputnik Heart Plain + towering jagged Norgay Montes water-ice peaks on back half!
+      for (let i = 0; i < 14; i++) {
+        const a = sp.heartStart + (sp.heartEnd - sp.heartStart) * (i / 13);
+        const s = sampleCourse(course, a);
+        for (const side of [-4.4, 4.4]) {
+          const m = makeSplineMatrix(s, -0.65, side);
+          const frostRim = new THREE.CylinderGeometry(1.15, 1.65, 0.9, 6).translate(0, 0.45, 0);
+          frostRim.applyMatrix4(m);
+          parts.push(paintGeometry(frostRim, '#f7f3ee', 0.02, rng));
+        }
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (176 + i * 8.5) * DEG;
+        const s = sampleCourse(course, a);
+        for (const side of [-5.2, 5.2]) {
+          const m = makeSplineMatrix(s, -0.65, side);
+          const peak = new THREE.ConeGeometry(1.65, 4.2 + (i % 3) * 1.1, 5).translate(0, 2.1, 0);
+          peak.applyMatrix4(m);
+          parts.push(paintGeometry(peak, i % 2 === 0 ? '#9c6c58' : '#e6dcd4', 0.06, rng));
+        }
+      }
+    } else if (sp.type === 'occatorSaltDome') {
+      // Faceted crystalline white halite salt-crystal clusters & stepped dome formations rooted cleanly into Ceres's dark crust!
+      for (let i = 0; i < 16; i++) {
+        const a = sp.domeStart + (sp.domeEnd - sp.domeStart) * (i / 15);
+        const s = sampleCourse(course, a);
+        const hGrow = 1.4 + Math.sin((i / 15) * Math.PI) * 2.0;
+        for (const side of [-4.6, 4.6]) {
+          const m = makeSplineMatrix(s, -0.6, side, 1, 1, 1, new THREE.Euler(0, i * 0.7, side > 0 ? -0.18 : 0.18));
+          const crystalMain = new THREE.CylinderGeometry(0.45, 1.35, hGrow, 6).translate(0, hGrow * 0.5, 0);
+          crystalMain.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(crystalMain, '#eefcff'));
+          const crystalSub = new THREE.ConeGeometry(0.65, hGrow * 0.9, 5).translate(0.55, hGrow * 0.45, side > 0 ? 0.45 : -0.45);
+          crystalSub.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(crystalSub, '#b8f2ff'));
+        }
+      }
+    } else if (sp.type === 'asteroidIslands') {
+      // Glowing golden ore crystals + floating nearby jagged asteroid rocks flanking the tether gaps!
+      for (const isl of sp.islands) {
+        const s = sampleCourse(course, (isl.start + isl.end) * 0.5);
+        for (const side of [-3.6, 3.6]) {
+          const m = makeSplineMatrix(s, 0.0, side);
+          const pylon = new THREE.OctahedronGeometry(0.75, 0).scale(0.8, 1.8, 0.8).translate(0, 1.1, 0);
+          pylon.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(pylon, '#ffd43b'));
+        }
+      }
+      // Dramatic mid-air floating belt rocks visible beside & ahead of the tether bridges in starry space!
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * TWO_PI + 0.08;
+        const s = sampleCourse(course, a);
+        const side = i % 2 === 0 ? (6.4 + (i % 3) * 2.2) : -(6.4 + (i % 3) * 2.2);
+        const hOff = i % 3 === 0 ? -1.8 : (1.6 + (i % 3) * 1.5);
+        const m = makeSplineMatrix(s, hOff, side, 1, 1, 1, new THREE.Euler(i * 0.7, i * 1.1, i * 0.5));
+        const rock = new THREE.DodecahedronGeometry(1.35 + (i % 3) * 0.6, 0);
+        rock.applyMatrix4(m);
+        parts.push(paintGeometry(rock, i % 2 === 0 ? '#9e8f80' : '#73665a', 0.08, rng));
+      }
+    } else if (sp.type === 'cometCryoJets') {
+      // Diagonal translucent outgassing cryo-steam jets blasting off both icy comet lobes!
+      for (let idx = 0; idx < sp.jetAngles.length; idx++) {
+        const s = sampleCourse(course, sp.jetAngles[idx]);
+        const side = idx % 2 === 0 ? 4.2 : -4.2;
+        const m = makeSplineMatrix(s, -0.35, side, 1, 1, 1, new THREE.Euler(side > 0 ? 0.35 : -0.35, 0, -0.25));
+        const vent = new THREE.CylinderGeometry(0.45, 1.0, 0.9, 7).translate(0, 0.45, 0);
+        vent.applyMatrix4(m);
+        parts.push(paintGeometry(vent, '#486a8a'));
+        const jet = new THREE.ConeGeometry(0.85, 5.2, 9, 1, true).translate(0, 3.0, 0);
+        jet.applyMatrix4(m);
+        emissiveParts.push(paintGeometry(jet, '#b8f5ff'));
+      }
+    } else if (sp.type === 'nebulaPillars') {
+      // Vibrant glowing ADDITIVE translucent Hubble cosmic gas pillars & colorful nebular clouds + bright newborn stars!
+      const gasParts = [];
+      const starParts = [];
+      const pillarCols = ['#ff38d6', '#1ce8ff', '#a855f7', '#ff70a6', '#ffd23f'];
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * TWO_PI;
+        const s = sampleCourse(course, a);
+        const side = i % 2 === 0 ? (8.2 + (i % 3) * 2.5) : -(8.2 + (i % 3) * 2.5);
+        const col = pillarCols[i % pillarCols.length];
+        const col2 = pillarCols[(i + 1) % pillarCols.length];
+        const m = makeSplineMatrix(s, -4.5, side, 1, 1, 1, new THREE.Euler((rng() - 0.5) * 0.25, rng() * 3, (rng() - 0.5) * 0.25));
+        for (let lobe = 0; lobe < 4; lobe++) {
+          const rLobe = 3.2 - lobe * 0.45;
+          const puff = new THREE.SphereGeometry(rLobe, 9, 7);
+          puff.scale(1.15, 1.45, 1.15);
+          puff.translate((lobe % 2 === 0 ? 0.5 : -0.5), 2.2 + lobe * 2.9, (lobe % 2 === 0 ? -0.35 : 0.35));
+          puff.applyMatrix4(m);
+          gasParts.push(paintGeometry(puff, lobe % 2 === 0 ? col : col2));
+        }
+        // Bright 3D newborn protostar burst at pillar crown!
+        const star = new THREE.OctahedronGeometry(0.85, 0).translate(0, 13.0, 0);
+        star.applyMatrix4(m);
+        starParts.push(paintGeometry(star, '#fff9d6'));
+      }
+      const gasMesh = new THREE.Mesh(
+        mergeColoredGeometries(gasParts),
+        new THREE.MeshBasicMaterial({
+          vertexColors: true,
           transparent: true,
-          opacity: 1.0,
-        });
-        const mesh = new THREE.Mesh(arch, mat);
-        this.courseGroup.add(mesh);
-        this.overheadArches.push({
-          obj: mesh,
-          mats: [mat],
-          localPos: s.U.clone().multiplyScalar(PLANET_R + s.elev + 2.4),
-          radius: 4.8,
-          lastVis: 1,
-          lastWorldPos: new THREE.Vector3(),
-        });
+          opacity: 0.44,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        })
+      );
+      this.courseGroup.add(gasMesh);
+      const starMesh = new THREE.Mesh(
+        mergeColoredGeometries(starParts),
+        new THREE.MeshBasicMaterial({ vertexColors: true })
+      );
+      this.courseGroup.add(starMesh);
+    } else if (sp.type === 'blackHoleWarpGates') {
+      // Blazing relativistic warp-boost ring gates + streaking bent starlight arcs!
+      for (const ang of sp.gateAngles) {
+        addOverheadArch(ang, 5.1, 0.30, 0xff9e2c, '#ff7b1c', 0.90, false);
       }
-    } else if (sp.type === 'saltCraters') {
-      for (let idx = 0; idx < sp.angles.length; idx++) {
-        const s = sampleCourse(course, sp.angles[idx]);
-        const m = makeSplineMatrix(s, 0.04, idx % 2 === 0 ? 3.6 : -3.6);
-        const bowl = new THREE.TorusGeometry(1.4, 0.32, 6, 14);
-        bowl.rotateX(Math.PI / 2);
-        bowl.applyMatrix4(m);
-        parts.push(paintGeometry(bowl, '#686e7d'));
-        const salt = new THREE.CylinderGeometry(1.15, 1.15, 0.14, 14);
-        salt.applyMatrix4(m);
-        emissiveParts.push(paintGeometry(salt, '#e8fbff'));
-      }
-    } else if (sp.type === 'lander') {
-      const s = sampleCourse(course, sp.angle);
-      // Anchor Apollo Lunar Lander firmly into the planet surface (ignoring track hill elevation)
-      const m = makeSplineMatrix(s, -s.elev - 0.18, 4.4);
-      // Gold foil octagonal descent stage + silver ascent cabin + dish antenna + planted starry flag!
-      const pod = new THREE.CylinderGeometry(1.05, 1.15, 0.82, 8).translate(0, 1.12, 0);
-      pod.applyMatrix4(m);
-      parts.push(paintGeometry(pod, '#f59e0b'));
-      const cabin = new THREE.CylinderGeometry(0.62, 0.78, 0.92, 8).translate(0, 1.98, 0);
-      cabin.applyMatrix4(m);
-      parts.push(paintGeometry(cabin, '#f4f6fa'));
-      const windowVisor = new THREE.BoxGeometry(0.32, 0.24, 0.52).translate(0.62, 2.02, 0);
-      windowVisor.applyMatrix4(m);
-      parts.push(paintGeometry(windowVisor, '#1e3a8a'));
-      const dish = new THREE.ConeGeometry(0.45, 0.22, 10).rotateZ(-0.6).translate(-0.35, 2.70, 0.25);
-      dish.applyMatrix4(m);
-      parts.push(paintGeometry(dish, '#e2e8f0'));
-      for (let i = 0; i < 4; i++) {
-        const la = (i / 4) * TWO_PI + Math.PI / 4;
-        const leg = new THREE.CylinderGeometry(0.06, 0.08, 1.35, 6);
-        leg.rotateZ(0.45);
-        leg.rotateY(la);
-        leg.translate(Math.cos(la) * 0.92, 0.55, Math.sin(la) * 0.92);
-        leg.applyMatrix4(m);
-        parts.push(paintGeometry(leg, '#cbd5e1'));
-        const pad = new THREE.CylinderGeometry(0.26, 0.30, 0.08, 8).translate(Math.cos(la) * 1.28, 0.04, Math.sin(la) * 1.28);
-        pad.applyMatrix4(m);
-        parts.push(paintGeometry(pad, '#f59e0b'));
-      }
-      // Planted lunar explorer flag beside lander!
-      const fPole = new THREE.CylinderGeometry(0.04, 0.04, 2.0, 6).translate(1.8, 1.0, -0.6);
-      fPole.applyMatrix4(m);
-      parts.push(paintGeometry(fPole, '#e2e8f0'));
-      const fBanner = new THREE.BoxGeometry(0.95, 0.55, 0.05).translate(2.28, 1.72, -0.6);
-      fBanner.applyMatrix4(m);
-      emissiveParts.push(paintGeometry(fBanner, '#38bdf8'));
-    } else if (sp.type === 'icePillars' || sp.type === 'auroraArch' || sp.type === 'boulderHops') {
-      const ang = sp.angle || (sp.angles ? sp.angles[0] : 174 * DEG);
-      const s = sampleCourse(course, ang);
-      for (const side of [-3.2, 3.2]) {
-        const m = makeSplineMatrix(s, -0.1, side);
-        const spire = new THREE.ConeGeometry(0.75, 3.2, 6).translate(0, 1.5, 0);
-        spire.applyMatrix4(m);
-        emissiveParts.push(paintGeometry(spire, biome.crystalColor));
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TWO_PI;
+        const s = sampleCourse(course, a);
+        const side = i % 2 === 0 ? 4.8 : -4.8;
+        const m = makeSplineMatrix(s, 0.6 + (i % 3) * 0.8, side);
+        const streak = new THREE.BoxGeometry(3.4, 0.14, 0.14);
+        streak.applyMatrix4(m);
+        emissiveParts.push(paintGeometry(streak, i % 2 === 0 ? '#ffe066' : '#38bdf8'));
       }
     }
 
@@ -1278,15 +2157,16 @@ export class PlanetWorld {
       this.courseGroup.add(mesh);
     }
     if (emissiveParts.length) {
+      const isTranslucentSp = sp.type === 'europaOceanCracks' || sp.type === 'cometCryoJets' || sp.type === 'nebulaPillars';
       const eMesh = new THREE.Mesh(
         mergeColoredGeometries(emissiveParts),
         new THREE.MeshStandardMaterial({
           vertexColors: true,
           emissive: new THREE.Color(biome.portalColor),
-          emissiveIntensity: 0.68,
+          emissiveIntensity: sp.type === 'nebulaPillars' ? 0.85 : 0.68,
           roughness: 0.25,
-          transparent: sp.type === 'iceGeysers',
-          opacity: sp.type === 'iceGeysers' ? 0.78 : 1.0,
+          transparent: isTranslucentSp,
+          opacity: sp.type === 'nebulaPillars' ? 0.72 : isTranslucentSp ? 0.82 : 1.0,
         })
       );
       this.courseGroup.add(eMesh);
@@ -1300,8 +2180,8 @@ export class PlanetWorld {
       const isUranus = biome.ringStyle === 'uranus';
       const isBlackHole = biome.ringStyle === 'blackhole';
 
-      const innerR = isBlackHole ? PLANET_R + 4.0 : isUranus ? PLANET_R + 5.5 : PLANET_R + 5.0;
-      const outerR = isBlackHole ? PLANET_R + 30.0 : isUranus ? PLANET_R + 22.0 : PLANET_R + 28.0;
+      const innerR = isBlackHole ? 19.2 : isSaturn ? 25.5 : PLANET_R + 5.5;
+      const outerR = isBlackHole ? 56.0 : isSaturn ? 54.0 : PLANET_R + 22.0;
       const ringGeo = new THREE.RingGeometry(innerR, outerR, 64, 2);
 
       const uniforms = {
@@ -1397,41 +2277,106 @@ export class PlanetWorld {
       }
       this.worldFxGroup.add(this.ringMesh);
 
-      // Black Hole Gravitational Lensing Warp Halo (glowing Einstein photon ring!)
+      // Black Hole Unmistakable Interstellar Gargantua Singularity + Blazing Spiral Accretion Disk framed right in the forward-left orbital abyss!
       if (isBlackHole) {
-        const lensGeo = new THREE.SphereGeometry(PLANET_R * 1.07, 40, 24);
-        const lensMat = new THREE.ShaderMaterial({
+        const bhGroup = new THREE.Group();
+        bhGroup.position.set(58, PLANET_R + 7, -18);
+
+        // 1) Stark pitch-black Event Horizon singularity void
+        const ehSphere = new THREE.Mesh(
+          new THREE.SphereGeometry(11.0, 28, 18),
+          new THREE.MeshBasicMaterial({ color: 0x000002 })
+        );
+        bhGroup.add(ehSphere);
+
+        // 2) Blazing golden-white Einstein gravitational-lensing photon ring tightly outlining the black void!
+        const photonGeo = new THREE.SphereGeometry(12.8, 28, 18);
+        const photonMat = new THREE.ShaderMaterial({
           side: THREE.BackSide,
           transparent: true,
           depthWrite: false,
           blending: THREE.AdditiveBlending,
           vertexShader: `
-            varying vec3 vNorm;
-            varying vec3 vViewDir;
+            varying vec3 vN;
+            varying vec3 vV;
             void main() {
               vec4 mv = modelViewMatrix * vec4(position, 1.0);
-              vNorm = normalize(normalMatrix * normal);
-              vViewDir = normalize(-mv.xyz);
+              vN = normalize(normalMatrix * normal);
+              vV = normalize(-mv.xyz);
               gl_Position = projectionMatrix * mv;
             }
           `,
           fragmentShader: `
-            varying vec3 vNorm;
-            varying vec3 vViewDir;
+            varying vec3 vN;
+            varying vec3 vV;
             void main() {
-              float f = pow(1.0 - abs(dot(vNorm, vViewDir)), 2.5);
-              vec3 col = mix(vec3(0.35, 0.65, 1.0), vec3(1.0, 0.72, 0.25), f);
-              gl_FragColor = vec4(col * 1.45, f * 0.94);
+              float f = pow(1.0 - abs(dot(vN, vV)), 2.2);
+              vec3 col = mix(vec3(0.45, 0.25, 1.0), vec3(1.0, 0.88, 0.45), f);
+              gl_FragColor = vec4(col * 1.8, f * 0.98);
             }
           `,
         });
-        this.worldFxGroup.add(new THREE.Mesh(lensGeo, lensMat));
+        bhGroup.add(new THREE.Mesh(photonGeo, photonMat));
+
+        // 3) Huge tilted Swirling Logarithmic Spiral Accretion Disk whirling straight into the black void!
+        const spUniforms = { uTime: { value: 0 } };
+        this.specialUniforms.push(spUniforms);
+        const spiralGeo = new THREE.RingGeometry(11.6, 36.0, 64, 2);
+        const spiralMat = new THREE.ShaderMaterial({
+          uniforms: spUniforms,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          vertexShader: `
+            varying vec3 vP;
+            void main() {
+              vP = position;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float uTime;
+            varying vec3 vP;
+            void main() {
+              float r = length(vP.xy);
+              float t = clamp((r - 11.6) / 24.4, 0.0, 1.0);
+              float ang = atan(vP.y, vP.x);
+              // Crisp multi-arm logarithmic accretion spiral!
+              float spiral1 = sin(ang * 3.0 + t * 14.0 - uTime * 3.2) * 0.5 + 0.5;
+              float spiral2 = sin(ang * 6.0 + t * 22.0 - uTime * 4.5) * 0.5 + 0.5;
+              float arm = pow(spiral1 * 0.65 + spiral2 * 0.35, 1.5);
+              float edge = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.78, 1.0, t));
+              vec3 whiteHot = vec3(1.0, 0.96, 0.78);
+              vec3 orange = vec3(1.0, 0.46, 0.06);
+              vec3 violet = vec3(0.55, 0.16, 0.96);
+              vec3 col = mix(whiteHot, orange, smoothstep(0.0, 0.45, t));
+              col = mix(col, violet, smoothstep(0.45, 0.95, t));
+              col *= (0.48 + 0.95 * arm);
+              float a = edge * (0.55 + 0.45 * arm);
+              if (a < 0.01) discard;
+              gl_FragColor = vec4(col, a);
+            }
+          `,
+        });
+        const spiralDisk = new THREE.Mesh(spiralGeo, spiralMat);
+        // Tilted dramatically facing chase camera (-X) so the full swirling spiral & pitch-black core fill the sky!
+        spiralDisk.rotation.set(0.35, -1.18, 0.42);
+        bhGroup.add(spiralDisk);
+
+        // 4) Relativistic bent upper photon-arch lensing ring (classic Interstellar halo over the black hole!)
+        const archDisk = new THREE.Mesh(new THREE.RingGeometry(11.2, 16.5, 48, 1), spiralMat);
+        archDisk.rotation.set(0.0, -Math.PI * 0.5, 0.0);
+        bhGroup.add(archDisk);
+
+        this.worldFxGroup.add(bhGroup);
       }
     }
 
-    // 2) The Sun Blazing Corona Halo
+    // 2) The Sun Blazing Corona Halo (wraps compact R=22.5 star core!)
     if (biome.id === 'sun') {
-      const coronaGeo = new THREE.SphereGeometry(PLANET_R * 1.08, 36, 24);
+      const coreR = biome.coreRadius || 22.5;
+      const coronaGeo = new THREE.SphereGeometry(coreR * 1.14, 34, 22);
       const coronaMat = new THREE.ShaderMaterial({
         side: THREE.BackSide,
         transparent: true,
@@ -1451,9 +2396,9 @@ export class PlanetWorld {
           varying vec3 vNorm;
           varying vec3 vViewDir;
           void main() {
-            float f = pow(1.0 - abs(dot(vNorm, vViewDir)), 2.2);
-            vec3 col = mix(vec3(1.0, 0.42, 0.05), vec3(1.0, 0.92, 0.42), f);
-            gl_FragColor = vec4(col * 1.4, f * 0.95);
+            float f = pow(1.0 - abs(dot(vNorm, vViewDir)), 2.0);
+            vec3 col = mix(vec3(1.0, 0.45, 0.06), vec3(1.0, 0.95, 0.45), f);
+            gl_FragColor = vec4(col * 1.45, f * 0.95);
           }
         `,
       });
@@ -1523,13 +2468,12 @@ export class PlanetWorld {
       }
     }
 
-    // 4) Comet Luminous Sweeping Ice Tail (angled across forward/side sky, outside sightline!)
+    // 4) Comet Colossal Luminous Dual Ion + Dust Tail sweeping diagonally right across the chase-cam starry sky!
     if (biome.hasCometTail) {
-      const tailGeo = new THREE.ConeGeometry(12.5, 68, 20, 1, true);
-      tailGeo.translate(0, 34, 0);
-      tailGeo.rotateZ(-Math.PI * 0.38);
-      tailGeo.rotateY(0.45);
+      const tailUniforms = { uTime: { value: 0 } };
+      this.specialUniforms.push(tailUniforms);
       const tailMat = new THREE.ShaderMaterial({
+        uniforms: tailUniforms,
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -1542,41 +2486,204 @@ export class PlanetWorld {
           }
         `,
         fragmentShader: `
+          uniform float uTime;
           varying vec2 vUv;
           void main() {
-            float along = 1.0 - vUv.y;
-            float a = pow(1.0 - along, 1.8) * 0.44;
-            vec3 col = mix(vec3(0.52, 0.92, 1.0), vec3(0.92, 0.99, 1.0), 1.0 - along);
+            float along = vUv.y;
+            float across = sin(vUv.x * 3.14159265);
+            float core = pow(max(0.0, across), 1.45);
+            float streak = 0.70 + 0.30 * sin(vUv.x * 28.0 + sin(along * 8.0 - uTime * 2.0) * 1.5);
+            float lengthFade = smoothstep(0.0, 0.12, along) * pow(1.0 - along, 1.15);
+            float a = core * lengthFade * streak * 0.88;
+            vec3 col = mix(vec3(0.95, 0.99, 1.0), vec3(0.20, 0.86, 1.0), smoothstep(0.05, 0.75, along));
             gl_FragColor = vec4(col, a);
           }
         `,
       });
-      this.cometTailMesh = new THREE.Mesh(tailGeo, tailMat);
-      this.cometTailMesh.position.set(16, PLANET_R + 8, -18);
-      this.worldFxGroup.add(this.cometTailMesh);
+      const tailGroup = new THREE.Group();
+      // Placed cleanly in the forward chase-cam sky (x=84) sweeping from mid-left horizon diagonally UP-AND-RIGHT!
+      tailGroup.position.set(84, PLANET_R + 2, -26);
+
+      // Glowing bright coma burst at tail origin
+      const comaGeo = new THREE.SphereGeometry(9.5, 16, 12);
+      const comaMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          varying vec3 vN;
+          varying vec3 vV;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vN = normalize(normalMatrix * normal);
+            vV = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vN;
+          varying vec3 vV;
+          void main() {
+            float g = pow(clamp(dot(vN, vV), 0.0, 1.0), 2.0);
+            gl_FragColor = vec4(vec3(0.55, 0.94, 1.0), g * 0.75);
+          }
+        `,
+      });
+      tailGroup.add(new THREE.Mesh(comaGeo, comaMat));
+
+      // Narrow bright cyan ion plasma tail fanning diagonally UP-AND-RIGHT (+Y, +Z) facing camera (-X)!
+      const ionGeo = new THREE.PlaneGeometry(14, 96, 1, 16);
+      const ipos = ionGeo.attributes.position;
+      for (let i = 0; i < ipos.count; i++) {
+        const y = ipos.getY(i) + 48;
+        const t = y / 96;
+        const x = ipos.getX(i) * (0.28 + t * 1.45);
+        ipos.setXYZ(i, x, y, 0);
+      }
+      ionGeo.rotateY(-Math.PI / 2);
+      ionGeo.rotateX(1.06); // Tilts +Y diagonally up-and-right across the starry sky!
+      tailGroup.add(new THREE.Mesh(ionGeo, tailMat));
+
+      // Broader golden-white icy dust tail fanning slightly higher!
+      const dustGeo = new THREE.PlaneGeometry(24, 88, 1, 14);
+      const dpos = dustGeo.attributes.position;
+      for (let i = 0; i < dpos.count; i++) {
+        const y = dpos.getY(i) + 44;
+        const t = y / 88;
+        const x = dpos.getX(i) * (0.35 + t * 1.65);
+        dpos.setXYZ(i, x, y, 0);
+      }
+      dustGeo.rotateY(-Math.PI / 2);
+      dustGeo.rotateX(0.84);
+      const dustMesh = new THREE.Mesh(dustGeo, tailMat);
+      dustMesh.position.set(2, 2, 0);
+      tailGroup.add(dustMesh);
+
+      this.cometTailMesh = tailGroup;
+      this.worldFxGroup.add(tailGroup);
     }
 
-    // 5) Companion Orbiting Mini-Asteroids on the Asteroids world
+    // 5) Companion Orbiting Belt Asteroids on Asteroids (above, beside, AND below the floating archipelago!)
     if (biome.ambientEffect === 'companionAsteroids') {
-      const caGeo = new THREE.DodecahedronGeometry(0.85, 0);
+      const caGeo = new THREE.DodecahedronGeometry(0.95, 0);
       const caMat = new THREE.MeshStandardMaterial({ color: 0x998b7c, roughness: 0.88, flatShading: true });
-      this.companionAsteroids = new THREE.InstancedMesh(caGeo, caMat, 12);
+      const count = 22;
+      this.companionAsteroids = new THREE.InstancedMesh(caGeo, caMat, count);
       const rng = mulberry32(8844);
       this.companionAstData = [];
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < count; i++) {
+        const below = i % 3 === 0;
         this.companionAstData.push({
-          angle: (i / 12) * TWO_PI,
-          r: PLANET_R + 5.0 + rng() * 3.5,
-          z: -10 - rng() * 8,
-          s: 0.55 + rng() * 0.9,
-          speed: 0.16 + rng() * 0.15,
+          angle: (i / count) * TWO_PI,
+          r: below ? (PLANET_R - 7.5 - rng() * 5.0) : (PLANET_R + 4.5 + rng() * 5.0),
+          z: below ? ((rng() - 0.5) * 18) : ((i % 2 === 0 ? -1 : 1) * (10 + rng() * 9)),
+          s: 0.70 + rng() * 1.35,
+          speed: 0.14 + rng() * 0.16,
         });
       }
       this.courseGroup.add(this.companionAsteroids);
     }
+
+    // 6) Giant Iconic Sky Companions (Colossal Sun on Mercury, Blue Earth on Moon, Huge Banded Jupiter on Io, Binary Charon on Pluto!)
+    if (biome.skyCompanion) {
+      this.skyCompanionGroup = new THREE.Group();
+      const kind = biome.skyCompanion;
+      if (kind === 'giantSun') {
+        const sunBall = new THREE.Mesh(
+          new THREE.SphereGeometry(19, 24, 16),
+          new THREE.MeshBasicMaterial({ color: 0xfff5b8 })
+        );
+        // Smooth radial Fresnel solar corona (zero hard border!)
+        const haloMat = new THREE.ShaderMaterial({
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          vertexShader: `
+            varying vec3 vN;
+            varying vec3 vV;
+            void main() {
+              vec4 mv = modelViewMatrix * vec4(position, 1.0);
+              vN = normalize(normalMatrix * normal);
+              vV = normalize(-mv.xyz);
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: `
+            varying vec3 vN;
+            varying vec3 vV;
+            void main() {
+              float d = clamp(dot(vN, vV), 0.0, 1.0);
+              float glow = pow(d, 2.2);
+              vec3 col = mix(vec3(1.0, 0.35, 0.02), vec3(1.0, 0.88, 0.38), glow);
+              gl_FragColor = vec4(col, glow * 0.82);
+            }
+          `,
+        });
+        const halo = new THREE.Mesh(new THREE.SphereGeometry(29, 22, 14), haloMat);
+        this.skyCompanionGroup.add(sunBall, halo);
+        this.skyCompanionGroup.position.set(84, PLANET_R + 14, -12);
+      } else if (kind === 'earthRise') {
+        // Dedicated vibrant blue-ocean + green-continents + white-clouds Earthrise canvas texture (128x64, <45KB)!
+        const ec = document.createElement('canvas');
+        ec.width = 128;
+        ec.height = 64;
+        const ectx = ec.getContext('2d');
+        ectx.fillStyle = '#1868d8';
+        ectx.fillRect(0, 0, 128, 64);
+        ectx.fillStyle = '#3cc454';
+        ectx.beginPath(); ectx.ellipse(34, 24, 18, 12, 0.3, 0, TWO_PI); ectx.fill();
+        ectx.beginPath(); ectx.ellipse(84, 30, 22, 14, -0.2, 0, TWO_PI); ectx.fill();
+        ectx.beginPath(); ectx.ellipse(54, 48, 14, 8, 0.1, 0, TWO_PI); ectx.fill();
+        ectx.fillStyle = 'rgba(255,255,255,0.72)';
+        ectx.fillRect(0, 0, 128, 7);
+        ectx.fillRect(0, 57, 128, 7);
+        ectx.beginPath(); ectx.ellipse(62, 18, 26, 4.5, 0.15, 0, TWO_PI); ectx.fill();
+        ectx.beginPath(); ectx.ellipse(28, 42, 20, 4.0, -0.1, 0, TWO_PI); ectx.fill();
+        const earthTex = new THREE.CanvasTexture(ec);
+        earthTex.colorSpace = THREE.SRGBColorSpace;
+        const earthBall = new THREE.Mesh(
+          new THREE.SphereGeometry(11.5, 24, 16),
+          new THREE.MeshBasicMaterial({ map: earthTex })
+        );
+        const atmo = new THREE.Mesh(
+          new THREE.SphereGeometry(12.6, 20, 14),
+          new THREE.MeshBasicMaterial({ color: 0x66ccff, transparent: true, opacity: 0.25, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })
+        );
+        this.skyCompanionGroup.add(earthBall, atmo);
+        this.skyCompanionGroup.position.set(78, PLANET_R + 18, -16);
+      } else if (kind === 'giantJupiter') {
+        const jupBall = new THREE.Mesh(
+          new THREE.SphereGeometry(19, 26, 18),
+          new THREE.MeshStandardMaterial({
+            map: this.tex.getTerrainTexture('jupiter'),
+            color: 0xffffff,
+            emissive: new THREE.Color('#6b3018'),
+            emissiveIntensity: 0.32,
+            roughness: 0.72,
+          })
+        );
+        this.skyCompanionGroup.add(jupBall);
+        this.skyCompanionGroup.position.set(84, PLANET_R + 17, -18);
+      } else if (kind === 'giantCharon') {
+        const charonBall = new THREE.Mesh(
+          new THREE.SphereGeometry(11.5, 22, 16),
+          new THREE.MeshStandardMaterial({
+            map: this.tex.getTerrainTexture('moon'),
+            color: 0xd0d6e4,
+            emissive: new THREE.Color('#3b425c'),
+            emissiveIntensity: 0.35,
+            roughness: 0.85,
+          })
+        );
+        this.skyCompanionGroup.add(charonBall);
+        this.skyCompanionGroup.position.set(74, PLANET_R + 16, -15);
+      }
+      this.worldFxGroup.add(this.skyCompanionGroup);
+    }
   }
 
   _buildCaveAndBats(biome, course) {
+    if (!course.cave) return;
     const caveStart = course.cave.start;
     const caveEnd = course.cave.end;
     const lenSegs = 28;
@@ -1999,11 +3106,22 @@ export class PlanetWorld {
   }
 
   _buildFoliage(biome, course, minSplineDist) {
-    // Skip surface trees on Black Hole so its clean cosmic silhouette shines!
-    if (biome.id === 'blackhole') return;
+    // Skip generic surface trees/rocks on non-sphere, gas/ice-giant & cosmic worlds so their signature topologies shine!
+    if (
+      biome.worldShape === 'solarCorona' ||
+      biome.worldShape === 'ringCore' ||
+      biome.worldShape === 'asteroidArchipelago' ||
+      biome.worldShape === 'nebulaFilaments' ||
+      biome.worldShape === 'singularityDisk' ||
+      biome.worldShape === 'stormSphere' ||
+      biome.worldShape === 'tiltedIceSphere' ||
+      biome.worldShape === 'waveSphere'
+    ) {
+      return;
+    }
 
     const rng = mulberry32(2026 + this.biomeIndex * 101);
-    const treeCount = biome.propStyle === 'leafy' ? 46 : 42;
+    const treeCount = biome.propStyle === 'leafy' ? 44 : 34;
 
     let crownGeo;
     if (biome.propStyle === 'leafy') {
@@ -2097,10 +3215,13 @@ export class PlanetWorld {
       dir.set(Math.sin(ang) * Math.cos(lat), Math.cos(ang) * Math.cos(lat), Math.sin(lat)).normalize();
 
       const info = minSplineDist(dir);
-      if (info.dist < 5.6 || (info.nearCave && info.dist < 9.5)) continue;
+      if (info.dist < 6.4 || (info.nearCave && info.dist < 9.8)) continue;
+      if (biome.id === 'mars' && info.a >= 122 * DEG && info.a <= 246 * DEG && info.dist < 11.0) continue;
+      if (biome.id === 'pluto' && info.a >= 18 * DEG && info.a <= 160 * DEG) continue;
       if (pondPos && dir.clone().multiplyScalar(PLANET_R).distanceTo(pondPos) < (pondRad + 1.8)) continue;
 
-      const pos = dir.clone().multiplyScalar(PLANET_R - 0.18);
+      const surfR = biome.worldShape === 'cometNucleus' ? (PLANET_R - 1.2) : (PLANET_R + info.elev - 0.18);
+      const pos = dir.clone().multiplyScalar(surfR);
       q.setFromUnitVectors(up, dir);
       const spinQ = new THREE.Quaternion().setFromAxisAngle(dir, rng() * TWO_PI);
       q.premultiply(spinQ);
@@ -2124,14 +3245,17 @@ export class PlanetWorld {
     // Scattered Rocks / Craters
     const rockGeo = new THREE.DodecahedronGeometry(0.75, 0);
     const rockMat = new THREE.MeshStandardMaterial({ color: biome.rockOuterColor, roughness: 0.9, flatShading: true });
-    const rockInstanced = new THREE.InstancedMesh(rockGeo, rockMat, 36);
+    const rockInstanced = new THREE.InstancedMesh(rockGeo, rockMat, 28);
     let rPlaced = 0;
-    for (let i = 0; i < 240 && rPlaced < 36; i++) {
+    for (let i = 0; i < 200 && rPlaced < 28; i++) {
       const ang = rng() * TWO_PI;
       const lat = (rng() * 2 - 1) * 0.85;
       dir.set(Math.sin(ang) * Math.cos(lat), Math.cos(ang) * Math.cos(lat), Math.sin(lat)).normalize();
-      if (minSplineDist(dir).dist < 4.9) continue;
-      const pos = dir.clone().multiplyScalar(PLANET_R - 0.16);
+      const info = minSplineDist(dir);
+      if (info.dist < 5.8) continue;
+      if (biome.id === 'pluto' && info.a >= 18 * DEG && info.a <= 160 * DEG) continue;
+      const surfR = biome.worldShape === 'cometNucleus' ? (PLANET_R - 1.2) : (PLANET_R + info.elev - 0.16);
+      const pos = dir.clone().multiplyScalar(surfR);
       q.setFromUnitVectors(up, dir);
       const s = 0.65 + rng() * 0.85;
       m.compose(pos, q, new THREE.Vector3(s * 1.2, s * 0.75, s));
@@ -2250,6 +3374,13 @@ export class PlanetWorld {
     }
     this.skyUniforms.uZenith.value.copy(zenith);
     this.skyUniforms.uHorizon.value.copy(horizon);
+    this.skyUniforms.uTime.value = time;
+    this.skyUniforms.uSkyMode.value = isSpaceJump ? 0.0
+      : biome.id === 'jupiter' ? 1.0
+      : biome.id === 'nebula' ? 2.0
+      : biome.id === 'venus' ? 3.0
+      : biome.id === 'sun' ? 4.0
+      : 0.0;
 
     const sunCol = new THREE.Color(biome.sunColor);
     if (mood.sunTint && !biome.alwaysStarry) sunCol.lerp(new THREE.Color(mood.sunTint), 0.72);
@@ -2386,9 +3517,24 @@ export class PlanetWorld {
     if (this.redSpotMesh) {
       this.redSpotMesh.rotateY(dt * 1.8);
     }
+    if (this.skyCompanionGroup) {
+      this.skyCompanionGroup.rotation.y = time * 0.08;
+    }
+    if (this.speedStripMat) {
+      this.speedStripMat.emissiveIntensity = 0.85 + Math.sin(time * 9.0) * 0.35;
+    }
+    for (const ur of this.updraftRings) {
+      const { samp, phase } = ur.userData;
+      const cyc = (time * 1.3 + phase) % 1;
+      const rm = makeSplineMatrix(samp, 0.3 + cyc * 3.2, 0, 0.75 + cyc * 0.55, 0.75 + cyc * 0.55, 0.75 + cyc * 0.55);
+      ur.position.setFromMatrixPosition(rm);
+      ur.quaternion.setFromRotationMatrix(rm);
+      ur.material.opacity = 0.72 * Math.sin(cyc * Math.PI);
+    }
     if (this.caveLightningLight) {
       const flash = Math.sin(time * 7.3) * Math.sin(time * 19.1);
-      this.caveLightningLight.intensity = (caveFactor > 0.2 && flash > 0.72) ? 28.0 : 0.0;
+      const activeLightning = biome.id === 'jupiter' || caveFactor > 0.2;
+      this.caveLightningLight.intensity = (activeLightning && flash > 0.72) ? 28.0 : 0.0;
     }
 
     // Sky friend orbit visible overhead in chase view

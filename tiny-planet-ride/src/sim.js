@@ -7,6 +7,10 @@ import {
   getCourse,
   evaluateCourseElevation,
   getCaveCeilingClearance,
+  getSpeedZoneAt,
+  getUpdraftAt,
+  getSpringPadAt,
+  getHazardZoneAt,
   wrapAngle,
 } from './track.js';
 import { BIOMES } from './biomes.js';
@@ -72,6 +76,7 @@ export function createRiderSimState(biomeIndex = 3, angle = 8 * DEG) {
     superSlowMoTimer: 0,
     boostTimer: 0,
     celebrationTimer: 0,
+    springCooldown: 0,
     flippedThisAir: false,
     laps: 0,
   };
@@ -95,6 +100,7 @@ export function stepRiderPhysics(sim, clampedDt, dt, input = {}, options = {}) {
   const enableCaveCeilingGuard = options.enableCaveCeilingGuard !== false;
   const enableJumpHeightCap = options.enableJumpHeightCap !== false;
   const enableSkillScoring = options.enableSkillScoring !== false;
+  const enableTrackSupport = options.enableTrackSupport !== false;
   const portalPrimed = !!options.portalPrimed;
   const vehicleTopClearance = options.vehicleTopClearance || VEHICLE_TOP_CLEARANCE;
   const extraSpeedMult = options.extraSpeedMult || 1.0;
@@ -113,6 +119,12 @@ export function stepRiderPhysics(sim, clampedDt, dt, input = {}, options = {}) {
     impactVy: 0,
     caveCeilingTapped: false,
     lapCompleted: false,
+    springBounced: false,
+    springKind: null,
+    speedZoneKind: null,
+    updraftKind: null,
+    hazardKind: null,
+    hazardRumble: 0,
   };
 
   if (sim.boostTimer > 0) sim.boostTimer = Math.max(0, sim.boostTimer - clampedDt);
@@ -120,15 +132,26 @@ export function stepRiderPhysics(sim, clampedDt, dt, input = {}, options = {}) {
   if (sim.jumpBufferTimer > 0) sim.jumpBufferTimer = Math.max(0, sim.jumpBufferTimer - clampedDt);
   if (sim.coyoteTimer > 0) sim.coyoteTimer = Math.max(0, sim.coyoteTimer - clampedDt);
   if (sim.perfectAirTimer > 0) sim.perfectAirTimer = Math.max(0, sim.perfectAirTimer - clampedDt);
+  if (sim.springCooldown > 0) sim.springCooldown = Math.max(0, sim.springCooldown - clampedDt);
 
   const biome = BIOMES[sim.biomeIndex] || BIOMES[0];
   const course = getCourse(sim.biomeIndex);
   const budget = getWorldJumpBudget(sim.biomeIndex);
   const G = enableJumpHeightCap ? budget.gravity : (20.5 * (biome.gravityMult || 1.0));
 
+  const activeSpeedZone = getSpeedZoneAt(course, sim.angle);
+  const activeHazard = getHazardZoneAt(course, sim.angle);
+  if (activeSpeedZone) events.speedZoneKind = activeSpeedZone.kind;
+  if (activeHazard && !sim.isAirborne) {
+    events.hazardKind = activeHazard.kind;
+    events.hazardRumble = activeHazard.rumble || 0.25;
+  }
+
   const speedMult =
     (biome.speedMult || 1.0) *
     extraSpeedMult *
+    (activeSpeedZone ? (activeSpeedZone.mult || 1.0) : 1.0) *
+    (activeHazard && !sim.isAirborne ? (activeHazard.dragMult || 1.0) : 1.0) *
     (sim.boostTimer > 0 ? 1.24 : 1.0) *
     (sim.celebrationTimer > 0 ? 1.10 : 1.0);
   const angSpeed = (BASE_LINEAR_SPEED / PLANET_R) * speedMult;
@@ -208,9 +231,10 @@ export function stepRiderPhysics(sim, clampedDt, dt, input = {}, options = {}) {
 
       if (!sim.isAirborne || sim.heightAboveR <= groundH + 0.35) {
         const timedWell = sim.perfectLaunchPrimed === ramp || sim.jumpBufferTimer > 0;
+        const lipH = evaluateCourseElevation(course, ramp.lip);
         if (timedWell) {
           sim.lastRampSuperUsed = true;
-          sim.heightAboveR = Math.max(sim.heightAboveR, 0.04 + ramp.height);
+          sim.heightAboveR = Math.max(sim.heightAboveR, lipH);
           launchBike('perfect', ramp.launchVy, !!ramp.isCaveExit);
         } else if (!enableSkillScoring) {
           // Intentionally broken legacy behavior (used only by --break-scoring test)
@@ -240,7 +264,7 @@ export function stepRiderPhysics(sim, clampedDt, dt, input = {}, options = {}) {
         // Right at the lip: blast off immediately with a PERFECT JUMP!
         sim.lastRampLip = cueRamp;
         sim.lastRampSuperUsed = true;
-        sim.heightAboveR = Math.max(sim.heightAboveR, 0.04 + cueRamp.height);
+        sim.heightAboveR = Math.max(sim.heightAboveR, evaluateCourseElevation(course, cueRamp.lip));
         launchBike('perfect', cueRamp.launchVy, !!cueRamp.isCaveExit);
       } else {
         // Inside the glowing launch zone approaching lip: arm crisp perfect launch for the lip!
@@ -264,14 +288,29 @@ export function stepRiderPhysics(sim, clampedDt, dt, input = {}, options = {}) {
     }
   }
 
+  // 3b) Playful World Spring Pads (Io magma plumes, Ceres salt springs, Asteroids magnetic trampolines)
+  if (!sim.isAirborne && sim.springCooldown <= 0) {
+    const pad = getSpringPadAt(course, sim.angle);
+    if (pad) {
+      sim.springCooldown = 0.65;
+      const springVy = pad.boostVy || Math.sqrt(2 * G * 0.92);
+      launchBike('passive', springVy, false);
+      events.springBounced = true;
+      events.springKind = pad.kind;
+    }
+  }
+
   // Clear stale primed flag if rider somehow passed the ramp
   if (sim.perfectLaunchPrimed && sim.angle > sim.perfectLaunchPrimed.lip + 3 * DEG) {
     sim.perfectLaunchPrimed = null;
   }
 
-  // 4) Vertical integration
+  // 4) Vertical integration (thermal/geyser/cyclone updraft lift rewards real jumps, never passive roll-offs!)
+  const activeUpdraft = getUpdraftAt(course, sim.angle);
   if (sim.isAirborne) {
-    sim.vy -= G * dt;
+    const liftAccel = (activeUpdraft && sim.lastJumpQuality !== 'passive') ? (activeUpdraft.liftAccel || 0) : 0;
+    if (liftAccel > 0) events.updraftKind = activeUpdraft.kind;
+    sim.vy -= (G - liftAccel) * dt;
     sim.heightAboveR += sim.vy * dt;
 
     if (isHoldingJump || sim.caveFlipTimer > 0) {
@@ -312,8 +351,8 @@ export function stepRiderPhysics(sim, clampedDt, dt, input = {}, options = {}) {
       }
     }
 
-    // Landing check
-    if (sim.heightAboveR <= groundH) {
+    // Landing check (or intentionally broken fall-through when --break-support is passed in regression test)
+    if (enableTrackSupport && sim.heightAboveR <= groundH) {
       events.landed = true;
       events.impactVy = Math.abs(sim.vy);
       sim.heightAboveR = groundH;
@@ -324,6 +363,11 @@ export function stepRiderPhysics(sim, clampedDt, dt, input = {}, options = {}) {
       sim.airHoldTime = 0;
       sim.lastJumpQuality = 'none';
     }
+  } else if (!enableTrackSupport) {
+    // Intentionally broken behavior (used ONLY by --break-support test to verify Suite 9 catches fall-through!)
+    sim.isAirborne = true;
+    sim.vy = -6.0;
+    sim.heightAboveR += sim.vy * dt;
   } else {
     sim.heightAboveR = groundH;
     sim.flipAngle = 0;
