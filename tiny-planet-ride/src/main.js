@@ -149,6 +149,7 @@ function applyCourseImmediate(idx, showArrival = false) {
   collectibles.setCourse(state.biomeIndex);
   collectibles.resetLapCollectibles();
   world.resetProps();
+  hudUI.setFactOpen(false);
   syncUI();
   if (showArrival) {
     hudUI.showArrivalPop(state.biomeIndex, 2400);
@@ -160,6 +161,7 @@ function beginSpaceJump(targetBiomeIdx) {
   if (state.spaceJump.active) return;
 
   hudUI.setPickerOpen(false);
+  hudUI.setFactOpen(false);
   hudUI.hideArrivalPop();
 
   state.spaceJump.active = true;
@@ -195,6 +197,10 @@ const hudUI = new HudUI({
     }
     persist();
     syncUI();
+  },
+  onToggleFact: () => {
+    audio.unlock();
+    audio.playUiPop();
   },
   onSelectStage: (idx) => {
     audio.unlock();
@@ -530,6 +536,7 @@ function stepSimulation(rawDt) {
     audio.playJump();
     const sCols = ev.springKind === 'magmaPlume' ? ['#ff5900', '#ffe047', '#ff922b']
       : ev.springKind === 'saltSpring' ? ['#e0fbff', '#ffffff', '#66f0ff']
+      : ev.springKind === 'craterBounce' ? ['#ff9248', '#d9a484', '#ffffff']
       : ['#ffd43b', '#38bdf8', '#ffffff'];
     collectibles.spawnBurst(wpNow.x, wpNow.y + 0.2, wpNow.z, 14, sCols, 5.4, 1.0, 0.55, -5.0);
   }
@@ -538,6 +545,10 @@ function stepSimulation(rawDt) {
       : ev.speedZoneKind === 'supersonicWind' ? '#73e8ff'
       : ev.speedZoneKind === 'magneticPulse' ? '#3ef59e'
       : ev.speedZoneKind === 'warpSlingshot' ? '#ff9e2c'
+      : ev.speedZoneKind === 'pulsarSurge' ? '#38f2ff'
+      : ev.speedZoneKind === 'spinSurge' ? '#f472b6'
+      : ev.speedZoneKind === 'retrogradeWind' ? '#6ee7d8'
+      : ev.speedZoneKind === 'grooveSprint' ? '#ff9248'
       : '#c2f7ff';
     collectibles.spawnParticle(
       wpNow.x + (Math.random() - 0.5) * 1.4,
@@ -549,6 +560,8 @@ function stepSimulation(rawDt) {
   }
   if (ev.updraftKind && Math.random() < dt * 28) {
     const uCol = ev.updraftKind === 'cryoGeyser' || ev.updraftKind === 'cometJet' ? '#99f0ff'
+      : ev.updraftKind === 'nitrogenGeyser' ? '#6ee7d8'
+      : ev.updraftKind === 'magneticLift' ? '#38f2ff'
       : ev.updraftKind === 'nebulaLift' ? '#f472b6'
       : ev.updraftKind === 'cycloneVortex' ? '#ff7b3a'
       : '#ffd43b';
@@ -829,6 +842,8 @@ window.__TPR__ = {
     const budget = getWorldJumpBudget(state.biomeIndex);
     const fpsEl = document.getElementById('fps-overlay');
     const fpsVisible = !!(fpsEl && !fpsEl.classList.contains('hidden') && fpsEl.offsetParent !== null);
+    const factEl = document.getElementById('fact-card');
+    const factVisible = !!(factEl && !factEl.classList.contains('hidden'));
     const wOcc = world.getOccludingCounts(camera.position, vehicle.group.position, _worldUp);
     const cOcc = collectibles.getOccludingCounts(camera.position, vehicle.group.position, _worldUp);
     const occludingTotal = wOcc.clouds + wOcc.arches + wOcc.props + cOcc.stars + cOcc.rings;
@@ -855,6 +870,9 @@ window.__TPR__ = {
       stars: state.stars,
       cameraState: camCtrl.state,
       pickerOpen: hudUI.pickerOpen,
+      factOpen: hudUI.factOpen,
+      factVisible,
+      funFact: biome.funFact || '',
       timeOfDay: TIME_ORDER[state.moodIndex],
       heightAboveR: Math.round(state.heightAboveR * 100) / 100,
       flipAngle: Math.round(state.flipAngle * 100) / 100,
@@ -910,6 +928,9 @@ window.__TPR__ = {
   },
   setPickerOpen: (open) => {
     hudUI.setPickerOpen(!!open);
+  },
+  setFactOpen: (open) => {
+    hudUI.setFactOpen(!!open);
   },
   showArrival: (durationMs = 0) => {
     hudUI.showArrivalPop(state.biomeIndex, durationMs);

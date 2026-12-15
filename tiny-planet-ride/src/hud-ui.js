@@ -49,6 +49,44 @@ export function renderCelestialSVG(biome) {
   if (t === 'nebula') {
     return `<svg viewBox="0 0 36 36"><circle cx="14" cy="18" r="8" fill="#d946ef" opacity="0.8"/><circle cx="22" cy="16" r="8" fill="#38bdf8" opacity="0.8"/><circle cx="18" cy="22" r="7" fill="#a855f7" opacity="0.8"/><circle cx="18" cy="17" r="2.2" fill="#ffffff"/><circle cx="25" cy="11" r="1.6" fill="#ffe066"/><circle cx="10" cy="24" r="1.5" fill="#ffffff"/></svg>`;
   }
+  if (t === 'phobos') {
+    return `<svg viewBox="0 0 36 36" data-icon="phobos">
+      <circle cx="26" cy="10" r="6" fill="#db653b" opacity="0.88"/>
+      <path d="M7 19 C6 13 13 9 20 11 C27 12 31 18 28 24 C25 29 14 30 9 26 C7 24 7 21 7 19 Z" fill="#9c735c" stroke="#f0d5c4" stroke-width="1.6"/>
+      <circle cx="15" cy="19" r="4.2" fill="#5e3f30" stroke="#c99f86" stroke-width="1.2"/>
+      <circle cx="23" cy="22" r="2.0" fill="#6b4a3a"/>
+    </svg>`;
+  }
+  if (t === 'enceladus') {
+    return `<svg viewBox="0 0 36 36" data-icon="enceladus">
+      <path d="M13 28 L10 34 M18 29 L18 35 M23 28 L26 34" stroke="#38f2ff" stroke-width="2.2" stroke-linecap="round"/>
+      <circle cx="18" cy="17" r="11.5" fill="#f0f9ff" stroke="#7dd3fc" stroke-width="1.8"/>
+      <path d="M10 17 Q18 19 26 15 M11 21 Q18 23 25 20 M13 24.5 Q18 26 23 24" fill="none" stroke="#06b6d4" stroke-width="2.1" stroke-linecap="round"/>
+    </svg>`;
+  }
+  if (t === 'triton') {
+    return `<svg viewBox="0 0 36 36" data-icon="triton">
+      <circle cx="18" cy="19" r="11.5" fill="#e8a8b8" stroke="#ffffff" stroke-width="1.6"/>
+      <path d="M9 17 Q14 14 18 17 Q22 20 27 17 M10 22 Q15 19 20 22 Q24 24 27 21" fill="none" stroke="#6ee7d8" stroke-width="2" stroke-linecap="round"/>
+      <path d="M18 13 L18 4 L25 5" fill="none" stroke="#4c1d95" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="24" cy="5.5" r="2.2" fill="#6ee7d8"/>
+    </svg>`;
+  }
+  if (t === 'haumea') {
+    return `<svg viewBox="0 0 36 36" data-icon="haumea">
+      <ellipse cx="18" cy="18" rx="16.2" ry="5.6" transform="rotate(-24 18 18)" fill="none" stroke="#f472b6" stroke-width="2.2"/>
+      <ellipse cx="18" cy="18" rx="12.5" ry="7.6" transform="rotate(-24 18 18)" fill="#f5efec" stroke="#ffffff" stroke-width="1.6"/>
+      <ellipse cx="21" cy="17" rx="3.4" ry="2.2" transform="rotate(-24 21 17)" fill="#b83b50"/>
+    </svg>`;
+  }
+  if (t === 'pulsar') {
+    return `<svg viewBox="0 0 36 36" data-icon="pulsar">
+      <polygon points="18,18 4,3 11,2" fill="#38f2ff" opacity="0.82"/>
+      <polygon points="18,18 32,33 25,34" fill="#38f2ff" opacity="0.82"/>
+      <ellipse cx="18" cy="18" rx="13" ry="5.2" transform="rotate(42 18 18)" fill="none" stroke="#a855f7" stroke-width="2.2"/>
+      <circle cx="18" cy="18" r="5.5" fill="#ffffff" stroke="#38f2ff" stroke-width="2.2"/>
+    </svg>`;
+  }
   if (t === 'blackhole') {
     // Unmistakable Interstellar Black Hole: pitch-black event horizon + fiery photon ring + gravitational lensing halo (NOT a ringed planet!)
     return `<svg viewBox="0 0 36 36" data-icon="blackhole">
@@ -81,11 +119,18 @@ export class HudUI {
     this.starCountEl = document.getElementById('star-count');
     this.btnMood = document.getElementById('btn-mood');
     this.btnMute = document.getElementById('btn-mute');
+    this.btnFact = document.getElementById('btn-fact');
     this.btnStage = document.getElementById('btn-stage');
     this.btnHorn = document.getElementById('btn-horn');
+    this.factCard = document.getElementById('fact-card');
+    this.factIcon = document.getElementById('fact-icon');
+    this.factText = document.getElementById('fact-text');
+    this.btnFactClose = document.getElementById('btn-fact-close');
     this.fpsOverlay = document.getElementById('fps-overlay');
 
     this.pickerOpen = false;
+    this.factOpen = false;
+    this._currentBiomeIndex = 0;
     this._arrivalTimer = null;
 
     this._bindHud();
@@ -97,21 +142,40 @@ export class HudUI {
     [
       this.btnMood,
       this.btnMute,
+      this.btnFact,
       this.btnStage,
       this.btnHorn,
+      this.btnFactClose,
       this.stageBadge,
       this.celestialDrawer,
     ].forEach((el) => {
-      el.addEventListener('pointerdown', stop);
+      if (el) el.addEventListener('pointerdown', stop);
     });
 
     this.btnMood.addEventListener('click', () => this.cb.onCycleMood());
     this.btnMute.addEventListener('click', () => this.cb.onToggleMute());
+    if (this.btnFact) {
+      this.btnFact.addEventListener('click', () => {
+        this.setFactOpen(!this.factOpen);
+        if (this.cb.onToggleFact) this.cb.onToggleFact(this.factOpen);
+      });
+    }
+    if (this.btnFactClose) {
+      this.btnFactClose.addEventListener('click', () => this.setFactOpen(false));
+    }
     this.btnStage.addEventListener('click', () => this.setPickerOpen(!this.pickerOpen));
     this.stageBadge.addEventListener('click', () => this.setPickerOpen(!this.pickerOpen));
     this.btnHorn.addEventListener('pointerdown', () => this.cb.onHorn());
 
     this.btnHorn.innerHTML = `<svg viewBox="0 0 44 44"><path d="M8 17 L16 17 L28 9 L28 35 L16 27 L8 27 Z" fill="#263147" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/><path d="M32 15 Q37 22 32 29" fill="none" stroke="#263147" stroke-width="3" stroke-linecap="round"/><path d="M36 11 Q43 22 36 33" fill="none" stroke="#263147" stroke-width="3" stroke-linecap="round"/></svg>`;
+    this._renderFactBtnIcon();
+  }
+
+  _renderFactBtnIcon() {
+    if (!this.btnFact) return;
+    const strokeCol = this.factOpen ? '#1e293b' : '#ffe066';
+    const bulbFill = this.factOpen ? '#ffffff' : '#ffd43b';
+    this.btnFact.innerHTML = `<svg viewBox="0 0 36 36"><path d="M18 5 C12.5 5 8.5 9.2 8.5 14.3 C8.5 17.8 10.6 20.5 12.8 22.3 C13.5 22.9 13.8 23.6 13.8 24.6 L22.2 24.6 C22.2 23.6 22.5 22.9 23.2 22.3 C25.4 20.5 27.5 17.8 27.5 14.3 C27.5 9.2 23.5 5 18 5 Z" fill="${bulbFill}" stroke="${strokeCol}" stroke-width="2" stroke-linejoin="round"/><line x1="14" y1="28.2" x2="22" y2="28.2" stroke="${strokeCol}" stroke-width="2.4" stroke-linecap="round"/><line x1="15.5" y1="31.5" x2="20.5" y2="31.5" stroke="${strokeCol}" stroke-width="2.4" stroke-linecap="round"/></svg>`;
   }
 
   _renderCelestialPicker() {
@@ -180,11 +244,16 @@ export class HudUI {
     }
 
     // Current Celestial Body Icon + Crisp Stage Name Badge (for Daniel!)
+    this._currentBiomeIndex = biomeIndex;
     const b = BIOMES[biomeIndex] || BIOMES[0];
     const svg = renderCelestialSVG(b);
     this.btnStage.innerHTML = svg;
     this.stageBadgeIcon.innerHTML = svg;
     this.stageNameEl.textContent = b.name;
+    if (this.factIcon && this.factText) {
+      this.factIcon.innerHTML = svg;
+      this.factText.textContent = b.funFact || '';
+    }
 
     if (this.starCountEl.textContent !== String(stars)) {
       this.starCountEl.textContent = String(stars);
@@ -196,6 +265,27 @@ export class HudUI {
 
   setPickerOpen(open) {
     this.pickerOpen = !!open;
+    if (this.pickerOpen && this.factOpen) {
+      this.setFactOpen(false);
+    }
     this.celestialDrawer.classList.toggle('hidden', !this.pickerOpen);
+  }
+
+  setFactOpen(open) {
+    this.factOpen = !!open;
+    if (this.factOpen) {
+      if (this.pickerOpen) this.setPickerOpen(false);
+      this.hideArrivalPop();
+      const b = BIOMES[this._currentBiomeIndex] || BIOMES[0];
+      if (this.factIcon) this.factIcon.innerHTML = renderCelestialSVG(b);
+      if (this.factText) this.factText.textContent = b.funFact || '';
+    }
+    if (this.factCard) {
+      this.factCard.classList.toggle('hidden', !this.factOpen);
+    }
+    if (this.btnFact) {
+      this.btnFact.classList.toggle('active', this.factOpen);
+    }
+    this._renderFactBtnIcon();
   }
 }

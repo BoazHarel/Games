@@ -31,8 +31,16 @@
     </div>
 
     <div class="hud-top-right">
+      <button id="btn-fact" class="icon-btn fact-btn" type="button" aria-label="Fun fact" title="Fun fact"></button>
       <button id="btn-stage" class="icon-btn" type="button"></button>
     </div>
+
+    <!-- Optional Fun Fact Card (hidden by default; never blocks or pauses riding!) -->
+    <aside id="fact-card" class="fact-card hidden" role="note" aria-live="polite">
+      <span id="fact-icon" class="fact-icon"></span>
+      <p id="fact-text"></p>
+      <button id="btn-fact-close" class="fact-close" type="button" aria-label="Close fun fact">×</button>
+    </aside>
 
     <div id="arrival-banner" class="arrival-banner hidden">
       <span id="arrival-icon" class="arrival-icon"></span>
@@ -47,7 +55,7 @@
     <div id="fps-overlay" class="fps-overlay hidden"></div>
   </div>
 
-  <!-- Icon-only 20-Celestial-Body Picker Drawer -->
+  <!-- Icon-only 25-Celestial-Body Picker Drawer -->
   <div id="celestial-drawer" class="celestial-drawer hidden">
     <div class="celestial-grid" id="celestial-grid"></div>
   </div>
