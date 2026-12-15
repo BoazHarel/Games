@@ -97,6 +97,7 @@ export class PlanetWorld {
     this.speedStripMat = null;
     this.updraftRings = [];
     this.skyCompanionGroup = null;
+    this.pulsarBeamsGroup = null;
   }
 
   _initLights() {
@@ -664,6 +665,114 @@ export class PlanetWorld {
       return;
     }
 
+    // 6b) PHOBOS — Lumpy Potato-Shaped Moon with Giant Recessed Stickney Crater & Impact Grooves!
+    if (shape === 'potatoMoon') {
+      const phGeo = new THREE.SphereGeometry(PLANET_R, 44, 28);
+      phGeo.rotateX(Math.PI / 2);
+      const pos = phGeo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const unit = v.clone().normalize();
+        const { dist: dTrack, elev: trackElev } = minSplineDist(unit);
+        const lon = wrapAngle(Math.atan2(unit.x, unit.y));
+        // Asymmetric lumpy potato lobes + recessed giant Stickney Crater near ~116°!
+        const potatoLump = Math.sin(lon * 2.0 + 0.6) * 2.1 + Math.cos(lon * 3.0 - 0.8) * 1.15;
+        const stickneyDip = Math.exp(-Math.pow(Math.sin((lon - 116 * DEG) * 0.5), 2) * 14.0) * 3.6;
+        const grooves = Math.sin(unit.z * 20.0 + lon * 4.0) * 0.48;
+        const crag = Math.sin(v.x * 0.34) * Math.cos(v.y * 0.31) * 0.85;
+        const outerR = PLANET_R - 1.2 + potatoLump - stickneyDip - Math.abs(unit.z) * 4.2 + grooves + crag;
+
+        let rTarget;
+        if (dTrack < 3.4) {
+          rTarget = PLANET_R + trackElev - 1.12;
+        } else if (dTrack < 6.2) {
+          const t = (dTrack - 3.4) / 2.8;
+          const sm = t * t * (3 - 2 * t);
+          rTarget = (PLANET_R + trackElev - 1.12) * (1 - sm) + outerR * sm;
+        } else {
+          rTarget = outerR;
+        }
+        v.copy(unit).multiplyScalar(Math.max(17.0, rTarget));
+        v.z *= 0.85; // Distinct potato triaxial compression!
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      phGeo.computeVertexNormals();
+      const phMat = new THREE.MeshStandardMaterial({
+        map: this.tex.getTerrainTexture('phobos'),
+        bumpMap: this.tex.getTerrainBump('phobos'),
+        bumpScale: 0.32,
+        color: 0xffffff,
+        roughness: 0.88,
+        metalness: 0.04,
+        flatShading: true,
+      });
+      const phMesh = new THREE.Mesh(phGeo, phMat);
+      phMesh.receiveShadow = true;
+      this.courseGroup.add(phMesh);
+      return;
+    }
+
+    // 6c) HAUMEA — Fast-Spinning Egg-Shaped Dwarf Planet (unmistakable triaxial oval!)
+    if (shape === 'eggDwarf') {
+      const eggGeo = new THREE.SphereGeometry(PLANET_R, 44, 28);
+      eggGeo.rotateX(Math.PI / 2);
+      const pos = eggGeo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const unit = v.clone().normalize();
+        const { dist: dTrack, elev: trackElev } = minSplineDist(unit);
+        const lon = wrapAngle(Math.atan2(unit.x, unit.y));
+        // Elongated egg peaks at 85° & 265° and sleek pinched equator waist at 175° & 355°!
+        const eggOval = Math.cos((lon - 85 * DEG) * 2.0) * 2.4;
+        const outerR = PLANET_R - 1.0 + eggOval - Math.abs(unit.z) * 5.8;
+
+        let rTarget;
+        if (dTrack < 3.4) {
+          rTarget = PLANET_R + trackElev - 1.12;
+        } else if (dTrack < 6.0) {
+          const t = (dTrack - 3.4) / 2.6;
+          const sm = t * t * (3 - 2 * t);
+          rTarget = (PLANET_R + trackElev - 1.12) * (1 - sm) + outerR * sm;
+        } else {
+          rTarget = outerR;
+        }
+        v.copy(unit).multiplyScalar(Math.max(16.5, rTarget));
+        v.z *= 0.72; // Crisp unmistakable egg-shaped flattening!
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      eggGeo.computeVertexNormals();
+      const eggMat = new THREE.MeshStandardMaterial({
+        map: this.tex.getTerrainTexture('haumea'),
+        bumpMap: this.tex.getTerrainBump('haumea'),
+        bumpScale: 0.16,
+        color: 0xffffff,
+        roughness: 0.34,
+        metalness: 0.12,
+      });
+      const eggMesh = new THREE.Mesh(eggGeo, eggMat);
+      eggMesh.receiveShadow = true;
+      this.courseGroup.add(eggMesh);
+      return;
+    }
+
+    // 6d) PULSAR — Compact Blazing Electric-Cyan Neutron Star Core (R=17.5u) beneath floating magnetic ribbon!
+    if (shape === 'pulsarCore') {
+      const coreR = biome.coreRadius || 17.5;
+      const pGeo = new THREE.SphereGeometry(coreR, 34, 22);
+      pGeo.rotateX(Math.PI / 2);
+      const pMat = new THREE.MeshStandardMaterial({
+        map: this.tex.getTerrainTexture('pulsar'),
+        color: 0xffffff,
+        emissive: new THREE.Color('#22d3ee'),
+        emissiveIntensity: 0.92,
+        roughness: 0.25,
+      });
+      this.courseGroup.add(new THREE.Mesh(pGeo, pMat));
+      return;
+    }
+
     // 7) ALL 14 SCULPTED PLANETS & MOONS — terrain vertices follow each world's real baseProfile & landform relief!
     const planetGeo = new THREE.SphereGeometry(PLANET_R, 48, 32);
     planetGeo.rotateX(Math.PI / 2);
@@ -717,6 +826,13 @@ export class PlanetWorld {
       } else if (shape === 'stormSphere') {
         // Jupiter layered cloud bands!
         landform = Math.sin(unit.z * 18.0 + Math.sin(nearA * 6.0) * 0.8) * 0.85;
+      } else if (shape === 'tigerIceSphere') {
+        // Enceladus glowing Tiger Stripe ice canyon walls!
+        const inStripe = (nearA >= 30 * DEG && nearA <= 94 * DEG) || (nearA >= 178 * DEG && nearA <= 242 * DEG);
+        landform = inStripe ? 1.85 : Math.sin(nearA * 12.0 + unit.z * 8.0) * 0.55;
+      } else if (shape === 'cantaloupeSphere') {
+        // Triton dimpled cellular cantaloupe-melon terrain!
+        landform = Math.sin(nearA * 16.0) * Math.cos(unit.z * 14.0) * 0.82;
       }
 
       let rOffset = 0;
@@ -748,8 +864,8 @@ export class PlanetWorld {
 
     const terrainMap = this.tex.getTerrainTexture(biome.id);
     const terrainBump = this.tex.getTerrainBump(biome.id);
-    const bumpStrength = (biome.propStyle === 'crater' || biome.id === 'europa' || biome.id === 'ganymede' || biome.id === 'io') ? 0.28
-      : (biome.id === 'mars' || biome.id === 'venus' || biome.id === 'pluto' || biome.id === 'ceres') ? 0.24
+    const bumpStrength = (biome.propStyle === 'crater' || biome.id === 'europa' || biome.id === 'ganymede' || biome.id === 'io' || biome.id === 'enceladus') ? 0.28
+      : (biome.id === 'mars' || biome.id === 'venus' || biome.id === 'pluto' || biome.id === 'ceres' || biome.id === 'triton') ? 0.24
       : 0.17;
     const planetMat = new THREE.MeshStandardMaterial({
       map: terrainMap,
@@ -758,7 +874,7 @@ export class PlanetWorld {
       color: 0xffffff,
       emissive: biome.emissivePlanet ? new THREE.Color(biome.emissivePlanet) : new THREE.Color(0x000000),
       emissiveIntensity: biome.emissivePlanetIntensity || 0.0,
-      roughness: (biome.id === 'europa' || biome.id === 'uranus' || biome.id === 'pluto') ? 0.44 : 0.80,
+      roughness: (biome.id === 'europa' || biome.id === 'uranus' || biome.id === 'pluto' || biome.id === 'enceladus' || biome.id === 'triton') ? 0.40 : 0.80,
       metalness: 0.03,
       envMapIntensity: 1.05,
       flatShading: false,
@@ -774,7 +890,8 @@ export class PlanetWorld {
     const isEnergyBeam =
       biome.trackStyle === 'plasmaRibbon' ||
       biome.trackStyle === 'starlightRibbon' ||
-      biome.trackStyle === 'accretionRunway';
+      biome.trackStyle === 'accretionRunway' ||
+      biome.trackStyle === 'pulsarRibbon';
     const halfW = biome.trackStyle === 'nitrogenIce' ? 3.10
       : isEnergyBeam ? 2.10
       : biome.trackStyle === 'magmaCauseway' ? 2.25
@@ -797,7 +914,8 @@ export class PlanetWorld {
       biome.worldShape === 'solarCorona' ||
       biome.worldShape === 'ringCore' ||
       biome.worldShape === 'nebulaFilaments' ||
-      biome.worldShape === 'singularityDisk';
+      biome.worldShape === 'singularityDisk' ||
+      biome.worldShape === 'pulsarCore';
     const isAsteroids = biome.worldShape === 'asteroidArchipelago';
 
     const inAnyTether = (a) => {
@@ -893,6 +1011,7 @@ export class PlanetWorld {
     if (isEnergyBeam) {
       const modeVal = biome.trackStyle === 'plasmaRibbon' ? 0.0
         : biome.trackStyle === 'starlightRibbon' ? 1.0
+        : biome.trackStyle === 'pulsarRibbon' ? 3.0
         : 2.0;
       const trackUniforms = {
         uTime: { value: 0 },
@@ -944,6 +1063,17 @@ export class PlanetWorld {
               col += vec3(0.95, 0.98, 1.0) * edge * 0.85;
               float alpha = clamp(0.46 + edge * 0.50 + wave * 0.14, 0.0, 0.94);
               gl_FragColor = vec4(col, alpha);
+            } else if (uMode > 2.5) {
+              // Pulsar: Blazing electric-cyan & neon-violet magnetic field-line energy ribbon!
+              float pulse = sin(v * 200.0 - uTime * 12.0 + sin(u * 10.0) * 1.2) * 0.5 + 0.5;
+              float stripe = smoothstep(0.68, 0.96, sin(u * 22.0) * 0.5 + 0.5);
+              vec3 whiteHot = vec3(0.92, 0.99, 1.0);
+              vec3 cyan = vec3(0.14, 0.92, 1.0);
+              vec3 violet = vec3(0.62, 0.24, 0.98);
+              vec3 col = mix(violet, cyan, smoothstep(0.0, 0.7, center));
+              col = mix(col, whiteHot, pow(center, 1.8) * (0.55 + 0.45 * pulse) + edge * 0.65 + stripe * 0.30);
+              float alpha = clamp(0.62 + edge * 0.36 + pulse * 0.16, 0.0, 0.96);
+              gl_FragColor = vec4(col, alpha);
             } else {
               // Black Hole: Blazing relativistic accretion-disk photon light-stream!
               float streak = sin(v * 220.0 - uTime * 11.0 + u * 6.0) * 0.5 + 0.5;
@@ -968,6 +1098,7 @@ export class PlanetWorld {
     const useDirtTexture =
       biome.id === 'earth' ||
       biome.id === 'mars' ||
+      biome.id === 'phobos' ||
       biome.id === 'titan' ||
       biome.id === 'moon' ||
       biome.id === 'mercury' ||
@@ -976,7 +1107,7 @@ export class PlanetWorld {
       biome.id === 'asteroids';
 
     const isTransparentGlass = biome.id === 'europa';
-    const isGlossyIce = biome.id === 'uranus' || biome.id === 'europa' || biome.id === 'neptune' || biome.id === 'saturn';
+    const isGlossyIce = biome.id === 'uranus' || biome.id === 'europa' || biome.id === 'neptune' || biome.id === 'saturn' || biome.id === 'enceladus' || biome.id === 'triton' || biome.id === 'haumea';
     const isVolcanic = biome.id === 'venus' || biome.id === 'io';
     const trackMat = new THREE.MeshStandardMaterial({
       map: useDirtTexture ? this.tex.trackAlbedo : null,
@@ -986,14 +1117,16 @@ export class PlanetWorld {
       vertexColors: true,
       emissive: biome.id === 'saturn' ? new THREE.Color('#ffae19')
         : biome.id === 'uranus' ? new THREE.Color('#0c7b93')
-        : biome.id === 'europa' ? new THREE.Color('#1ad4f5')
+        : biome.id === 'europa' || biome.id === 'enceladus' ? new THREE.Color('#1ad4f5')
         : biome.id === 'neptune' ? new THREE.Color('#1452d4')
+        : biome.id === 'triton' ? new THREE.Color('#4a2854')
+        : biome.id === 'haumea' ? new THREE.Color('#8f3460')
         : isVolcanic ? new THREE.Color('#3b1206')
         : biome.id === 'comet' ? new THREE.Color('#0e2f4d')
         : new THREE.Color(0x000000),
       emissiveIntensity: biome.id === 'saturn' ? 0.34
-        : biome.id === 'europa' ? 0.28
-        : biome.id === 'uranus' || biome.id === 'neptune' ? 0.22
+        : biome.id === 'europa' || biome.id === 'enceladus' ? 0.28
+        : biome.id === 'uranus' || biome.id === 'neptune' || biome.id === 'triton' || biome.id === 'haumea' ? 0.22
         : isVolcanic || biome.id === 'comet' ? 0.25
         : 0.0,
       roughness: isGlossyIce ? 0.18 : (biome.id === 'pluto' ? 0.38 : 0.80),
@@ -2131,6 +2264,99 @@ export class PlanetWorld {
         new THREE.MeshBasicMaterial({ vertexColors: true })
       );
       this.courseGroup.add(starMesh);
+    } else if (sp.type === 'phobosStickney') {
+      // Phobos Stickney Crater giant jagged rim monoliths & grooved dusty boulders!
+      for (let i = 0; i < sp.boulderAngles.length; i++) {
+        const s = sampleCourse(course, sp.boulderAngles[i]);
+        for (const side of [-5.2, 5.2]) {
+          const m = makeSplineMatrix(s, -0.5, side, 1, 1, 1, new THREE.Euler(i * 0.5, i * 0.9, side > 0 ? -0.22 : 0.22));
+          const rock = new THREE.DodecahedronGeometry(1.65 + (i % 2) * 0.55, 0).scale(1.2, 1.4, 0.9);
+          rock.translate(0, 1.3, 0);
+          rock.applyMatrix4(m);
+          parts.push(paintGeometry(rock, i % 2 === 0 ? '#7d5a48' : '#9c735c', 0.08, rng));
+        }
+      }
+      // Subtle glowing orange navigation beacons marking Stickney Crater rim
+      for (const ang of [88 * DEG, 144 * DEG]) {
+        const s = sampleCourse(course, ang);
+        for (const side of [-4.0, 4.0]) {
+          const m = makeSplineMatrix(s, 0.0, side);
+          const post = new THREE.CylinderGeometry(0.12, 0.20, 2.2, 6).translate(0, 1.1, 0);
+          post.applyMatrix4(m);
+          parts.push(paintGeometry(post, '#cbd5e1'));
+          const lamp = new THREE.OctahedronGeometry(0.38, 0).translate(0, 2.35, 0);
+          lamp.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(lamp, '#ff8a4c'));
+        }
+      }
+    } else if (sp.type === 'enceladusTigerStripes') {
+      // Enceladus glowing cyan Tiger-Stripe rift walls & multi-layered wispy water-ice geyser plumes!
+      for (let idx = 0; idx < sp.geyserAngles.length; idx++) {
+        const s = sampleCourse(course, sp.geyserAngles[idx]);
+        for (const side of [-4.5, 4.5]) {
+          const m = makeSplineMatrix(s, -0.45, side, 1, 1, 1, new THREE.Euler(side > 0 ? 0.16 : -0.16, 0, 0));
+          const rift = new THREE.BoxGeometry(2.8, 0.45, 1.3).translate(0, 0.2, 0);
+          rift.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(rift, '#06b6d4'));
+          // Sleek tall sparkling geyser spire + wider misty base skirt!
+          const innerJet = new THREE.ConeGeometry(0.95, 6.4 + (idx % 2) * 1.4, 8, 1, true).translate(0, 3.3, 0);
+          innerJet.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(innerJet, '#d8fbff'));
+          const outerMist = new THREE.ConeGeometry(1.65, 3.2 + (idx % 2) * 0.6, 8, 1, true).translate(0, 1.7, 0);
+          outerMist.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(outerMist, '#38f2ff'));
+        }
+      }
+    } else if (sp.type === 'tritonNitrogenGeysers') {
+      // Triton dark-soot nitrogen geyser chimneys blasting wind-sheared dark-violet & frost-cyan plumes!
+      for (let idx = 0; idx < sp.geyserAngles.length; idx++) {
+        const s = sampleCourse(course, sp.geyserAngles[idx]);
+        const side = idx % 2 === 0 ? 4.8 : -4.8;
+        const m = makeSplineMatrix(s, -0.35, side);
+        const chimney = new THREE.CylinderGeometry(0.55, 1.45, 1.35, 7).translate(0, 0.65, 0);
+        chimney.applyMatrix4(m);
+        parts.push(paintGeometry(chimney, '#3a2240', 0.06, rng));
+        // Tall wind-sheared plume tilting backwards along Triton's icy wind!
+        const pm = makeSplineMatrix(s, 0.85, side, 1, 1, 1, new THREE.Euler(0, 0, 0.34));
+        const jet = new THREE.ConeGeometry(0.95, 5.8, 8, 1, true).translate(0, 2.9, 0);
+        jet.applyMatrix4(pm);
+        emissiveParts.push(paintGeometry(jet, idx % 2 === 0 ? '#6ee7d8' : '#c084fc'));
+        // Opposite side cantaloupe frost spire
+        const oppM = makeSplineMatrix(s, -0.25, -side);
+        const spire = new THREE.ConeGeometry(1.15, 2.8, 6).translate(0, 1.4, 0);
+        spire.applyMatrix4(oppM);
+        parts.push(paintGeometry(spire, '#f4bccb', 0.05, rng));
+      }
+    } else if (sp.type === 'haumeaCrystalArches') {
+      // Haumea gleaming rose-silver crystalline ice arches (sightline-faded!) & pearl-pink ice spires!
+      for (const ang of sp.archAngles) {
+        addOverheadArch(ang, 5.4, 0.34, 0xfbcfe8, '#f472b6', 0.72, false);
+      }
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * TWO_PI + 0.12;
+        const s = sampleCourse(course, a);
+        const side = i % 2 === 0 ? 4.8 : -4.8;
+        const m = makeSplineMatrix(s, -0.35, side, 1, 1, 1, new THREE.Euler(0, i * 0.8, side > 0 ? -0.18 : 0.18));
+        const spire = new THREE.OctahedronGeometry(0.85, 0).scale(0.85, 2.2, 0.85).translate(0, 1.4, 0);
+        spire.applyMatrix4(m);
+        emissiveParts.push(paintGeometry(spire, i % 2 === 0 ? '#ffffff' : '#f9a8d4'));
+      }
+    } else if (sp.type === 'pulsarFieldGates') {
+      // Pulsar blazing electric-cyan & neon-violet dipole gates (sightline-faded!) + magnetic pylons down toward neutron core!
+      for (const ang of sp.gateAngles) {
+        addOverheadArch(ang, 5.2, 0.32, 0x38f2ff, '#7df9ff', 0.92, false);
+      }
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * TWO_PI;
+        const s = sampleCourse(course, a);
+        const hDrop = (PLANET_R + s.elev) - 18.2;
+        for (const side of [-2.4, 2.4]) {
+          const m = makeSplineMatrix(s, -hDrop * 0.5, side);
+          const strut = new THREE.CylinderGeometry(0.18, 0.34, hDrop, 6);
+          strut.applyMatrix4(m);
+          emissiveParts.push(paintGeometry(strut, i % 2 === 0 ? '#38f2ff' : '#a855f7'));
+        }
+      }
     } else if (sp.type === 'blackHoleWarpGates') {
       // Blazing relativistic warp-boost ring gates + streaking bent starlight arcs!
       for (const ang of sp.gateAngles) {
@@ -2157,7 +2383,7 @@ export class PlanetWorld {
       this.courseGroup.add(mesh);
     }
     if (emissiveParts.length) {
-      const isTranslucentSp = sp.type === 'europaOceanCracks' || sp.type === 'cometCryoJets' || sp.type === 'nebulaPillars';
+      const isTranslucentSp = sp.type === 'europaOceanCracks' || sp.type === 'cometCryoJets' || sp.type === 'nebulaPillars' || sp.type === 'enceladusTigerStripes' || sp.type === 'tritonNitrogenGeysers';
       const eMesh = new THREE.Mesh(
         mergeColoredGeometries(emissiveParts),
         new THREE.MeshStandardMaterial({
@@ -2174,14 +2400,15 @@ export class PlanetWorld {
   }
 
   _buildAstronomicalEffects(biome, course) {
-    // 1) Saturn Rings / Uranus Vertical Rings / Black Hole Accretion Disk + Lensing Halo!
+    // 1) Saturn Rings / Uranus Vertical Rings / Haumea Crystal Ring / Black Hole Accretion Disk + Lensing Halo!
     if (biome.ringStyle) {
       const isSaturn = biome.ringStyle === 'saturn';
       const isUranus = biome.ringStyle === 'uranus';
+      const isHaumea = biome.ringStyle === 'haumea';
       const isBlackHole = biome.ringStyle === 'blackhole';
 
-      const innerR = isBlackHole ? 19.2 : isSaturn ? 25.5 : PLANET_R + 5.5;
-      const outerR = isBlackHole ? 56.0 : isSaturn ? 54.0 : PLANET_R + 22.0;
+      const innerR = isBlackHole ? 19.2 : isSaturn ? 25.5 : isHaumea ? PLANET_R + 7.5 : PLANET_R + 5.5;
+      const outerR = isBlackHole ? 56.0 : isSaturn ? 54.0 : isHaumea ? PLANET_R + 17.5 : PLANET_R + 22.0;
       const ringGeo = new THREE.RingGeometry(innerR, outerR, 64, 2);
 
       const uniforms = {
@@ -2190,7 +2417,7 @@ export class PlanetWorld {
         uOuterR: { value: outerR },
         uCamPos: { value: new THREE.Vector3(0, 20, 36) },
         uVehPos: { value: new THREE.Vector3(0, 12, 0) },
-        uMode: { value: isBlackHole ? 2.0 : isUranus ? 1.0 : 0.0 },
+        uMode: { value: isHaumea ? 3.0 : isBlackHole ? 2.0 : isUranus ? 1.0 : 0.0 },
       };
       this.specialUniforms.push(uniforms);
 
@@ -2227,7 +2454,17 @@ export class PlanetWorld {
             float edge = smoothstep(0.0, 0.07, t) * (1.0 - smoothstep(0.90, 1.0, t));
             float sight = sightlineAlpha(vWorldPos, uCamPos, uVehPos, 6.2);
 
-            if (uMode > 1.5) {
+            if (uMode > 2.5) {
+              // Haumea Sparkling Rose-Silver Crystalline Ice Ring!
+              float sparkle = 0.60 + 0.40 * sin(ang * 24.0 + uTime * 3.0 + t * 18.0);
+              float band = 0.65 + 0.35 * sin(t * 28.0);
+              vec3 pearl = vec3(1.0, 0.95, 0.99);
+              vec3 rose = vec3(0.98, 0.46, 0.76);
+              vec3 col = mix(rose, pearl, 0.42 + 0.58 * sparkle);
+              float a = edge * (0.68 + 0.26 * band) * sight;
+              if (a < 0.01) discard;
+              gl_FragColor = vec4(col, a);
+            } else if (uMode > 1.5) {
               // Black Hole Blazing Swirling Accretion Disk
               float swirl = sin(ang * 5.0 - uTime * 3.8 + t * 18.0) * 0.5 + 0.5;
               float bands = sin(t * 26.0 - uTime * 2.2) * 0.5 + 0.5;
@@ -2268,6 +2505,9 @@ export class PlanetWorld {
       if (isUranus) {
         // Iconic tilted vertical rings arching high over the chase-cam sky!
         this.ringMesh.rotation.set(0.22, 0.78, 0.14);
+      } else if (isHaumea) {
+        // Sleek shimmering crystalline ring arching high across the starry sky around fast-spinning Haumea!
+        this.ringMesh.rotation.set(0.28, 0.66, 0.22);
       } else if (isBlackHole) {
         // Sweeping Interstellar accretion disk rising dramatically across the chase-cam forward sky!
         this.ringMesh.rotation.set(Math.PI * 0.34, 0.28, -0.32);
@@ -2403,6 +2643,116 @@ export class PlanetWorld {
         `,
       });
       this.worldFxGroup.add(new THREE.Mesh(coronaGeo, coronaMat));
+    }
+
+    // 2b) Pulsar Blazing Electric Corona + Twin Rotating Lighthouse Plasma Beams (sightline-safe!)
+    if (biome.hasPulsarBeams) {
+      const coreR = biome.coreRadius || 17.5;
+      const haloGeo = new THREE.SphereGeometry(coreR * 1.24, 28, 18);
+      const haloMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          varying vec3 vNorm;
+          varying vec3 vViewDir;
+          void main() {
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vNorm = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mv.xyz);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: `
+          varying vec3 vNorm;
+          varying vec3 vViewDir;
+          void main() {
+            float f = pow(1.0 - abs(dot(vNorm, vViewDir)), 1.9);
+            vec3 col = mix(vec3(0.45, 0.18, 0.98), vec3(0.25, 0.96, 1.0), f);
+            gl_FragColor = vec4(col * 1.4, f * 0.92);
+          }
+        `,
+      });
+      this.worldFxGroup.add(new THREE.Mesh(haloGeo, haloMat));
+
+      const beamUniforms = {
+        uTime: { value: 0 },
+        uCamPos: { value: new THREE.Vector3(0, 20, 36) },
+        uVehPos: { value: new THREE.Vector3(0, 12, 0) },
+      };
+      this.specialUniforms.push(beamUniforms);
+      const beamMat = new THREE.ShaderMaterial({
+        uniforms: beamUniforms,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending,
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform float uTime;
+          uniform vec3 uCamPos;
+          uniform vec3 uVehPos;
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          ${GLSL_SIGHTLINE_FADE}
+          void main() {
+            float lenFade = smoothstep(0.0, 0.08, vUv.y) * pow(1.0 - vUv.y, 1.25);
+            float pulse = 0.78 + 0.22 * sin(vUv.y * 28.0 - uTime * 9.0);
+            vec3 col = mix(vec3(0.95, 0.99, 1.0), vec3(0.18, 0.88, 1.0), smoothstep(0.0, 0.6, vUv.y));
+            col = mix(col, vec3(0.68, 0.28, 1.0), smoothstep(0.55, 1.0, vUv.y));
+            float sight = sightlineAlpha(vWorldPos, uCamPos, uVehPos, 6.5);
+            float a = lenFade * pulse * 0.78 * sight;
+            if (a < 0.01) discard;
+            gl_FragColor = vec4(col, a);
+          }
+        `,
+      });
+
+      this.pulsarBeamsGroup = new THREE.Group();
+      // Place dramatic blazing twin-beamed Pulsar Lighthouse directly in the forward starry sky (like Black Hole Gargantua)
+      // PLUS twin beams emerging from the compact neutron star core below so sweeping beams fill the sky on desktop & mobile!
+      this.pulsarBeamsGroup.position.set(66, PLANET_R + 13, -6);
+      const starHeart = new THREE.Mesh(
+        new THREE.SphereGeometry(5.2, 20, 14),
+        new THREE.MeshBasicMaterial({ color: 0xf0fdff })
+      );
+      const starGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(8.4, 20, 14),
+        haloMat
+      );
+      this.pulsarBeamsGroup.add(starHeart, starGlow);
+
+      for (const dir of [1, -1]) {
+        const coneGeo = new THREE.CylinderGeometry(9.5, 1.4, 72, 16, 1, true);
+        if (dir === 1) {
+          coneGeo.translate(0, 38, 0);
+        } else {
+          coneGeo.rotateZ(Math.PI);
+          coneGeo.translate(0, -38, 0);
+        }
+        this.pulsarBeamsGroup.add(new THREE.Mesh(coneGeo, beamMat));
+      }
+      // Glowing violet magnetic dipole rings wrapping the pulsar lighthouse!
+      for (const rRot of [0.55, -0.55]) {
+        const magLoop = new THREE.Mesh(
+          new THREE.TorusGeometry(13.5, 0.42, 8, 32),
+          new THREE.MeshBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false })
+        );
+        magLoop.rotation.set(rRot, 0.35, 0);
+        this.pulsarBeamsGroup.add(magLoop);
+      }
+      this.pulsarBeamsGroup.rotation.set(0.18, 0.22, 0.62);
+      this.worldFxGroup.add(this.pulsarBeamsGroup);
     }
 
     // 3) Ganymede Shimmering Polar Aurora Ribbons!
@@ -2664,6 +3014,65 @@ export class PlanetWorld {
         );
         this.skyCompanionGroup.add(jupBall);
         this.skyCompanionGroup.position.set(84, PLANET_R + 17, -18);
+      } else if (kind === 'giantMars') {
+        const marsBall = new THREE.Mesh(
+          new THREE.SphereGeometry(17.5, 26, 18),
+          new THREE.MeshStandardMaterial({
+            map: this.tex.getTerrainTexture('mars'),
+            color: 0xffffff,
+            emissive: new THREE.Color('#8a3014'),
+            emissiveIntensity: 0.36,
+            roughness: 0.78,
+          })
+        );
+        const marsAtmo = new THREE.Mesh(
+          new THREE.SphereGeometry(18.7, 20, 14),
+          new THREE.MeshBasicMaterial({ color: 0xff9e68, transparent: true, opacity: 0.22, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })
+        );
+        this.skyCompanionGroup.add(marsBall, marsAtmo);
+        this.skyCompanionGroup.position.set(84, PLANET_R + 20, -8);
+      } else if (kind === 'giantSaturn') {
+        const satBall = new THREE.Mesh(
+          new THREE.SphereGeometry(13.0, 26, 18),
+          new THREE.MeshStandardMaterial({
+            map: this.tex.getTerrainTexture('saturn'),
+            color: 0xffffff,
+            emissive: new THREE.Color('#6b5224'),
+            emissiveIntensity: 0.36,
+            roughness: 0.72,
+          })
+        );
+        satBall.scale.set(1.0, 0.90, 1.0);
+        const satRing = new THREE.Mesh(
+          new THREE.RingGeometry(16.8, 30.0, 48),
+          new THREE.MeshBasicMaterial({
+            color: 0xffe4a8,
+            transparent: true,
+            opacity: 0.80,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          })
+        );
+        satRing.rotation.set(Math.PI * 0.30, 0.28, -0.34);
+        this.skyCompanionGroup.add(satBall, satRing);
+        this.skyCompanionGroup.position.set(92, PLANET_R + 22, -6);
+      } else if (kind === 'giantNeptune') {
+        const nepBall = new THREE.Mesh(
+          new THREE.SphereGeometry(16.0, 26, 18),
+          new THREE.MeshStandardMaterial({
+            map: this.tex.getTerrainTexture('neptune'),
+            color: 0xffffff,
+            emissive: new THREE.Color('#143c9c'),
+            emissiveIntensity: 0.44,
+            roughness: 0.65,
+          })
+        );
+        const nepAtmo = new THREE.Mesh(
+          new THREE.SphereGeometry(17.2, 20, 14),
+          new THREE.MeshBasicMaterial({ color: 0x60a5fa, transparent: true, opacity: 0.28, side: THREE.BackSide, depthWrite: false, blending: THREE.AdditiveBlending })
+        );
+        this.skyCompanionGroup.add(nepBall, nepAtmo);
+        this.skyCompanionGroup.position.set(86, PLANET_R + 21, -4);
       } else if (kind === 'giantCharon') {
         const charonBall = new THREE.Mesh(
           new THREE.SphereGeometry(11.5, 22, 16),
@@ -3113,6 +3522,7 @@ export class PlanetWorld {
       biome.worldShape === 'asteroidArchipelago' ||
       biome.worldShape === 'nebulaFilaments' ||
       biome.worldShape === 'singularityDisk' ||
+      biome.worldShape === 'pulsarCore' ||
       biome.worldShape === 'stormSphere' ||
       biome.worldShape === 'tiltedIceSphere' ||
       biome.worldShape === 'waveSphere'
@@ -3220,7 +3630,8 @@ export class PlanetWorld {
       if (biome.id === 'pluto' && info.a >= 18 * DEG && info.a <= 160 * DEG) continue;
       if (pondPos && dir.clone().multiplyScalar(PLANET_R).distanceTo(pondPos) < (pondRad + 1.8)) continue;
 
-      const surfR = biome.worldShape === 'cometNucleus' ? (PLANET_R - 1.2) : (PLANET_R + info.elev - 0.18);
+      const isSculptedNonSphere = biome.worldShape === 'cometNucleus' || biome.worldShape === 'potatoMoon' || biome.worldShape === 'eggDwarf';
+      const surfR = isSculptedNonSphere ? (PLANET_R - 1.2) : (PLANET_R + info.elev - 0.18);
       const pos = dir.clone().multiplyScalar(surfR);
       q.setFromUnitVectors(up, dir);
       const spinQ = new THREE.Quaternion().setFromAxisAngle(dir, rng() * TWO_PI);
@@ -3254,7 +3665,8 @@ export class PlanetWorld {
       const info = minSplineDist(dir);
       if (info.dist < 5.8) continue;
       if (biome.id === 'pluto' && info.a >= 18 * DEG && info.a <= 160 * DEG) continue;
-      const surfR = biome.worldShape === 'cometNucleus' ? (PLANET_R - 1.2) : (PLANET_R + info.elev - 0.16);
+      const isSculptedNonSphere2 = biome.worldShape === 'cometNucleus' || biome.worldShape === 'potatoMoon' || biome.worldShape === 'eggDwarf';
+      const surfR = isSculptedNonSphere2 ? (PLANET_R - 1.2) : (PLANET_R + info.elev - 0.16);
       const pos = dir.clone().multiplyScalar(surfR);
       q.setFromUnitVectors(up, dir);
       const s = 0.65 + rng() * 0.85;
@@ -3519,6 +3931,11 @@ export class PlanetWorld {
     }
     if (this.skyCompanionGroup) {
       this.skyCompanionGroup.rotation.y = time * 0.08;
+    }
+    if (this.pulsarBeamsGroup) {
+      // Sweep twin pulsar lighthouse beams smoothly around oblique neutron-star spin axis!
+      this.pulsarBeamsGroup.rotation.y = time * 1.15;
+      this.pulsarBeamsGroup.rotation.z = 0.56 + Math.sin(time * 0.85) * 0.24;
     }
     if (this.speedStripMat) {
       this.speedStripMat.emissiveIntensity = 0.85 + Math.sin(time * 9.0) * 0.35;

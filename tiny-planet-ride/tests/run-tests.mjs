@@ -196,11 +196,11 @@ function testCaveCeilingClearance() {
 }
 
 /**
- * Test 2: Course, spline, headlight & Garage-removal invariants across all 20 worlds.
+ * Test 2: Course, spline, headlight & Garage-removal invariants across all 25 worlds.
  */
 function testCourseAndSplineInvariants() {
-  assert.equal(BIOMES.length, 20, 'Must have 20 celestial bodies');
-  assert.equal(COURSES.length, 20, 'Must have 20 matching courses');
+  assert.equal(BIOMES.length, 25, 'Must have 25 celestial bodies');
+  assert.equal(COURSES.length, 25, 'Must have 25 matching courses');
   assert.equal(TIME_MOODS.day.headlightsOn, false, 'Daylight headlights must be OFF');
   assert.equal(TIME_MOODS.night.headlightsOn, true, 'Night headlights must be ON');
 
@@ -236,7 +236,35 @@ function testCourseAndSplineInvariants() {
       assert.ok(Math.abs(samp.B.length() - 1) < 1e-3, `${b.name} non-unit B`);
     }
   }
-  return '20 unique worlds, 3,600 spline samples, headlight & Garage-removed invariants OK';
+  return `${BIOMES.length} unique worlds, ${BIOMES.length * 180} spline samples, headlight & Garage-removed invariants OK`;
+}
+
+/**
+ * Test 2b: Optional Grade-3 Fun Facts Invariants across ALL worlds.
+ * Every world has one unique, concise, kid-friendly fun fact (<= 20 words).
+ */
+function testFunFactsInvariants() {
+  const seen = new Set();
+  let minWords = Infinity;
+  let maxWords = 0;
+
+  for (const b of BIOMES) {
+    assert.equal(typeof b.funFact, 'string', `${b.name}: missing funFact string`);
+    const trimmed = b.funFact.trim();
+    assert.ok(trimmed.length > 0, `${b.name}: empty funFact`);
+    const words = trimmed.split(/\s+/).filter(Boolean);
+    minWords = Math.min(minWords, words.length);
+    maxWords = Math.max(maxWords, words.length);
+    assert.ok(words.length >= 6 && words.length <= 20, `${b.name}: funFact word count ${words.length} outside [6..20]: "${trimmed}"`);
+    assert.ok(!seen.has(trimmed), `${b.name}: duplicate funFact`);
+    seen.add(trimmed);
+  }
+
+  const indexHtml = fs.readFileSync(path.join(repoRoot, 'tiny-planet-ride/index.html'), 'utf8');
+  assert.ok(indexHtml.includes('id="btn-fact"'), 'Missing #btn-fact toggle button in index.html');
+  assert.ok(/id="fact-card"[^>]*class="[^"]*hidden/.test(indexHtml), '#fact-card must be hidden by default in index.html');
+
+  return `${BIOMES.length} unique facts verified (${minWords}..${maxWords} words each, <= 20 words, hidden by default)`;
 }
 
 /**
@@ -314,7 +342,7 @@ function testChaseCameraInvariants() {
       }
     }
   }
-  return `${checkedFrames} chase frames across 20 worlds & 3 aspect ratios: 0 clipping, 0 snaps`;
+  return `${checkedFrames} chase frames across ${BIOMES.length} worlds & 3 aspect ratios: 0 clipping, 0 snaps`;
 }
 
 /**
@@ -441,7 +469,7 @@ function testStarScoringSkill() {
     );
   }
 
-  return `20 worlds: no-jump ${sumNoJ}/${sumTotal} (${((100 * sumNoJ) / sumTotal).toFixed(1)}%), mistimed ${sumMis}/${sumTotal} (${((100 * sumMis) / sumTotal).toFixed(1)}%), perfect ${sumPerf}/${sumTotal} (${((100 * sumPerf) / sumTotal).toFixed(1)}%)`;
+  return `${BIOMES.length} worlds: no-jump ${sumNoJ}/${sumTotal} (${((100 * sumNoJ) / sumTotal).toFixed(1)}%), mistimed ${sumMis}/${sumTotal} (${((100 * sumMis) / sumTotal).toFixed(1)}%), perfect ${sumPerf}/${sumTotal} (${((100 * sumPerf) / sumTotal).toFixed(1)}%)`;
 }
 
 /**
@@ -481,7 +509,7 @@ function testJumpHeightBounds() {
     );
   }
 
-  return `20 worlds: peak jump ${worstH.toFixed(2)}u, peak skip ${worstSkip.toFixed(1)}deg, grounded >= ${minGroundPct}% of lap`;
+  return `${BIOMES.length} worlds: peak jump ${worstH.toFixed(2)}u, peak skip ${worstSkip.toFixed(1)}deg, grounded >= ${minGroundPct}% of lap`;
 }
 
 /**
@@ -620,10 +648,10 @@ function testChaseSightlineOcclusion() {
   assert.equal(
     occlusions,
     0,
-    `Chase-cam sightline occluded ${occlusions} times across 20 worlds! First: ${JSON.stringify(worstSample)}`
+    `Chase-cam sightline occluded ${occlusions} times across ${BIOMES.length} worlds! First: ${JSON.stringify(worstSample)}`
   );
 
-  return `20 worlds, ${checkedFrames} grounded+jumping frames (${checkedItems.toLocaleString()} item checks): 0 sightline occlusions`;
+  return `${BIOMES.length} worlds, ${checkedFrames} grounded+jumping frames (${checkedItems.toLocaleString()} item checks): 0 sightline occlusions`;
 }
 
 /**
@@ -645,6 +673,9 @@ function testWorldTopologyAndTrackContinuity() {
     'cometNucleus',
     'nebulaFilaments',
     'singularityDisk',
+    'potatoMoon',
+    'eggDwarf',
+    'pulsarCore',
   ]);
 
   for (let i = 0; i < BIOMES.length; i++) {
@@ -697,14 +728,27 @@ function testWorldTopologyAndTrackContinuity() {
       assert.ok(minBase <= -1.3 && maxBase >= 1.2, 'Comet must have sculpted twin-lobe peaks & pinched icy waist');
     } else if (b.id === 'sun' || b.id === 'saturn') {
       assert.ok(b.coreRadius <= 23.5, `${b.name} must use compact core beneath suspended track/rings`);
+    } else if (b.id === 'phobos') {
+      assert.equal(b.worldShape, 'potatoMoon', 'Phobos must use sculpted potatoMoon topology');
+      assert.equal(b.skyCompanion, 'giantMars', 'Phobos must display giant Mars in sky');
+    } else if (b.id === 'enceladus') {
+      assert.equal(b.skyCompanion, 'giantSaturn', 'Enceladus must display ringed Saturn in sky');
+    } else if (b.id === 'triton') {
+      assert.equal(b.skyCompanion, 'giantNeptune', 'Triton must display giant Neptune in sky');
+    } else if (b.id === 'haumea') {
+      assert.equal(b.worldShape, 'eggDwarf', 'Haumea must use egg-shaped dwarf planet topology');
+      assert.equal(b.ringStyle, 'haumea', 'Haumea must display its crystalline ring');
+    } else if (b.id === 'pulsar') {
+      assert.ok(b.coreRadius > 0 && b.coreRadius <= 19, 'Pulsar must use compact neutron star core below magnetic ribbon');
+      assert.equal(b.hasPulsarBeams, true, 'Pulsar must feature sweeping lighthouse beams');
     }
   }
 
-  assert.ok(nonSphereCount >= 6, `Expected >= 6 non-sphere worlds, got ${nonSphereCount}`);
+  assert.ok(nonSphereCount >= 9, `Expected >= 9 non-sphere worlds, got ${nonSphereCount}`);
   assert.ok(zeroSphereCount >= 2, `Expected >= 2 zero-central-sphere worlds (Asteroids, Nebula), got ${zeroSphereCount}`);
   assert.ok(caveCount >= 4 && caveCount <= 7, `Caves should be selective (4..7 worlds), got ${caveCount}`);
 
-  return `20 topologies (${nonSphereCount} non-sphere, ${zeroSphereCount} zero-sphere, ${caveCount} caves), 7,200 continuity checks OK (max step ${maxBaseStep.toFixed(2)}u/deg)`;
+  return `${BIOMES.length} topologies (${nonSphereCount} non-sphere, ${zeroSphereCount} zero-sphere, ${caveCount} caves), ${(BIOMES.length * 360).toLocaleString()} continuity checks OK (max step ${maxBaseStep.toFixed(2)}u/deg)`;
 }
 
 /**
@@ -742,7 +786,7 @@ function testZeroFallThroughAndTrackSupport() {
     }
   }
 
-  return `20 worlds (40 full grounded+jumping laps incl. 6 non-sphere worlds): 0 fall-throughs (min surface margin ${worstMargin.toFixed(4)}u)`;
+  return `${BIOMES.length} worlds (${totalLaps} full grounded+jumping laps incl. 9 non-sphere worlds): 0 fall-throughs (min surface margin ${worstMargin.toFixed(4)}u)`;
 }
 
 /**
@@ -786,7 +830,7 @@ function testWorldVariety() {
   });
 
   const uniqueShapes = new Set(fingerprints.map((f) => f.shape));
-  assert.ok(uniqueShapes.size >= 16, `Expected >= 16 unique worldShapes, got ${uniqueShapes.size}`);
+  assert.ok(uniqueShapes.size >= 21, `Expected >= 21 unique worldShapes, got ${uniqueShapes.size}`);
 
   let minPairDist = Infinity;
   let closestPair = '';
@@ -836,7 +880,8 @@ function testWorldVariety() {
     }
   }
 
-  return `${uniqueShapes.size} distinct topologies, 190 world pairs verified (closest pair: ${closestPair} @ score ${minPairDist.toFixed(2)} >= 0.65)`;
+  const pairCount = (fingerprints.length * (fingerprints.length - 1)) / 2;
+  return `${uniqueShapes.size} distinct topologies, ${pairCount} world pairs verified (closest pair: ${closestPair} @ score ${minPairDist.toFixed(2)} >= 0.65)`;
 }
 
 /**
@@ -885,6 +930,18 @@ async function testHeadlessPerfAndHudBudget() {
     assert.equal(data.noFpsCheck.hasGarage, false, 'Garage DOM elements must not exist');
     assert.equal(data.noFpsCheck.fpsOverlayVisible, false, 'FPS overlay must be hidden without ?fps=1');
     assert.equal(data.noFpsCheck.bhHasIconAttr, true, 'Black Hole picker icon must use dedicated blackhole SVG');
+    assert.equal(data.noFpsCheck.factHiddenByDefault, true, 'Fun fact card must be hidden by default');
+    assert.deepEqual(
+      data.noFpsCheck.newIconsPresent,
+      { phobos: true, enceladus: true, triton: true, haumea: true, pulsar: true },
+      'All 5 new worlds must have dedicated icons in celestial picker'
+    );
+
+    assert.equal(data.factCheck.openedOnTap, true, 'Tapping #btn-fact must open fun fact card');
+    assert.ok(data.factCheck.openedText.length > 10, `Fun fact text missing when opened: "${data.factCheck.openedText}"`);
+    assert.equal(data.factCheck.jumpWorkedWhileOpen, true, 'Riding/jumping must NOT be blocked while fun fact card is open');
+    assert.equal(data.factCheck.closedOnStageSwitch, true, 'Fun fact card must hide cleanly when switching worlds');
+    assert.equal(data.factCheck.pickerReachedNewWorld, 'pulsar', 'World picker must reach new destinations');
 
     assert.equal(data.fpsFlagCheck.fpsOverlayVisible, true, 'FPS overlay must be visible with ?fps=1');
     assert.ok(data.fpsFlagCheck.text.includes('FPS') && data.fpsFlagCheck.text.includes('ms'), `Bad FPS readout text: ${data.fpsFlagCheck.text}`);
@@ -894,7 +951,7 @@ async function testHeadlessPerfAndHudBudget() {
     assert.equal(data.transitionCheck.arrivalText, 'Black Hole', 'Arrival title must match HUD stage badge');
     assert.equal(data.transitionCheck.bhBadgeIcon, true, 'Black Hole HUD badge must show dedicated blackhole SVG');
 
-    assert.equal(data.worlds.length, 20, 'Must measure all 20 worlds');
+    assert.equal(data.worlds.length, BIOMES.length, `Must measure all ${BIOMES.length} worlds`);
 
     const triCap = breakPerfBudget ? 10000 : PERF_BUDGET.maxTriangles;
     let peakCalls = 0;
@@ -918,7 +975,7 @@ async function testHeadlessPerfAndHudBudget() {
       assert.equal(w.occludingTotal, 0, `${w.name}: rendered item occluded chase sightline (${JSON.stringify(w.occludingDetail)})`);
     }
 
-    return `20 worlds: peak ${peakCalls} DC (<60), peak ${peakTris.toLocaleString()} tris (<=${triCap.toLocaleString()}), maxTex ${maxTex}px (${maxTexMB}MB), 0 errors, 0 sightline occlusions, ?fps=1 & transition sync OK`;
+    return `${BIOMES.length} worlds: peak ${peakCalls} DC (<60), peak ${peakTris.toLocaleString()} tris (<=${triCap.toLocaleString()}), maxTex ${maxTex}px (${maxTexMB}MB), 0 errors, 0 sightline occlusions, fun facts & ?fps=1 OK`;
   } finally {
     server.close();
   }
@@ -927,15 +984,16 @@ async function testHeadlessPerfAndHudBudget() {
 async function main() {
   const results = [
     runTest('Cave-Ceiling Clearance Regression (cave & open-sky worlds)', testCaveCeilingClearance),
-    runTest('20-World Course, Spline & Headlight Invariants', testCourseAndSplineInvariants),
+    runTest(`${BIOMES.length}-World Course, Spline & Headlight Invariants`, testCourseAndSplineInvariants),
+    runTest(`Optional Fun Facts Content Guardrail (all ${BIOMES.length} worlds)`, testFunFactsInvariants),
     runTest('Action-Cam Chase Clearance & Smoothness', testChaseCameraInvariants),
-    runTest('Skill-Based Star Scoring (all 20 worlds)', testStarScoringSkill),
-    runTest('Grounded Riding & Jump-Height Bounds (all 20 worlds)', testJumpHeightBounds),
-    runTest('Chase-Cam Sightline Occlusion Clearance (all 20 worlds)', testChaseSightlineOcclusion),
-    runTest('Per-World Topology & 3D Track Continuity (all 20 worlds)', testWorldTopologyAndTrackContinuity),
-    runTest('Zero Fall-Through & Track Support Invariant (all 20 worlds)', testZeroFallThroughAndTrackSupport),
-    runTest('20-World Layout & Gameplay Variety Check', testWorldVariety),
-    await runTestAsync('20-World Headless Perf Budget, Zero-Error & HUD', testHeadlessPerfAndHudBudget),
+    runTest(`Skill-Based Star Scoring (all ${BIOMES.length} worlds)`, testStarScoringSkill),
+    runTest(`Grounded Riding & Jump-Height Bounds (all ${BIOMES.length} worlds)`, testJumpHeightBounds),
+    runTest(`Chase-Cam Sightline Occlusion Clearance (all ${BIOMES.length} worlds)`, testChaseSightlineOcclusion),
+    runTest(`Per-World Topology & 3D Track Continuity (all ${BIOMES.length} worlds)`, testWorldTopologyAndTrackContinuity),
+    runTest(`Zero Fall-Through & Track Support Invariant (all ${BIOMES.length} worlds)`, testZeroFallThroughAndTrackSupport),
+    runTest(`${BIOMES.length}-World Layout & Gameplay Variety Check`, testWorldVariety),
+    await runTestAsync(`${BIOMES.length}-World Headless Perf Budget, Fun Facts, Zero-Error & HUD`, testHeadlessPerfAndHudBudget),
   ];
 
   if (results.every(Boolean)) {

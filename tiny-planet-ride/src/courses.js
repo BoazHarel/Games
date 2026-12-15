@@ -350,7 +350,48 @@ export const COURSES = [
     rings: [],
   },
 
-  // 6: Jupiter — Great Red Spot Storm Decks (tiered storm clouds, sunken swirling vortex bowl, lightning, heavy 1.26x g, NO cave)
+  // 6: Phobos — Potato-Moon Stickney Crater & Giant Mars Sky (lumpy non-sphere potato, huge Mars overhead, CAVE 228°-272°)
+  {
+    id: 'phobos',
+    photoAngleDeg: 88,
+    latTerms: [{ freq: 2, amp: 0.30, phase: 1.35 }, { freq: 4, amp: 0.14, phase: -0.4 }],
+    bankStrength: 0.44,
+    profileFeatures: [
+      { type: 'crest', start: 20 * DEG, end: 76 * DEG, peak: 1.35, power: 1.15 }, // Lumpy potato ridge
+      { type: 'plateau', start: 84 * DEG, end: 148 * DEG, riseDeg: 12, fallDeg: 12, height: -1.42 }, // Giant Stickney Crater!
+      { type: 'crest', start: 162 * DEG, end: 214 * DEG, peak: 1.02, power: 1.05 }, // Grooved rim ridge
+      { type: 'crest', start: 278 * DEG, end: 326 * DEG, peak: 0.85, power: 1.0 },
+    ],
+    ramps: withSpaceLaunch([
+      { start: 36 * DEG, lip: 48 * DEG, height: 1.22 },
+      { start: 106 * DEG, lip: 118 * DEG, height: 1.50 }, // Stickney Crater bowl jump!
+      { start: 202 * DEG, lip: 214 * DEG, height: 1.20, isPreCave: true },
+      { start: 278 * DEG, lip: 290 * DEG, height: 1.42, isCaveExit: true },
+    ], 1.85),
+    bridge: { start: 150 * DEG, end: 172 * DEG, arch: 0.54, style: 'trestle' },
+    pond: null,
+    splashZone: { start: 92 * DEG, end: 104 * DEG, type: 'dust' },
+    props: { angles: [180 * DEG, 187 * DEG, 306 * DEG], type: 'lunarCrate' },
+    speedZones: [
+      { start: 176 * DEG, end: 200 * DEG, mult: 1.18, kind: 'grooveSprint' },
+    ],
+    updrafts: [],
+    springPads: [
+      { angle: 90 * DEG, widthDeg: 4.0, boostVy: 6.8, kind: 'craterBounce' },
+    ],
+    hazardZones: [],
+    setPiece: {
+      type: 'phobosStickney',
+      craterCenter: 116 * DEG,
+      boulderAngles: [40 * DEG, 94 * DEG, 146 * DEG, 194 * DEG, 304 * DEG],
+    },
+    cave: { start: 228 * DEG, end: 272 * DEG, style: 'rock', lavaGlow: false, icicles: false },
+    cameraStyle: { backScale: 1.08, upScale: 1.08, bankFollow: 0.34, fovBoost: 1 },
+    stars: [],
+    rings: [],
+  },
+
+  // 7: Jupiter — Great Red Spot Storm Decks (tiered storm clouds, sunken swirling vortex bowl, lightning, heavy 1.26x g, NO cave)
   {
     id: 'jupiter',
     photoAngleDeg: 94,
@@ -386,109 +427,7 @@ export const COURSES = [
     rings: [],
   },
 
-  // 7: Saturn — Crystalline Ring Highway (compact oblate globe R=22.8, soaring 80° ring ribbon, tumbling ring-icebergs, NO cave)
-  {
-    id: 'saturn',
-    photoAngleDeg: 74,
-    latTerms: [{ freq: 2, amp: 0.24, phase: 0.3 }, { freq: 3, amp: 0.10, phase: -0.5 }],
-    bankStrength: 0.46,
-    profileFeatures: [
-      { type: 'plateau', start: 44 * DEG, end: 128 * DEG, riseDeg: 14, fallDeg: 14, height: 1.65 }, // Soaring Crystalline Ring Highway!
-      { type: 'plateau', start: 200 * DEG, end: 274 * DEG, riseDeg: 14, fallDeg: 14, height: 1.40 }, // Outer Cassini Ring Ribbon!
-    ],
-    ramps: withSpaceLaunch([
-      { start: 22 * DEG, lip: 34 * DEG, height: 1.45 }, // Launch onto Ring Highway!
-      { start: 142 * DEG, lip: 154 * DEG, height: 1.46 },
-      { start: 228 * DEG, lip: 240 * DEG, height: 1.15 }, // High Ring Leap!
-      { start: 292 * DEG, lip: 304 * DEG, height: 1.44 },
-    ], 1.82),
-    bridge: { start: 44 * DEG, end: 128 * DEG, arch: 0.32, style: 'saturnRing' },
-    pond: null,
-    splashZone: { start: 168 * DEG, end: 186 * DEG, type: 'ice' },
-    props: { angles: [170 * DEG, 178 * DEG, 186 * DEG], type: 'crystalShard' },
-    speedZones: [
-      { start: 54 * DEG, end: 118 * DEG, mult: 1.15, kind: 'ringGlide' },
-    ],
-    updrafts: [],
-    springPads: [],
-    hazardZones: [],
-    setPiece: { type: 'saturnRingHighway', start: 44 * DEG, end: 128 * DEG, secondStart: 200 * DEG, secondEnd: 274 * DEG },
-    cave: null,
-    cameraStyle: { backScale: 1.20, upScale: 1.16, bankFollow: 0.38, fovBoost: 2, pullBackZone: { start: 44 * DEG, end: 128 * DEG, backAdd: 1.8, upAdd: 0.9 } },
-    stars: [],
-    rings: [],
-  },
-
-  // 8: Uranus — Tilted Sideways Bobsled Chute (vertical overhead rings, steep S-curve half-pipe banking, NO cave)
-  {
-    id: 'uranus',
-    photoAngleDeg: 58,
-    latTerms: [{ freq: 4, amp: 0.32, phase: 0.1 }, { freq: 2, amp: 0.16, phase: -0.7 }],
-    bankStrength: 0.72, // Dramatic bobsled half-pipe carving (safely clamped inside track.js!)
-    profileFeatures: [
-      { type: 'wave', start: 24 * DEG, end: 164 * DEG, cycles: 3.0, amp: 0.72, offset: 0.15 },
-      { type: 'plateau', start: 182 * DEG, end: 278 * DEG, riseDeg: 14, fallDeg: 14, height: -0.65 }, // Deep ice half-pipe trough!
-    ],
-    ramps: withSpaceLaunch([
-      { start: 34 * DEG, lip: 44 * DEG, height: 1.32 },
-      { start: 78 * DEG, lip: 88 * DEG, height: 1.38 },
-      { start: 122 * DEG, lip: 132 * DEG, height: 1.42 },
-      { start: 214 * DEG, lip: 225 * DEG, height: 1.48 },
-      { start: 286 * DEG, lip: 297 * DEG, height: 1.40 },
-    ], 1.80),
-    bridge: { start: 152 * DEG, end: 174 * DEG, arch: 0.58, style: 'crystal' },
-    pond: null,
-    splashZone: { start: 190 * DEG, end: 210 * DEG, type: 'ice' },
-    props: { angles: [248 * DEG, 255 * DEG, 262 * DEG], type: 'snowman' },
-    speedZones: [
-      { start: 186 * DEG, end: 216 * DEG, mult: 1.14, kind: 'iceChute' },
-    ],
-    updrafts: [],
-    springPads: [],
-    hazardZones: [],
-    setPiece: { type: 'uranusHalfPipe', start: 30 * DEG, end: 285 * DEG },
-    cave: null,
-    cameraStyle: { backScale: 1.04, upScale: 1.02, bankFollow: 0.56, fovBoost: 2 },
-    stars: [],
-    rings: [],
-  },
-
-  // 9: Neptune — Supersonic Diamond-Rain Surf (rolling 3D wave swells, diamond rain, fastest slipstream gates, NO cave)
-  {
-    id: 'neptune',
-    photoAngleDeg: 86,
-    latTerms: [{ freq: 2, amp: 0.30, phase: 0.9 }, { freq: 3, amp: -0.18, phase: 0.25 }],
-    bankStrength: 0.54,
-    profileFeatures: [
-      { type: 'wave', start: 18 * DEG, end: 162 * DEG, cycles: 3.5, amp: 0.95, offset: 0.15 },
-      { type: 'wave', start: 176 * DEG, end: 318 * DEG, cycles: 3.0, amp: 1.02, offset: 0.18 },
-    ],
-    ramps: withSpaceLaunch([
-      { start: 42 * DEG, lip: 53 * DEG, height: 1.32 },
-      { start: 112 * DEG, lip: 123 * DEG, height: 1.38 },
-      { start: 204 * DEG, lip: 215 * DEG, height: 1.40 },
-      { start: 282 * DEG, lip: 293 * DEG, height: 1.38 },
-    ], 1.82),
-    bridge: { start: 158 * DEG, end: 180 * DEG, arch: 0.68, style: 'crystal' },
-    pond: null,
-    splashZone: { start: 78 * DEG, end: 100 * DEG, type: 'ice' },
-    props: { angles: [184 * DEG, 190 * DEG, 196 * DEG], type: 'crystalShard' },
-    speedZones: [
-      { start: 22 * DEG, end: 52 * DEG, mult: 1.24, kind: 'supersonicWind' },
-      { start: 86 * DEG, end: 122 * DEG, mult: 1.26, kind: 'supersonicWind' },
-      { start: 244 * DEG, end: 286 * DEG, mult: 1.26, kind: 'supersonicWind' },
-    ],
-    updrafts: [],
-    springPads: [],
-    hazardZones: [],
-    setPiece: { type: 'neptuneWaves', gateAngles: [32 * DEG, 98 * DEG, 170 * DEG, 258 * DEG] },
-    cave: null,
-    cameraStyle: { backScale: 0.92, upScale: 0.90, bankFollow: 0.42, fovBoost: 5 },
-    stars: [],
-    rings: [],
-  },
-
-  // 10: Io — Magma-Lake Pizza Caldera (huge Jupiter in sky, causeways over molten lakes, erupting spring pads, NO cave)
+  // 8: Io — Magma-Lake Pizza Caldera (huge Jupiter in sky, causeways over molten lakes, erupting spring pads, NO cave)
   {
     id: 'io',
     photoAngleDeg: 64,
@@ -527,7 +466,7 @@ export const COURSES = [
     rings: [],
   },
 
-  // 11: Europa — Glass-Ice Ocean & Sub-Glacial Grotto (glowing ocean under ice bridges, cryo-geysers, CAVE 214°-264°)
+  // 9: Europa — Glass-Ice Ocean & Sub-Glacial Grotto (glowing ocean under ice bridges, cryo-geysers, CAVE 214°-264°)
   {
     id: 'europa',
     photoAngleDeg: 62,
@@ -562,7 +501,7 @@ export const COURSES = [
     rings: [],
   },
 
-  // 12: Ganymede — Aurora Groove Magnetic Run (striped grooved ridges, huge polar aurora curtains, magnetic pulse strips, NO cave)
+  // 10: Ganymede — Aurora Groove Magnetic Run (striped grooved ridges, huge polar aurora curtains, magnetic pulse strips, NO cave)
   {
     id: 'ganymede',
     photoAngleDeg: 64,
@@ -598,7 +537,40 @@ export const COURSES = [
     rings: [],
   },
 
-  // 13: Titan — Golden Methane Dune Rally (amber haze, sinusoidal sand dunes -> Kraken Mare pontoon boardwalks, Huygens, NO cave)
+  // 11: Saturn — Crystalline Ring Highway (compact oblate globe R=22.8, soaring 80° ring ribbon, tumbling ring-icebergs, NO cave)
+  {
+    id: 'saturn',
+    photoAngleDeg: 74,
+    latTerms: [{ freq: 2, amp: 0.24, phase: 0.3 }, { freq: 3, amp: 0.10, phase: -0.5 }],
+    bankStrength: 0.46,
+    profileFeatures: [
+      { type: 'plateau', start: 44 * DEG, end: 128 * DEG, riseDeg: 14, fallDeg: 14, height: 1.65 }, // Soaring Crystalline Ring Highway!
+      { type: 'plateau', start: 200 * DEG, end: 274 * DEG, riseDeg: 14, fallDeg: 14, height: 1.40 }, // Outer Cassini Ring Ribbon!
+    ],
+    ramps: withSpaceLaunch([
+      { start: 22 * DEG, lip: 34 * DEG, height: 1.45 }, // Launch onto Ring Highway!
+      { start: 142 * DEG, lip: 154 * DEG, height: 1.46 },
+      { start: 228 * DEG, lip: 240 * DEG, height: 1.15 }, // High Ring Leap!
+      { start: 292 * DEG, lip: 304 * DEG, height: 1.44 },
+    ], 1.82),
+    bridge: { start: 44 * DEG, end: 128 * DEG, arch: 0.32, style: 'saturnRing' },
+    pond: null,
+    splashZone: { start: 168 * DEG, end: 186 * DEG, type: 'ice' },
+    props: { angles: [170 * DEG, 178 * DEG, 186 * DEG], type: 'crystalShard' },
+    speedZones: [
+      { start: 54 * DEG, end: 118 * DEG, mult: 1.15, kind: 'ringGlide' },
+    ],
+    updrafts: [],
+    springPads: [],
+    hazardZones: [],
+    setPiece: { type: 'saturnRingHighway', start: 44 * DEG, end: 128 * DEG, secondStart: 200 * DEG, secondEnd: 274 * DEG },
+    cave: null,
+    cameraStyle: { backScale: 1.20, upScale: 1.16, bankFollow: 0.38, fovBoost: 2, pullBackZone: { start: 44 * DEG, end: 128 * DEG, backAdd: 1.8, upAdd: 0.9 } },
+    stars: [],
+    rings: [],
+  },
+
+  // 12: Titan — Golden Methane Dune Rally (amber haze, sinusoidal sand dunes -> Kraken Mare pontoon boardwalks, Huygens, NO cave)
   {
     id: 'titan',
     photoAngleDeg: 186,
@@ -632,7 +604,161 @@ export const COURSES = [
     rings: [],
   },
 
-  // 14: Pluto — Sputnik Heart Speedway & Charon Sky (giant Charon overhead, wide flat Heart ice -> jagged Norgay peaks, NO cave)
+  // 13: Enceladus — Tiger-Stripe Ice Geysers & Giant Ringed Saturn Sky (snowy white crust, glowing cyan canyons, cryo-plumes, NO cave)
+  {
+    id: 'enceladus',
+    photoAngleDeg: 72,
+    latTerms: [{ freq: 3, amp: 0.28, phase: -1.1 }, { freq: 2, amp: 0.16, phase: 0.85 }],
+    bankStrength: 0.48,
+    profileFeatures: [
+      { type: 'plateau', start: 30 * DEG, end: 94 * DEG, riseDeg: 10, fallDeg: 10, height: -0.88 }, // Tiger Stripe Canyon 1
+      { type: 'crest', start: 108 * DEG, end: 164 * DEG, peak: 1.22, power: 1.1 }, // Snow-Ice Ridge
+      { type: 'plateau', start: 178 * DEG, end: 242 * DEG, riseDeg: 10, fallDeg: 10, height: -0.92 }, // Tiger Stripe Canyon 2
+      { type: 'crest', start: 266 * DEG, end: 322 * DEG, peak: 1.12, power: 1.05 }, // Polar Frost Crest
+    ],
+    ramps: withSpaceLaunch([
+      { start: 52 * DEG, lip: 64 * DEG, height: 1.44 },
+      { start: 124 * DEG, lip: 136 * DEG, height: 1.18 },
+      { start: 202 * DEG, lip: 214 * DEG, height: 1.46 },
+      { start: 282 * DEG, lip: 294 * DEG, height: 1.20 },
+    ], 1.82),
+    bridge: { start: 244 * DEG, end: 266 * DEG, arch: 0.58, style: 'glassIce' },
+    pond: null,
+    splashZone: { start: 36 * DEG, end: 52 * DEG, type: 'ice' },
+    props: { angles: [98 * DEG, 104 * DEG, 186 * DEG], type: 'crystalShard' },
+    speedZones: [
+      { start: 96 * DEG, end: 124 * DEG, mult: 1.18, kind: 'iceGlide' },
+    ],
+    updrafts: [
+      { start: 64 * DEG, end: 86 * DEG, liftAccel: 4.6, kind: 'cryoGeyser' },
+      { start: 214 * DEG, end: 236 * DEG, liftAccel: 4.6, kind: 'cryoGeyser' },
+    ],
+    springPads: [
+      { angle: 174 * DEG, widthDeg: 4.0, boostVy: 6.9, kind: 'saltSpring' },
+    ],
+    hazardZones: [],
+    setPiece: {
+      type: 'enceladusTigerStripes',
+      geyserAngles: [52 * DEG, 82 * DEG, 196 * DEG, 228 * DEG, 306 * DEG],
+    },
+    cave: null,
+    cameraStyle: { backScale: 1.08, upScale: 1.08, bankFollow: 0.36, fovBoost: 1 },
+    stars: [],
+    rings: [],
+  },
+
+  // 14: Uranus — Tilted Sideways Bobsled Chute (vertical overhead rings, steep S-curve half-pipe banking, NO cave)
+  {
+    id: 'uranus',
+    photoAngleDeg: 58,
+    latTerms: [{ freq: 4, amp: 0.32, phase: 0.1 }, { freq: 2, amp: 0.16, phase: -0.7 }],
+    bankStrength: 0.72, // Dramatic bobsled half-pipe carving (safely clamped inside track.js!)
+    profileFeatures: [
+      { type: 'wave', start: 24 * DEG, end: 164 * DEG, cycles: 3.0, amp: 0.72, offset: 0.15 },
+      { type: 'plateau', start: 182 * DEG, end: 278 * DEG, riseDeg: 14, fallDeg: 14, height: -0.65 }, // Deep ice half-pipe trough!
+    ],
+    ramps: withSpaceLaunch([
+      { start: 34 * DEG, lip: 44 * DEG, height: 1.32 },
+      { start: 78 * DEG, lip: 88 * DEG, height: 1.38 },
+      { start: 122 * DEG, lip: 132 * DEG, height: 1.42 },
+      { start: 214 * DEG, lip: 225 * DEG, height: 1.48 },
+      { start: 286 * DEG, lip: 297 * DEG, height: 1.40 },
+    ], 1.80),
+    bridge: { start: 152 * DEG, end: 174 * DEG, arch: 0.58, style: 'crystal' },
+    pond: null,
+    splashZone: { start: 190 * DEG, end: 210 * DEG, type: 'ice' },
+    props: { angles: [248 * DEG, 255 * DEG, 262 * DEG], type: 'snowman' },
+    speedZones: [
+      { start: 186 * DEG, end: 216 * DEG, mult: 1.14, kind: 'iceChute' },
+    ],
+    updrafts: [],
+    springPads: [],
+    hazardZones: [],
+    setPiece: { type: 'uranusHalfPipe', start: 30 * DEG, end: 285 * DEG },
+    cave: null,
+    cameraStyle: { backScale: 1.04, upScale: 1.02, bankFollow: 0.56, fovBoost: 2 },
+    stars: [],
+    rings: [],
+  },
+
+  // 15: Neptune — Supersonic Diamond-Rain Surf (rolling 3D wave swells, diamond rain, fastest slipstream gates, NO cave)
+  {
+    id: 'neptune',
+    photoAngleDeg: 86,
+    latTerms: [{ freq: 2, amp: 0.30, phase: 0.9 }, { freq: 3, amp: -0.18, phase: 0.25 }],
+    bankStrength: 0.54,
+    profileFeatures: [
+      { type: 'wave', start: 18 * DEG, end: 162 * DEG, cycles: 3.5, amp: 0.95, offset: 0.15 },
+      { type: 'wave', start: 176 * DEG, end: 318 * DEG, cycles: 3.0, amp: 1.02, offset: 0.18 },
+    ],
+    ramps: withSpaceLaunch([
+      { start: 42 * DEG, lip: 53 * DEG, height: 1.32 },
+      { start: 112 * DEG, lip: 123 * DEG, height: 1.38 },
+      { start: 204 * DEG, lip: 215 * DEG, height: 1.40 },
+      { start: 282 * DEG, lip: 293 * DEG, height: 1.38 },
+    ], 1.82),
+    bridge: { start: 158 * DEG, end: 180 * DEG, arch: 0.68, style: 'crystal' },
+    pond: null,
+    splashZone: { start: 78 * DEG, end: 100 * DEG, type: 'ice' },
+    props: { angles: [184 * DEG, 190 * DEG, 196 * DEG], type: 'crystalShard' },
+    speedZones: [
+      { start: 22 * DEG, end: 52 * DEG, mult: 1.24, kind: 'supersonicWind' },
+      { start: 86 * DEG, end: 122 * DEG, mult: 1.26, kind: 'supersonicWind' },
+      { start: 244 * DEG, end: 286 * DEG, mult: 1.26, kind: 'supersonicWind' },
+    ],
+    updrafts: [],
+    springPads: [],
+    hazardZones: [],
+    setPiece: { type: 'neptuneWaves', gateAngles: [32 * DEG, 98 * DEG, 170 * DEG, 258 * DEG] },
+    cave: null,
+    cameraStyle: { backScale: 0.92, upScale: 0.90, bankFollow: 0.42, fovBoost: 5 },
+    stars: [],
+    rings: [],
+  },
+
+  // 16: Triton — Cantaloupe Ice & Backwards Nitrogen Geysers (giant blue Neptune in sky, dark nitrogen plumes, NO cave)
+  {
+    id: 'triton',
+    photoAngleDeg: 112,
+    latTerms: [{ freq: 2, amp: 0.36, phase: 2.1 }, { freq: 4, amp: 0.14, phase: -0.9 }],
+    bankStrength: 0.50,
+    profileFeatures: [
+      { type: 'wave', start: 22 * DEG, end: 152 * DEG, cycles: 3.5, amp: 0.74, offset: 0.25 }, // Dimpled cantaloupe rollers!
+      { type: 'plateau', start: 174 * DEG, end: 238 * DEG, riseDeg: 12, fallDeg: 12, height: -1.05 }, // Frozen nitrogen basin
+      { type: 'plateau', start: 252 * DEG, end: 320 * DEG, riseDeg: 12, fallDeg: 12, height: 0.88 }, // South polar frost shelf
+    ],
+    ramps: withSpaceLaunch([
+      { start: 36 * DEG, lip: 48 * DEG, height: 1.32 },
+      { start: 108 * DEG, lip: 120 * DEG, height: 1.36 },
+      { start: 190 * DEG, lip: 202 * DEG, height: 1.48 },
+      { start: 272 * DEG, lip: 284 * DEG, height: 1.24 },
+    ], 1.82),
+    bridge: { start: 152 * DEG, end: 174 * DEG, arch: 0.56, style: 'crystal' },
+    pond: null,
+    splashZone: { start: 178 * DEG, end: 192 * DEG, type: 'ice' },
+    props: { angles: [80 * DEG, 86 * DEG, 246 * DEG], type: 'snowman' },
+    speedZones: [
+      { start: 252 * DEG, end: 278 * DEG, mult: 1.20, kind: 'retrogradeWind' },
+    ],
+    updrafts: [
+      { start: 120 * DEG, end: 142 * DEG, liftAccel: 4.5, kind: 'nitrogenGeyser' },
+      { start: 202 * DEG, end: 224 * DEG, liftAccel: 4.5, kind: 'nitrogenGeyser' },
+    ],
+    springPads: [],
+    hazardZones: [
+      { start: 72 * DEG, end: 94 * DEG, kind: 'cryoJet', dragMult: 0.96, rumble: 0.24 },
+    ],
+    setPiece: {
+      type: 'tritonNitrogenGeysers',
+      geyserAngles: [64 * DEG, 128 * DEG, 210 * DEG, 272 * DEG],
+    },
+    cave: null,
+    cameraStyle: { backScale: 1.06, upScale: 1.06, bankFollow: 0.36, fovBoost: 2 },
+    stars: [],
+    rings: [],
+  },
+
+  // 17: Pluto — Sputnik Heart Speedway & Charon Sky (giant Charon overhead, wide flat Heart ice -> jagged Norgay peaks, NO cave)
   {
     id: 'pluto',
     photoAngleDeg: 170,
@@ -666,7 +792,45 @@ export const COURSES = [
     rings: [],
   },
 
-  // 15: Ceres — Occator Salt-Dome Terraces (dark crust + dazzling white stepped salt dome, bouncy salt pads, CAVE 242°-288°)
+  // 18: Haumea — Fast-Spinning Egg-Shaped Ringed Dwarf Planet (elongated egg body, rose-silver ring, spin-surge ovals, NO cave)
+  {
+    id: 'haumea',
+    photoAngleDeg: 68,
+    latTerms: [{ freq: 2, amp: 0.20, phase: -1.4 }, { freq: 3, amp: -0.12, phase: 0.9 }],
+    bankStrength: 0.56,
+    profileFeatures: [
+      { type: 'crest', start: 24 * DEG, end: 146 * DEG, peak: 1.62, power: 1.15 }, // Egg Pole Peak 1!
+      { type: 'plateau', start: 156 * DEG, end: 204 * DEG, riseDeg: 12, fallDeg: 12, height: -1.15 }, // Pinched Egg Equator Waist!
+      { type: 'crest', start: 214 * DEG, end: 326 * DEG, peak: 1.56, power: 1.15 }, // Egg Pole Peak 2!
+    ],
+    ramps: withSpaceLaunch([
+      { start: 50 * DEG, lip: 62 * DEG, height: 1.14 },
+      { start: 120 * DEG, lip: 132 * DEG, height: 1.24 },
+      { start: 224 * DEG, lip: 236 * DEG, height: 1.20 },
+      { start: 284 * DEG, lip: 296 * DEG, height: 1.18 },
+    ], 1.84),
+    bridge: { start: 160 * DEG, end: 184 * DEG, arch: 0.50, style: 'crystal' },
+    pond: null,
+    splashZone: { start: 94 * DEG, end: 112 * DEG, type: 'ice' },
+    props: { angles: [192 * DEG, 198 * DEG, 266 * DEG], type: 'crystalShard' },
+    speedZones: [
+      { start: 28 * DEG, end: 58 * DEG, mult: 1.22, kind: 'spinSurge' },
+      { start: 202 * DEG, end: 230 * DEG, mult: 1.22, kind: 'spinSurge' },
+    ],
+    updrafts: [],
+    springPads: [],
+    hazardZones: [],
+    setPiece: {
+      type: 'haumeaCrystalArches',
+      archAngles: [86 * DEG, 172 * DEG, 264 * DEG],
+    },
+    cave: null,
+    cameraStyle: { backScale: 1.14, upScale: 1.12, bankFollow: 0.44, fovBoost: 3 },
+    stars: [],
+    rings: [],
+  },
+
+  // 19: Ceres — Occator Salt-Dome Terraces (dark crust + dazzling white stepped salt dome, bouncy salt pads, CAVE 242°-288°)
   {
     id: 'ceres',
     photoAngleDeg: 78,
@@ -701,7 +865,7 @@ export const COURSES = [
     rings: [],
   },
 
-  // 16: Asteroids — Open-Void Floating Archipelago (NO SPHERE! 8 floating jagged islands + golden magnetic tether-bridges, NO cave)
+  // 20: Asteroids — Open-Void Floating Archipelago (NO SPHERE! 8 floating jagged islands + golden magnetic tether-bridges, NO cave)
   {
     id: 'asteroids',
     photoAngleDeg: 40,
@@ -759,7 +923,7 @@ export const COURSES = [
     rings: [],
   },
 
-  // 17: Comet — Bilobed 67P Twin-Lobe Plunge (NO plain sphere! Twin icy lobes + deep pinched neck -1.6u, dual comet tail, cryo-jets, NO cave)
+  // 21: Comet — Bilobed 67P Twin-Lobe Plunge (NO plain sphere! Twin icy lobes + deep pinched neck -1.6u, dual comet tail, cryo-jets, NO cave)
   {
     id: 'comet',
     photoAngleDeg: 136,
@@ -797,7 +961,7 @@ export const COURSES = [
     rings: [],
   },
 
-  // 18: Nebula — Pillars of Creation Starlight Ribbon (NO SPHERE! Floating wide S-curve ribbon through glowing gas pillars, NO cave)
+  // 22: Nebula — Pillars of Creation Starlight Ribbon (NO SPHERE! Floating wide S-curve ribbon through glowing gas pillars, NO cave)
   {
     id: 'nebula',
     photoAngleDeg: 68,
@@ -831,7 +995,47 @@ export const COURSES = [
     rings: [],
   },
 
-  // 19: Black Hole — Relativistic Accretion Slingshot (NO 28u sphere! Compact R=16.5 black void, elevated banked accretion runway, gravity-well slingshot, NO cave)
+  // 23: Pulsar — Spinning Neutron Star & Twin Sweeping Lighthouse Beams (compact blazing core R=17.5, electric ribbon, dipole gates, NO cave)
+  {
+    id: 'pulsar',
+    photoAngleDeg: 52,
+    latTerms: [{ freq: 3, amp: 0.34, phase: 0.85 }, { freq: 2, amp: -0.22, phase: -0.35 }],
+    bankStrength: 0.62,
+    profileFeatures: [
+      { type: 'crest', start: 20 * DEG, end: 110 * DEG, peak: 1.45, power: 1.1 }, // Magnetic field arc 1
+      { type: 'plateau', start: 122 * DEG, end: 192 * DEG, riseDeg: 13, fallDeg: 13, height: -1.20 }, // Dipole trough!
+      { type: 'wave', start: 204 * DEG, end: 322 * DEG, cycles: 2.0, amp: 0.92, offset: 0.35 }, // Magnetic pulse wave
+    ],
+    ramps: withSpaceLaunch([
+      { start: 36 * DEG, lip: 48 * DEG, height: 1.18 },
+      { start: 142 * DEG, lip: 154 * DEG, height: 1.48 },
+      { start: 216 * DEG, lip: 228 * DEG, height: 1.28 },
+      { start: 284 * DEG, lip: 296 * DEG, height: 1.32 },
+    ], 1.88),
+    bridge: null,
+    pond: null,
+    splashZone: null,
+    props: { angles: [96 * DEG, 104 * DEG, 250 * DEG], type: 'plasmaOrb' },
+    speedZones: [
+      { start: 118 * DEG, end: 148 * DEG, mult: 1.26, kind: 'pulsarSurge' },
+      { start: 256 * DEG, end: 286 * DEG, mult: 1.24, kind: 'pulsarSurge' },
+    ],
+    updrafts: [
+      { start: 48 * DEG, end: 70 * DEG, liftAccel: 4.4, kind: 'magneticLift' },
+    ],
+    springPads: [],
+    hazardZones: [],
+    setPiece: {
+      type: 'pulsarFieldGates',
+      gateAngles: [64 * DEG, 144 * DEG, 218 * DEG, 286 * DEG],
+    },
+    cave: null,
+    cameraStyle: { backScale: 1.20, upScale: 1.16, bankFollow: 0.50, fovBoost: 4, pullBackZone: { start: 122 * DEG, end: 192 * DEG, backAdd: 1.6, upAdd: 0.8 } },
+    stars: [],
+    rings: [],
+  },
+
+  // 24: Black Hole — Relativistic Accretion Slingshot (NO 28u sphere! Compact R=16.5 black void, elevated banked accretion runway, gravity-well slingshot, NO cave)
   {
     id: 'blackhole',
     photoAngleDeg: 142,

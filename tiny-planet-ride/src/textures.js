@@ -642,6 +642,101 @@ function bakeBodyTerrainPair(id) {
       const s = 1.5 + rng() * 2.5;
       ctx.fillRect(rng() * size, rng() * size, s, s);
     }
+  } else if (id === 'phobos') {
+    ctx.fillStyle = '#8a6856';
+    ctx.fillRect(0, 0, size, size);
+    addFineGrain(ctx, bCtx, size, bmpSize, rng, 620);
+    // Parallel Phobos Stickney impact grooves!
+    for (let i = 0; i < 42; i++) {
+      const y = (i / 42) * size;
+      ctx.strokeStyle = i % 2 === 0 ? 'rgba(66,44,34,0.44)' : 'rgba(202,162,138,0.28)';
+      ctx.lineWidth = 3 + rng() * 3.5;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(size, y + (rng() - 0.5) * 18);
+      ctx.stroke();
+      bCtx.strokeStyle = 'rgba(46,46,46,0.72)';
+      bCtx.lineWidth = 2.2;
+      bCtx.beginPath();
+      bCtx.moveTo(0, y * 0.5);
+      bCtx.lineTo(bmpSize, y * 0.5);
+      bCtx.stroke();
+    }
+    drawCratersDual(ctx, bCtx, size, bmpSize, rng, 64, 'rgba(62,40,32,0.58)', 'rgba(218,176,152,0.46)', 10, 38);
+  } else if (id === 'enceladus') {
+    ctx.fillStyle = '#f2faff';
+    ctx.fillRect(0, 0, size, size);
+    addFineGrain(ctx, bCtx, size, bmpSize, rng, 340);
+    // Sparkling snow-ice drifts
+    for (let i = 0; i < 70; i++) {
+      const x = rng() * size, y = rng() * size, r = 16 + rng() * 34;
+      ctx.fillStyle = rng() > 0.45 ? 'rgba(255,255,255,0.48)' : 'rgba(182,236,255,0.34)';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+    // Iconic glowing electric-cyan "Tiger Stripe" tectonic ice fissures!
+    for (let i = 0; i < 36; i++) {
+      const y0 = rng() * size;
+      const dy = (rng() - 0.5) * 70;
+      ctx.strokeStyle = 'rgba(14,165,233,0.45)';
+      ctx.lineWidth = 7 + rng() * 4;
+      ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(size, y0 + dy); ctx.stroke();
+      ctx.strokeStyle = 'rgba(103,248,255,0.88)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(0, y0); ctx.lineTo(size, y0 + dy); ctx.stroke();
+      bCtx.strokeStyle = 'rgba(34,34,34,0.85)';
+      bCtx.lineWidth = 3.2;
+      bCtx.beginPath(); bCtx.moveTo(0, y0 * 0.5); bCtx.lineTo(bmpSize, (y0 + dy) * 0.5); bCtx.stroke();
+    }
+  } else if (id === 'triton') {
+    ctx.fillStyle = '#e6a8b8';
+    ctx.fillRect(0, 0, size, size);
+    // Cellular dimpled pink-and-mint "cantaloupe terrain"!
+    for (let i = 0; i < 150; i++) {
+      const x = rng() * size, y = rng() * size, r = 12 + rng() * 20;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(156,238,228,0.44)' : 'rgba(210,136,158,0.42)';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,234,242,0.48)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, r * 0.85, 0, Math.PI * 2); ctx.stroke();
+      bCtx.strokeStyle = 'rgba(210,210,210,0.68)';
+      bCtx.lineWidth = 1.8;
+      bCtx.beginPath(); bCtx.arc(x * 0.5, y * 0.5, r * 0.44, 0, Math.PI * 2); bCtx.stroke();
+    }
+    // Wind-blown dark nitrogen geyser soot streaks!
+    for (let i = 0; i < 32; i++) {
+      const x = rng() * size, y = rng() * size, len = 36 + rng() * 64;
+      ctx.strokeStyle = 'rgba(54,32,68,0.52)';
+      ctx.lineWidth = 3.5 + rng() * 3;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y + 10 + rng() * 14); ctx.stroke();
+    }
+  } else if (id === 'haumea') {
+    repeatX = 2; repeatY = 1;
+    ctx.fillStyle = '#f2ece9';
+    ctx.fillRect(0, 0, size, size);
+    drawBandsDual(ctx, bCtx, size, bmpSize, rng, ['#ffffff', '#f5dde6', '#e8d7d3', '#fff7fa'], 7);
+    addFineGrain(ctx, bCtx, size, bmpSize, rng, 340);
+    // Real-life Haumea signature dark rusty-red mineral patch!
+    const rg = ctx.createRadialGradient(256, 256, 12, 256, 256, 86);
+    rg.addColorStop(0, 'rgba(158,42,58,0.84)');
+    rg.addColorStop(0.55, 'rgba(186,74,88,0.52)');
+    rg.addColorStop(1, 'rgba(242,236,233,0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath(); ctx.ellipse(256, 256, 92, 58, 0.2, 0, Math.PI * 2); ctx.fill();
+  } else if (id === 'pulsar') {
+    repeatX = 2; repeatY = 1;
+    ctx.fillStyle = '#0c2352';
+    ctx.fillRect(0, 0, size, size);
+    // Blazing electric-cyan & violet magnetic plasma bands on compact neutron star core
+    drawBandsDual(ctx, bCtx, size, bmpSize, rng, ['#7df9ff', '#22d3ee', '#e0fbff', '#818cf8', '#c084fc'], 14);
+    for (let i = 0; i < 60; i++) {
+      const x = rng() * size, y = rng() * size, r = 8 + rng() * 20;
+      const g = ctx.createRadialGradient(x, y, 1, x, y, r);
+      g.addColorStop(0, 'rgba(255,255,255,0.92)');
+      g.addColorStop(0.6, 'rgba(56,242,255,0.45)');
+      g.addColorStop(1, 'rgba(56,242,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
   } else if (id === 'blackhole') {
     repeatX = 1; repeatY = 1;
     ctx.fillStyle = '#05060b';

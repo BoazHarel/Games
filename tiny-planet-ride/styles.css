@@ -54,6 +54,9 @@ html, body {
   position: absolute;
   top: 16px;
   right: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   pointer-events: auto;
 }
 
@@ -97,6 +100,102 @@ html, body {
   border-radius: 24px;
   background: linear-gradient(180deg, #ffde59 0%, #ffb703 100%);
   border-color: #ffffff;
+}
+
+/* Compact Optional Fun-Fact Toggle Button (icon-only, unobtrusive for Gal, easy for Daniel!) */
+.fact-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  padding: 8px;
+  border: 2.5px solid rgba(255, 224, 102, 0.92);
+  background: rgba(18, 28, 52, 0.84);
+  box-shadow: 0 5px 14px rgba(10, 18, 36, 0.30);
+}
+
+.fact-btn.active {
+  background: rgba(255, 212, 38, 0.94);
+  border-color: #ffffff;
+}
+
+/* Optional Grade-3 Fun Fact Card (hidden by default; pointer-events:none on body so taps still jump!) */
+.fact-card {
+  position: absolute;
+  top: 86px;
+  left: 50%;
+  transform: translateX(-50%) scale(1);
+  width: min(468px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 12px 11px 14px;
+  border-radius: 22px;
+  border: 2.5px solid rgba(255, 224, 102, 0.94);
+  background: rgba(14, 23, 48, 0.92);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 30px rgba(8, 14, 32, 0.46);
+  pointer-events: none;
+  opacity: 1;
+  z-index: 20;
+  transition: transform 0.22s cubic-bezier(0.22, 1.35, 0.4, 1), opacity 0.2s ease;
+}
+
+.fact-card.hidden {
+  opacity: 0;
+  transform: translateX(-50%) translateY(-10px) scale(0.95);
+  pointer-events: none;
+}
+
+.fact-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fact-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#fact-text {
+  flex: 1;
+  font-size: 16.5px;
+  font-weight: 800;
+  line-height: 1.34;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.38);
+  letter-spacing: 0.01em;
+}
+
+.fact-close {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.fact-close:active {
+  transform: scale(0.90);
+}
+
+.fact-card.hidden .fact-close {
+  pointer-events: none;
 }
 
 /* Crisp Bold Stage Name Badge (for Daniel!) */
@@ -250,12 +349,12 @@ html, body {
   white-space: nowrap;
 }
 
-/* Icon-Only 20-Celestial-Body Picker Drawer */
+/* Icon-Only 25-Celestial-Body Picker Drawer */
 .celestial-drawer {
   position: fixed;
   top: 88px;
   right: 16px;
-  width: min(620px, calc(100vw - 32px));
+  width: min(390px, calc(100vw - 32px));
   background: rgba(16, 26, 52, 0.90);
   backdrop-filter: blur(14px);
   border: 3.5px solid rgba(255, 255, 255, 0.92);
@@ -274,7 +373,7 @@ html, body {
 
 .celestial-grid {
   display: grid;
-  grid-template-columns: repeat(10, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   gap: 8px;
 }
 
@@ -319,12 +418,40 @@ html, body {
   .hud-top-right {
     top: 12px;
     right: 12px;
+    gap: 8px;
   }
   .icon-btn {
     width: 48px;
     height: 48px;
     border-radius: 16px;
     padding: 7px;
+  }
+  .fact-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    padding: 7px;
+  }
+  .fact-card {
+    top: 122px;
+    width: min(362px, calc(100vw - 24px));
+    padding: 9px 10px 9px 11px;
+    gap: 9px;
+    border-radius: 18px;
+  }
+  .fact-icon {
+    width: 28px;
+    height: 28px;
+  }
+  #fact-text {
+    font-size: 14.5px;
+    line-height: 1.32;
+  }
+  .fact-close {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    font-size: 20px;
   }
   .horn-btn {
     width: 60px;
@@ -414,6 +541,23 @@ html, body {
     border-radius: 15px;
     padding: 7px;
   }
+  .fact-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    padding: 6px;
+  }
+  .fact-card {
+    top: 62px;
+    width: min(440px, calc(100vw - 24px));
+    padding: 8px 10px 8px 12px;
+    gap: 9px;
+    border-radius: 16px;
+  }
+  #fact-text {
+    font-size: 14px;
+    line-height: 1.25;
+  }
   .horn-btn {
     width: 54px;
     height: 54px;
@@ -446,6 +590,10 @@ html, body {
     right: 12px;
     width: min(560px, calc(100vw - 24px));
     padding: 8px;
+  }
+  .celestial-grid {
+    grid-template-columns: repeat(9, 1fr);
+    gap: 6px;
   }
   .fps-overlay {
     bottom: 10px;

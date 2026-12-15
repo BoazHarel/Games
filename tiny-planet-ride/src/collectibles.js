@@ -286,6 +286,19 @@ export class CollectiblesSystem {
         -1.5, 0.6, (Math.random() - 0.5) * 0.6,
         cols[Math.floor(Math.random() * cols.length)], 0.72, 1.6, 0.0
       );
+    } else if (ambientEffect === 'nitrogenPlumes' && Math.random() < dt * 28) {
+      this.spawnParticle(
+        vx + 6 + Math.random() * 22, vy + Math.random() * 3, vz + (Math.random() - 0.5) * 16,
+        -3.2 + (Math.random() - 0.5) * 1.4, 5.4 + Math.random() * 2.6, (Math.random() - 0.5) * 1.4,
+        Math.random() > 0.35 ? '#6ee7d8' : '#7c3aed', 0.80, 1.3, -3.5
+      );
+    } else if (ambientEffect === 'pulsarSparks' && Math.random() < dt * 32) {
+      const cols = ['#38f2ff', '#ffffff', '#c084fc', '#60a5fa'];
+      this.spawnParticle(
+        vx + 6 + Math.random() * 26, vy + 1 + Math.random() * 10, vz + (Math.random() - 0.5) * 18,
+        -6.0, 1.8, (Math.random() - 0.5) * 1.4,
+        cols[Math.floor(Math.random() * cols.length)], 0.82, 0.9, 0.0
+      );
     } else if (ambientEffect === 'warpSparks' && Math.random() < dt * 32) {
       const cols = ['#ff9e2c', '#ffe066', '#38bdf8', '#a855f7'];
       this.spawnParticle(
