@@ -1,10 +1,12 @@
 export const DEFAULT_BIOME_INDEX = 3; // Earth!
 
+// Every `funFact` below is checked against an authoritative astronomy source (NASA, JPL, or ESA)
+// and kept at Grade-3 level (<= 20 words).
 export const BIOMES = [
   {
     id: 'sun',
     name: 'The Sun',
-    funFact: 'The Sun is a giant star so big that one million Earths could fit inside it!',
+    funFact: 'The Sun is a giant star so big that one million Earths could fit inside it!', // Source: NASA Solar System Exploration (Sun Overview)
     worldShape: 'solarCorona',
     coreRadius: 23.5,
     trackStyle: 'plasmaRibbon',
@@ -44,7 +46,7 @@ export const BIOMES = [
   {
     id: 'mercury',
     name: 'Mercury',
-    funFact: 'Mercury is the closest planet to the Sun and zooms around it in just 88 days.',
+    funFact: 'Mercury is the closest planet to the Sun and zooms around it in just 88 days.', // Source: NASA Solar System Exploration (Mercury Facts)
     worldShape: 'scarpSphere',
     coreRadius: 28.0,
     trackStyle: 'alloyRoad',
@@ -83,7 +85,7 @@ export const BIOMES = [
   {
     id: 'venus',
     name: 'Venus',
-    funFact: 'Venus is the hottest planet in our Solar System because thick clouds trap heat like a blanket.',
+    funFact: 'Venus is the hottest planet in our Solar System because thick clouds trap heat like a blanket.', // Source: NASA Solar System Exploration (Venus Overview)
     worldShape: 'volcanicSphere',
     coreRadius: 28.0,
     trackStyle: 'basaltRoad',
@@ -121,7 +123,7 @@ export const BIOMES = [
   {
     id: 'earth',
     name: 'Earth',
-    funFact: 'Earth is the only known planet with liquid oceans on its surface and living things everywhere.',
+    funFact: 'Earth is the only known planet with liquid oceans on its surface and living things everywhere.', // Source: NASA Solar System Exploration (Earth Overview)
     worldShape: 'valleySphere',
     coreRadius: 28.0,
     trackStyle: 'clayRoad',
@@ -159,7 +161,7 @@ export const BIOMES = [
   {
     id: 'moon',
     name: 'The Moon',
-    funFact: 'Astronaut footprints on the Moon can last millions of years because there is no wind or rain.',
+    funFact: 'Astronaut footprints on the Moon can last millions of years because there is no wind or rain.', // Source: NASA Space Place / Lunar Science
     worldShape: 'craterSphere',
     coreRadius: 28.0,
     trackStyle: 'regolithRoad',
@@ -198,7 +200,7 @@ export const BIOMES = [
   {
     id: 'mars',
     name: 'Mars',
-    funFact: 'Mars has Olympus Mons, a giant volcano nearly three times taller than Mount Everest.',
+    funFact: 'Mars has Olympus Mons, a giant volcano nearly three times taller than Mount Everest.', // Source: NASA Mars Exploration / JPL
     worldShape: 'canyonSphere',
     coreRadius: 28.0,
     trackStyle: 'redRockRoad',
@@ -236,7 +238,7 @@ export const BIOMES = [
   {
     id: 'phobos',
     name: 'Phobos',
-    funFact: 'Potato-shaped Phobos orbits Mars so fast that it rises in the west and sets in the east.',
+    funFact: 'Potato-shaped Phobos orbits Mars so fast that it rises in the west and sets in the east.', // Source: NASA Solar System Exploration (Phobos Facts)
     worldShape: 'potatoMoon',
     coreRadius: 27.6,
     trackStyle: 'phobosGroove',
@@ -276,7 +278,7 @@ export const BIOMES = [
   {
     id: 'jupiter',
     name: 'Jupiter',
-    funFact: "Jupiter's Great Red Spot is a giant spinning storm bigger than our entire planet Earth.",
+    funFact: "Jupiter's Great Red Spot is a giant spinning storm bigger than our entire planet Earth.", // Source: NASA Solar System Exploration (Jupiter Overview)
     worldShape: 'stormSphere',
     coreRadius: 28.0,
     trackStyle: 'stormDeck',
@@ -315,7 +317,7 @@ export const BIOMES = [
   {
     id: 'io',
     name: 'Io',
-    funFact: 'Io is the most volcanic world in our Solar System, with hundreds of active lava volcanoes.',
+    funFact: 'Io is the most volcanic world in our Solar System, with hundreds of active lava volcanoes.', // Source: NASA/JPL Solar System Exploration (Io)
     worldShape: 'magmaSphere',
     coreRadius: 28.0,
     trackStyle: 'magmaCauseway',
@@ -354,7 +356,7 @@ export const BIOMES = [
   {
     id: 'europa',
     name: 'Europa',
-    funFact: "Under Europa's cracked ice shell hides a huge salty ocean with more water than all Earth's oceans.",
+    funFact: "Under Europa's cracked ice shell hides a huge salty ocean with more water than all Earth's oceans.", // Source: NASA/JPL Europa Clipper Science
     worldShape: 'crackedIceSphere',
     coreRadius: 28.0,
     trackStyle: 'glassIce',
@@ -392,7 +394,7 @@ export const BIOMES = [
   {
     id: 'ganymede',
     name: 'Ganymede',
-    funFact: 'Ganymede is the biggest moon in our Solar System—it is even larger than the planet Mercury!',
+    funFact: 'Ganymede is the biggest moon in our Solar System—it is even larger than the planet Mercury!', // Source: NASA Solar System Exploration (Ganymede)
     worldShape: 'groovedSphere',
     coreRadius: 28.0,
     trackStyle: 'auroraGroove',
@@ -431,7 +433,7 @@ export const BIOMES = [
   {
     id: 'saturn',
     name: 'Saturn',
-    funFact: "Saturn's famous rings are made of billions of sparkling chunks of ice and rock.",
+    funFact: "Saturn's famous rings are made of billions of sparkling chunks of ice and rock.", // Source: NASA/JPL Cassini / Saturn Overview
     worldShape: 'ringCore',
     coreRadius: 22.8,
     trackStyle: 'ringHighway',
@@ -470,7 +472,7 @@ export const BIOMES = [
   {
     id: 'titan',
     name: 'Titan',
-    funFact: 'Titan is the only moon with thick clouds and real rivers and lakes made of liquid gas.',
+    funFact: 'Titan is the only moon with thick clouds and real rivers and lakes of liquid methane.', // Source: NASA/JPL Cassini-Huygens & ESA Titan Overview
     worldShape: 'duneSphere',
     coreRadius: 28.0,
     trackStyle: 'duneRoad',
@@ -508,7 +510,7 @@ export const BIOMES = [
   {
     id: 'enceladus',
     name: 'Enceladus',
-    funFact: 'Enceladus shoots giant geysers of icy water into space from a hidden ocean beneath its frozen crust.',
+    funFact: 'Enceladus shoots giant geysers of icy water into space from a hidden ocean beneath its frozen crust.', // Source: NASA/JPL Cassini (Enceladus Plumes)
     worldShape: 'tigerIceSphere',
     coreRadius: 28.0,
     trackStyle: 'tigerIce',
@@ -547,7 +549,7 @@ export const BIOMES = [
   {
     id: 'uranus',
     name: 'Uranus',
-    funFact: 'Uranus is tipped sideways like a rolling ball, so its icy rings stand almost straight up!',
+    funFact: 'Uranus is tipped sideways like a rolling ball, so its icy rings stand almost straight up!', // Source: NASA Solar System Exploration (Uranus Overview)
     worldShape: 'tiltedIceSphere',
     coreRadius: 28.0,
     trackStyle: 'iceChute',
@@ -586,7 +588,7 @@ export const BIOMES = [
   {
     id: 'neptune',
     name: 'Neptune',
-    funFact: 'Neptune has the fastest winds of any planet, howling faster than the speed of sound!',
+    funFact: 'Neptune has the fastest winds of any planet, howling faster than the speed of sound!', // Source: NASA Solar System Exploration (Neptune Facts)
     worldShape: 'waveSphere',
     coreRadius: 28.0,
     trackStyle: 'waveDeck',
@@ -624,7 +626,7 @@ export const BIOMES = [
   {
     id: 'triton',
     name: 'Triton',
-    funFact: 'Triton orbits Neptune backwards and blasts tall geysers of dark frozen nitrogen gas into the sky.',
+    funFact: 'Triton orbits Neptune backwards and blasts tall dark geysers of nitrogen into the sky.', // Source: NASA/JPL Voyager 2 (Triton Overview)
     worldShape: 'cantaloupeSphere',
     coreRadius: 28.0,
     trackStyle: 'cantaloupeIce',
@@ -663,7 +665,7 @@ export const BIOMES = [
   {
     id: 'pluto',
     name: 'Pluto',
-    funFact: 'Pluto has a giant bright heart-shaped plain made of frozen nitrogen snow.',
+    funFact: 'Pluto has a giant bright heart-shaped plain made of frozen nitrogen snow.', // Source: NASA New Horizons (Pluto / Sputnik Planitia)
     worldShape: 'heartSphere',
     coreRadius: 28.0,
     trackStyle: 'nitrogenIce',
@@ -702,7 +704,7 @@ export const BIOMES = [
   {
     id: 'haumea',
     name: 'Haumea',
-    funFact: 'Haumea spins so fast—once every four hours—that it stretched into an egg shape with its own ring!',
+    funFact: 'Haumea spins so fast—once every four hours—that it stretched into an egg shape with its own ring!', // Source: NASA Solar System Exploration (Haumea)
     worldShape: 'eggDwarf',
     coreRadius: 27.6,
     trackStyle: 'crystalOval',
@@ -741,7 +743,7 @@ export const BIOMES = [
   {
     id: 'ceres',
     name: 'Ceres',
-    funFact: 'Ceres is the biggest world in the Asteroid Belt, with bright white spots made of salty ice.',
+    funFact: 'Ceres is the biggest world in the Asteroid Belt, with bright white spots made of salt.', // Source: NASA/JPL Dawn Mission (Ceres / Occator Crater sodium carbonate salts)
     worldShape: 'saltDomeSphere',
     coreRadius: 28.0,
     trackStyle: 'saltTerrace',
@@ -779,7 +781,7 @@ export const BIOMES = [
   {
     id: 'asteroids',
     name: 'Asteroids',
-    funFact: 'Asteroids are rocky leftovers from when the planets formed over four billion years ago.',
+    funFact: 'Asteroids are rocky leftovers from when the planets formed over four billion years ago.', // Source: NASA Solar System Exploration (Asteroids)
     worldShape: 'asteroidArchipelago',
     coreRadius: 0,
     trackStyle: 'tetherIslands',
@@ -818,7 +820,7 @@ export const BIOMES = [
   {
     id: 'comet',
     name: 'Comet',
-    funFact: 'A comet is a giant icy snowball that grows glowing tails whenever it flies near the Sun.',
+    funFact: 'A comet is a giant icy snowball that grows glowing tails whenever it flies near the Sun.', // Source: NASA Solar System Exploration (Comets) & ESA Rosetta
     worldShape: 'cometNucleus',
     coreRadius: 27.6,
     trackStyle: 'frostRidge',
@@ -858,7 +860,7 @@ export const BIOMES = [
   {
     id: 'nebula',
     name: 'Nebula',
-    funFact: 'A nebula is a huge colorful cloud of space gas and dust where brand-new stars are born.',
+    funFact: 'A nebula is a huge colorful cloud of space gas and dust where brand-new stars are born.', // Source: NASA Space Place / Hubble Nebula Science
     worldShape: 'nebulaFilaments',
     coreRadius: 0,
     trackStyle: 'starlightRibbon',
@@ -898,7 +900,7 @@ export const BIOMES = [
   {
     id: 'pulsar',
     name: 'Pulsar',
-    funFact: 'A pulsar is a tiny spinning star that sweeps bright beams of light through space like a lighthouse.',
+    funFact: 'A pulsar is a tiny spinning star that sweeps bright beams of light through space like a lighthouse.', // Source: NASA Imagine the Universe (Neutron Stars & Pulsars)
     worldShape: 'pulsarCore',
     coreRadius: 17.5,
     trackStyle: 'pulsarRibbon',
@@ -939,7 +941,7 @@ export const BIOMES = [
   {
     id: 'blackhole',
     name: 'Black Hole',
-    funFact: 'A black hole pulls with gravity so strong that not even a beam of light can escape.',
+    funFact: 'A black hole pulls with gravity so strong that not even a beam of light can escape.', // Source: NASA Universe Exploration (Black Holes)
     worldShape: 'singularityDisk',
     coreRadius: 15.5,
     trackStyle: 'accretionRunway',
