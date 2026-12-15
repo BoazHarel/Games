@@ -1,5 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { COURSES } from './courses.js';
+import {
+  COURSES,
+  evaluateCourseBaseProfile,
+  evaluateCourseTrackElevation,
+} from './courses.js';
 
 export const PLANET_R = 28.0;
 export const DEG = Math.PI / 180;
@@ -60,42 +64,60 @@ export function evaluateCourseLat(courseOrIdx, s) {
 }
 
 /**
- * Computes radial track elevation above PLANET_R at track angle `s`.
+ * Computes sculpted radial base profile above/below PLANET_R at track angle `s`.
+ */
+export function evaluateBaseProfile(courseOrIdx, s) {
+  const c = getCourse(courseOrIdx);
+  return evaluateCourseBaseProfile(c, s);
+}
+
+/**
+ * Computes radial track elevation above/below PLANET_R at track angle `s`.
  */
 export function evaluateCourseElevation(courseOrIdx, s) {
   const c = getCourse(courseOrIdx);
-  const a = wrapAngle(s);
-  let h = 0.04;
+  return evaluateCourseTrackElevation(c, s);
+}
 
-  // Gentle rolling hills
-  if (c.hills) {
-    for (const hill of c.hills) {
-      if (a >= hill.start && a <= hill.end) {
-        const t = (a - hill.start) / (hill.end - hill.start);
-        h = Math.max(h, 0.04 + Math.sin(t * Math.PI) * hill.height);
-      }
-    }
+export function getSpeedZoneAt(courseOrIdx, angle) {
+  const c = getCourse(courseOrIdx);
+  if (!c.speedZones || !c.speedZones.length) return null;
+  const a = wrapAngle(angle);
+  for (const z of c.speedZones) {
+    if (a >= z.start && a <= z.end) return z;
   }
+  return null;
+}
 
-  // Sculpted launch ramps with crisp takeoff lip
-  for (const r of c.ramps) {
-    if (a >= r.start && a <= r.lip) {
-      const t = (a - r.start) / (r.lip - r.start);
-      const shaped = t * t * (1.25 - 0.25 * t);
-      h = Math.max(h, 0.04 + r.height * shaped);
-    } else if (a > r.lip && a < r.lip + 1.8 * DEG) {
-      const dt = (a - r.lip) / (1.8 * DEG);
-      h = Math.max(h, 0.04 + r.height * (1 - dt * dt));
-    }
+export function getUpdraftAt(courseOrIdx, angle) {
+  const c = getCourse(courseOrIdx);
+  if (!c.updrafts || !c.updrafts.length) return null;
+  const a = wrapAngle(angle);
+  for (const u of c.updrafts) {
+    if (a >= u.start && a <= u.end) return u;
   }
+  return null;
+}
 
-  // Bridge arch
-  if (c.bridge && a >= c.bridge.start && a <= c.bridge.end) {
-    const t = (a - c.bridge.start) / (c.bridge.end - c.bridge.start);
-    h = Math.max(h, 0.08 + Math.sin(t * Math.PI) * c.bridge.arch);
+export function getSpringPadAt(courseOrIdx, angle) {
+  const c = getCourse(courseOrIdx);
+  if (!c.springPads || !c.springPads.length) return null;
+  const a = wrapAngle(angle);
+  for (const pad of c.springPads) {
+    const halfW = ((pad.widthDeg || 4.0) * 0.5) * DEG;
+    if (Math.abs(a - pad.angle) <= halfW) return pad;
   }
+  return null;
+}
 
-  return h;
+export function getHazardZoneAt(courseOrIdx, angle) {
+  const c = getCourse(courseOrIdx);
+  if (!c.hazardZones || !c.hazardZones.length) return null;
+  const a = wrapAngle(angle);
+  for (const hz of c.hazardZones) {
+    if (a >= hz.start && a <= hz.end) return hz;
+  }
+  return null;
 }
 
 export function getActiveRamp(courseOrIdx, angle) {
@@ -165,7 +187,7 @@ export function sampleCourse(courseOrIdx, s) {
   const dTds = new THREE.Vector3().subVectors(Tp, Tm).multiplyScalar(1 / (2 * eps));
   const kappa = dTds.dot(B);
 
-  const rawBank = Math.max(-0.32, Math.min(0.32, kappa * (c.bankStrength || 0.45)));
+  const rawBank = Math.max(-0.34, Math.min(0.34, kappa * (c.bankStrength || 0.45)));
   const cosB = Math.cos(rawBank);
   const sinB = Math.sin(rawBank);
 
@@ -191,9 +213,11 @@ export function sampleCourse(courseOrIdx, s) {
 
 /**
  * Returns 0..1 indicating how deep inside the cave lighting/atmosphere zone the vehicle is.
+ * Safely returns 0 on non-cave worlds (c.cave === null).
  */
 export function getCaveFactor(courseOrIdx, angle) {
   const c = getCourse(courseOrIdx);
+  if (!c.cave) return 0;
   const a = wrapAngle(angle);
   const start = c.cave.start;
   const end = c.cave.end;
@@ -205,10 +229,11 @@ export function getCaveFactor(courseOrIdx, angle) {
 /**
  * Computes exact cave ceiling clearance envelope (above PLANET_R) at angle `angle`.
  * Matches the inner bore built in world.js (PLANET_R + elev - 0.18 + CAVE_CROWN_H).
- * Returns null outside the cave + approach funnel zone.
+ * Returns null on non-cave worlds or outside the cave + approach funnel zone.
  */
 export function getCaveCeilingClearance(courseOrIdx, angle, vehicleTopClearance = VEHICLE_TOP_CLEARANCE) {
   const c = getCourse(courseOrIdx);
+  if (!c.cave) return null;
   const a = wrapAngle(angle);
   const start = c.cave.start;
   const end = c.cave.end;

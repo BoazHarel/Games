@@ -83,6 +83,7 @@ export class CameraController {
 
   _computeCaveTighten(courseOrIdx, angle) {
     const c = getCourse(courseOrIdx);
+    if (!c.cave) return 0;
     const a = wrapAngle(angle);
     const enter = smoothstep(c.cave.start - 15 * DEG, c.cave.start - 1 * DEG, a);
     const exit = 1 - smoothstep(c.cave.end - 2 * DEG, c.cave.end + 8 * DEG, a);
@@ -139,11 +140,30 @@ export class CameraController {
     this.curveSwing = smoothDampScalar(this.curveSwing, targetSwing, this.swingVel, 'v', 0.34, Math.min(0.05, Math.max(0.001, dtForSwing)));
     const clampedSwing = Math.max(-(CAVE_HALF_W - 1.4), Math.min(CAVE_HALF_W - 1.4, this.curveSwing));
 
-    // Dynamic zoom & FOV for speed thrills and big jumps (no snapping!)
+    // Dynamic zoom & FOV for speed thrills, big jumps, and per-world camera personality (no snapping!)
+    const camStyle = course.cameraStyle || {};
+    const backScale = camStyle.backScale || 1.0;
+    const upScale = camStyle.upScale || 1.0;
+    const bankFollow = camStyle.bankFollow !== undefined ? camStyle.bankFollow : 0.32;
+    const styleFovBoost = camStyle.fovBoost || 0;
+
+    let pullBackWeight = 0;
+    let pullBackAdd = 0;
+    let pullUpAdd = 0;
+    if (camStyle.pullBackZone) {
+      const pbz = camStyle.pullBackZone;
+      const aNow = wrapAngle(angle);
+      const enterP = smoothstep(pbz.start - 12 * DEG, pbz.start + 8 * DEG, aNow);
+      const exitP = 1 - smoothstep(pbz.end - 8 * DEG, pbz.end + 12 * DEG, aNow);
+      pullBackWeight = Math.max(0, Math.min(1, enterP * exitP));
+      pullBackAdd = (pbz.backAdd || 0) * pullBackWeight;
+      pullUpAdd = (pbz.upAdd || 0) * pullBackWeight;
+    }
+
     const airLift = Math.min(3.4, jumpHeight * 0.42);
     const airPull = Math.min(2.6, jumpHeight * 0.32) * (1 - caveTight * 0.8);
-    const baseBack = isPortrait ? 9.6 : isShortLandscape ? 7.2 : 7.8;
-    const baseUp = isPortrait ? 4.25 : isShortLandscape ? 3.15 : 3.40;
+    const baseBack = (isPortrait ? 9.6 : isShortLandscape ? 7.2 : 7.8) * backScale + pullBackAdd;
+    const baseUp = (isPortrait ? 4.25 : isShortLandscape ? 3.15 : 3.40) * upScale + pullUpAdd;
 
     const backDist = (baseBack + airPull) * (1 - caveTight * 0.28);
     const upOffset = (baseUp + airLift * 0.55) * (1 - caveTight * 0.26);
@@ -196,10 +216,10 @@ export class CameraController {
       .addScaledVector(up, lookUp)
       .addScaledVector(right, lookCurvePeek);
 
-    // Gentle bank-aligned up vector (feels exhilarating in turns without ever flipping or jittering)
-    this._targetUp.copy(up).lerp(new THREE.Vector3(0, 1, 0), 0.68).normalize();
+    // Gentle bank-aligned up vector (stronger lean on Uranus bobsled & Black Hole accretion disk!)
+    this._targetUp.copy(up).lerp(new THREE.Vector3(0, 1, 0), 1.0 - bankFollow).normalize();
 
-    const boostFov = Math.max(0, speedMult - 1.0) * 10 + Math.min(5, jumpHeight * 0.7) + caveFactor * 3;
+    const boostFov = styleFovBoost + Math.max(0, speedMult - 1.0) * 10 + Math.min(5, jumpHeight * 0.7) + caveFactor * 3;
     this._targetFov = (isPortrait ? 65 : 58) + boostFov;
 
     return caveTight > 0.3 ? 0.18 : 0.24;

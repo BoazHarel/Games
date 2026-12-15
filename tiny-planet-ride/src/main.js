@@ -69,6 +69,7 @@ const state = {
   superSlowMoTimer: 0,
   boostTimer: 0,
   celebrationTimer: 0,
+  springCooldown: 0,
   suspOffset: 0,
   suspVel: 0,
   pitch: 0,
@@ -491,7 +492,7 @@ function stepSimulation(rawDt) {
     }
   }
 
-  if (!state.caveBatsScattered && state.angle >= course.cave.start && state.angle <= course.cave.start + 10 * DEG) {
+  if (course.cave && !state.caveBatsScattered && state.angle >= course.cave.start && state.angle <= course.cave.start + 10 * DEG) {
     state.caveBatsScattered = true;
     world.scatterCaveBats();
     audio.playBatChirp();
@@ -523,6 +524,56 @@ function stepSimulation(rawDt) {
   }
   if (ev.flipStarted) {
     audio.playFlipWhoosh();
+  }
+  if (ev.springBounced) {
+    state.suspVel = 5.2;
+    audio.playJump();
+    const sCols = ev.springKind === 'magmaPlume' ? ['#ff5900', '#ffe047', '#ff922b']
+      : ev.springKind === 'saltSpring' ? ['#e0fbff', '#ffffff', '#66f0ff']
+      : ['#ffd43b', '#38bdf8', '#ffffff'];
+    collectibles.spawnBurst(wpNow.x, wpNow.y + 0.2, wpNow.z, 14, sCols, 5.4, 1.0, 0.55, -5.0);
+  }
+  if (ev.speedZoneKind && Math.random() < dt * 26) {
+    const zCol = ev.speedZoneKind === 'solarWind' ? '#ffe047'
+      : ev.speedZoneKind === 'supersonicWind' ? '#73e8ff'
+      : ev.speedZoneKind === 'magneticPulse' ? '#3ef59e'
+      : ev.speedZoneKind === 'warpSlingshot' ? '#ff9e2c'
+      : '#c2f7ff';
+    collectibles.spawnParticle(
+      wpNow.x + (Math.random() - 0.5) * 1.4,
+      wpNow.y + 0.35 + Math.random() * 0.8,
+      wpNow.z + (Math.random() - 0.5) * 1.6,
+      -_worldFwd.x * 6.5, 0.4, -_worldFwd.z * 6.5,
+      zCol, 0.78, 0.36, 0
+    );
+  }
+  if (ev.updraftKind && Math.random() < dt * 28) {
+    const uCol = ev.updraftKind === 'cryoGeyser' || ev.updraftKind === 'cometJet' ? '#99f0ff'
+      : ev.updraftKind === 'nebulaLift' ? '#f472b6'
+      : ev.updraftKind === 'cycloneVortex' ? '#ff7b3a'
+      : '#ffd43b';
+    collectibles.spawnParticle(
+      wpNow.x + (Math.random() - 0.5) * 1.8,
+      wpNow.y - 0.3,
+      wpNow.z + (Math.random() - 0.5) * 1.8,
+      (Math.random() - 0.5) * 1.2, 5.6 + Math.random() * 2.2, (Math.random() - 0.5) * 1.2,
+      uCol, 0.82, 0.55, 0
+    );
+  }
+  if (ev.hazardKind && !state.isAirborne && Math.random() < dt * 16) {
+    state.suspVel += (Math.random() - 0.5) * (ev.hazardRumble || 0.25) * 8.0;
+    const hCol = ev.hazardKind === 'dustDevil' ? '#e88b58'
+      : ev.hazardKind === 'mudBog' ? '#6b4024'
+      : ev.hazardKind === 'magmaTremor' ? '#ff5900'
+      : ev.hazardKind === 'cryoJet' ? '#99f0ff'
+      : '#f5be6b';
+    collectibles.spawnParticle(
+      wpNow.x + (Math.random() - 0.5) * 1.4,
+      wpNow.y + 0.15,
+      wpNow.z + (Math.random() - 0.5) * 1.4,
+      (Math.random() - 0.5) * 3.0, 2.5 + Math.random() * 2.0, (Math.random() - 0.5) * 3.0,
+      hCol, 0.85, 0.52, -4.5
+    );
   }
 
   // Golden sparkle trail during PERFECT jump arcs or flips!
@@ -796,6 +847,8 @@ window.__TPR__ = {
       angleDeg: Math.round((state.angle / DEG) * 10) / 10,
       stageId: biome.id,
       stageName: biome.name,
+      worldShape: biome.worldShape || 'sphere',
+      photoAngleDeg: getCourse(state.biomeIndex).photoAngleDeg || 46,
       hudStageName: document.getElementById('stage-name')?.textContent || '',
       stageIndex: state.biomeIndex,
       totalStages: BIOMES.length,

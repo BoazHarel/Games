@@ -17,7 +17,11 @@ import {
   VEHICLE_TOP_CLEARANCE,
   getCourse,
   sampleCourse,
+  evaluateBaseProfile,
   evaluateCourseElevation,
+  evaluateCourseLat,
+  getCaveFactor,
+  getCaveCeilingClearance,
   getPlanetFrameQuat,
   computeSightlineVisibility,
   isOccludingRiderSightline,
@@ -40,6 +44,8 @@ const breakScoring = process.argv.includes('--break-scoring');
 const breakJumpHeight = process.argv.includes('--break-jump-height');
 const breakSightline = process.argv.includes('--break-sightline');
 const breakPerfBudget = process.argv.includes('--break-perf-budget');
+const breakSupport = process.argv.includes('--break-support');
+const breakVariety = process.argv.includes('--break-variety');
 const skipBrowser = process.argv.includes('--skip-browser');
 
 export const PERF_BUDGET = {
@@ -73,14 +79,17 @@ async function runTestAsync(name, fn) {
 }
 
 /**
- * Test 1: Jump-before-cave & inside-cave ceiling clearance across ALL 20 celestial bodies,
- * multiple speeds (normal, boosted, super-boosted), systematic jump timings, and 20 RNG seeds.
+ * Test 1: Jump-before-cave & inside-cave ceiling clearance across ALL cave worlds
+ * (plus strict verification that non-cave worlds never trigger cave ceiling/dimming),
+ * multiple speeds, systematic jump timings, and 20 RNG seeds.
  */
 function testCaveCeilingClearance() {
   const enableCaveCeilingGuard = !disableCaveGuard;
   const speedMultipliers = [1.0, 1.38, 1.63];
   const dt = 1 / 60;
 
+  let caveWorlds = 0;
+  let nonCaveWorlds = 0;
   let scenarios = 0;
   let totalSteps = 0;
   let minClearance = Infinity;
@@ -114,8 +123,19 @@ function testCaveCeilingClearance() {
   for (let bIdx = 0; bIdx < BIOMES.length; bIdx++) {
     const biome = BIOMES[bIdx];
     const course = getCourse(bIdx);
-    const startDeg = (course.cave.start / DEG) - 52;
-    const endDeg = (course.cave.end / DEG) + 4;
+
+    if (!course.cave) {
+      nonCaveWorlds++;
+      for (let deg = 0; deg < 360; deg += 15) {
+        assert.equal(getCaveFactor(course, deg * DEG), 0, `${biome.name} (non-cave) returned non-zero caveFactor`);
+        assert.equal(getCaveCeilingClearance(course, deg * DEG), null, `${biome.name} (non-cave) returned non-null caveClearance`);
+      }
+      continue;
+    }
+
+    caveWorlds++;
+    const startDeg = Math.max(4, (course.cave.start / DEG) - 52);
+    const endDeg = Math.min(350, (course.cave.end / DEG) + 4);
 
     for (const extraSpeedMult of speedMultipliers) {
       for (let tapDeg = startDeg + 4; tapDeg <= endDeg - 8; tapDeg += 4) {
@@ -123,7 +143,7 @@ function testCaveCeilingClearance() {
         const sim = createRiderSimState(bIdx, startDeg * DEG);
         let tapped = false;
 
-        for (let step = 0; step < 320; step++) {
+        for (let step = 0; step < 340; step++) {
           totalSteps++;
           const currDeg = sim.angle / DEG;
           if (!tapped && currDeg >= tapDeg) {
@@ -149,7 +169,7 @@ function testCaveCeilingClearance() {
       const extraSpeedMult = 0.95 + rng() * 0.72;
       const sim = createRiderSimState(bIdx, startDeg * DEG);
 
-      for (let step = 0; step < 320; step++) {
+      for (let step = 0; step < 340; step++) {
         totalSteps++;
         if (rng() < 0.045) sim.jumpBufferTimer = 0.16;
         stepRiderPhysics(
@@ -165,13 +185,14 @@ function testCaveCeilingClearance() {
     }
   }
 
+  assert.ok(caveWorlds >= 4 && caveWorlds <= 7, `Expected selective caves (4..7 worlds), got ${caveWorlds}`);
   assert.equal(
     penetrations,
     0,
     `Cave ceiling penetrated ${penetrations} times across ${scenarios} scenarios! Worst: ${JSON.stringify(worstCase)}`
   );
 
-  return `20 worlds, ${scenarios} scenarios, ${totalSteps} ticks, 0 penetrations (min clearance +${minClearance.toFixed(2)}u)`;
+  return `${caveWorlds} cave worlds (${nonCaveWorlds} open-sky worlds verified), ${scenarios} scenarios, ${totalSteps} ticks, 0 penetrations (min clearance +${minClearance.toFixed(2)}u)`;
 }
 
 /**
@@ -200,13 +221,15 @@ function testCourseAndSplineInvariants() {
 
     const hasSpaceRamp = c.ramps.some((r) => r.isSpaceLaunch);
     assert.ok(hasSpaceRamp, `${b.name} missing Space Launch Mega-Ramp`);
-    assert.ok(c.cave && c.cave.end > c.cave.start, `${b.name} invalid cave bounds`);
+    if (c.cave) {
+      assert.ok(c.cave.end > c.cave.start, `${b.name} invalid cave bounds`);
+    }
     assert.ok(c.stars.length >= 10, `${b.name} must have at least 10 skill stars`);
 
     for (let k = 0; k < 180; k++) {
       const s = (k / 180) * TWO_PI;
       const samp = sampleCourse(c, s);
-      assert.ok(Number.isFinite(samp.elev) && samp.elev >= 0.04, `${b.name} invalid elev at ${k}`);
+      assert.ok(Number.isFinite(samp.elev) && samp.elev >= -2.5 && samp.elev <= 4.0, `${b.name} invalid elev ${samp.elev} at ${k}`);
       assert.ok(Math.abs(samp.bank) <= 0.35, `${b.name} excessive bank ${samp.bank}`);
       assert.ok(Math.abs(samp.U.length() - 1) < 1e-3, `${b.name} non-unit U`);
       assert.ok(Math.abs(samp.T.length() - 1) < 1e-3, `${b.name} non-unit T`);
@@ -278,7 +301,7 @@ function testChaseCameraInvariants() {
         assert.ok(camR >= minR, `Camera dipped into terrain on ${BIOMES[bIdx].name}: r=${camR.toFixed(2)} < ${minR.toFixed(2)}`);
 
         const a = wrapAngle(sim.angle);
-        if (a >= course.cave.start + 4 * DEG && a <= course.cave.end - 4 * DEG) {
+        if (course.cave && a >= course.cave.start + 4 * DEG && a <= course.cave.end - 4 * DEG) {
           const ceilR = PLANET_R + samp.elev - 0.18 + CAVE_CROWN_H - 0.7;
           assert.ok(camR <= ceilR, `Camera clipped cave ceiling on ${BIOMES[bIdx].name}: r=${camR.toFixed(2)} > ${ceilR.toFixed(2)}`);
         }
@@ -304,13 +327,14 @@ function simulateFullLap(bIdx, strategy, simOptions = {}) {
   const usedRamps = new Set();
   const dt = 1 / 60;
 
-  let maxH = 0;
+  let maxH = -999;
   let maxSkipDeg = 0;
+  let minGroundMargin = Infinity;
   let airStart = null;
   let groundTicks = 0;
   let totalTicks = 0;
 
-  for (let step = 0; step < 1600; step++) {
+  for (let step = 0; step < 1800; step++) {
     totalTicks++;
     const a = sim.angle;
 
@@ -331,7 +355,6 @@ function simulateFullLap(bIdx, strategy, simOptions = {}) {
         }
       }
     } else if (strategy === 'mistimed') {
-      // Mistimed: jumping too early (before glowing launch zone) on ramps
       for (let i = 0; i < c.ramps.length; i++) {
         const r = c.ramps[i];
         if (r.isSpaceLaunch || usedRamps.has(i)) continue;
@@ -344,7 +367,10 @@ function simulateFullLap(bIdx, strategy, simOptions = {}) {
 
     const wasAir = sim.isAirborne;
     const prevA = sim.angle;
-    stepRiderPhysics(sim, dt, dt, { isHoldingJump: false }, simOptions);
+    const res = stepRiderPhysics(sim, dt, dt, { isHoldingJump: false }, simOptions);
+
+    const margin = sim.heightAboveR - res.groundH;
+    if (margin < minGroundMargin) minGroundMargin = margin;
 
     if (!sim.isAirborne) groundTicks++;
     if (!wasAir && sim.isAirborne) airStart = prevA;
@@ -373,14 +399,14 @@ function simulateFullLap(bIdx, strategy, simOptions = {}) {
     total: c.stars.length,
     maxH,
     maxSkipDeg,
+    minGroundMargin,
+    laps: sim.laps,
     groundRatio: groundTicks / Math.max(1, totalTicks),
   };
 }
 
 /**
  * Test 4: Skill-based star scoring across ALL 20 worlds.
- * No-jump earns almost nothing (<=15%), mistimed earns clearly fewer (<=55% & <0.72*perfect),
- * and well-timed jumps inside the glowing launch zone earn most stars (>=80%).
  */
 function testStarScoringSkill() {
   const opts = { enableSkillScoring: !breakScoring, enableCaveCeilingGuard: true, enableJumpHeightCap: true };
@@ -460,9 +486,6 @@ function testJumpHeightBounds() {
 
 /**
  * Test 6: Chase-cam sightline clearance across ALL 20 worlds (both grounded & jumping!).
- * Verifies NO visible star, boost ring, jump-cue arch, overhead track arch, or prop ever
- * passes between the chase camera and the rider or crowds the camera lens.
- * Supports `--break-sightline` to prove the test FAILS meaningfully when the rule is disabled.
  */
 function testChaseSightlineOcclusion() {
   const enableSightlineFade = !breakSightline;
@@ -480,7 +503,6 @@ function testChaseSightlineOcclusion() {
     const biome = BIOMES[bIdx];
     const course = getCourse(bIdx);
 
-    // Precompute local positions & radii of ALL sightline-relevant course items
     const items = [];
     for (const s of course.stars) {
       const samp = sampleCourse(course, wrapAngle(s.deg * DEG));
@@ -496,18 +518,15 @@ function testChaseSightlineOcclusion() {
       const samp = sampleCourse(course, r.lip - 0.5 * DEG);
       items.push({ kind: 'jumpArch', localPos: samp.U.clone().multiplyScalar(PLANET_R + samp.elev + 1.45), radius: 2.9 });
     }
-    // Start/Warp Portal arch at 0 deg
     const s0 = sampleCourse(course, 0);
     items.push({ kind: 'portalArch', localPos: s0.U.clone().multiplyScalar(PLANET_R + s0.elev + 2.1), radius: 4.2 });
-    // Overhead set-piece arches (solarFlares, marsRovers arches, supersonicGates, speedRidges)
+
     const sp = course.setPiece;
     if (sp) {
-      const archAngles = sp.type === 'marsRovers' ? sp.archAngles
-        : (sp.type === 'solarFlares' || sp.type === 'supersonicGates' || sp.type === 'speedRidges') ? sp.angles
-        : [];
-      const rad = sp.type === 'solarFlares' ? 5.8 : 4.8;
-      const hOff = sp.type === 'solarFlares' ? 3.0 : 2.4;
-      for (const ang of archAngles || []) {
+      const archAngles = sp.archAngles || sp.gateAngles || [];
+      const rad = sp.type === 'solarProminences' ? 5.9 : 4.8;
+      const hOff = sp.type === 'solarProminences' ? 3.0 : 2.4;
+      for (const ang of archAngles) {
         const samp = sampleCourse(course, ang);
         items.push({ kind: sp.type, localPos: samp.U.clone().multiplyScalar(PLANET_R + samp.elev + hOff), radius: rad });
       }
@@ -521,8 +540,6 @@ function testChaseSightlineOcclusion() {
       });
     }
 
-    // Simulate 2 full laps per world: (0) passive grounded riding (leaving all stars/rings behind!)
-    // and (1) active jumping on every ramp (checking airborne chase sightlines!)
     for (const mode of ['grounded', 'jumping']) {
       const sim = createRiderSimState(bIdx, 2 * DEG);
       const usedRamps = new Set();
@@ -610,6 +627,219 @@ function testChaseSightlineOcclusion() {
 }
 
 /**
+ * Test 8 (NEW v5): Per-World Geometry, Track Continuity & Non-Sphere Topology Validity.
+ * Verifies every world has a continuous, smooth, rideable 3D track loop, genuine non-sphere topologies
+ * on non-planet worlds (Sun, Saturn, Asteroids, Comet, Nebula, Black Hole), and selective caves.
+ */
+function testWorldTopologyAndTrackContinuity() {
+  const shapes = new Set();
+  let nonSphereCount = 0;
+  let zeroSphereCount = 0;
+  let caveCount = 0;
+  let maxBaseStep = 0;
+
+  const nonSphereShapes = new Set([
+    'solarCorona',
+    'ringCore',
+    'asteroidArchipelago',
+    'cometNucleus',
+    'nebulaFilaments',
+    'singularityDisk',
+  ]);
+
+  for (let i = 0; i < BIOMES.length; i++) {
+    const b = BIOMES[i];
+    const c = COURSES[i];
+    assert.ok(b.worldShape && b.worldShape.length > 0, `${b.name} missing worldShape`);
+    shapes.add(b.worldShape);
+    if (nonSphereShapes.has(b.worldShape)) nonSphereCount++;
+    if (b.coreRadius === 0) zeroSphereCount++;
+    if (c.cave) caveCount++;
+
+    // Sample 360 points around full loop (1 deg resolution) and verify continuity!
+    let prevPos = null;
+    let prevBase = null;
+    let minBase = Infinity;
+    let maxBase = -Infinity;
+
+    for (let deg = 0; deg <= 360; deg++) {
+      const a = wrapAngle(deg * DEG);
+      const samp = sampleCourse(c, a);
+      const baseH = evaluateBaseProfile(c, a);
+      minBase = Math.min(minBase, baseH);
+      maxBase = Math.max(maxBase, baseH);
+
+      if (prevPos) {
+        const dPos = samp.pos.distanceTo(prevPos);
+        assert.ok(dPos > 0.15 && dPos < 2.2, `${b.name}: discontinuous 3D track jump ${dPos.toFixed(2)}u at ${deg}deg`);
+      }
+      if (prevBase !== null) {
+        const dBase = Math.abs(baseH - prevBase);
+        maxBaseStep = Math.max(maxBaseStep, dBase);
+        assert.ok(dBase <= 0.45, `${b.name}: abrupt base elevation cliff ${dBase.toFixed(2)}u/deg at ${deg}deg`);
+      }
+      prevPos = samp.pos;
+      prevBase = baseH;
+    }
+
+    // Verify specific non-sphere architectural requirements
+    if (b.id === 'asteroids') {
+      assert.equal(b.coreRadius, 0, 'Asteroids must have zero central sphere');
+      assert.ok(c.setPiece && c.setPiece.islands.length >= 6, 'Asteroids must have floating island archipelago');
+      assert.ok(c.bridges && c.bridges.length >= 5, 'Asteroids must link islands with magnetic tether-bridges');
+    } else if (b.id === 'nebula') {
+      assert.equal(b.coreRadius, 0, 'Nebula must have zero central sphere');
+      assert.ok(c.setPiece && c.setPiece.type === 'nebulaPillars', 'Nebula must feature Pillars of Creation');
+    } else if (b.id === 'blackhole') {
+      assert.ok(b.coreRadius > 0 && b.coreRadius <= 18, 'Black Hole must have compact Event Horizon below elevated accretion track');
+      assert.ok(minBase <= -1.2, 'Black Hole must have a deep gravity-well slingshot dip');
+    } else if (b.id === 'comet') {
+      assert.ok(minBase <= -1.3 && maxBase >= 1.2, 'Comet must have sculpted twin-lobe peaks & pinched icy waist');
+    } else if (b.id === 'sun' || b.id === 'saturn') {
+      assert.ok(b.coreRadius <= 23.5, `${b.name} must use compact core beneath suspended track/rings`);
+    }
+  }
+
+  assert.ok(nonSphereCount >= 6, `Expected >= 6 non-sphere worlds, got ${nonSphereCount}`);
+  assert.ok(zeroSphereCount >= 2, `Expected >= 2 zero-central-sphere worlds (Asteroids, Nebula), got ${zeroSphereCount}`);
+  assert.ok(caveCount >= 4 && caveCount <= 7, `Caves should be selective (4..7 worlds), got ${caveCount}`);
+
+  return `20 topologies (${nonSphereCount} non-sphere, ${zeroSphereCount} zero-sphere, ${caveCount} caves), 7,200 continuity checks OK (max step ${maxBaseStep.toFixed(2)}u/deg)`;
+}
+
+/**
+ * Test 9 (NEW v5): Zero Fall-Through & Track Contact Invariant across ALL 20 worlds
+ * (including open-void Asteroids tether bridges, Nebula ribbon, Black Hole accretion runway,
+ * Saturn ring highway, Comet pinched waist, and Sun prominence loops).
+ * Fails meaningfully with `--break-support`.
+ */
+function testZeroFallThroughAndTrackSupport() {
+  const opts = {
+    enableTrackSupport: !breakSupport,
+    enableCaveCeilingGuard: true,
+    enableJumpHeightCap: true,
+    enableSkillScoring: true,
+  };
+
+  let worstMargin = Infinity;
+  let totalLaps = 0;
+
+  for (let i = 0; i < BIOMES.length; i++) {
+    const b = BIOMES[i];
+    for (const mode of ['none', 'perfect']) {
+      const res = simulateFullLap(i, mode, opts);
+      worstMargin = Math.min(worstMargin, res.minGroundMargin);
+      totalLaps += res.laps;
+
+      assert.ok(
+        res.minGroundMargin >= -1e-4,
+        `${b.name} (${mode}): rider fell through track surface! min margin = ${res.minGroundMargin.toFixed(3)}u`
+      );
+      assert.ok(
+        res.laps >= 1,
+        `${b.name} (${mode}): rider failed to complete a continuous lap`
+      );
+    }
+  }
+
+  return `20 worlds (40 full grounded+jumping laps incl. 6 non-sphere worlds): 0 fall-throughs (min surface margin ${worstMargin.toFixed(4)}u)`;
+}
+
+/**
+ * Test 10 (NEW v5): 20-World Layout & Gameplay Variety Check.
+ * Quantifies each world's elevation waveform, latitude S-curve, ramp placement, mechanics, and topology,
+ * asserting that NO two worlds share a template. Fails meaningfully with `--break-variety`.
+ */
+function testWorldVariety() {
+  const N = 72;
+  const fingerprints = BIOMES.map((b, i) => {
+    // When --break-variety is passed, clone Earth's layout onto Moon to prove the variety check catches duplicate templates!
+    const srcIdx = (breakVariety && i === 4) ? 3 : i;
+    const srcB = BIOMES[srcIdx];
+    const c = COURSES[srcIdx];
+
+    const elevVec = [];
+    const latVec = [];
+    for (let k = 0; k < N; k++) {
+      const a = (k / N) * TWO_PI;
+      elevVec.push(evaluateBaseProfile(c, a));
+      latVec.push(evaluateCourseLat(c, a));
+    }
+    const rampLips = c.ramps.filter((r) => !r.isSpaceLaunch).map((r) => Math.round(r.lip / DEG));
+    const mechSet = new Set();
+    if (c.cave) mechSet.add(`cave:${c.cave.style}`);
+    if (c.speedZones && c.speedZones.length) mechSet.add(`speed:${c.speedZones[0].kind}`);
+    if (c.updrafts && c.updrafts.length) mechSet.add(`updraft:${c.updrafts[0].kind}`);
+    if (c.springPads && c.springPads.length) mechSet.add(`spring:${c.springPads[0].kind}`);
+    if (c.hazardZones && c.hazardZones.length) mechSet.add(`hazard:${c.hazardZones[0].kind}`);
+    if (srcB.skyCompanion) mechSet.add(`sky:${srcB.skyCompanion}`);
+    if (srcB.ringStyle) mechSet.add(`ring:${srcB.ringStyle}`);
+
+    return {
+      name: b.name,
+      shape: srcB.worldShape,
+      elevVec,
+      latVec,
+      rampLips,
+      mechSet,
+    };
+  });
+
+  const uniqueShapes = new Set(fingerprints.map((f) => f.shape));
+  assert.ok(uniqueShapes.size >= 16, `Expected >= 16 unique worldShapes, got ${uniqueShapes.size}`);
+
+  let minPairDist = Infinity;
+  let closestPair = '';
+
+  for (let i = 0; i < fingerprints.length; i++) {
+    for (let j = i + 1; j < fingerprints.length; j++) {
+      const a = fingerprints[i];
+      const b = fingerprints[j];
+
+      // Root-mean-square elevation difference
+      let eSq = 0;
+      let lSq = 0;
+      for (let k = 0; k < N; k++) {
+        eSq += Math.pow(a.elevVec[k] - b.elevVec[k], 2);
+        lSq += Math.pow(a.latVec[k] - b.latVec[k], 2);
+      }
+      const elevRms = Math.sqrt(eSq / N);
+      const latRms = Math.sqrt(lSq / N);
+
+      // Ramp lip distribution difference
+      const lenDiff = Math.abs(a.rampLips.length - b.rampLips.length);
+      let rampDiff = lenDiff * 20;
+      const mLen = Math.min(a.rampLips.length, b.rampLips.length);
+      for (let r = 0; r < mLen; r++) {
+        rampDiff += Math.abs(a.rampLips[r] - b.rampLips[r]);
+      }
+      const avgRampDiff = rampDiff / Math.max(1, mLen);
+
+      // Mechanic Jaccard distance
+      const union = new Set([...a.mechSet, ...b.mechSet]);
+      let inter = 0;
+      for (const m of a.mechSet) if (b.mechSet.has(m)) inter++;
+      const mechDist = union.size > 0 ? 1 - inter / union.size : 0;
+
+      const shapeBonus = a.shape !== b.shape ? 0.35 : 0;
+      const score = elevRms + latRms * 1.6 + Math.min(1.2, avgRampDiff / 35) + mechDist * 0.65 + shapeBonus;
+
+      if (score < minPairDist) {
+        minPairDist = score;
+        closestPair = `${a.name} vs ${b.name}`;
+      }
+
+      assert.ok(
+        score >= 0.65,
+        `Worlds too similar! ${a.name} & ${b.name} layout variety score = ${score.toFixed(2)} (< 0.65; elevRms=${elevRms.toFixed(2)}, latRms=${latRms.toFixed(2)}, rampDiff=${avgRampDiff.toFixed(1)}deg, sameShape=${a.shape === b.shape})`
+      );
+    }
+  }
+
+  return `${uniqueShapes.size} distinct topologies, 190 world pairs verified (closest pair: ${closestPair} @ score ${minPairDist.toFixed(2)} >= 0.65)`;
+}
+
+/**
  * Test 7: Headless Chromium 20-world performance budget (<60 DC, <=45k tris, <=512px tex, DPR<=1.5),
  * zero console/page errors, zero live sightline occlusions, Black Hole icon, transition sync, and hidden ?fps=1 overlay.
  */
@@ -652,7 +882,6 @@ async function testHeadlessPerfAndHudBudget() {
     assert.equal(data.consoleErrors.length, 0, `Console errors: ${JSON.stringify(data.consoleErrors)}`);
     assert.equal(data.pageErrors.length, 0, `Page errors: ${JSON.stringify(data.pageErrors)}`);
 
-    // Garage removed + ?fps=1 strictly hidden without flag and visible with flag
     assert.equal(data.noFpsCheck.hasGarage, false, 'Garage DOM elements must not exist');
     assert.equal(data.noFpsCheck.fpsOverlayVisible, false, 'FPS overlay must be hidden without ?fps=1');
     assert.equal(data.noFpsCheck.bhHasIconAttr, true, 'Black Hole picker icon must use dedicated blackhole SVG');
@@ -660,7 +889,6 @@ async function testHeadlessPerfAndHudBudget() {
     assert.equal(data.fpsFlagCheck.fpsOverlayVisible, true, 'FPS overlay must be visible with ?fps=1');
     assert.ok(data.fpsFlagCheck.text.includes('FPS') && data.fpsFlagCheck.text.includes('ms'), `Bad FPS readout text: ${data.fpsFlagCheck.text}`);
 
-    // Stage-name badge transition sync + Black Hole HUD badge icon
     assert.equal(data.transitionCheck.stageId, 'blackhole', 'Mid-flight swap must transition to target stage');
     assert.equal(data.transitionCheck.hudStageName, 'Black Hole', 'HUD stage badge must update at mid-flight transition');
     assert.equal(data.transitionCheck.arrivalText, 'Black Hole', 'Arrival title must match HUD stage badge');
@@ -698,12 +926,15 @@ async function testHeadlessPerfAndHudBudget() {
 
 async function main() {
   const results = [
-    runTest('Cave-Ceiling Clearance Regression (all 20 worlds)', testCaveCeilingClearance),
+    runTest('Cave-Ceiling Clearance Regression (cave & open-sky worlds)', testCaveCeilingClearance),
     runTest('20-World Course, Spline & Headlight Invariants', testCourseAndSplineInvariants),
     runTest('Action-Cam Chase Clearance & Smoothness', testChaseCameraInvariants),
     runTest('Skill-Based Star Scoring (all 20 worlds)', testStarScoringSkill),
     runTest('Grounded Riding & Jump-Height Bounds (all 20 worlds)', testJumpHeightBounds),
     runTest('Chase-Cam Sightline Occlusion Clearance (all 20 worlds)', testChaseSightlineOcclusion),
+    runTest('Per-World Topology & 3D Track Continuity (all 20 worlds)', testWorldTopologyAndTrackContinuity),
+    runTest('Zero Fall-Through & Track Support Invariant (all 20 worlds)', testZeroFallThroughAndTrackSupport),
+    runTest('20-World Layout & Gameplay Variety Check', testWorldVariety),
     await runTestAsync('20-World Headless Perf Budget, Zero-Error & HUD', testHeadlessPerfAndHudBudget),
   ];
 

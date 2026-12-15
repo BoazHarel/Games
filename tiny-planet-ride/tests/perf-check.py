@@ -41,11 +41,11 @@ def main():
         # 2) Sweep all 20 celestial bodies in chase view and record live WebGL & sightline stats
         worlds = []
         for idx in range(20):
-            # Sample right past the first ramp/star-arc (46 deg) AND bridge/gate region (68 deg) to catch any foreground occlusion!
-            page.evaluate(f"() => {{ window.__TPR__.setStage({idx}, false); window.__TPR__.setAngleDeg(46, true); }}")
+            # Sample at each world's curated hero photoAngleDeg AND +24 deg downstream to check peak geometry & sightline!
+            page.evaluate(f"() => {{ window.__TPR__.setStage({idx}, false); const a = window.__TPR__.getStats().photoAngleDeg || 46; window.__TPR__.setAngleDeg(a, true); }}")
             page.wait_for_timeout(45)
             st = page.evaluate("() => window.__TPR__.getStats()")
-            page.evaluate("() => { window.__TPR__.setAngleDeg(68, true); }")
+            page.evaluate("() => { const a = ((window.__TPR__.getStats().photoAngleDeg || 46) + 24) % 330; window.__TPR__.setAngleDeg(a, true); }")
             page.wait_for_timeout(35)
             st2 = page.evaluate("() => window.__TPR__.getStats()")
             worst_occ = st if st["occludingTotal"] >= st2["occludingTotal"] else st2
