@@ -22,3 +22,7 @@
 - **Performance Budget & Hidden FPS Readout Guardrail:** Stay under `60` draw calls, `<= 45,000` triangles, `<= 512px` max texture dimension (`<= 8 MB` active per-world textures), and `DPR <= 1.5` across all 25 worlds; show `#fps-overlay` strictly when `?fps=1` is present in the URL.
 - **Optional Fun Facts Guardrail:** Keep every world's Grade-3 `funFact` scientifically accurate and `<= 20` words in `tiny-planet-ride/src/biomes.js`, hidden by default in `#fact-card` so core play stays text-free for Gal, and never blocking or pausing riding (`pointer-events: none` on card body, verified by `node tiny-planet-ride/tests/run-tests.mjs`).
 - **Fun Fact Fact-Checking Guardrail:** Every fun fact in `tiny-planet-ride/src/biomes.js` must be verified against an authoritative astronomy source (such as NASA, ESA, or JPL) with the source noted beside the fact definition.
+
+## Games Hub — Shared Guardrails
+
+- **Phone-Landscape Viewport Guardrail:** Kid games must be checked in landscape phone sizes (e.g. `844x390` and `667x375`) alongside portrait and tablet/desktop so every button, badge, and card stays on screen or reachable by scrolling without overlapping.
