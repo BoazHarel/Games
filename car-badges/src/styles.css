@@ -650,8 +650,10 @@ a:focus-visible {
 }
 
 .spot-card.is-nudged {
-  border-color: #fb923c;
-  opacity: 0.72;
+  border-color: #f97316;
+  background: linear-gradient(180deg, #ffffff 0%, #fff7ed 100%);
+  opacity: 1;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.32), 0 8px 0 #0f172a;
   animation: gentle-wiggle 0.45s ease;
 }
 

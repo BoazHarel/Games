@@ -183,9 +183,13 @@ async function checkViewport(browser, baseUrl, vp) {
   assert.equal(spotState1.choices.length, 2, 'First Hear & Spot round should have 2 choices');
   const wrongChoice = spotState1.choices.find((id) => id !== spotState1.targetId);
 
-  // Tap wrong choice -> nudged, zero fail state, target gets glowing hint halo
+  // Tap wrong choice -> nudged, zero fail state, card stays full opacity/legible, target gets glowing hint halo
   await page.locator(`.spot-card[data-badge-id="${wrongChoice}"]`).click();
   await page.waitForTimeout(180);
+  const nudgedOpacity = await page
+    .locator(`.spot-card[data-badge-id="${wrongChoice}"]`)
+    .evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity));
+  assert.equal(nudgedOpacity, 1, `Nudged choice card must stay fully visible (opacity=1) at ${tag}`);
   if (proofDir) {
     await page.screenshot({ path: path.join(proofDir, `after-spot-${tag}.png`) });
   }
