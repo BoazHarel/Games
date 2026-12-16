@@ -117,7 +117,8 @@ export function createBadgeAudio() {
   }
 
   /**
-   * Plays a brand-specific synthesized engine rev or horn sound.
+   * Plays a brand-specific synthesized engine rev, chime, trill, melody, or horn sound.
+   * Uses all HornProfile parameters (kind, wave, notes, pattern, pulseLengths, revStart/revEnd, vibratoHz).
    * @param {import('./badges.js').HornProfile} profile
    */
   function playBrandSound(profile) {
@@ -129,100 +130,201 @@ export function createBadgeAudio() {
     master.gain.setValueAtTime(0.24, now);
     master.connect(ctx.destination);
 
-    if (profile.kind === 'rev' || profile.kind === 'rally') {
-      // Sawtooth engine sweep + warm sub harmonic
-      const osc = ctx.createOscillator();
-      const sub = ctx.createOscillator();
-      const filter = ctx.createBiquadFilter();
-      const gain = ctx.createGain();
+    const wave = profile.wave || 'triangle';
+    const notes = Array.isArray(profile.notes) && profile.notes.length > 0 ? profile.notes : [440];
+    const pattern = Array.isArray(profile.pattern) && profile.pattern.length > 0 ? profile.pattern : [0];
+    const pulseLengths = Array.isArray(profile.pulseLengths) ? profile.pulseLengths : [];
 
-      osc.type = profile.kind === 'rally' ? 'square' : 'sawtooth';
-      sub.type = 'triangle';
-      filter.type = 'lowpass';
-      filter.frequency.setValueAtTime(750, now);
-      filter.frequency.exponentialRampToValueAtTime(2200, now + profile.duration * 0.55);
-      filter.frequency.exponentialRampToValueAtTime(600, now + profile.duration);
+    if (profile.kind === 'sweep') {
+      // One or two revving engine bursts + harmonic note sparkle + optional growl vibrato
+      const burstLen = Math.max(0.18, profile.duration / pattern.length);
+      pattern.forEach((offset, idx) => {
+        const start = now + offset;
+        const osc = ctx.createOscillator();
+        const sub = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
 
-      osc.frequency.setValueAtTime(profile.revStart, now);
-      osc.frequency.exponentialRampToValueAtTime(profile.revEnd, now + profile.duration * 0.52);
-      osc.frequency.exponentialRampToValueAtTime(profile.revStart * 1.15, now + profile.duration);
+        osc.type = wave;
+        sub.type = 'triangle';
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(650, start);
+        filter.frequency.exponentialRampToValueAtTime(2400, start + burstLen * 0.55);
+        filter.frequency.exponentialRampToValueAtTime(550, start + burstLen);
 
-      sub.frequency.setValueAtTime(profile.revStart * 0.5, now);
-      sub.frequency.exponentialRampToValueAtTime(profile.revEnd * 0.5, now + profile.duration * 0.52);
-      sub.frequency.exponentialRampToValueAtTime(profile.revStart * 0.55, now + profile.duration);
+        const peak = profile.revEnd * (1 + idx * 0.12);
+        osc.frequency.setValueAtTime(profile.revStart, start);
+        osc.frequency.exponentialRampToValueAtTime(peak, start + burstLen * 0.52);
+        osc.frequency.exponentialRampToValueAtTime(profile.revStart * 1.15, start + burstLen);
 
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.8, now + 0.05);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + profile.duration);
+        sub.frequency.setValueAtTime(Math.max(40, profile.revStart * 0.5), start);
+        sub.frequency.exponentialRampToValueAtTime(Math.max(60, peak * 0.5), start + burstLen * 0.52);
 
-      osc.connect(filter);
-      sub.connect(filter);
-      filter.connect(gain);
-      gain.connect(master);
+        if (profile.vibratoHz > 0) {
+          const lfo = ctx.createOscillator();
+          const lfoGain = ctx.createGain();
+          lfo.frequency.setValueAtTime(profile.vibratoHz, start);
+          lfoGain.gain.setValueAtTime(16, start);
+          lfo.connect(lfoGain);
+          lfoGain.connect(osc.frequency);
+          lfo.start(start);
+          lfo.stop(start + burstLen + 0.02);
+        }
 
-      osc.start(now);
-      sub.start(now);
-      osc.stop(now + profile.duration + 0.02);
-      sub.stop(now + profile.duration + 0.02);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.8, start + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + burstLen);
+
+        osc.connect(filter);
+        sub.connect(filter);
+        filter.connect(gain);
+        gain.connect(master);
+
+        osc.start(start);
+        sub.start(start);
+        osc.stop(start + burstLen + 0.02);
+        sub.stop(start + burstLen + 0.02);
+
+        // Accent overtone from profile.notes
+        const accentFreq = notes[idx % notes.length];
+        const accentOsc = ctx.createOscillator();
+        const accentGain = ctx.createGain();
+        accentOsc.type = 'sine';
+        accentOsc.frequency.setValueAtTime(accentFreq, start + burstLen * 0.3);
+        accentGain.gain.setValueAtTime(0.001, start + burstLen * 0.3);
+        accentGain.gain.linearRampToValueAtTime(0.22, start + burstLen * 0.35);
+        accentGain.gain.exponentialRampToValueAtTime(0.001, start + burstLen);
+        accentOsc.connect(accentGain);
+        accentGain.connect(master);
+        accentOsc.start(start + burstLen * 0.3);
+        accentOsc.stop(start + burstLen + 0.02);
+      });
+    } else if (profile.kind === 'rally') {
+      // Rhythmic stepped rally blips / boxer chugs following profile.pattern and profile.notes
+      pattern.forEach((offset, idx) => {
+        const start = now + offset;
+        const stepLen = pulseLengths[idx] || 0.11;
+        const baseFreq = notes[idx % notes.length];
+        const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
+        const gain = ctx.createGain();
+
+        osc.type = wave;
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(1400, start);
+        osc.frequency.setValueAtTime(baseFreq, start);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.18, start + stepLen * 0.7);
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(0.72, start + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + stepLen);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(master);
+        osc.start(start);
+        osc.stop(start + stepLen + 0.02);
+      });
     } else if (profile.kind === 'ev') {
-      // Futuristic electric shimmer sweep + bright chime
+      // Futuristic electric sweep or turbo spool + optional chirp pulse
+      const sweepLen = pulseLengths[0] || profile.duration * 0.85;
       const osc = ctx.createOscillator();
       const harm = ctx.createOscillator();
       const gain = ctx.createGain();
 
-      osc.type = 'sine';
-      harm.type = 'triangle';
+      osc.type = wave;
+      harm.type = 'sine';
       osc.frequency.setValueAtTime(profile.revStart, now);
-      osc.frequency.exponentialRampToValueAtTime(profile.revEnd, now + profile.duration * 0.7);
-      harm.frequency.setValueAtTime(profile.revStart * 1.5, now);
-      harm.frequency.exponentialRampToValueAtTime(profile.revEnd * 1.5, now + profile.duration * 0.7);
+      osc.frequency.exponentialRampToValueAtTime(profile.revEnd, now + sweepLen);
+      harm.frequency.setValueAtTime(notes[0], now);
+      harm.frequency.exponentialRampToValueAtTime(notes[notes.length - 1], now + sweepLen);
+
+      if (profile.vibratoHz > 0) {
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.frequency.setValueAtTime(profile.vibratoHz, now);
+        lfoGain.gain.setValueAtTime(22, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        lfo.start(now);
+        lfo.stop(now + sweepLen + 0.02);
+      }
 
       gain.gain.setValueAtTime(0.001, now);
-      gain.gain.linearRampToValueAtTime(0.65, now + 0.06);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + profile.duration);
+      gain.gain.linearRampToValueAtTime(0.62, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + sweepLen);
 
       osc.connect(gain);
       harm.connect(gain);
       gain.connect(master);
-
       osc.start(now);
       harm.start(now);
-      osc.stop(now + profile.duration + 0.02);
-      harm.stop(now + profile.duration + 0.02);
-    } else if (profile.kind === 'chime') {
-      // Warm luxury multi-note car chime
-      const notes = profile.notes || [440, 554];
+      osc.stop(now + sweepLen + 0.02);
+      harm.stop(now + sweepLen + 0.02);
+
+      // Optional blow-off chirp if pattern has a second pulse
+      if (pattern.length > 1) {
+        const chirpStart = now + pattern[1];
+        const chirpLen = pulseLengths[1] || 0.12;
+        const chirp = ctx.createOscillator();
+        const cGain = ctx.createGain();
+        chirp.type = 'triangle';
+        chirp.frequency.setValueAtTime(notes[0], chirpStart);
+        chirp.frequency.exponentialRampToValueAtTime(notes[notes.length - 1], chirpStart + chirpLen);
+        cGain.gain.setValueAtTime(0.001, chirpStart);
+        cGain.gain.linearRampToValueAtTime(0.55, chirpStart + 0.015);
+        cGain.gain.exponentialRampToValueAtTime(0.001, chirpStart + chirpLen);
+        chirp.connect(cGain);
+        cGain.connect(master);
+        chirp.start(chirpStart);
+        chirp.stop(chirpStart + chirpLen + 0.02);
+      }
+    } else if (profile.kind === 'chime' || profile.kind === 'melody') {
+      // Distinct pitched melodic motifs / chimes (each note in sequence)
       notes.forEach((freq, idx) => {
-        const start = now + idx * 0.09;
+        const start = now + (pattern[idx] ?? idx * 0.1);
+        const noteLen = pulseLengths[idx] || (profile.kind === 'chime' ? 0.28 : 0.14);
         const osc = ctx.createOscillator();
+        const filter = ctx.createBiquadFilter();
         const gain = ctx.createGain();
-        osc.type = 'triangle';
+        osc.type = wave;
         osc.frequency.setValueAtTime(freq, start);
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(wave === 'sawtooth' || wave === 'square' ? 1800 : 4000, start);
         gain.gain.setValueAtTime(0.001, start);
-        gain.gain.linearRampToValueAtTime(0.75, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
-        osc.connect(gain);
+        gain.gain.linearRampToValueAtTime(0.68, start + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + noteLen);
+        osc.connect(filter);
+        filter.connect(gain);
         gain.connect(master);
         osc.start(start);
-        osc.stop(start + 0.3);
+        osc.stop(start + noteLen + 0.02);
       });
     } else {
-      // Friendly double-beep honk or hearty SUV/pickup airhorn
-      const notes = profile.notes || [349, 440];
-      const pulses = profile.kind === 'airhorn' ? [0] : [0, 0.16];
-      const pulseLen = profile.kind === 'airhorn' ? 0.34 : 0.12;
-      for (const offset of pulses) {
+      // 'honk', 'airhorn', or 'trill' — patterned chordal horns with optional warble
+      pattern.forEach((offset, idx) => {
         const start = now + offset;
+        const pulseLen = pulseLengths[idx] || (profile.kind === 'airhorn' ? 0.44 : 0.11);
         for (const freq of notes) {
           const osc = ctx.createOscillator();
           const filter = ctx.createBiquadFilter();
           const gain = ctx.createGain();
-          osc.type = profile.kind === 'airhorn' ? 'sawtooth' : 'square';
+          osc.type = wave;
           osc.frequency.setValueAtTime(freq, start);
+          if (profile.vibratoHz > 0) {
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            lfo.frequency.setValueAtTime(profile.vibratoHz, start);
+            lfoGain.gain.setValueAtTime(28, start);
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc.frequency);
+            lfo.start(start);
+            lfo.stop(start + pulseLen + 0.02);
+          }
           filter.type = 'lowpass';
-          filter.frequency.setValueAtTime(profile.kind === 'airhorn' ? 1100 : 1600, start);
+          filter.frequency.setValueAtTime(profile.kind === 'airhorn' ? 820 : 1900, start);
           gain.gain.setValueAtTime(0.001, start);
-          gain.gain.linearRampToValueAtTime(0.45, start + 0.015);
+          gain.gain.linearRampToValueAtTime(0.42, start + 0.015);
           gain.gain.exponentialRampToValueAtTime(0.001, start + pulseLen);
           osc.connect(filter);
           filter.connect(gain);
@@ -230,7 +332,7 @@ export function createBadgeAudio() {
           osc.start(start);
           osc.stop(start + pulseLen + 0.02);
         }
-      }
+      });
     }
   }
 

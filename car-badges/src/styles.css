@@ -859,9 +859,9 @@ a:focus-visible {
 }
 
 /* =========================================================
-   DESKTOP / TABLET LANDSCAPE (>= 840px)
+   DESKTOP / TABLET LANDSCAPE (>= 840px wide AND >= 560px tall)
    ========================================================= */
-@media (min-width: 840px) {
+@media (min-width: 840px) and (min-height: 560px) {
   .app {
     padding: 14px 24px 18px;
     gap: 14px;
@@ -1150,5 +1150,306 @@ a:focus-visible {
   }
   .car-runner.is-driving {
     animation-duration: 0.01ms;
+  }
+}
+
+/* =========================================================
+   SHORT SCREENS / PHONE LANDSCAPE (e.g. 844x390, 667x375)
+   Fits cleanly above the fold AND allows vertical scroll fallback.
+   ========================================================= */
+@media (max-height: 540px) {
+  .app {
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: calc(6px + var(--safe-t)) 10px calc(8px + var(--safe-b));
+    gap: 6px;
+  }
+
+  .main-area {
+    flex: 1 0 auto;
+  }
+
+  .mode-panel {
+    height: auto;
+    gap: 6px;
+  }
+
+  .top-bar {
+    min-height: 46px;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 14px;
+  }
+
+  .nav-svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .mode-switcher {
+    gap: 4px;
+    padding: 3px;
+  }
+
+  .mode-btn {
+    width: 48px;
+    height: 42px;
+    min-width: 44px;
+    min-height: 42px;
+    border-radius: 12px;
+  }
+
+  .mode-svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .star-pill {
+    height: 44px;
+    padding: 0 10px;
+    border-radius: 14px;
+  }
+
+  .star-pill-svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .star-count {
+    font-size: 1.1rem;
+  }
+
+  .garage-stage {
+    height: 102px;
+    border-radius: 18px;
+  }
+
+  .checkered-trim {
+    height: 8px;
+    background-size: 12px 12px;
+    background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+  }
+
+  .stage-showcase {
+    padding-top: 8px;
+  }
+
+  .stage-badge-medallion {
+    width: 58px;
+    height: 58px;
+    border-radius: 16px;
+    padding: 4px;
+    border-width: 3px;
+  }
+
+  .road-track {
+    height: 30px;
+  }
+
+  .car-runner {
+    width: 60px;
+    height: 30px;
+    bottom: 0;
+  }
+
+  /* Soundboard: 8x2 fits all 16 badges cleanly on 667x375 and 844x390 */
+  .soundboard-grid {
+    flex: 0 0 auto;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 90px);
+    align-content: start;
+    gap: 7px;
+  }
+
+  .badge-tile {
+    min-width: 56px;
+    min-height: 56px;
+    padding: 6px;
+    border-radius: 16px;
+    border-width: 3px;
+    box-shadow: 0 4px 0 #0f172a, inset 0 2px 0 #ffffff;
+  }
+
+  .badge-tile .badge-svg {
+    width: 90%;
+    height: 90%;
+    max-width: 72px;
+    max-height: 72px;
+  }
+
+  /* Hear & Spot: compact stage + single horizontal choice row for 2, 3, and 4 choices */
+  .spot-stage {
+    height: 120px;
+  }
+
+  .spot-callout-row {
+    gap: 18px;
+    padding: 10px 12px 2px;
+  }
+
+  .megaphone-btn {
+    width: 72px;
+    height: 72px;
+    min-width: 68px;
+    min-height: 68px;
+    border-width: 4px;
+    box-shadow: 0 5px 0 #1e3a8a, 0 6px 14px rgba(0, 0, 0, 0.35);
+  }
+
+  .megaphone-svg {
+    width: 44px;
+    height: 44px;
+  }
+
+  .clue-bay {
+    min-width: 170px;
+    height: 76px;
+    gap: 10px;
+    padding: 6px 12px;
+    border-radius: 16px;
+  }
+
+  .clue-visual-col {
+    gap: 4px;
+  }
+
+  .clue-car {
+    width: 82px;
+    height: 40px;
+  }
+
+  .swatch-dot {
+    width: 15px;
+    height: 15px;
+    border-width: 2px;
+  }
+
+  .clue-peek {
+    width: 50px;
+    height: 50px;
+    padding: 4px;
+    border-radius: 12px;
+  }
+
+  .spot-choices {
+    flex: 0 0 auto;
+    gap: 10px;
+    align-content: start;
+  }
+
+  .spot-choices[data-count="2"] {
+    grid-template-columns: repeat(2, minmax(0, 220px));
+  }
+
+  .spot-choices[data-count="3"] {
+    grid-template-columns: repeat(3, minmax(0, 195px));
+  }
+
+  .spot-choices[data-count="3"] .spot-card:last-child {
+    grid-column: auto;
+    justify-self: stretch;
+    width: 100%;
+  }
+
+  .spot-choices[data-count="4"] {
+    grid-template-columns: repeat(4, minmax(0, 175px));
+  }
+
+  .spot-card {
+    min-height: 132px;
+    height: 156px;
+    max-height: 168px;
+    padding: 12px;
+    border-radius: 22px;
+    box-shadow: 0 6px 0 #0f172a, 0 8px 16px rgba(0, 0, 0, 0.25);
+  }
+
+  .spot-card .badge-svg {
+    max-width: 112px;
+    max-height: 112px;
+  }
+
+  /* Badge Flip: compact stage + 2x2 or 3x2 cards cleanly above the fold */
+  .pairs-stage {
+    height: 92px;
+  }
+
+  .pairs-bar {
+    padding: 10px 14px 2px;
+  }
+
+  .pair-star-slot {
+    width: 34px;
+    height: 34px;
+  }
+
+  .pair-star-slot svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .size-btn {
+    min-width: 46px;
+    height: 38px;
+    border-radius: 10px;
+  }
+
+  .size-svg {
+    height: 22px;
+  }
+
+  .pairs-grid {
+    flex: 0 0 auto;
+    max-width: 540px;
+    width: 100%;
+    margin: 0 auto;
+    gap: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 92px);
+  }
+
+  .pairs-grid[data-pair-count="3"] {
+    max-width: 640px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 92px);
+  }
+
+  .memory-card {
+    min-height: 84px;
+  }
+
+  .memory-face {
+    border-radius: 18px;
+    padding: 8px;
+  }
+
+  .memory-front {
+    box-shadow: 0 5px 0 #1e3a8a, inset 0 2px 0 rgba(255, 255, 255, 0.3);
+  }
+
+  .memory-back {
+    box-shadow: 0 5px 0 #0f172a;
+  }
+
+  .door-emblem {
+    width: 44px;
+    height: 44px;
+  }
+
+  .door-emblem svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .memory-back .badge-svg {
+    max-width: 72px;
+    max-height: 72px;
   }
 }

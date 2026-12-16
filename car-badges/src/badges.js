@@ -11,11 +11,15 @@
 
 /**
  * @typedef {object} HornProfile
- * @property {'rev' | 'honk' | 'ev' | 'rally' | 'chime' | 'airhorn'} kind
- * @property {number[]} notes - Primary frequencies in Hz
- * @property {number} revStart - Engine sweep start Hz
- * @property {number} revEnd - Engine sweep peak Hz
- * @property {number} duration - Seconds
+ * @property {'sweep' | 'honk' | 'chime' | 'ev' | 'rally' | 'airhorn' | 'melody' | 'trill'} kind
+ * @property {'sawtooth' | 'square' | 'triangle' | 'sine'} wave
+ * @property {number[]} notes - Primary note/chord frequencies in Hz (always rendered by audio.js)
+ * @property {number[]} pattern - Pulse start offsets in seconds
+ * @property {number[]} [pulseLengths] - Optional per-pulse durations in seconds
+ * @property {number} revStart - Engine/sweep start Hz
+ * @property {number} revEnd - Engine/sweep peak Hz
+ * @property {number} duration - Total seconds
+ * @property {number} [vibratoHz] - Optional wobble/trill modulation rate in Hz
  */
 
 /**
@@ -36,7 +40,15 @@ export const BADGES = Object.freeze([
     spokenName: 'Ferrari',
     palette: ['#dc2626', '#fde047', '#16a34a'],
     carStyle: 'supercar',
-    hornProfile: { kind: 'rev', notes: [523, 659], revStart: 130, revEnd: 460, duration: 0.46 },
+    hornProfile: {
+      kind: 'sweep',
+      wave: 'sawtooth',
+      notes: [659, 880],
+      pattern: [0, 0.22],
+      revStart: 240,
+      revEnd: 780,
+      duration: 0.52,
+    },
     svgInner: `
       <polygon points="50,6 88,26 88,74 50,94 12,74 12,26" fill="#dc2626" stroke="#18181b" stroke-width="5" stroke-linejoin="round"/>
       <polygon points="50,15 79,30 79,70 50,85 21,70 21,30" fill="none" stroke="#fde047" stroke-width="3" stroke-linejoin="round"/>
@@ -54,7 +66,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Lamborghini',
     palette: ['#facc15', '#111827', '#f97316'],
     carStyle: 'wedge',
-    hornProfile: { kind: 'rev', notes: [294, 440], revStart: 95, revEnd: 360, duration: 0.5 },
+    hornProfile: {
+      kind: 'sweep',
+      wave: 'sawtooth',
+      notes: [110, 147],
+      pattern: [0],
+      revStart: 68,
+      revEnd: 210,
+      duration: 0.56,
+      vibratoHz: 18,
+    },
     svgInner: `
       <polygon points="50,7 93,50 50,93 7,50" fill="#111827" stroke="#facc15" stroke-width="5.5" stroke-linejoin="round"/>
       <polygon points="50,18 82,50 50,82 18,50" fill="#1e293b"/>
@@ -69,7 +90,15 @@ export const BADGES = Object.freeze([
     spokenName: 'Porsche',
     palette: ['#eab308', '#dc2626', '#111827'],
     carStyle: 'supercar',
-    hornProfile: { kind: 'rev', notes: [392, 587], revStart: 120, revEnd: 410, duration: 0.44 },
+    hornProfile: {
+      kind: 'rally',
+      wave: 'triangle',
+      notes: [330, 494, 659],
+      pattern: [0, 0.12, 0.24],
+      revStart: 210,
+      revEnd: 540,
+      duration: 0.48,
+    },
     svgInner: `
       <circle cx="50" cy="50" r="42" fill="#eab308" stroke="#18181b" stroke-width="5"/>
       <circle cx="50" cy="50" r="32" fill="#18181b"/>
@@ -89,7 +118,15 @@ export const BADGES = Object.freeze([
     spokenName: 'BMW',
     palette: ['#0284c7', '#38bdf8', '#0f172a'],
     carStyle: 'rally',
-    hornProfile: { kind: 'chime', notes: [440, 554], revStart: 140, revEnd: 310, duration: 0.38 },
+    hornProfile: {
+      kind: 'chime',
+      wave: 'sine',
+      notes: [587, 880],
+      pattern: [0, 0.14],
+      revStart: 587,
+      revEnd: 880,
+      duration: 0.42,
+    },
     svgInner: `
       <rect x="10" y="10" width="80" height="80" rx="24" fill="#0f172a" stroke="#0284c7" stroke-width="5"/>
       <circle cx="50" cy="50" r="31" fill="#e0f2fe" stroke="#0284c7" stroke-width="3"/>
@@ -106,7 +143,15 @@ export const BADGES = Object.freeze([
     spokenName: 'Mercedes-Benz',
     palette: ['#334155', '#facc15', '#38bdf8'],
     carStyle: 'supercar',
-    hornProfile: { kind: 'chime', notes: [392, 494, 587], revStart: 130, revEnd: 260, duration: 0.44 },
+    hornProfile: {
+      kind: 'chime',
+      wave: 'triangle',
+      notes: [784, 659, 523, 392],
+      pattern: [0, 0.09, 0.18, 0.27],
+      revStart: 784,
+      revEnd: 392,
+      duration: 0.54,
+    },
     svgInner: `
       <polygon points="30,8 70,8 92,30 92,70 70,92 30,92 8,70 8,30" fill="#1e293b" stroke="#64748b" stroke-width="5" stroke-linejoin="round"/>
       <path d="M20 68 L24 34 L40 50 L50 26 L60 50 L76 34 L80 68 Z" fill="#facc15" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
@@ -123,7 +168,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Audi',
     palette: ['#dc2626', '#1e293b', '#f8fafc'],
     carStyle: 'rally',
-    hornProfile: { kind: 'honk', notes: [415, 523], revStart: 135, revEnd: 320, duration: 0.4 },
+    hornProfile: {
+      kind: 'honk',
+      wave: 'triangle',
+      notes: [660],
+      pattern: [0, 0.08, 0.16, 0.24],
+      pulseLengths: [0.055, 0.055, 0.055, 0.075],
+      revStart: 660,
+      revEnd: 660,
+      duration: 0.38,
+    },
     svgInner: `
       <rect x="7" y="16" width="86" height="68" rx="26" fill="#1e293b" stroke="#dc2626" stroke-width="5"/>
       <path d="M31 33 C17 33 17 67 31 67 C43 67 57 33 69 33 C83 33 83 67 69 67 C57 67 43 33 31 33 Z" fill="none" stroke="#f8fafc" stroke-width="11" stroke-linecap="round"/>
@@ -138,7 +192,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Tesla',
     palette: ['#dc2626', '#38bdf8', '#fde047'],
     carStyle: 'wedge',
-    hornProfile: { kind: 'ev', notes: [523, 784, 1046], revStart: 220, revEnd: 880, duration: 0.48 },
+    hornProfile: {
+      kind: 'ev',
+      wave: 'sine',
+      notes: [523, 1046],
+      pattern: [0],
+      revStart: 260,
+      revEnd: 1240,
+      duration: 0.52,
+      vibratoHz: 10,
+    },
     svgInner: `
       <circle cx="50" cy="50" r="42" fill="#dc2626" stroke="#18181b" stroke-width="5"/>
       <circle cx="50" cy="50" r="33" fill="#0f172a"/>
@@ -154,7 +217,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Ford',
     palette: ['#1d4ed8', '#60a5fa', '#fde047'],
     carStyle: 'pickup',
-    hornProfile: { kind: 'honk', notes: [349, 440], revStart: 110, revEnd: 270, duration: 0.42 },
+    hornProfile: {
+      kind: 'honk',
+      wave: 'square',
+      notes: [330, 415],
+      pattern: [0, 0.15],
+      pulseLengths: [0.09, 0.26],
+      revStart: 330,
+      revEnd: 415,
+      duration: 0.46,
+    },
     svgInner: `
       <rect x="9" y="12" width="82" height="76" rx="22" fill="#1d4ed8" stroke="#0f172a" stroke-width="5"/>
       <circle cx="72" cy="30" r="9" fill="#fde047"/>
@@ -172,7 +244,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Chevrolet',
     palette: ['#f59e0b', '#1e293b', '#fde047'],
     carStyle: 'pickup',
-    hornProfile: { kind: 'airhorn', notes: [262, 330], revStart: 90, revEnd: 250, duration: 0.46 },
+    hornProfile: {
+      kind: 'airhorn',
+      wave: 'sawtooth',
+      notes: [131, 165, 196],
+      pattern: [0],
+      pulseLengths: [0.46],
+      revStart: 131,
+      revEnd: 165,
+      duration: 0.54,
+    },
     svgInner: `
       <circle cx="50" cy="50" r="42" fill="#1e293b" stroke="#f59e0b" stroke-width="5"/>
       <path d="M44 16 h12 l3 9 a24 24 0 0 1 8 3 l8 -5 l8 8 l-5 8 a24 24 0 0 1 3 8 l9 3 v12 l-9 3 a24 24 0 0 1 -3 8 l5 8 l-8 8 l-8 -5 a24 24 0 0 1 -8 3 l-3 9 h-12 l-3 -9 a24 24 0 0 1 -8 -3 l-8 5 l-8 -8 l5 -8 a24 24 0 0 1 -3 -8 l-9 -3 v-12 l9 -3 a24 24 0 0 1 3 -8 l-5 -8 l8 -8 l8 5 a24 24 0 0 1 8 -3 Z" fill="#facc15" stroke="#b45309" stroke-width="3" stroke-linejoin="round"/>
@@ -187,7 +268,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Jeep',
     palette: ['#15803d', '#fde047', '#92400e'],
     carStyle: 'suv',
-    hornProfile: { kind: 'airhorn', notes: [247, 311], revStart: 85, revEnd: 230, duration: 0.48 },
+    hornProfile: {
+      kind: 'melody',
+      wave: 'square',
+      notes: [392, 392, 523],
+      pattern: [0, 0.11, 0.22],
+      pulseLengths: [0.08, 0.08, 0.22],
+      revStart: 392,
+      revEnd: 523,
+      duration: 0.48,
+    },
     svgInner: `
       <rect x="8" y="10" width="84" height="80" rx="24" fill="#15803d" stroke="#0f172a" stroke-width="5"/>
       <circle cx="72" cy="28" r="10" fill="#fde047" stroke="#0f172a" stroke-width="2.5"/>
@@ -203,7 +293,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Toyota',
     palette: ['#dc2626', '#fde047', '#1e293b'],
     carStyle: 'suv',
-    hornProfile: { kind: 'honk', notes: [466, 587], revStart: 120, revEnd: 290, duration: 0.36 },
+    hornProfile: {
+      kind: 'honk',
+      wave: 'triangle',
+      notes: [698, 880],
+      pattern: [0, 0.1, 0.2],
+      pulseLengths: [0.07, 0.07, 0.11],
+      revStart: 698,
+      revEnd: 880,
+      duration: 0.38,
+    },
     svgInner: `
       <circle cx="50" cy="50" r="42" fill="#fff7ed" stroke="#dc2626" stroke-width="6"/>
       <circle cx="50" cy="46" r="21" fill="#dc2626"/>
@@ -221,7 +320,15 @@ export const BADGES = Object.freeze([
     spokenName: 'Subaru',
     palette: ['#1e3a8a', '#facc15', '#38bdf8'],
     carStyle: 'rally',
-    hornProfile: { kind: 'rally', notes: [330, 440, 554], revStart: 115, revEnd: 375, duration: 0.45 },
+    hornProfile: {
+      kind: 'rally',
+      wave: 'square',
+      notes: [147, 165, 196, 220],
+      pattern: [0, 0.09, 0.18, 0.27],
+      revStart: 110,
+      revEnd: 240,
+      duration: 0.48,
+    },
     svgInner: `
       <rect x="8" y="14" width="84" height="72" rx="34" fill="#1e3a8a" stroke="#0f172a" stroke-width="5"/>
       <path d="M18 68 Q40 58 64 38" fill="none" stroke="#38bdf8" stroke-width="11" stroke-linecap="round"/>
@@ -237,7 +344,17 @@ export const BADGES = Object.freeze([
     spokenName: 'Volkswagen',
     palette: ['#2563eb', '#fde047', '#ffffff'],
     carStyle: 'hatch',
-    hornProfile: { kind: 'honk', notes: [523, 698], revStart: 140, revEnd: 310, duration: 0.36 },
+    hornProfile: {
+      kind: 'trill',
+      wave: 'square',
+      notes: [587, 740],
+      pattern: [0, 0.15],
+      pulseLengths: [0.11, 0.15],
+      revStart: 587,
+      revEnd: 740,
+      duration: 0.4,
+      vibratoHz: 26,
+    },
     svgInner: `
       <circle cx="50" cy="50" r="42" fill="#2563eb" stroke="#0f172a" stroke-width="5"/>
       <circle cx="50" cy="50" r="30" fill="none" stroke="#ffffff" stroke-width="8"/>
@@ -255,7 +372,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Volvo',
     palette: ['#0369a1', '#facc15', '#0f172a'],
     carStyle: 'suv',
-    hornProfile: { kind: 'chime', notes: [349, 440, 523], revStart: 120, revEnd: 270, duration: 0.42 },
+    hornProfile: {
+      kind: 'melody',
+      wave: 'sine',
+      notes: [294, 440, 294],
+      pattern: [0, 0.14, 0.28],
+      pulseLengths: [0.11, 0.11, 0.16],
+      revStart: 294,
+      revEnd: 440,
+      duration: 0.48,
+    },
     svgInner: `
       <path d="M16 14 H84 V50 C84 72 68 85 50 92 C32 85 16 72 16 50 Z" fill="#0369a1" stroke="#0f172a" stroke-width="5" stroke-linejoin="round"/>
       <line x1="50" y1="24" x2="50" y2="76" stroke="#facc15" stroke-width="6" stroke-linecap="round"/>
@@ -273,7 +399,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Maserati',
     palette: ['#1e3a8a', '#fb7185', '#fde047'],
     carStyle: 'supercar',
-    hornProfile: { kind: 'rev', notes: [370, 494], revStart: 115, revEnd: 400, duration: 0.46 },
+    hornProfile: {
+      kind: 'melody',
+      wave: 'sawtooth',
+      notes: [262, 330, 392, 523],
+      pattern: [0, 0.1, 0.2, 0.32],
+      pulseLengths: [0.08, 0.08, 0.09, 0.22],
+      revStart: 262,
+      revEnd: 523,
+      duration: 0.58,
+    },
     svgInner: `
       <circle cx="50" cy="50" r="42" fill="#1e3a8a" stroke="#0f172a" stroke-width="5"/>
       <path d="M22 60 C20 34 36 20 55 21 C74 22 82 36 80 56 L77 68 C75 73 70 76 63 76 L32 76 C25 76 22 69 22 60 Z" fill="#f8fafc" stroke="#0f172a" stroke-width="3.5" stroke-linejoin="round"/>
@@ -290,7 +425,16 @@ export const BADGES = Object.freeze([
     spokenName: 'Mitsubishi',
     palette: ['#e11d48', '#1e293b', '#f8fafc'],
     carStyle: 'rally',
-    hornProfile: { kind: 'rally', notes: [392, 523, 659], revStart: 130, revEnd: 390, duration: 0.42 },
+    hornProfile: {
+      kind: 'ev',
+      wave: 'triangle',
+      notes: [988, 659],
+      pattern: [0, 0.3],
+      pulseLengths: [0.26, 0.12],
+      revStart: 420,
+      revEnd: 1120,
+      duration: 0.46,
+    },
     svgInner: `
       <rect x="9" y="9" width="82" height="82" rx="24" fill="#1e293b" stroke="#e11d48" stroke-width="5"/>
       <polygon points="82,22 54,82 44,58 18,48" fill="#e11d48" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round"/>

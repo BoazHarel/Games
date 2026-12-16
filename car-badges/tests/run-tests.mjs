@@ -51,7 +51,8 @@ test('catalog has 16 unique original geometric stylized badges', () => {
   const ids = new Set();
   const hexRe = /^#[0-9a-fA-F]{6}$/;
   const validStyles = new Set(['supercar', 'wedge', 'suv', 'pickup', 'hatch', 'rally']);
-  const validKinds = new Set(['rev', 'honk', 'ev', 'rally', 'chime', 'airhorn']);
+  const validKinds = new Set(['sweep', 'honk', 'chime', 'ev', 'rally', 'airhorn', 'melody', 'trill']);
+  const validWaves = new Set(['sawtooth', 'square', 'triangle', 'sine']);
 
   for (const badge of BADGES) {
     assert.ok(badge.id && !ids.has(badge.id), `duplicate/empty id: ${badge.id}`);
@@ -62,6 +63,9 @@ test('catalog has 16 unique original geometric stylized badges', () => {
     for (const c of badge.palette) assert.match(c, hexRe);
     assert.ok(validStyles.has(badge.carStyle), `invalid carStyle: ${badge.carStyle}`);
     assert.ok(validKinds.has(badge.hornProfile.kind), `invalid horn kind: ${badge.hornProfile.kind}`);
+    assert.ok(validWaves.has(badge.hornProfile.wave), `invalid horn wave: ${badge.hornProfile.wave}`);
+    assert.ok(Array.isArray(badge.hornProfile.pattern) && badge.hornProfile.pattern.length >= 1);
+    assert.ok(Array.isArray(badge.hornProfile.notes) && badge.hornProfile.notes.length >= 1);
 
     const svg = renderBadgeSvg(badge);
     assert.ok(svg.startsWith('<svg ') && svg.endsWith('</svg>'));
@@ -71,6 +75,64 @@ test('catalog has 16 unique original geometric stylized badges', () => {
 
     const carSvg = renderCarSvg(badge.carStyle, badge.palette);
     assert.ok(carSvg.includes('<svg') && carSvg.includes('</svg>'));
+  }
+});
+
+test('all 16 brand horn profiles are clearly distinct by timbre, rhythm, contour, or pitch', () => {
+  function semitoneGap(f1, f2) {
+    return Math.abs(12 * Math.log2(f1 / f2));
+  }
+  function contour(notes) {
+    if (notes.length < 2) return 'flat';
+    const diffs = [];
+    for (let i = 1; i < notes.length; i++) {
+      diffs.push(Math.sign(notes[i] - notes[i - 1]));
+    }
+    return diffs.join(',');
+  }
+  function primaryPitch(p) {
+    return p.kind === 'sweep' ? Math.sqrt(p.revStart * p.revEnd) : p.notes[0];
+  }
+
+  for (let i = 0; i < BADGES.length; i++) {
+    for (let j = i + 1; j < BADGES.length; j++) {
+      const a = BADGES[i];
+      const b = BADGES[j];
+      const pa = a.hornProfile;
+      const pb = b.hornProfile;
+
+      const sameKind = pa.kind === pb.kind;
+      const sameWave = pa.wave === pb.wave;
+      const samePulses = pa.pattern.length === pb.pattern.length;
+      const sameVibrato = Boolean(pa.vibratoHz) === Boolean(pb.vibratoHz);
+      const sameContour = contour(pa.notes) === contour(pb.notes);
+      const gap = semitoneGap(primaryPitch(pa), primaryPitch(pb));
+
+      // Every pair must differ in at least one structural dimension (kind/wave/pulse count/vibrato/contour)
+      // OR be separated by >= 7 semitones (a musical fifth or wider).
+      const structurallyDistinct = !(sameKind && sameWave && samePulses && sameVibrato && sameContour);
+      assert.ok(
+        structurallyDistinct || gap >= 7,
+        `Horns too similar: ${a.id} vs ${b.id} (kind=${pa.kind}, wave=${pa.wave}, pulses=${pa.pattern.length}, gap=${gap.toFixed(1)}st)`
+      );
+    }
+  }
+
+  // Explicitly verify the 4 previously-close pairs flagged in PR #31 review
+  const flaggedPairs = [
+    ['porsche', 'maserati'],
+    ['chevrolet', 'jeep'],
+    ['subaru', 'mitsubishi'],
+    ['mercedes', 'volvo'],
+  ];
+  for (const [idA, idB] of flaggedPairs) {
+    const pa = BADGE_BY_ID[idA].hornProfile;
+    const pb = BADGE_BY_ID[idB].hornProfile;
+    const gap = semitoneGap(primaryPitch(pa), primaryPitch(pb));
+    assert.ok(
+      pa.kind !== pb.kind || pa.wave !== pb.wave || pa.pattern.length !== pb.pattern.length || gap >= 7,
+      `Flagged pair ${idA}/${idB} must be unmistakably distinct`
+    );
   }
 });
 

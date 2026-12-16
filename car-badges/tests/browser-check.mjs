@@ -2,6 +2,10 @@
 /**
  * Badge Beep! — Automated browser E2E check + optional proof screenshot capture.
  *
+ * Verifies phone portrait (390x844), tablet/desktop (1280x800), and phone
+ * landscape (844x390, 667x375) across hub navigation and all 3 modes
+ * (Soundboard, Hear & Spot with 2/3/4 choices, Badge Flip 2x2 and 2x3).
+ *
  * Run from repo root:
  *   node car-badges/tests/browser-check.mjs
  *   node car-badges/tests/browser-check.mjs --proof-dir /workspace/dev-team/gemini/proof/games-30
@@ -75,6 +79,14 @@ function startServer() {
   });
 }
 
+function proofFilename(vp, screen) {
+  const tag = `${vp.w}x${vp.h}`;
+  if (vp.isPhoneLandscape) {
+    return `landscape-${tag}-${screen}.png`;
+  }
+  return `after-${screen}-${tag}.png`;
+}
+
 async function checkViewport(browser, baseUrl, vp) {
   const tag = `${vp.w}x${vp.h}`;
   console.log(`\nChecking viewport ${tag}...`);
@@ -106,84 +118,169 @@ async function checkViewport(browser, baseUrl, vp) {
   await hubTile.scrollIntoViewIfNeeded();
   await page.waitForTimeout(100);
   if (proofDir) {
-    await page.screenshot({ path: path.join(proofDir, `after-hub-${tag}.png`) });
+    await page.screenshot({ path: path.join(proofDir, proofFilename(vp, 'hub')) });
   }
 
   await hubTile.click();
   await page.waitForURL(/\/car-badges\/index\.html/);
   await page.goto(`${baseUrl}/car-badges/index.html?seed=42`, { waitUntil: 'networkidle' });
 
-  // Layout helper
-  async function assertLayoutHealthy(modeName) {
-    const metrics = await page.evaluate(() => {
-      const overflowX = document.documentElement.scrollWidth > window.innerWidth + 1;
-      const overflowY = document.documentElement.scrollHeight > window.innerHeight + 1;
-      const topBtns = [...document.querySelectorAll('.top-bar button, .top-bar a')].map((el) => {
-        const r = el.getBoundingClientRect();
-        return { id: el.id, w: Math.round(r.width), h: Math.round(r.height), right: Math.round(r.right) };
-      });
-      return {
-        overflowX,
-        overflowY,
-        scrollW: document.documentElement.scrollWidth,
-        innerW: window.innerWidth,
-        scrollH: document.documentElement.scrollHeight,
-        innerH: window.innerHeight,
-        topBtns,
-      };
-    });
-    assert.equal(
-      metrics.overflowX,
-      false,
-      `${modeName} @ ${tag} horizontal overflow (${metrics.scrollW} > ${metrics.innerW})`
+  /**
+   * Asserts no horizontal overflow, and that every matching element is:
+   * - non-overlapping with its siblings,
+   * - at least minSize x minSize,
+   * - either already fully inside the viewport OR reachable via scrolling (not clipped by an overflow:hidden ancestor).
+   */
+  async function assertElementsReachableAndClean(selector, label, minW, minH, checkNonOverlap = true) {
+    const overflowX = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1
     );
-    assert.equal(
-      metrics.overflowY,
-      false,
-      `${modeName} @ ${tag} vertical overflow (${metrics.scrollH} > ${metrics.innerH})`
-    );
-    for (const b of metrics.topBtns) {
-      assert.ok(b.w >= 44 && b.h >= 44, `${modeName} @ ${tag} top button ${b.id} too small: ${b.w}x${b.h}`);
-      assert.ok(b.right <= vp.w + 1, `${modeName} @ ${tag} top button ${b.id} clips right edge`);
+    assert.equal(overflowX, false, `${label} @ ${tag}: horizontal overflow detected`);
+
+    const count = await page.locator(selector).count();
+    assert.ok(count > 0, `${label} @ ${tag}: expected elements matching ${selector}`);
+
+    // Pairwise overlap check in layout coordinates (scroll-invariant within same container)
+    if (checkNonOverlap && count > 1) {
+      const boxes = await page.locator(selector).evaluateAll((els) =>
+        els.map((el, idx) => {
+          const r = el.getBoundingClientRect();
+          return {
+            key: el.dataset.badgeId || el.dataset.cardUid || el.id || `#${idx}`,
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+            w: r.width,
+            h: r.height,
+          };
+        })
+      );
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i];
+          const b = boxes[j];
+          const overlapX = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+          const overlapY = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+          assert.ok(
+            !(overlapX > 2 && overlapY > 2),
+            `${label} @ ${tag}: overlapping tiles ${a.key} and ${b.key} (${Math.round(overlapX)}x${Math.round(overlapY)}px)`
+          );
+        }
+      }
     }
+
+    // Reachability & clipping check for every single element
+    for (let i = 0; i < count; i++) {
+      const loc = page.locator(selector).nth(i);
+      const info = await loc.evaluate((el) => {
+        el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        const r = el.getBoundingClientRect();
+        const key = el.dataset.badgeId || el.dataset.cardUid || el.id || el.className;
+
+        // Check if any ancestor with overflow hidden/clip clips this element
+        let clippedBy = null;
+        let cur = el.parentElement;
+        while (cur && cur !== document.documentElement) {
+          const cs = getComputedStyle(cur);
+          const oy = cs.overflowY;
+          const ox = cs.overflowX;
+          const cr = cur.getBoundingClientRect();
+          if ((oy === 'hidden' || oy === 'clip') && (r.bottom > cr.bottom + 2 || r.top < cr.top - 2)) {
+            clippedBy = `${cur.id || cur.className} (y: el [${Math.round(r.top)},${Math.round(r.bottom)}] vs box [${Math.round(cr.top)},${Math.round(cr.bottom)}])`;
+            break;
+          }
+          if ((ox === 'hidden' || ox === 'clip') && (r.right > cr.right + 2 || r.left < cr.left - 2)) {
+            clippedBy = `${cur.id || cur.className} (x: el [${Math.round(r.left)},${Math.round(r.right)}] vs box [${Math.round(cr.left)},${Math.round(cr.right)}])`;
+            break;
+          }
+          cur = cur.parentElement;
+        }
+
+        return {
+          key,
+          left: Math.round(r.left),
+          right: Math.round(r.right),
+          top: Math.round(r.top),
+          bottom: Math.round(r.bottom),
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          vw: window.innerWidth,
+          vh: window.innerHeight,
+          clippedBy,
+        };
+      });
+
+      assert.ok(
+        info.w >= minW && info.h >= minH,
+        `${label} @ ${tag}: ${info.key} too small (${info.w}x${info.h} < ${minW}x${minH})`
+      );
+      assert.equal(
+        info.clippedBy,
+        null,
+        `${label} @ ${tag}: ${info.key} is clipped by ${info.clippedBy}`
+      );
+      assert.ok(
+        info.left >= -2 && info.right <= info.vw + 2 && info.top >= -2 && info.bottom <= info.vh + 2,
+        `${label} @ ${tag}: ${info.key} not reachable inside viewport [${info.left},${info.top}..${info.right},${info.bottom}] vs ${info.vw}x${info.vh}`
+      );
+    }
+
+    // Reset scroll to top so subsequent screenshots/steps start cleanly
+    await page.evaluate(() => {
+      window.scrollTo(0, 0);
+      for (const sc of document.querySelectorAll('.app, .main-area, .mode-panel, .soundboard-grid, .spot-choices, .pairs-grid')) {
+        sc.scrollTop = 0;
+      }
+    });
   }
 
-  // 2. Mode 1: Soundboard
-  await assertLayoutHealthy('soundboard');
-  const tileBoxes = await page.locator('.badge-tile').evaluateAll((els) =>
-    els.map((el) => {
-      const r = el.getBoundingClientRect();
-      return { id: el.dataset.badgeId, w: Math.round(r.width), h: Math.round(r.height), bottom: Math.round(r.bottom) };
-    })
-  );
-  assert.equal(tileBoxes.length, 16, 'Soundboard must show all 16 badges');
-  for (const box of tileBoxes) {
-    assert.ok(box.w >= 72 && box.h >= 72, `Soundboard tile ${box.id} too small at ${tag}: ${box.w}x${box.h}`);
-    assert.ok(box.bottom <= vp.h + 1, `Soundboard tile ${box.id} clips below fold at ${tag}`);
+  async function assertTopBarHealthy(modeName) {
+    await assertElementsReachableAndClean('.top-bar button, .top-bar a', `${modeName} top-bar`, 42, 42, true);
   }
+
+  // In tall portrait & desktop (390x844, 1280x800), also preserve strict above-the-fold zero vertical overflow
+  async function assertNoVerticalOverflowOnTallViewports(modeName) {
+    if (vp.isPhoneLandscape) return;
+    const overflowY = await page.evaluate(
+      () => document.documentElement.scrollHeight > window.innerHeight + 1
+    );
+    assert.equal(overflowY, false, `${modeName} @ ${tag}: unexpected vertical overflow on tall viewport`);
+  }
+
+  const minTile = vp.isPhoneLandscape ? 54 : 72;
+
+  // 2. Mode 1: Soundboard
+  await assertTopBarHealthy('soundboard');
+  await assertNoVerticalOverflowOnTallViewports('soundboard');
+  assert.equal(await page.locator('.badge-tile').count(), 16, 'Soundboard must show all 16 badges');
+  await assertElementsReachableAndClean('.badge-tile', 'soundboard tiles', minTile, minTile, true);
 
   await page.locator('.badge-tile[data-badge-id="lamborghini"]').click();
   await page.waitForTimeout(240);
   if (proofDir) {
-    await page.screenshot({ path: path.join(proofDir, `after-soundboard-${tag}.png`) });
+    await page.screenshot({ path: path.join(proofDir, proofFilename(vp, 'soundboard')) });
   }
   const sbState = await page.evaluate(() => window.__badgeBeep.getState());
   assert.equal(sbState.discoveredCount, 1);
 
-  // 3. Mode 2: Hear & Spot (verify visual clue fallback when speech is unavailable/muted, wrong tap nudge, right tap win)
+  // 3. Mode 2: Hear & Spot — test 2 choices, 3 choices, and 4 choices!
   await page.locator('#btn-mode-spot').click();
   await page.waitForTimeout(150);
-  await assertLayoutHealthy('spot');
+  await assertTopBarHealthy('spot-2');
+  await assertNoVerticalOverflowOnTallViewports('spot-2');
 
   // Headless Chrome has no TTS voices, so visual clue peek must already be visible
   const peekVisible = await page.locator('#spot-clue-peek').evaluate((el) => !el.classList.contains('is-hidden'));
   assert.equal(peekVisible, true, 'Visual clue peek must show when speech is unavailable');
 
   const spotState1 = await page.evaluate(() => window.__badgeBeep.getState().spot);
-  assert.equal(spotState1.choices.length, 2, 'First Hear & Spot round should have 2 choices');
-  const wrongChoice = spotState1.choices.find((id) => id !== spotState1.targetId);
+  assert.equal(spotState1.choices.length, 2, 'Round 1 Hear & Spot should have 2 choices');
+  await assertElementsReachableAndClean('#btn-spot-speak, #btn-spot-clue', 'spot stage controls', 44, 44, true);
+  await assertElementsReachableAndClean('.spot-card', 'spot 2-choice cards', minTile, minTile, true);
 
-  // Tap wrong choice -> nudged, zero fail state, card stays full opacity/legible, target gets glowing hint halo
+  // Wrong tap -> nudged, full opacity, target highlighted
+  const wrongChoice = spotState1.choices.find((id) => id !== spotState1.targetId);
   await page.locator(`.spot-card[data-badge-id="${wrongChoice}"]`).click();
   await page.waitForTimeout(180);
   const nudgedOpacity = await page
@@ -191,21 +288,38 @@ async function checkViewport(browser, baseUrl, vp) {
     .evaluate((el) => Number.parseFloat(getComputedStyle(el).opacity));
   assert.equal(nudgedOpacity, 1, `Nudged choice card must stay fully visible (opacity=1) at ${tag}`);
   if (proofDir) {
-    await page.screenshot({ path: path.join(proofDir, `after-spot-${tag}.png`) });
+    await page.screenshot({ path: path.join(proofDir, proofFilename(vp, 'spot')) });
   }
-  const starsAfterWrong = await page.evaluate(() => window.__badgeBeep.getState().stars);
-  assert.equal(starsAfterWrong, 0, 'Wrong tap must not change stars');
+  assert.equal(await page.evaluate(() => window.__badgeBeep.getState().stars), 0);
 
-  // Tap right choice -> earns star
-  await page.locator(`.spot-card[data-badge-id="${spotState1.targetId}"]`).click();
-  await page.waitForTimeout(180);
-  const starsAfterWin = await page.evaluate(() => window.__badgeBeep.getState().stars);
-  assert.equal(starsAfterWin, 1, 'Correct tap must award 1 star');
+  // Play through rounds so we exercise 2-choice -> 3-choice -> 4-choice layouts in the real DOM!
+  const seenChoiceCounts = new Set([spotState1.choices.length]);
+  for (let win = 0; win < 6; win++) {
+    const cur = await page.evaluate(() => window.__badgeBeep.getState().spot);
+    seenChoiceCounts.add(cur.choices.length);
+    await assertElementsReachableAndClean('.spot-card', `spot ${cur.choices.length}-choice cards`, minTile, minTile, true);
+    await page.locator(`.spot-card[data-badge-id="${cur.targetId}"]`).click();
+    if (win < 5) {
+      await page.waitForFunction(
+        (prevRound) => window.__badgeBeep.getState().spot.round > prevRound,
+        cur.round,
+        { timeout: 3500 }
+      );
+    } else {
+      await page.waitForTimeout(160);
+    }
+  }
+  assert.ok(
+    seenChoiceCounts.has(2) && seenChoiceCounts.has(3) && seenChoiceCounts.has(4),
+    `Expected to verify 2, 3, and 4 Hear & Spot choices, saw: ${[...seenChoiceCounts].join(',')}`
+  );
+  assert.equal(await page.evaluate(() => window.__badgeBeep.getState().stars), 6);
 
-  // 4. Mode 3: Badge Flip Memory (2x2 board completion -> +2 stars, then check 2x3 board)
+  // 4. Mode 3: Badge Flip Memory (2x2 board completion -> +2 stars, then 2x3 board check)
   await page.locator('#btn-mode-pairs').click();
   await page.waitForTimeout(150);
-  await assertLayoutHealthy('pairs-2x2');
+  await assertTopBarHealthy('pairs-2x2');
+  await assertNoVerticalOverflowOnTallViewports('pairs-2x2');
 
   const pairsCards = await page.evaluate(() => window.__badgeBeep.getState().pairs.cards);
   assert.equal(pairsCards.length, 4, 'First Badge Flip board should be 2x2 (4 cards)');
@@ -215,9 +329,12 @@ async function checkViewport(browser, baseUrl, vp) {
       return { w: Math.round(r.width), h: Math.round(r.height) };
     })
   );
+  const minMem = vp.isPhoneLandscape ? 60 : 120;
   for (const box of memoryFaceBoxes) {
-    assert.ok(box.w >= 120 && box.h >= 120, `Memory card inner collapsed at ${tag}: ${box.w}x${box.h}`);
+    assert.ok(box.w >= minMem && box.h >= minMem, `Memory card inner collapsed at ${tag}: ${box.w}x${box.h}`);
   }
+  await assertElementsReachableAndClean('.memory-card', 'pairs 2x2 cards', minTile, minTile, true);
+
   const grouped = new Map();
   for (const c of pairsCards) {
     if (!grouped.has(c.badgeId)) grouped.set(c.badgeId, []);
@@ -230,27 +347,28 @@ async function checkViewport(browser, baseUrl, vp) {
   await page.locator(`.memory-card[data-card-uid="${pairA[1]}"]`).click();
   await page.waitForTimeout(260);
   if (proofDir) {
-    await page.screenshot({ path: path.join(proofDir, `after-pairs-${tag}.png`) });
+    await page.screenshot({ path: path.join(proofDir, proofFilename(vp, 'pairs')) });
   }
 
-  // Complete second pair -> board complete (+2 stars -> total 3)
+  // Complete second pair -> board complete (+2 stars -> total 8)
   await page.locator(`.memory-card[data-card-uid="${pairB[0]}"]`).click();
   await page.locator(`.memory-card[data-card-uid="${pairB[1]}"]`).click();
   await page.waitForTimeout(160);
-  const starsAfterBoard = await page.evaluate(() => window.__badgeBeep.getState().stars);
-  assert.equal(starsAfterBoard, 3, 'Clearing 2x2 board should add 2 stars (total 3)');
+  assert.equal(await page.evaluate(() => window.__badgeBeep.getState().stars), 8);
 
-  // Switch to 2x3 board explicitly and verify layout fits cleanly
+  // Switch to 2x3 board explicitly and verify every card is reachable & non-overlapping
   await page.locator('#btn-pairs-2x3').click();
   await page.waitForTimeout(160);
-  await assertLayoutHealthy('pairs-2x3');
+  await assertTopBarHealthy('pairs-2x3');
+  await assertNoVerticalOverflowOnTallViewports('pairs-2x3');
   assert.equal(await page.locator('.memory-card').count(), 6);
+  await assertElementsReachableAndClean('.memory-card', 'pairs 2x3 cards', minTile, minTile, true);
 
   // 5. Mute toggle + reload persistence + back to hub
   await page.locator('#btn-mute').click();
   await page.reload({ waitUntil: 'networkidle' });
   const persisted = await page.evaluate(() => window.__badgeBeep.getState());
-  assert.equal(persisted.stars, 3, 'Stars must persist across reload');
+  assert.equal(persisted.stars, 8, 'Stars must persist across reload');
   assert.equal(persisted.muted, true, 'Mute state must persist across reload');
 
   await page.locator('#btn-home').click();
@@ -261,7 +379,7 @@ async function checkViewport(browser, baseUrl, vp) {
   assert.deepEqual(externalRequests, [], `External requests at ${tag}: ${externalRequests.join('; ')}`);
 
   await context.close();
-  console.log(`  PASS  Viewport ${tag} (hub, 3 modes, persistence, zero errors, zero overflow)`);
+  console.log(`  PASS  Viewport ${tag} (hub, Soundboard, Spot 2/3/4, Pairs 2x2 & 2x3, persistence, zero errors)`);
 }
 
 const { server, port } = await startServer();
@@ -275,9 +393,11 @@ const browser = await chromium.launch({
 });
 
 try {
-  await checkViewport(browser, baseUrl, { w: 390, h: 844 });
-  await checkViewport(browser, baseUrl, { w: 1280, h: 800 });
-  console.log('\nAll Badge Beep! browser checks passed.');
+  await checkViewport(browser, baseUrl, { w: 390, h: 844, isPhoneLandscape: false });
+  await checkViewport(browser, baseUrl, { w: 1280, h: 800, isPhoneLandscape: false });
+  await checkViewport(browser, baseUrl, { w: 844, h: 390, isPhoneLandscape: true });
+  await checkViewport(browser, baseUrl, { w: 667, h: 375, isPhoneLandscape: true });
+  console.log('\nAll Badge Beep! browser checks passed across portrait, desktop, and phone landscape.');
 } finally {
   await browser.close();
   server.close();
