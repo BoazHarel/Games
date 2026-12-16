@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0284c7">
+  <link rel="icon" type="image/png" href="../web/favicon.png">
+  <title>Capital Quest</title>
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <div id="app" class="app" data-phase="question" data-mode="forward">
+    <header class="top-bar" aria-label="Game controls">
+      <a id="btn-home" class="top-btn home-btn" href="../index.html" aria-label="Back to All Games">
+        <span class="home-icon" aria-hidden="true">🏠</span>
+        <span class="home-label">Games</span>
+      </a>
+
+      <nav id="mode-switcher" class="mode-switcher" aria-label="Quiz mode">
+        <button id="btn-mode-forward" class="mode-pill is-active" type="button" data-mode="forward" aria-pressed="true">
+          Capitals
+        </button>
+        <button id="btn-mode-reverse" class="mode-pill" type="button" data-mode="reverse" aria-pressed="false">
+          Reverse
+        </button>
+        <button id="btn-mode-mixed" class="mode-pill" type="button" data-mode="mixed" aria-pressed="false">
+          Mix
+        </button>
+      </nav>
+
+      <div class="top-right">
+        <div class="star-pill" aria-label="Total stars earned">
+          <span class="star-icon" aria-hidden="true">⭐</span>
+          <span id="total-stars" class="star-value">0</span>
+        </div>
+        <button id="btn-mute" class="top-btn sound-btn" type="button" aria-label="Toggle sound" aria-pressed="false">
+          <span id="mute-icon" aria-hidden="true">🔊</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main-stage">
+      <!-- QUIZ VIEW (Question + Feedback) -->
+      <section id="quiz-view" class="quiz-card" aria-label="Capital Quiz">
+        <div class="progress-bar-row">
+          <span id="progress-label" class="progress-label">Question 1 of 10</span>
+          <div id="progress-dots" class="progress-dots" aria-hidden="true"></div>
+          <span id="round-stars-badge" class="round-stars-badge" aria-label="Stars this round">⭐ 0</span>
+        </div>
+
+        <div class="quiz-layout">
+          <!-- LEFT / TOP: Prompt + Feedback + Next -->
+          <div class="prompt-column">
+            <div id="prompt-box" class="prompt-box">
+              <div id="prompt-visual" class="prompt-visual"></div>
+              <div class="prompt-text-wrap">
+                <span id="prompt-tag" class="prompt-tag">Europe</span>
+                <h1 id="prompt-heading" class="prompt-heading">What is the capital of France?</h1>
+              </div>
+            </div>
+
+            <div id="feedback-banner" class="feedback-banner is-hidden" role="status" aria-live="polite">
+              <div class="feedback-header">
+                <span id="feedback-badge" class="feedback-badge">⭐ +1 Star!</span>
+                <p id="feedback-title" class="feedback-title"></p>
+              </div>
+              <p id="feedback-note" class="feedback-note is-hidden"></p>
+            </div>
+
+            <div id="next-action-wrap" class="next-action-wrap is-hidden">
+              <button id="btn-next" class="primary-btn next-btn" type="button">
+                <span id="btn-next-label">Next Question</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- RIGHT / BOTTOM: Choices + Map Reveal -->
+          <div class="interact-column">
+            <div id="map-card" class="map-card is-hidden" aria-label="World map location">
+              <div class="map-canvas-wrap">
+                <canvas id="world-map-canvas" class="world-map-canvas" width="640" height="320"></canvas>
+              </div>
+              <div class="map-caption">
+                <img id="map-flag" class="map-flag" src="" alt="" width="28" height="20">
+                <span id="map-caption-text" class="map-caption-text"></span>
+                <span id="map-zoom-pill" class="map-zoom-pill is-hidden">Zoomed in</span>
+              </div>
+            </div>
+
+            <div id="choices-grid" class="choices-grid" role="group" aria-label="Answer choices"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- END / SUMMARY VIEW -->
+      <section id="summary-view" class="summary-card is-hidden" aria-label="Round Summary">
+        <div class="summary-layout">
+          <div class="summary-hero">
+            <div class="trophy-circle" aria-hidden="true">🏆</div>
+            <h1 id="summary-score-heading" class="summary-score-heading">8 / 10 ⭐</h1>
+            <p id="summary-message" class="summary-message">Awesome job! You know your world capitals!</p>
+
+            <div class="summary-stats">
+              <div class="stat-chip">
+                <span class="stat-label">Best Round</span>
+                <span id="stat-best" class="stat-value">8 / 10</span>
+              </div>
+              <div class="stat-chip">
+                <span class="stat-label">Total Stars</span>
+                <span id="stat-total" class="stat-value">⭐ 8</span>
+              </div>
+              <div class="stat-chip">
+                <span class="stat-label">Capitals Known</span>
+                <span id="stat-mastered" class="stat-value">8 / 60</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="summary-side">
+            <div id="summary-review-box" class="summary-review-box is-hidden">
+              <h2 class="review-heading">Capitals to Remember</h2>
+              <ul id="summary-review-list" class="review-list"></ul>
+            </div>
+
+            <div class="summary-actions">
+              <button id="btn-play-again" class="primary-btn play-again-btn" type="button">
+                🌍 Play Again
+              </button>
+              <button id="btn-switch-mode" class="secondary-btn switch-mode-btn" type="button">
+                🔄 Try Reverse Mode
+              </button>
+              <a id="btn-summary-home" class="ghost-btn summary-home-btn" href="../index.html">
+                🏠 Back to All Games
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
