@@ -1,0 +1,940 @@
+:root {
+  --bg-deep: #060a1e;
+  --panel-bg: rgba(14, 24, 58, 0.92);
+  --panel-border: rgba(132, 182, 255, 0.28);
+  --text-main: #f4f8ff;
+  --text-soft: #b8ccf0;
+  --accent-cyan: #5ceeff;
+  --accent-gold: #ffd84d;
+  --accent-coral: #ff7754;
+  --accent-mint: #52f2b8;
+  --btn-bg: rgba(24, 41, 92, 0.92);
+  --btn-hover: rgba(38, 63, 134, 0.96);
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --font-stack: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  font-family: var(--font-stack);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.app-shell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(circle at 20% 20%, #111c48, #060a1e 72%);
+}
+
+/* ── Top HUD Bar ─────────────────────────────────────────────────────────── */
+
+.top-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(8, 14, 38, 0.94);
+  border-bottom: 1px solid var(--panel-border);
+  z-index: 10;
+}
+
+.top-left,
+.top-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand-title {
+  display: none;
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+  color: #ffffff;
+  white-space: nowrap;
+  padding-left: 4px;
+}
+
+@media (min-width: 920px) {
+  .brand-title {
+    display: block;
+  }
+}
+
+.hud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(142, 190, 255, 0.34);
+  background: var(--btn-bg);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+}
+
+.hud-btn:hover {
+  background: var(--btn-hover);
+  border-color: rgba(142, 214, 255, 0.62);
+}
+
+.hud-btn:active {
+  transform: scale(0.96);
+}
+
+.hud-btn:focus-visible,
+.mode-btn:focus-visible,
+.hint-btn:focus-visible,
+.primary-btn:focus-visible,
+.secondary-btn:focus-visible {
+  outline: 2.5px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.btn-passport {
+  border-color: rgba(255, 216, 77, 0.5);
+  background: linear-gradient(135deg, rgba(46, 56, 118, 0.95), rgba(24, 34, 78, 0.95));
+}
+
+.count-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 216, 77, 0.2);
+  color: var(--accent-gold);
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.btn-icon {
+  min-width: 38px;
+  padding: 6px 8px;
+  font-size: 1.05rem;
+}
+
+.mode-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(12, 22, 56, 0.95);
+  border: 1.5px solid rgba(142, 190, 255, 0.3);
+  gap: 3px;
+}
+
+.mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 5px 12px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-soft);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.mode-btn.is-active {
+  background: linear-gradient(135deg, #2788ff, #42c2ff);
+  color: #041229;
+  box-shadow: 0 2px 10px rgba(66, 194, 255, 0.35);
+}
+
+/* ── Starfield Map Stage ─────────────────────────────────────────────────── */
+
+.stage-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+
+#space-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+/* Gentle non-blocking docked retry nudge strip (never covers canvas planets) */
+.nudge-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 12px;
+  background: linear-gradient(90deg, rgba(16, 36, 86, 0.96), rgba(22, 48, 108, 0.96), rgba(16, 36, 86, 0.96));
+  border-top: 1px solid rgba(92, 238, 255, 0.45);
+  color: #e8f6ff;
+  font-size: 0.88rem;
+  font-weight: 600;
+  z-index: 9;
+  animation: fadeIn 0.16s ease-out;
+}
+
+.nudge-text {
+  line-height: 1.3;
+}
+
+.nudge-close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nudge-close:hover {
+  background: rgba(255, 255, 255, 0.24);
+}
+
+/* ── Bottom Mission Bar ──────────────────────────────────────────────────── */
+
+.mission-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: linear-gradient(180deg, rgba(12, 22, 56, 0.95), rgba(8, 15, 40, 0.98));
+  border-top: 1.5px solid var(--panel-border);
+  z-index: 10;
+}
+
+.mission-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mission-badge {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(92, 238, 255, 0.16);
+  border: 1px solid rgba(92, 238, 255, 0.45);
+  color: var(--accent-cyan);
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.mission-badge.is-explore {
+  background: rgba(82, 242, 184, 0.16);
+  border-color: rgba(82, 242, 184, 0.45);
+  color: var(--accent-mint);
+}
+
+.mission-copy {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mission-clue {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #ffffff;
+}
+
+.mission-hint {
+  margin: 3px 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--accent-gold);
+}
+
+.hint-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 216, 77, 0.65);
+  background: rgba(255, 216, 77, 0.16);
+  color: #ffe884;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.hint-btn:hover {
+  background: rgba(255, 216, 77, 0.28);
+}
+
+.hint-btn:active {
+  transform: scale(0.96);
+}
+
+.hint-btn.is-active {
+  background: rgba(255, 216, 77, 0.32);
+  color: #ffffff;
+}
+
+/* ── Discovery Fact Card Modal ───────────────────────────────────────────── */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: rgba(4, 8, 24, 0.74);
+  backdrop-filter: blur(5px);
+  z-index: 40;
+  animation: fadeIn 0.18s ease-out;
+}
+
+.fact-card {
+  width: min(100%, 480px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 22px 22px 20px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(165deg, rgba(20, 35, 82, 0.98), rgba(10, 18, 46, 0.99));
+  border: 2px solid rgba(92, 238, 255, 0.5);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.65), 0 0 36px rgba(66, 194, 255, 0.18);
+  animation: popIn 0.22s ease-out;
+}
+
+.fact-visual {
+  flex: 0 0 auto;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 45% 45%, rgba(44, 72, 148, 0.5), rgba(8, 14, 36, 0.92));
+  border: 2px solid rgba(132, 196, 255, 0.32);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#fact-canvas {
+  width: 128px;
+  height: 128px;
+  display: block;
+}
+
+.fact-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.fact-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.fact-ribbon {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffd84d, #ffaa33);
+  color: #1a1200;
+  font-size: 0.78rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.fact-ribbon.is-returning {
+  background: rgba(82, 242, 184, 0.2);
+  border: 1px solid rgba(82, 242, 184, 0.55);
+  color: var(--accent-mint);
+}
+
+.fact-category {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(142, 190, 255, 0.16);
+  color: #cbe2ff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.fact-name {
+  margin: 2px 0 0;
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1.15;
+  color: #ffffff;
+}
+
+.fact-text {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #e6f1ff;
+}
+
+.fact-all-done {
+  margin: 2px 0 0;
+  padding: 7px 12px;
+  border-radius: 12px;
+  background: rgba(255, 216, 77, 0.16);
+  border: 1px solid rgba(255, 216, 77, 0.5);
+  color: #ffe884;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.fact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  width: 100%;
+}
+
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 10px 22px;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #32a8ff, #54e8ff);
+  color: #03152e;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(50, 168, 255, 0.38);
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.primary-btn:hover {
+  filter: brightness(1.07);
+}
+
+.primary-btn:active {
+  transform: scale(0.97);
+}
+
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 216, 77, 0.55);
+  background: rgba(255, 216, 77, 0.14);
+  color: #ffe884;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+
+.secondary-btn:hover {
+  background: rgba(255, 216, 77, 0.24);
+}
+
+/* ── Space Passport Full-Screen Overlay ──────────────────────────────────── */
+
+.passport-overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 20% 10%, #142258, #060a1e 72%);
+  z-index: 50;
+  animation: fadeIn 0.18s ease-out;
+}
+
+.passport-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(8, 14, 38, 0.96);
+  border-bottom: 1px solid var(--panel-border);
+}
+
+.passport-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.passport-title {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.passport-progress-pill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 216, 77, 0.2);
+  border: 1px solid rgba(255, 216, 77, 0.5);
+  color: var(--accent-gold);
+  font-size: 0.82rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.passport-progress-bar-wrap {
+  flex: 0 0 auto;
+  padding: 8px 14px 4px;
+}
+
+.passport-progress-track {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(142, 190, 255, 0.16);
+  overflow: hidden;
+}
+
+.passport-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #42c2ff, #52f2b8, #ffd84d);
+  transition: width 0.35s ease;
+}
+
+.passport-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 14px 24px;
+}
+
+.passport-grid {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.stamp-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 6px;
+  padding: 12px 10px;
+  border-radius: 16px;
+  background: rgba(16, 28, 66, 0.72);
+  border: 1.5px solid rgba(132, 182, 255, 0.22);
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.stamp-card.is-stamped {
+  padding-top: 26px;
+  background: linear-gradient(165deg, rgba(24, 46, 102, 0.94), rgba(12, 24, 58, 0.96));
+  border-color: rgba(255, 216, 77, 0.56);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+  cursor: pointer;
+}
+
+.stamp-card.is-stamped:hover {
+  transform: translateY(-2px);
+  border-color: #ffe270;
+}
+
+.stamp-seal {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 216, 77, 0.2);
+  border: 1px solid rgba(255, 216, 77, 0.65);
+  color: var(--accent-gold);
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.stamp-canvas {
+  width: 72px;
+  height: 72px;
+  display: block;
+}
+
+.stamp-name {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.stamp-card:not(.is-stamped) .stamp-name {
+  color: #8ca4d4;
+}
+
+.stamp-cat {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #8fd9ff;
+}
+
+.stamp-fact {
+  margin: 2px 0 0;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: #d6e6ff;
+}
+
+.stamp-locked-hint {
+  margin: 2px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.3;
+  color: #889ec9;
+}
+
+/* ── Responsive Phone Portrait (<= 520px width) ──────────────────────────── */
+
+@media (max-width: 520px) {
+  .top-bar {
+    padding: 7px 6px;
+    gap: 4px;
+  }
+
+  .top-left,
+  .top-right {
+    gap: 4px;
+  }
+
+  .hud-btn {
+    min-height: 36px;
+    padding: 5px 8px;
+    font-size: 0.78rem;
+    gap: 4px;
+  }
+
+  .count-pill {
+    padding: 2px 5px;
+    font-size: 0.74rem;
+  }
+
+  .btn-icon {
+    min-width: 34px;
+    padding: 5px 6px;
+    font-size: 0.95rem;
+  }
+
+  .passport-word,
+  .mode-btn .btn-emoji {
+    display: none;
+  }
+
+  .mode-switch {
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .mode-btn {
+    padding: 4px 9px;
+    font-size: 0.78rem;
+    gap: 3px;
+  }
+
+  .mission-bar {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+
+  .mission-main {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+
+  .mission-clue {
+    font-size: 0.94rem;
+  }
+
+  .mission-hint {
+    font-size: 0.82rem;
+  }
+
+  .hint-btn {
+    min-height: 38px;
+    padding: 7px 11px;
+    font-size: 0.85rem;
+  }
+
+  .passport-header {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .passport-title {
+    font-size: 0.96rem;
+  }
+
+  .passport-progress-pill {
+    font-size: 0.74rem;
+    padding: 3px 8px;
+  }
+
+  .btn-passport-back span:last-child {
+    font-size: 0.8rem;
+  }
+
+  .passport-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}
+
+/* ── Responsive Phone Landscape (e.g. 667x375, 844x390) ──────────────────── */
+
+@media (max-height: 450px) {
+  .top-bar {
+    padding: 5px 10px;
+    gap: 6px;
+  }
+
+  .hud-btn {
+    min-height: 34px;
+    padding: 4px 10px;
+    font-size: 0.84rem;
+  }
+
+  .btn-icon {
+    min-width: 34px;
+    padding: 4px 7px;
+  }
+
+  .mode-btn {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 0.84rem;
+  }
+
+  .mission-bar {
+    padding: 6px 12px;
+    gap: 10px;
+  }
+
+  .mission-badge {
+    padding: 4px 9px;
+    font-size: 0.78rem;
+  }
+
+  .mission-clue {
+    font-size: 0.94rem;
+    line-height: 1.28;
+  }
+
+  .mission-hint {
+    font-size: 0.8rem;
+    margin-top: 2px;
+  }
+
+  .hint-btn {
+    min-height: 34px;
+    padding: 5px 12px;
+    font-size: 0.84rem;
+  }
+
+  .nudge-banner {
+    padding: 4px 10px;
+    font-size: 0.82rem;
+  }
+
+  /* Horizontal 2-column Discovery Card fits cleanly inside 375px height */
+  .fact-card {
+    width: min(96%, 600px);
+    flex-direction: row;
+    align-items: center;
+    text-align: left;
+    padding: 14px 18px;
+    gap: 16px;
+  }
+
+  .fact-visual {
+    width: 110px;
+    height: 110px;
+  }
+
+  #fact-canvas {
+    width: 106px;
+    height: 106px;
+  }
+
+  .fact-body {
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .fact-tags {
+    justify-content: flex-start;
+  }
+
+  .fact-name {
+    font-size: 1.3rem;
+  }
+
+  .fact-text {
+    font-size: 0.94rem;
+    line-height: 1.35;
+  }
+
+  .fact-actions {
+    justify-content: flex-start;
+    margin-top: 4px;
+  }
+
+  .primary-btn,
+  .secondary-btn {
+    min-height: 38px;
+    padding: 7px 16px;
+    font-size: 0.9rem;
+  }
+
+  .passport-header {
+    padding: 6px 12px;
+  }
+
+  .passport-title {
+    font-size: 1rem;
+  }
+
+  .passport-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stamp-card {
+    padding: 9px 8px;
+  }
+
+  .stamp-canvas {
+    width: 56px;
+    height: 56px;
+  }
+}
+
+@media (max-height: 450px) and (min-width: 760px) {
+  .passport-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes popIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
