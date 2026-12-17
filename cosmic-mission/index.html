@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Cosmic Mission</title>
+  <link rel="icon" type="image/png" href="../web/favicon.png">
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="top-bar" aria-label="Game controls">
+      <div class="top-left">
+        <a id="btn-home" href="../index.html" class="hud-btn btn-home" aria-label="Back to Games hub">
+          <span aria-hidden="true">←</span>
+          <span>Games</span>
+        </a>
+        <div class="brand-title" aria-hidden="true">🚀 Cosmic Mission</div>
+      </div>
+
+      <div class="mode-switch" role="group" aria-label="Game mode">
+        <button id="btn-mode-mission" type="button" class="mode-btn is-active" data-mode="mission" aria-pressed="true">
+          <span class="btn-emoji" aria-hidden="true">🎯</span>
+          <span>Mission</span>
+        </button>
+        <button id="btn-mode-explore" type="button" class="mode-btn" data-mode="explore" aria-pressed="false">
+          <span class="btn-emoji" aria-hidden="true">🔭</span>
+          <span>Explore</span>
+        </button>
+      </div>
+
+      <div class="top-right">
+        <button id="btn-passport" type="button" class="hud-btn btn-passport" aria-label="Open Space Passport">
+          <span aria-hidden="true">📘</span>
+          <span class="passport-word">Passport</span>
+          <span id="passport-count" class="count-pill">0/20</span>
+        </button>
+        <button id="btn-mute" type="button" class="hud-btn btn-icon" aria-label="Mute sound" aria-pressed="false">
+          <svg class="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon>
+            <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+            <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"></path>
+          </svg>
+          <svg class="icon-sound-off hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"></polygon>
+            <line x1="22" y1="9" x2="16" y2="15"></line>
+            <line x1="16" y1="9" x2="22" y2="15"></line>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="space-canvas" aria-label="Interactive space map with planets, moons, nebulae, and stars"></canvas>
+    </main>
+
+    <div id="nudge-banner" class="nudge-banner hidden" role="status" aria-live="polite">
+      <span id="nudge-text" class="nudge-text"></span>
+      <button id="btn-nudge-close" type="button" class="nudge-close" aria-label="Dismiss message">✕</button>
+    </div>
+
+    <section class="mission-bar" aria-label="Current mission">
+      <div class="mission-main">
+        <span id="mission-badge" class="mission-badge">🎯 Mission</span>
+        <div class="mission-copy">
+          <p id="mission-clue" class="mission-clue">Loading cosmic mission…</p>
+          <p id="mission-hint" class="mission-hint hidden"></p>
+        </div>
+      </div>
+      <button id="btn-hint" type="button" class="hint-btn">
+        <span aria-hidden="true">💡</span>
+        <span>Hint</span>
+      </button>
+    </section>
+  </div>
+
+  <!-- Discovery / Scan Fact Card Modal -->
+  <div id="fact-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fact-name">
+    <div class="fact-card">
+      <div class="fact-visual">
+        <canvas id="fact-canvas" width="160" height="160" aria-hidden="true"></canvas>
+      </div>
+      <div class="fact-body">
+        <div class="fact-tags">
+          <span id="fact-ribbon" class="fact-ribbon">★ NEW STAMP!</span>
+          <span id="fact-category" class="fact-category">Planet</span>
+        </div>
+        <h2 id="fact-name" class="fact-name">Saturn</h2>
+        <p id="fact-text" class="fact-text"></p>
+        <p id="fact-all-done" class="fact-all-done hidden">🏆 Amazing! You stamped all 20 Space Passport discoveries!</p>
+        <div class="fact-actions">
+          <button id="btn-fact-continue" type="button" class="primary-btn">Next Mission 🚀</button>
+          <button id="btn-fact-passport" type="button" class="secondary-btn">📘 Passport</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Space Passport Overlay -->
+  <div id="passport-modal" class="passport-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="passport-title">
+    <header class="passport-header">
+      <button id="btn-passport-close" type="button" class="hud-btn btn-passport-back">
+        <span aria-hidden="true">←</span>
+        <span>Back to Map</span>
+      </button>
+      <div class="passport-title-wrap">
+        <h1 id="passport-title" class="passport-title">📘 Space Passport</h1>
+        <span id="passport-progress-text" class="passport-progress-pill">0 / 20 Stamped</span>
+      </div>
+      <a id="btn-passport-home" href="../index.html" class="hud-btn btn-home">
+        <span aria-hidden="true">←</span>
+        <span>Games</span>
+      </a>
+    </header>
+
+    <div class="passport-progress-bar-wrap" aria-hidden="true">
+      <div class="passport-progress-track">
+        <div id="passport-progress-fill" class="passport-progress-fill" style="width: 0%"></div>
+      </div>
+    </div>
+
+    <div class="passport-scroll">
+      <div id="passport-grid" class="passport-grid"></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
