@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Monster Truck Wash &amp; Tune-Up</title>
+  <link rel="icon" type="image/png" href="../web/favicon.png">
+  <link rel="stylesheet" href="src/styles.css">
+</head>
+<body>
+  <div class="app" id="app" data-phase="washing">
+    <header class="top-bar" aria-label="Garage Controls">
+      <div class="top-bar-main">
+        <a id="btn-home" class="icon-btn home-btn" href="../index.html" aria-label="Back to Games Hub" title="Games Hub">
+          <svg viewBox="0 0 36 36" aria-hidden="true">
+            <path d="M5 17 L18 6 L31 17" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M9 16 V29 H15 V22 H21 V29 H27 V16" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linejoin="round"/>
+          </svg>
+        </a>
+
+        <nav class="vehicle-picker vehicle-picker-inline" id="vehicle-picker-inline" aria-label="Choose Vehicle"></nav>
+
+        <div class="top-right-group">
+          <div class="star-badge" id="star-badge" aria-label="Stars earned">
+            <svg viewBox="0 0 32 32" aria-hidden="true">
+              <path d="M16 2.5 L20.1 10.8 L29.2 12.1 L22.6 18.5 L24.2 27.6 L16 23.3 L7.8 27.6 L9.4 18.5 L2.8 12.1 L11.9 10.8 Z" fill="#ffd43b" stroke="#e67700" stroke-width="2" stroke-linejoin="round"/>
+            </svg>
+            <span id="star-count">0</span>
+          </div>
+
+          <button id="btn-horn" class="icon-btn horn-btn" type="button" aria-label="Honk Horn" title="Honk!">
+            <svg viewBox="0 0 36 36" aria-hidden="true">
+              <path d="M6 19 C6 15 11 15 17 13 L26 8 V28 L17 23 C11 21 6 21 6 19 Z" fill="#ff9f1c" stroke="#222" stroke-width="2.4" stroke-linejoin="round"/>
+              <path d="M29 13 Q33 18 29 23" fill="none" stroke="#e63946" stroke-width="2.8" stroke-linecap="round"/>
+              <path d="M32 10 Q36 18 32 26" fill="none" stroke="#ffd166" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </button>
+
+          <button id="btn-mute" class="icon-btn mute-btn" type="button" aria-label="Toggle Sound" aria-pressed="false" title="Sound">
+            <svg class="ico-sound-on" viewBox="0 0 36 36" aria-hidden="true">
+              <path d="M6 14 H12 L20 8 V28 L12 22 H6 Z" fill="currentColor"/>
+              <path d="M24 13 Q28 18 24 23" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+              <path d="M27.5 9.5 Q33 18 27.5 26.5" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+            <svg class="ico-sound-off" viewBox="0 0 36 36" aria-hidden="true">
+              <path d="M6 14 H12 L20 8 V28 L12 22 H6 Z" fill="currentColor"/>
+              <path d="M24 13 L32 23 M32 13 L24 23" stroke="#e63946" stroke-width="3.4" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <nav class="vehicle-picker vehicle-picker-row" id="vehicle-picker-row" aria-label="Choose Vehicle"></nav>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-wrap" id="stage-wrap" aria-label="Truck Wash Bay">
+        <canvas id="garage-canvas"></canvas>
+
+        <!-- Visual-only progress indicator (zero reading) -->
+        <div class="stage-hud" aria-hidden="true">
+          <div class="clean-meter" id="clean-meter">
+            <span class="meter-dot meter-mud"></span>
+            <div class="meter-track">
+              <div class="meter-fill" id="clean-meter-fill"></div>
+            </div>
+            <span class="meter-dot meter-sparkle">
+              <svg viewBox="0 0 24 24">
+                <path d="M12 2 L14.6 9.4 L22 12 L14.6 14.6 L12 22 L9.4 14.6 L2 12 L9.4 9.4 Z" fill="#ffd43b" stroke="#e67700" stroke-width="1.4"/>
+              </svg>
+            </span>
+          </div>
+
+          <div class="repair-pips" id="repair-pips"></div>
+        </div>
+      </section>
+
+      <aside class="tool-dock" id="tool-dock" aria-label="Garage Tools">
+        <!-- Wash tools panel -->
+        <div class="dock-panel dock-wash" id="dock-wash">
+          <button id="tool-sponge" class="tool-btn is-selected" type="button" data-wash-tool="sponge" aria-label="Bubble Sponge" aria-pressed="true"></button>
+          <button id="tool-hose" class="tool-btn" type="button" data-wash-tool="hose" aria-label="Water Hose" aria-pressed="false"></button>
+        </div>
+
+        <!-- Tune-up tools panel -->
+        <div class="dock-panel dock-tuneup is-hidden" id="dock-tuneup"></div>
+
+        <!-- Celebration action panel -->
+        <div class="dock-panel dock-celebrate is-hidden" id="dock-celebrate">
+          <button id="btn-celebrate-horn" class="tool-btn celebrate-horn-btn" type="button" aria-label="Honk and Rev">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M10 34 C10 27 19 26 29 22 L46 13 V51 L29 42 C19 38 10 37 10 34 Z" fill="#ff9f1c" stroke="#222" stroke-width="3.5" stroke-linejoin="round"/>
+              <path d="M51 22 Q58 32 51 42" fill="none" stroke="#e63946" stroke-width="4" stroke-linecap="round"/>
+              <path d="M56 16 Q64 32 56 48" fill="none" stroke="#ffd166" stroke-width="3.4" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <button id="btn-next-truck" class="tool-btn next-truck-btn" type="button" aria-label="Next Vehicle">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="26" fill="#40c057" stroke="#2b8a3e" stroke-width="3.5"/>
+              <path d="M22 32 H40 M33 21 L44 32 L33 43" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
