@@ -1,0 +1,668 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #2b4c7e;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  height: 100vh;
+  background: linear-gradient(180deg, #3a86ff 0%, #264653 100%);
+  overflow: hidden;
+}
+
+/* ==================== TOP BAR ==================== */
+.top-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px;
+  background: linear-gradient(180deg, #1d3557 0%, #264653 100%);
+  border-bottom: 3px solid rgba(255, 255, 255, 0.2);
+  z-index: 5;
+}
+
+.top-bar-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+}
+
+.top-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  border-radius: 14px;
+  background: #f8f9fa;
+  color: #1d3557;
+  cursor: pointer;
+  text-decoration: none;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.icon-btn svg {
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+}
+
+.icon-btn:active {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+}
+
+.home-btn {
+  background: #ffd166;
+  color: #1d3557;
+  border-color: #fff3bf;
+}
+
+.horn-btn {
+  background: #fff3bf;
+  border-color: #ffd166;
+}
+
+.mute-btn {
+  background: #e9ecef;
+}
+
+.mute-btn .ico-sound-off {
+  display: none;
+}
+
+.mute-btn.is-muted {
+  background: #ffe3e3;
+  border-color: #ffa8a8;
+}
+
+.mute-btn.is-muted .ico-sound-on {
+  display: none;
+}
+
+.mute-btn.is-muted .ico-sound-off {
+  display: block;
+}
+
+.star-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2.5px solid #ffd43b;
+  color: #fff;
+  font-size: 22px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.star-badge svg {
+  width: 26px;
+  height: 26px;
+}
+
+.star-badge.is-pop {
+  animation: popBounce 0.45s ease;
+}
+
+/* Vehicle picker */
+.vehicle-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.vehicle-picker-row {
+  display: none;
+}
+
+.vehicle-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 46px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 3px;
+  border-radius: 13px;
+  border: 3px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.22);
+  transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.vehicle-pick-btn svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.vehicle-pick-btn.is-active {
+  background: #fff9db;
+  border-color: #ffd43b;
+  transform: scale(1.06);
+  box-shadow: 0 0 0 3px rgba(255, 212, 59, 0.45), 0 3px 0 rgba(0, 0, 0, 0.22);
+}
+
+.vehicle-pick-btn:active {
+  transform: scale(0.95);
+}
+
+/* ==================== WORKSPACE ==================== */
+.workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.stage-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  overflow: hidden;
+  background: #c8f0ff;
+}
+
+#garage-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+
+/* Stage floating visual progress HUD */
+.stage-hud {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+.clean-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 3px solid #4cc9f0;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+.meter-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.meter-mud {
+  background: radial-gradient(circle at 35% 35%, #7c583c, #4a3222);
+  border: 2px solid #3b2416;
+}
+
+.meter-sparkle svg {
+  width: 22px;
+  height: 22px;
+}
+
+.meter-track {
+  width: 140px;
+  height: 16px;
+  border-radius: 999px;
+  background: #dee2e6;
+  overflow: hidden;
+  border: 2px solid #adb5bd;
+}
+
+.meter-fill {
+  width: 0%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #4cc9f0 0%, #52b788 60%, #ffd43b 100%);
+  transition: width 0.12s ease-out;
+}
+
+.repair-pips {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 3px solid #ffd43b;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+}
+
+.app[data-phase="tuneup"] .clean-meter,
+.app[data-phase="celebration"] .clean-meter {
+  display: none;
+}
+
+.app[data-phase="tuneup"] .repair-pips,
+.app[data-phase="celebration"] .repair-pips {
+  display: flex;
+}
+
+.repair-pip {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffe3e3;
+  border: 3px solid #ff6b6b;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.repair-pip.is-fixed {
+  background: #51cf66;
+  border-color: #2b8a3e;
+  transform: scale(1.12);
+}
+
+/* ==================== TOOL DOCK ==================== */
+.tool-dock {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 14px;
+  background: linear-gradient(180deg, #f4a261 0%, #e76f51 100%);
+  border-top: 4px solid #ffd166;
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.22);
+  z-index: 4;
+}
+
+.dock-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 560px;
+}
+
+.dock-panel.is-hidden {
+  display: none;
+}
+
+.tool-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 86px;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 8px;
+  border-radius: 22px;
+  border: 4px solid #ffffff;
+  background: #fff9db;
+  cursor: pointer;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.24);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.18s ease, border-color 0.18s ease;
+  flex-shrink: 0;
+}
+
+.tool-btn svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.tool-btn:active {
+  transform: translateY(4px) scale(0.95);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.24);
+}
+
+.tool-btn.is-selected {
+  background: #ffffff;
+  border-color: #4cc9f0;
+  transform: translateY(-4px) scale(1.06);
+  box-shadow: 0 0 0 4px rgba(76, 201, 240, 0.45), 0 8px 0 rgba(0, 0, 0, 0.22);
+}
+
+.dock-wash .tool-btn {
+  width: 124px;
+  height: 86px;
+}
+
+.dock-tuneup .tool-btn {
+  width: 86px;
+  height: 86px;
+}
+
+.dock-tuneup .tool-btn svg {
+  animation: gentleBob 1.7s ease-in-out infinite;
+}
+
+.dock-tuneup .tool-btn:nth-child(2) svg {
+  animation-delay: 0.25s;
+}
+.dock-tuneup .tool-btn:nth-child(3) svg {
+  animation-delay: 0.5s;
+}
+.dock-tuneup .tool-btn:nth-child(4) svg {
+  animation-delay: 0.75s;
+}
+
+.dock-tuneup .tool-btn.is-fixed {
+  background: #d3f9d8;
+  border-color: #40c057;
+}
+
+.dock-tuneup .tool-btn.is-fixed svg {
+  animation: none;
+}
+
+.tool-done-check {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #40c057;
+  border: 3px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.tool-done-check svg {
+  width: 16px;
+  height: 16px;
+}
+
+.dock-celebrate .tool-btn {
+  width: 118px;
+  height: 86px;
+}
+
+.next-truck-btn {
+  background: #ebfbee;
+  border-color: #69db7c;
+}
+
+.next-truck-btn svg {
+  animation: gentleBob 1.1s ease-in-out infinite;
+}
+
+.celebrate-horn-btn {
+  background: #fff3bf;
+  border-color: #ffd43b;
+}
+
+@keyframes gentleBob {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes popBounce {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+
+/* ==================== PHONE PORTRAIT (<= 600px wide) ==================== */
+@media (max-width: 600px) {
+  .top-bar {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+
+  .vehicle-picker-inline {
+    display: none;
+  }
+
+  .vehicle-picker-row {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .vehicle-picker-row .vehicle-pick-btn {
+    flex: 1 1 0;
+    width: auto;
+    height: 46px;
+  }
+
+  .tool-dock {
+    padding: 10px 8px;
+  }
+
+  .dock-panel {
+    gap: 10px;
+  }
+
+  .dock-wash .tool-btn {
+    width: 132px;
+    height: 84px;
+  }
+
+  .dock-tuneup .tool-btn {
+    width: 78px;
+    height: 78px;
+    padding: 6px;
+    border-radius: 18px;
+  }
+
+  .meter-track {
+    width: 116px;
+  }
+}
+
+/* ==================== PHONE LANDSCAPE (short height <= 460px) ==================== */
+@media (max-height: 460px) and (orientation: landscape) {
+  .top-bar {
+    padding: 4px 8px;
+    gap: 0;
+  }
+
+  .top-bar-main {
+    min-height: 44px;
+    gap: 6px;
+  }
+
+  .vehicle-picker-inline {
+    display: flex;
+    gap: 5px;
+  }
+
+  .vehicle-picker-row {
+    display: none;
+  }
+
+  .icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+
+  .icon-btn svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .star-badge {
+    height: 44px;
+    padding: 0 9px;
+    font-size: 18px;
+    gap: 4px;
+  }
+
+  .star-badge svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .vehicle-pick-btn {
+    width: 50px;
+    height: 44px;
+    border-radius: 11px;
+    border-width: 2.5px;
+  }
+
+  /* Side-by-side workspace: garage bay left, vertical/grid tool dock right! */
+  .workspace {
+    flex-direction: row;
+  }
+
+  .stage-hud {
+    top: 6px;
+  }
+
+  .clean-meter {
+    padding: 4px 10px;
+  }
+
+  .meter-track {
+    width: 104px;
+    height: 13px;
+  }
+
+  .tool-dock {
+    width: 152px;
+    padding: 8px;
+    border-top: none;
+    border-left: 4px solid #ffd166;
+    box-shadow: -4px 0 14px rgba(0, 0, 0, 0.22);
+  }
+
+  .dock-wash,
+  .dock-celebrate {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .dock-wash .tool-btn,
+  .dock-celebrate .tool-btn {
+    width: 118px;
+    height: 92px;
+  }
+
+  .dock-tuneup {
+    display: grid;
+    grid-template-columns: repeat(2, 62px);
+    grid-auto-rows: 68px;
+    justify-content: center;
+    align-content: center;
+    gap: 10px;
+  }
+
+  .dock-tuneup.is-hidden {
+    display: none;
+  }
+
+  .dock-tuneup .tool-btn {
+    width: 62px;
+    height: 68px;
+    padding: 5px;
+    border-radius: 16px;
+    border-width: 3px;
+  }
+
+  .tool-done-check {
+    width: 22px;
+    height: 22px;
+    top: -6px;
+    right: -6px;
+  }
+
+  .tool-done-check svg {
+    width: 12px;
+    height: 12px;
+  }
+}
+
+/* Extra-tight landscape (e.g. 667x375) */
+@media (max-height: 460px) and (max-width: 720px) and (orientation: landscape) {
+  .vehicle-pick-btn {
+    width: 46px;
+    height: 44px;
+  }
+
+  .tool-dock {
+    width: 142px;
+    padding: 6px;
+  }
+
+  .dock-wash .tool-btn,
+  .dock-celebrate .tool-btn {
+    width: 112px;
+    height: 88px;
+  }
+
+  .dock-tuneup {
+    grid-template-columns: repeat(2, 60px);
+    grid-auto-rows: 66px;
+    gap: 8px;
+  }
+
+  .dock-tuneup .tool-btn {
+    width: 60px;
+    height: 66px;
+  }
+}
