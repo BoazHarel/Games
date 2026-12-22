@@ -23,6 +23,10 @@
 - **Optional Fun Facts Guardrail:** Keep every world's Grade-3 `funFact` scientifically accurate and `<= 20` words in `tiny-planet-ride/src/biomes.js`, hidden by default in `#fact-card` so core play stays text-free for Gal, and never blocking or pausing riding (`pointer-events: none` on card body, verified by `node tiny-planet-ride/tests/run-tests.mjs`).
 - **Fun Fact Fact-Checking Guardrail:** Every fun fact in `tiny-planet-ride/src/biomes.js` must be verified against an authoritative astronomy source (such as NASA, ESA, or JPL) with the source noted beside the fact definition.
 
+## Badge Beep! — Guardrails
+
+- **Real Car Manufacturer Logos (Required):** All 16 badges in `car-badges/` (`ferrari`, `lamborghini`, `porsche`, `bmw`, `mercedes`, `audi`, `tesla`, `ford`, `chevrolet`, `jeep`, `toyota`, `subaru`, `volkswagen`, `volvo`, `maserati`, `mitsubishi`) must render faithful, full-color real manufacturer logos stored self-contained in `car-badges/assets/logos/<id>.svg` and bundled inline via `car-badges/src/real-logos.js` (zero runtime fetches, zero made-up geometric stand-ins). Verified by `node car-badges/tests/run-tests.mjs` and `node car-badges/tests/browser-check.mjs`.
+
 ## Games Hub — Shared Guardrails
 
 - **Phone-Landscape Viewport Guardrail:** Kid games must be checked in landscape phone sizes (e.g. `844x390` and `667x375`) alongside portrait and tablet/desktop so every button, badge, and card stays on screen or reachable by scrolling without overlapping.
