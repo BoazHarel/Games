@@ -1,5 +1,5 @@
 /**
- * Chomp Cosmos — Main Application Bootstrap, Input, & Loop
+ * Chomp Cosmos v2 — Main Application Bootstrap, Custom Vector HUD, Cosmetics & Loop
  */
 
 import { STAGES, getStageProgress } from './stages.js';
@@ -11,7 +11,25 @@ import {
   setStageForTesting,
   triggerMiniGame,
   spawnSpecial,
+  spawnHelperBuddy,
+  spawnBossEncounter,
 } from './sim.js';
+import {
+  HATS,
+  TRAILS,
+  loadProgress,
+  saveProgress,
+  recordRunProgress,
+  isHatUnlocked,
+  isTrailUnlocked,
+} from './cosmetics.js';
+import {
+  getStageSvg,
+  getUiIconSvg,
+  getEventSvg,
+  getHatSvg,
+  getTrailSvg,
+} from './icons.js';
 import { createAudioEngine } from './audio.js';
 import { createRenderer } from './renderer.js';
 
@@ -27,46 +45,191 @@ const eventBarFill = document.getElementById('event-bar-fill');
 const evoToast = document.getElementById('evo-toast');
 const evoToastFrom = document.getElementById('evo-toast-from');
 const evoToastTo = document.getElementById('evo-toast-to');
+const evoToastArrow = document.getElementById('evo-toast-arrow');
+const evoToastSpark = document.getElementById('evo-toast-spark');
 
 const hudStageCur = document.getElementById('hud-stage-cur');
 const hudStageNext = document.getElementById('hud-stage-next');
 const hudEvoFill = document.getElementById('hud-evo-fill');
 const hudStageDots = document.getElementById('hud-stage-dots');
 const hudScore = document.getElementById('hud-score');
+const hudScoreStar = document.getElementById('hud-score-star');
 const hudHearts = document.getElementById('hud-hearts');
-const victoryScore = document.getElementById('victory-score');
-const gameoverScore = document.getElementById('gameover-score');
-const gameoverStageIcon = document.getElementById('gameover-stage-icon');
+const hudCombo = document.getElementById('hud-combo');
+const hudComboIcon = document.getElementById('hud-combo-icon');
+const hudComboVal = document.getElementById('hud-combo-val');
 
-const btnPlay = document.getElementById('btn-play');
+const victoryIcons = document.getElementById('victory-icons');
+const victoryStar = document.getElementById('victory-star');
+const victoryScore = document.getElementById('victory-score');
+const gameoverStageIcon = document.getElementById('gameover-stage-icon');
+const gameoverStar = document.getElementById('gameover-star');
+const gameoverScore = document.getElementById('gameover-score');
+
+const titleBadge = document.getElementById('title-badge');
+const evoStrip = document.getElementById('evo-strip');
+const hatPicker = document.getElementById('hat-picker');
+const trailPicker = document.getElementById('trail-picker');
+
+const btnHome = document.getElementById('btn-home');
+const btnHomeTitle = document.getElementById('btn-home-title');
 const btnRestart = document.getElementById('btn-restart');
 const btnMute = document.getElementById('btn-mute');
 const btnMuteTitle = document.getElementById('btn-mute-title');
+const btnPlay = document.getElementById('btn-play');
 const btnEndless = document.getElementById('btn-endless');
 const btnVictoryReplay = document.getElementById('btn-victory-replay');
+const btnVictoryHome = document.getElementById('btn-victory-home');
 const btnGameoverReplay = document.getElementById('btn-gameover-replay');
+const btnGameoverHome = document.getElementById('btn-gameover-home');
+const dashIconEl = document.getElementById('dash-icon');
 const modeButtons = Array.from(document.querySelectorAll('.mode-pill'));
 
 const audio = createAudioEngine();
 const renderer = createRenderer(canvas);
+const progress = loadProgress();
 
 let selectedMode = 'adventure';
 const state = createInitialState({
   mode: selectedMode,
   viewportWidth: window.innerWidth,
   viewportHeight: window.innerHeight,
+  selectedHat: progress.selectedHat,
+  selectedTrail: progress.selectedTrail,
 });
-// Showcase the sunlit tropical Coral Reef aquarium live behind the Title screen;
-// pressing Play starts cleanly at Stage 0 (Microbe).
+
+// Showcase the sunlit tropical Coral Reef aquarium live behind the Title screen!
 setStageForTesting(state, 1);
+
+// Mount all static crisp custom SVG icons once!
+btnHome.innerHTML = getUiIconSvg('home');
+btnHomeTitle.innerHTML = getUiIconSvg('home');
+btnRestart.innerHTML = getUiIconSvg('restart');
+hudScoreStar.innerHTML = getUiIconSvg('star');
+hudComboIcon.innerHTML = getUiIconSvg('star');
+dashIconEl.innerHTML = getUiIconSvg('dash');
+btnPlay.innerHTML = getUiIconSvg('play');
+evoToastArrow.innerHTML = getUiIconSvg('arrow_right');
+evoToastSpark.innerHTML = getUiIconSvg('star');
+
+document.getElementById('mode-adventure').innerHTML = getUiIconSvg('mode_adventure');
+document.getElementById('mode-turbo').innerHTML = getUiIconSvg('mode_turbo');
+
+titleBadge.innerHTML = `
+  <span class="badge-svg-lg">${getStageSvg(1)}</span>
+  <span class="badge-svg-sm">${getUiIconSvg('star')}</span>
+  <span class="badge-svg-lg">${getStageSvg(6)}</span>
+`;
+
+evoStrip.innerHTML = STAGES.map((st, idx) =>
+  `<span class="strip-stage">${getStageSvg(st.index)}</span>${idx < STAGES.length - 1 ? `<span class="strip-arrow">${getUiIconSvg('arrow_right')}</span>` : ''}`
+).join('');
+
+victoryIcons.innerHTML = `
+  <span class="end-icon-svg">${getUiIconSvg('trophy')}</span>
+  <span class="end-icon-svg">${getStageSvg(6)}</span>
+  <span class="end-icon-svg">${getUiIconSvg('crown')}</span>
+`;
+victoryStar.innerHTML = getUiIconSvg('star');
+gameoverStar.innerHTML = getUiIconSvg('star');
+btnEndless.innerHTML = `${getStageSvg(6)}${getUiIconSvg('infinity')}`;
+btnVictoryReplay.innerHTML = getUiIconSvg('restart');
+btnVictoryHome.innerHTML = getUiIconSvg('home');
+btnGameoverReplay.innerHTML = getUiIconSvg('restart');
+btnGameoverHome.innerHTML = getUiIconSvg('home');
 
 // Build stage dots once
 hudStageDots.innerHTML = STAGES.map((_, idx) => `<span class="stage-dot" data-idx="${idx}"></span>`).join('');
 const dotEls = Array.from(hudStageDots.querySelectorAll('.stage-dot'));
 
-// Build hearts once
-hudHearts.innerHTML = Array.from({ length: 3 }, () => `<span class="heart-pip">🫧</span>`).join('');
+// Build heart pips once
+const heartFullSvg = getUiIconSvg('heart_full');
+const heartEmptySvg = getUiIconSvg('heart_empty');
+hudHearts.innerHTML = Array.from({ length: 3 }, () => `<span class="heart-pip">${heartFullSvg}</span>`).join('');
 const heartEls = Array.from(hudHearts.querySelectorAll('.heart-pip'));
+
+// Cache per-stage SVGs for ultra-fast HUD updates (zero DOM thrash!)
+const stageSvgCache = STAGES.map((st) => getStageSvg(st.index));
+const crownSvg = getUiIconSvg('crown');
+const eventSvgCache = {
+  bubble_frenzy: getEventSvg('bubble_frenzy'),
+  rainbow_rush: getEventSvg('rainbow_rush'),
+  vortex_feast: getEventSvg('vortex_feast'),
+  comet_rush: getEventSvg('comet_rush'),
+  supernova_chain: getEventSvg('supernova_chain'),
+  boss_encounter: getEventSvg('boss_encounter'),
+};
+
+let lastHudStageIdx = -1;
+let lastHudHearts = -1;
+let lastEventType = null;
+let lastEvoToastStage = -1;
+
+function renderCosmeticPickers() {
+  hatPicker.innerHTML = HATS.map((hat) => {
+    const unlocked = isHatUnlocked(hat.id, progress);
+    const active = state.selectedHat === hat.id;
+    return `
+      <button
+        type="button"
+        class="cosmetic-btn${active ? ' active' : ''}${unlocked ? '' : ' locked'}"
+        data-hat="${hat.id}"
+        aria-pressed="${String(active)}"
+        aria-disabled="${String(!unlocked)}"
+        aria-label="${hat.id} hat"
+      >
+        ${getHatSvg(hat.id)}
+        ${unlocked ? '' : `<span class="cosmetic-lock">${getUiIconSvg('lock')}</span>`}
+      </button>
+    `;
+  }).join('');
+
+  trailPicker.innerHTML = TRAILS.map((tr) => {
+    const unlocked = isTrailUnlocked(tr.id, progress);
+    const active = state.selectedTrail === tr.id;
+    return `
+      <button
+        type="button"
+        class="cosmetic-btn${active ? ' active' : ''}${unlocked ? '' : ' locked'}"
+        data-trail="${tr.id}"
+        aria-pressed="${String(active)}"
+        aria-disabled="${String(!unlocked)}"
+        aria-label="${tr.id} trail"
+      >
+        ${getTrailSvg(tr.id)}
+        ${unlocked ? '' : `<span class="cosmetic-lock">${getUiIconSvg('lock')}</span>`}
+      </button>
+    `;
+  }).join('');
+
+  hatPicker.querySelectorAll('[data-hat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      const id = btn.dataset.hat;
+      if (!isHatUnlocked(id, progress)) return;
+      state.selectedHat = id;
+      progress.selectedHat = id;
+      saveProgress(progress);
+      renderCosmeticPickers();
+      audio.handleEvents([{ type: 'bubble_pop', combo: 3 }]);
+    });
+  });
+
+  trailPicker.querySelectorAll('[data-trail]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      const id = btn.dataset.trail;
+      if (!isTrailUnlocked(id, progress)) return;
+      state.selectedTrail = id;
+      progress.selectedTrail = id;
+      saveProgress(progress);
+      renderCosmeticPickers();
+      audio.handleEvents([{ type: 'bubble_pop', combo: 5 }]);
+    });
+  });
+}
+
+renderCosmeticPickers();
 
 function handleResize() {
   const w = window.innerWidth;
@@ -80,12 +243,15 @@ handleResize();
 
 function syncMuteIcons() {
   const muted = audio.isMuted();
-  const icon = muted ? '🔇' : '🔊';
-  btnMute.textContent = icon;
-  btnMuteTitle.textContent = icon;
+  const svg = getUiIconSvg(muted ? 'sound_off' : 'sound_on');
+  btnMute.innerHTML = svg;
+  btnMuteTitle.innerHTML = svg;
   btnMute.setAttribute('aria-pressed', String(muted));
   btnMuteTitle.setAttribute('aria-pressed', String(muted));
+  btnMute.dataset.muted = String(muted);
+  btnMuteTitle.dataset.muted = String(muted);
 }
+syncMuteIcons();
 
 function toggleMute() {
   audio.toggleMute();
@@ -110,12 +276,19 @@ modeButtons.forEach((btn) => {
       b.classList.toggle('active', active);
       b.setAttribute('aria-pressed', String(active));
     });
+    audio.handleEvents([{ type: 'bubble_pop', combo: 2 }]);
   });
 });
 
 function beginPlay() {
   audio.unlock();
+  progress.gamesPlayed = (progress.gamesPlayed || 0) + 1;
+  saveProgress(progress);
   startGame(state, selectedMode);
+  lastHudStageIdx = -1;
+  lastHudHearts = -1;
+  lastEventType = null;
+  lastEvoToastStage = -1;
   syncOverlays();
   syncHud();
 }
@@ -140,14 +313,13 @@ dashBtn.addEventListener('pointerdown', (e) => {
   state.input.dashRequested = true;
 });
 
-// Pointer / Touch steering on canvas (works seamlessly for finger drag AND mouse move!)
+// Pointer / Touch steering on canvas (seamless finger drag + mouse move + 2nd finger dash!)
 let activePointerId = null;
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (state.phase !== 'playing') return;
   if (activePointerId !== null && e.pointerId !== activePointerId) {
-    // Second finger tap triggers Turbo Dash!
     state.input.dashRequested = true;
     return;
   }
@@ -233,75 +405,111 @@ function syncOverlays() {
   overlayGameOver.classList.toggle('hidden', state.phase !== 'gameover');
 
   if (state.phase === 'victory') {
+    recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
+    renderCosmeticPickers();
     victoryScore.textContent = String(state.score);
   } else if (state.phase === 'gameover') {
+    recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
+    renderCosmeticPickers();
     gameoverScore.textContent = String(state.score);
-    gameoverStageIcon.textContent = `${STAGES[state.stageIndex].icon} 💫`;
+    gameoverStageIcon.innerHTML = `<span class="end-icon-svg">${stageSvgCache[state.stageIndex]}</span><span class="end-icon-svg">${getUiIconSvg('star')}</span>`;
   }
 }
 
 function syncHud() {
   const stage = STAGES[state.stageIndex];
-  const nextStage = STAGES[state.stageIndex + 1];
-  const progress = getStageProgress(state.player.size, stage);
+  const progressFrac = getStageProgress(state.player.size, stage);
 
-  hudStageCur.textContent = stage.icon;
-  hudStageNext.textContent = nextStage ? nextStage.icon : '👑';
-  hudEvoFill.style.width = `${Math.max(5, Math.round(progress * 100))}%`;
+  if (lastHudStageIdx !== state.stageIndex) {
+    lastHudStageIdx = state.stageIndex;
+    hudStageCur.innerHTML = stageSvgCache[state.stageIndex];
+    hudStageNext.innerHTML = state.stageIndex + 1 < STAGES.length ? stageSvgCache[state.stageIndex + 1] : crownSvg;
+    dotEls.forEach((dot, idx) => {
+      dot.classList.toggle('done', idx < state.stageIndex);
+      dot.classList.toggle('current', idx === state.stageIndex);
+    });
+  }
+
+  hudEvoFill.style.width = `${Math.max(5, Math.round(progressFrac * 100))}%`;
   hudScore.textContent = String(state.score);
 
-  dotEls.forEach((dot, idx) => {
-    dot.classList.toggle('done', idx < state.stageIndex);
-    dot.classList.toggle('current', idx === state.stageIndex);
-  });
+  if (state.combo >= 3) {
+    const mult = 1 + Math.min(5, Math.floor(state.combo / 3));
+    hudCombo.classList.remove('hidden');
+    hudComboVal.textContent = `×${mult}`;
+  } else {
+    hudCombo.classList.add('hidden');
+  }
 
-  heartEls.forEach((el, idx) => {
-    const alive = idx < state.player.hearts;
-    el.textContent = alive ? '❤️' : '🫧';
-    el.classList.toggle('lost', !alive);
-  });
+  if (lastHudHearts !== state.player.hearts) {
+    lastHudHearts = state.player.hearts;
+    heartEls.forEach((el, idx) => {
+      const alive = idx < state.player.hearts;
+      el.innerHTML = alive ? heartFullSvg : heartEmptySvg;
+      el.classList.toggle('lost', !alive);
+    });
+  }
 
   dashBtn.classList.toggle('recharging', state.player.dashEnergy < 0.35 || state.player.dashCooldown > 0);
 
   // Active Mini-Game Banner
   if (state.activeEvent) {
     eventBanner.classList.remove('hidden');
-    const icon =
-      state.activeEvent.type === 'bubble_frenzy' ? '🫧✨' :
-      state.activeEvent.type === 'rainbow_rush' ? '🌈⚡' : '🌀⭐';
-    eventIconEl.textContent = icon;
+    if (lastEventType !== state.activeEvent.type) {
+      lastEventType = state.activeEvent.type;
+      eventIconEl.innerHTML = eventSvgCache[state.activeEvent.type] || getUiIconSvg('star');
+    }
     const pct = Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100));
     eventBarFill.style.width = `${pct}%`;
   } else {
     eventBanner.classList.add('hidden');
+    lastEventType = null;
   }
 
   // Evolution Celebration Toast
   if (state.evolutionBannerTimer > 0) {
     evoToast.classList.remove('hidden');
-    const prevIdx = Math.max(0, state.evolutionBannerStage - 1);
-    evoToastFrom.textContent = STAGES[prevIdx].icon;
-    evoToastTo.textContent = STAGES[state.evolutionBannerStage].icon;
+    if (lastEvoToastStage !== state.evolutionBannerStage) {
+      lastEvoToastStage = state.evolutionBannerStage;
+      const prevIdx = Math.max(0, state.evolutionBannerStage - 1);
+      evoToastFrom.innerHTML = stageSvgCache[prevIdx];
+      evoToastTo.innerHTML = stageSvgCache[state.evolutionBannerStage];
+    }
   } else {
     evoToast.classList.add('hidden');
+    lastEvoToastStage = -1;
   }
 }
 
-// Expose deterministic inspection API for automated E2E verification
+// Deterministic inspection API for automated E2E verification & proof captures
 window.__CHOMP__ = {
   state,
   STAGES,
+  progress,
   start: beginPlay,
   setStage: (idx) => {
     setStageForTesting(state, idx);
+    lastHudStageIdx = -1;
     syncOverlays();
     syncHud();
+  },
+  setHat: (hatId) => {
+    state.selectedHat = hatId;
+    progress.selectedHat = hatId;
+    renderCosmeticPickers();
+  },
+  setTrail: (trailId) => {
+    state.selectedTrail = trailId;
+    progress.selectedTrail = trailId;
+    renderCosmeticPickers();
   },
   triggerMiniGame: (type) => {
     triggerMiniGame(state, type);
     syncHud();
   },
   spawnSpecial: (type, x, y) => spawnSpecial(state, type, x, y),
+  spawnHelper: () => spawnHelperBuddy(state),
+  spawnBoss: () => spawnBossEncounter(state),
   step: (dt) => {
     stepSimulation(state, dt);
     syncOverlays();
@@ -310,7 +518,7 @@ window.__CHOMP__ = {
   },
 };
 
-// Optional URL params for quick testing/preview (?autostart=1&stage=6)
+// Optional URL params for quick preview (?autostart=1&stage=6)
 const params = new URLSearchParams(window.location.search);
 if (params.get('autostart') === '1') {
   beginPlay();
@@ -337,6 +545,13 @@ function frame(now) {
 
   stepSimulation(state, dt);
   audio.handleEvents(state.tickEvents);
+  audio.updateMusic(state, dt);
+
+  // Unlock cosmetics in real time on stage evolution!
+  if (state.tickEvents.some((e) => e.type === 'evolve')) {
+    recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
+    renderCosmeticPickers();
+  }
 
   if (state.phase !== prevPhase) {
     prevPhase = state.phase;

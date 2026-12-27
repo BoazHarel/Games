@@ -1,17 +1,19 @@
 #!/usr/bin/env node
 /**
- * Chomp Cosmos — Headless Chrome E2E Verification & Proof Screenshot Capture
+ * Chomp Cosmos v2 — Headless Chrome E2E Verification & Proof Screenshot Capture
  *
  * Verifies:
- *  - Games Hub wiring & card visibility at 1340x800
- *  - Title screen layout, zero console/page errors, zero text walls
- *  - Active underwater gameplay, keyboard & pointer steering, eating/growth progression
- *  - Dramatic twist / cosmic evolution moment (Supermassive Black Hole + Vortex Feast)
+ *  - Games Hub wiring & polished card visibility at 1340x800
+ *  - Title screen layout, custom SVG icons, hat & trail picker persistence, zero console/page errors
+ *  - Active underwater Coral Reef gameplay, keyboard steering, mute toggle, HUD cleanliness
+ *  - Mid-stage Sky Breach / Sunken Kelp gameplay with sunset waves, seagulls & sunken ship
+ *  - Cosmic / Black Hole stage with painterly nebulae, ringed planets & accretion disk
+ *  - Interactive Mini-Game / Boss & Treasure twist showcase
  *  - Phone-landscape viewports (844x390 & 667x375): zero HUD overlap or clipping
  *
  * Run from repo root:
  *   node chomp-cosmos/tests/browser-check.mjs
- *   node chomp-cosmos/tests/browser-check.mjs --proof-dir /workspace/dev-team/gemini/proof/fish-game-v1
+ *   node chomp-cosmos/tests/browser-check.mjs --proof-dir /workspace/dev-team/gemini/proof/fish-game-v2
  */
 
 import assert from 'node:assert/strict';
@@ -153,106 +155,172 @@ async function main() {
     const card = page.locator('a[href="chomp-cosmos/index.html"]');
     await card.scrollIntoViewIfNeeded();
     assert.ok(await card.isVisible(), 'Chomp Cosmos card visible on hub');
-    if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'hub-1340x800.png') });
-    }
 
-    console.log('2. Opening Chomp Cosmos title screen at 1340x800...');
+    console.log('2. Opening Chomp Cosmos v2 title screen at 1340x800...');
     await card.click();
     await page.waitForSelector('#btn-play', { state: 'visible' });
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(380);
 
-    // Check title card fits cleanly in viewport
+    // Verify custom SVG icons rendered & hat/trail picker works!
+    const svgCount = await page.locator('#overlay-title svg').count();
+    assert.ok(svgCount >= 18, `Expected rich custom SVG icons on title screen, found ${svgCount}`);
+    await page.click('[data-hat="crown"]');
+    await page.click('[data-trail="rainbow"]');
+    const picked = await page.evaluate(() => ({
+      hat: window.__CHOMP__.state.selectedHat,
+      trail: window.__CHOMP__.state.selectedTrail,
+    }));
+    assert.equal(picked.hat, 'crown');
+    assert.equal(picked.trail, 'rainbow');
+
     const titleBox = await page.locator('.title-card').boundingBox();
     assert.ok(titleBox && titleBox.y >= 0 && titleBox.y + titleBox.height <= 800, 'Title card fits cleanly above fold');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'title-1340x800.png') });
     }
 
-    console.log('3. Starting gameplay & checking active Coral Reef underwater scene...');
+    console.log('3. Starting gameplay & checking lush Coral Reef underwater scene...');
     await page.click('#btn-play');
     await page.waitForSelector('#hud', { state: 'visible' });
-    // Advance to Stage 1 (Coral Reef) with a treasure clam & colorful fish for vibrant underwater check
+
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(1);
-      api.state.score = 180;
-      api.state.player.size = 48;
-      api.state.player.targetSize = 48;
+      api.setStage(1); // Coral Reef
+      api.setHat('crown');
+      api.setTrail('bubbles');
+      api.state.score = 240;
+      api.state.combo = 6;
+      api.state.comboTimer = 2.8;
+      api.state.player.size = 50;
+      api.state.player.targetSize = 50;
       api.state.player.invulnTimer = 0;
-      api.spawnSpecial('treasure_clam', api.state.player.x + 190, api.state.player.y - 60);
-      api.spawnSpecial('pearl_bubble', api.state.player.x - 210, api.state.player.y + 70);
-      for (let i = 0; i < 16; i++) api.step(1 / 60);
+      api.spawnSpecial('treasure_chest', api.state.player.x + 210, api.state.player.y - 55);
+      api.spawnHelper();
+      for (let i = 0; i < 18; i++) api.step(1 / 60);
     });
 
     // Test keyboard movement & mute button
     const beforePos = await page.evaluate(() => ({ x: window.__CHOMP__.state.player.x, y: window.__CHOMP__.state.player.y }));
     await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(260);
+    await page.waitForTimeout(240);
     await page.keyboard.up('ArrowRight');
     const afterPos = await page.evaluate(() => ({ x: window.__CHOMP__.state.player.x, y: window.__CHOMP__.state.player.y }));
     assert.ok(afterPos.x > beforePos.x + 15, 'Keyboard steering moves player right');
 
     await page.click('#btn-mute');
-    assert.equal(await page.locator('#btn-mute').textContent(), '🔇', 'Mute button toggles to muted icon');
+    assert.equal(await page.locator('#btn-mute').getAttribute('aria-pressed'), 'true', 'Mute button toggles to muted');
     await page.click('#btn-mute');
-    assert.equal(await page.locator('#btn-mute').textContent(), '🔊', 'Mute button toggles back to sound icon');
+    assert.equal(await page.locator('#btn-mute').getAttribute('aria-pressed'), 'false', 'Mute button toggles back to sound on');
 
-    await assertHudLayoutClean(page, '1340x800 gameplay');
+    await assertHudLayoutClean(page, '1340x800 reef gameplay');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'gameplay-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'reef-gameplay-1340x800.png') });
     }
 
-    console.log('4. Capturing dramatic twist/growth moment (Supermassive Black Hole + Vortex Feast)...');
+    console.log('4. Capturing mid-stage Sky Breach sunset ocean scene at 1340x800...');
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setStage(4); // Sky Breach!
+      api.setHat('pirate');
+      api.setTrail('stardust');
+      api.state.score = 1850;
+      api.state.combo = 3;
+      api.state.comboTimer = 2.5;
+      api.state.player.size = 215;
+      api.state.player.targetSize = 215;
+      api.state.player.invulnTimer = 0;
+      const surfY = api.state.worldH * api.STAGES[4].surfaceYRatio;
+      api.state.player.y = surfY - 12;
+      api.state.camera.y = surfY - 20;
+      for (let i = 0; i < 20; i++) api.step(1 / 60);
+    });
+    await page.waitForTimeout(140);
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'mid-stage-1340x800.png') });
+    }
+
+    console.log('5. Capturing cosmic Supermassive Black Hole stage at 1340x800...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.setStage(6); // Black Hole stage!
-      api.state.score = 4250;
-      api.state.player.size = 440;
-      api.state.player.targetSize = 440;
+      api.setHat('halo');
+      api.setTrail('galaxy');
+      api.state.score = 5480;
+      api.state.combo = 9;
+      api.state.comboTimer = 2.8;
+      api.state.player.size = 445;
+      api.state.player.targetSize = 445;
       api.triggerMiniGame('vortex_feast');
-      api.state.evolutionBannerTimer = 1.8;
+      api.state.evolutionBannerTimer = 1.9;
       api.state.evolutionBannerStage = 6;
-      for (let i = 0; i < 18; i++) api.step(1 / 60);
+      for (let i = 0; i < 14; i++) api.step(1 / 60);
     });
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(140);
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'twist-or-growth-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'cosmos-1340x800.png') });
     }
 
-    console.log('5. Checking phone-landscape viewports (844x390 and 667x375)...');
+    console.log('6. Capturing interactive Mini-Game / Boss & Supernova Twist at 1340x800...');
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setStage(3); // Neon Abyss
+      api.setHat('party');
+      api.setTrail('rainbow');
+      api.state.score = 2940;
+      api.state.combo = 6;
+      api.state.comboTimer = 2.8;
+      api.state.evolutionBannerTimer = 0;
+      api.state.player.invulnTimer = 0;
+      api.triggerMiniGame('boss_encounter');
+      if (api.state.boss) {
+        api.state.boss.x = api.state.player.x + 250;
+        api.state.boss.y = api.state.player.y - 30;
+      }
+      api.spawnSpecial('treasure_chest', api.state.player.x - 240, api.state.player.y + 95);
+      api.spawnSpecial('supernova_node', api.state.player.x + 130, api.state.player.y + 145);
+      api.spawnHelper();
+      for (let i = 0; i < 12; i++) api.step(1 / 60);
+    });
+    await page.waitForTimeout(140);
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'minigame-1340x800.png') });
+    }
+
+    console.log('7. Checking phone-landscape viewports (844x390 and 667x375)...');
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(4); // Sky Breach ocean+sunset stage!
+      api.setStage(2); // Sunken Kelp & Ruins!
+      api.setHat('crown');
+      api.setTrail('bubbles');
+      api.state.boss = null;
       api.state.activeEvent = null;
       api.state.evolutionBannerTimer = 0;
+      api.state.combo = 0;
       api.state.player.invulnTimer = 0;
-      const surfY = api.state.worldH * api.STAGES[4].surfaceYRatio;
-      api.state.player.y = surfY - 26;
-      api.state.camera.y = surfY;
+      api.state.player.y = api.state.worldH * 0.54;
+      api.state.camera.y = api.state.player.y - 10;
       api.triggerMiniGame('bubble_frenzy');
-      for (let i = 0; i < 12; i++) api.step(1 / 60);
+      for (let i = 0; i < 14; i++) api.step(1 / 60);
     });
-    await page.waitForTimeout(180);
+    await page.waitForTimeout(160);
     await assertHudLayoutClean(page, '844x390 phone-landscape');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'phone-844x390.png') });
     }
 
-    // Also verify tighter 667x375 phone-landscape guardrail (both gameplay HUD and Title screen!)
+    // Tighter 667x375 phone-landscape guardrail (gameplay HUD + Title screen with cosmetics picker!)
     await page.setViewportSize({ width: 667, height: 375 });
     await page.waitForTimeout(120);
     await assertHudLayoutClean(page, '667x375 phone-landscape');
 
-    // Check title card at 667x375
     await page.goto(`${baseUrl}/chomp-cosmos/index.html`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#btn-play', { state: 'visible' });
     const phoneTitleBox = await page.locator('.title-card').boundingBox();
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v2 browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();
