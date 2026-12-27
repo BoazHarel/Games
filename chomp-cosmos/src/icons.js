@@ -268,6 +268,34 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <circle cx="48" cy="35" r="3.3" fill="#fff"/><circle cx="49" cy="35" r="1.9" fill="#0f172a"/>
       `, cls);
 
+    case 'mode_coop':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#38f8ff"/>
+            <stop offset="100%" stop-color="#fde047"/>
+          </linearGradient>
+        </defs>
+        <!-- Glowing P1 (cyan-gold) & P2 (coral-magenta) buddy halos -->
+        <circle cx="19" cy="37" r="16.5" fill="rgba(56,248,255,0.16)" stroke="#38f8ff" stroke-width="2.4"/>
+        <circle cx="45" cy="37" r="16.5" fill="rgba(255,82,217,0.18)" stroke="#ff52d9" stroke-width="2.4"/>
+        <!-- Sparkling High-Five Heart between the two brothers! -->
+        <path d="M32 23 C26 18 24 14 27 11 C29 9 31 10.5 32 12.5 C33 10.5 35 9 37 11 C40 14 38 18 32 23 Z" fill="#ff4d79" stroke="#fff7c2" stroke-width="1.8"/>
+        <!-- Left Buddy Fish (P1: Sunny Gold/Orange + Cyan Crown) -->
+        <path d="M10 37 L4 31 V43 Z" fill="#fde047"/>
+        <ellipse cx="19" cy="37" rx="10.5" ry="7.8" fill="#ff9f43" stroke="#fff" stroke-width="1.8"/>
+        <path d="M14 29 L13 24 L17 27 L19 23 L21 27 L25 24 L24 29 Z" fill="#fde047" stroke="#0284c7" stroke-width="1"/>
+        <circle cx="24" cy="35.2" r="2.7" fill="#fff"/><circle cx="24.8" cy="35.2" r="1.5" fill="#0f172a"/>
+        <!-- Right Buddy Fish (P2: Coral-Magenta + Pink Heart Crown) -->
+        <path d="M54 37 L60 31 V43 Z" fill="#ff79c6"/>
+        <ellipse cx="45" cy="37" rx="10.5" ry="7.8" fill="#ff52d9" stroke="#fff" stroke-width="1.8"/>
+        <path d="M40 29 L39 24 L43 27 L45 23 L47 27 L51 24 L50 29 Z" fill="#ff79c6" stroke="#ffffff" stroke-width="1"/>
+        <circle cx="40" cy="35.2" r="2.7" fill="#fff"/><circle cx="39.2" cy="35.2" r="1.5" fill="#0f172a"/>
+        <!-- Cute '2P' twin-dot pill underneath -->
+        <circle cx="27" cy="56" r="3.2" fill="#38f8ff" stroke="#fff" stroke-width="1.4"/>
+        <circle cx="37" cy="56" r="3.2" fill="#ff52d9" stroke="#fff" stroke-width="1.4"/>
+      `, cls);
+
     case 'lock':
       return wrap(`
         <path d="M21 29 V22 C21 15 26 11 32 11 C38 11 43 15 43 22 V29" stroke="#cbd5e1" stroke-width="5" stroke-linecap="round"/>

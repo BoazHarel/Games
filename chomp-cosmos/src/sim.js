@@ -29,8 +29,49 @@ export function createRng(seed = 1337) {
   };
 }
 
+function createPlayerObject(x, y, size, facing = 1, playerNum = 1) {
+  return {
+    playerNum,
+    x,
+    y,
+    vx: 0,
+    vy: 0,
+    angle: facing >= 0 ? 0 : Math.PI,
+    facing, // 1 = right, -1 = left
+    size,
+    targetSize: size,
+    visualScale: 1,
+    chompTimer: 0,
+    gulpTimer: 0, // Elastic squash-and-stretch gulp after chomping!
+    burpTimer: 0, // Hilarious burp bubbles timer!
+    joyTimer: 0,  // Goofy happy-eyes & rosy-blush celebration timer!
+    mouthOpen: 0,
+    eyeLookX: facing,
+    eyeLookY: 0,
+    eyeWiden: 0, // 0..1 widens when predator is close!
+    hearts: 3,
+    maxHearts: 3,
+    heartRegenProgress: 0,
+    invulnTimer: 0,
+    dizzyTimer: 0,
+    dashTimer: 0,
+    dashCooldown: 0,
+    dashEnergy: 1,
+    gimmickBoostTimer: 0,
+    iceGlideTimer: 0,
+    highFiveTimer: 0, // Co-op Brothers High-Five Sparkle Boost timer!
+    swimPhase: playerNum === 2 ? Math.PI : 0,
+    trail: [],
+    spine: [], // Articulated swim spine history for fluid bending
+  };
+}
+
+export function getActivePlayers(state) {
+  return state.player2 ? [state.player, state.player2] : [state.player];
+}
+
 export function createInitialState({
-  mode = 'adventure', // 'adventure' (kid-friendly for Gal) | 'turbo' (zippy for Daniel)
+  mode = 'adventure', // 'adventure' (kid-friendly for Gal) | 'turbo' (zippy for Daniel) | 'coop' (2-player Brothers Together!)
   viewportWidth = 1340,
   viewportHeight = 800,
   seed = Date.now() & 0xfffffff,
@@ -42,9 +83,11 @@ export function createInitialState({
   const compactPhone = viewportHeight <= 460;
   const worldW = compactPhone ? Math.round(Math.max(1220, viewportWidth * 1.48)) : Math.round(viewportWidth * 2.2);
   const worldH = compactPhone ? Math.round(Math.max(600, viewportHeight * 1.55)) : Math.round(viewportHeight * 1.85);
+  const isCoop = mode === 'coop';
 
   const state = {
     mode,
+    isCoop,
     phase: 'title', // 'title' | 'playing' | 'victory' | 'gameover'
     time: 0,
     seed,
@@ -73,44 +116,27 @@ export function createInitialState({
     victoryTriggered: false,
     endlessMode: false,
 
+    // 2-Player Co-op Brothers Together! High-Five state
+    highFiveCooldown: 0,
+    highFiveCount: 0,
+    highFiveFlash: 0,
+
     score: 0,
     eatenCount: 0,
     combo: 0,
     comboTimer: 0,
     bestCombo: 0,
 
-    player: {
-      x: worldW * 0.5,
-      y: worldH * 0.52,
-      vx: 0,
-      vy: 0,
-      angle: 0,
-      facing: 1, // 1 = right, -1 = left
-      size: stage.minSize,
-      targetSize: stage.minSize,
-      visualScale: 1,
-      chompTimer: 0,
-      gulpTimer: 0, // Elastic squash-and-stretch gulp after chomping!
-      burpTimer: 0, // Hilarious burp bubbles timer!
-      joyTimer: 0,  // Goofy happy-eyes & rosy-blush celebration timer!
-      mouthOpen: 0,
-      eyeLookX: 1,
-      eyeLookY: 0,
-      eyeWiden: 0, // 0..1 widens when predator is close!
-      hearts: 3,
-      maxHearts: 3,
-      heartRegenProgress: 0,
-      invulnTimer: 0,
-      dizzyTimer: 0,
-      dashTimer: 0,
-      dashCooldown: 0,
-      dashEnergy: 1,
-      gimmickBoostTimer: 0,
-      iceGlideTimer: 0,
-      swimPhase: 0,
-      trail: [],
-      spine: [], // Articulated swim spine history for fluid bending
-    },
+    player: createPlayerObject(
+      isCoop ? worldW * 0.5 - 105 : worldW * 0.5,
+      worldH * 0.52,
+      stage.minSize,
+      1,
+      1
+    ),
+    player2: isCoop
+      ? createPlayerObject(worldW * 0.5 + 105, worldH * 0.52, stage.minSize, -1, 2)
+      : null,
 
     camera: {
       x: worldW * 0.5,
@@ -123,6 +149,14 @@ export function createInitialState({
     },
 
     input: {
+      pointerActive: false,
+      pointerScreenX: viewportWidth * 0.5,
+      pointerScreenY: viewportHeight * 0.5,
+      keyX: 0,
+      keyY: 0,
+      dashRequested: false,
+    },
+    input2: {
       pointerActive: false,
       pointerScreenX: viewportWidth * 0.5,
       pointerScreenY: viewportHeight * 0.5,
@@ -200,8 +234,11 @@ export function startGame(state, mode = state.mode) {
   });
   fresh.phase = 'playing';
   fresh.player.invulnTimer = 1.6;
+  if (fresh.player2) {
+    fresh.player2.invulnTimer = 1.6;
+  }
   Object.assign(state, fresh);
-  state.tickEvents.push({ type: 'start' });
+  state.tickEvents.push({ type: 'start', mode });
   return state;
 }
 
@@ -209,6 +246,9 @@ export function continueEndless(state) {
   state.phase = 'playing';
   state.endlessMode = true;
   state.player.invulnTimer = 1.5;
+  if (state.player2) {
+    state.player2.invulnTimer = 1.5;
+  }
   state.tickEvents.push({ type: 'endless' });
 }
 
@@ -223,6 +263,10 @@ export function setStageForTesting(state, stageIndex) {
   state.realmTransition = prevStage.realmIndex !== stage.realmIndex ? 1.0 : 0;
   state.player.size = stage.minSize + (stage.nextSize - stage.minSize) * 0.24;
   state.player.targetSize = state.player.size;
+  if (state.player2) {
+    state.player2.size = state.player.size;
+    state.player2.targetSize = state.player.targetSize;
+  }
   state.camera.zoom = stage.cameraZoom;
   state.camera.zoomPulse = 0;
   state.entities = [];
@@ -253,6 +297,10 @@ export function triggerVictoryFinale(state) {
   state.boss = null;
   state.player.size = finalStage.nextSize + 10;
   state.player.targetSize = finalStage.nextSize + 10;
+  if (state.player2) {
+    state.player2.size = state.player.size;
+    state.player2.targetSize = state.player.targetSize;
+  }
   state.victoryTriggered = true;
   state.endlessMode = false;
   state.phase = 'victory';
@@ -918,17 +966,7 @@ export function stepSimulation(state, rawDt) {
 
   const stage = STAGES[state.stageIndex];
   const player = state.player;
-
-  // Cooldowns & timers
-  if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
-  if (player.dizzyTimer > 0) player.dizzyTimer = Math.max(0, player.dizzyTimer - dt);
-  if (player.chompTimer > 0) player.chompTimer = Math.max(0, player.chompTimer - dt);
-  if (player.gulpTimer > 0) player.gulpTimer = Math.max(0, player.gulpTimer - dt);
-  if (player.burpTimer > 0) player.burpTimer = Math.max(0, player.burpTimer - dt);
-  if (player.joyTimer > 0) player.joyTimer = Math.max(0, player.joyTimer - dt);
-  if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
-  if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
-  player.dashEnergy = Math.min(1, player.dashEnergy + dt * 0.3);
+  const players = getActivePlayers(state);
 
   if (state.feverTimer > 0) {
     state.feverTimer = Math.max(0, state.feverTimer - dt);
@@ -958,143 +996,27 @@ export function stepSimulation(state, rawDt) {
     if (Math.abs(state.camera.zoomPulse) < 0.002) state.camera.zoomPulse = 0;
   }
 
-  // Smooth growth interpolation
+  // Smooth shared growth interpolation (P1 & P2 always grow & evolve together!)
   if (player.size < player.targetSize) {
     player.size += (player.targetSize - player.size) * Math.min(1, dt * 8.5);
   } else {
     player.size = player.targetSize;
   }
-
-  // Handle Dash trigger (also skips evoCinema flourish early if eager!)
-  if (state.input.dashRequested && state.evoCinema && state.evoCinema.timer > 0.18) {
-    state.evoCinema.timer = 0.12;
-  }
-  if (state.input.dashRequested && player.dashCooldown <= 0 && player.dashEnergy >= 0.35) {
-    player.dashTimer = 0.44;
-    player.dashCooldown = 0.68;
-    player.dashEnergy = Math.max(0, player.dashEnergy - 0.46);
-    state.tickEvents.push({ type: 'dash' });
-    spawnShockwave(state, player.x, player.y, getPlayerVisualRadius(state) * 2.4, stage.accent, 4);
-    const dashFx = getRealmParticleTheme(stage);
-    emitParticles(state, player.x, player.y, 16, dashFx.colors, {
-      kind: dashFx.dashKind,
-      minSpeed: 85,
-      maxSpeed: 260,
-      life: 0.58,
-    });
-  }
-  state.input.dashRequested = false;
-
-  // Player Movement (Keyboard OR Pointer/Touch seamlessly)
-  const turboMult = state.mode === 'turbo' ? 1.16 : 1.0;
-  const rainbowMult =
-    state.feverTimer > 0 ? 1.32 :
-    state.activeEvent?.type === 'rainbow_rush' ? 1.38 :
-    state.activeEvent?.type === 'comet_rush' ? 1.24 : 1.0;
-  const dashMult = player.dashTimer > 0 ? 1.82 : 1.0;
-  const gimmickMult = player.gimmickBoostTimer > 0 ? 1.55 : player.iceGlideTimer > 0 ? 1.32 : 1.0;
-  const maxSpeed = stage.playerSpeed * turboMult * rainbowMult * dashMult * gimmickMult;
-
-  let desiredVx = 0;
-  let desiredVy = 0;
-
-  if (state.input.keyX !== 0 || state.input.keyY !== 0) {
-    const len = Math.hypot(state.input.keyX, state.input.keyY) || 1;
-    desiredVx = (state.input.keyX / len) * maxSpeed;
-    desiredVy = (state.input.keyY / len) * maxSpeed;
-  } else if (state.input.pointerActive) {
-    const targetX = state.camera.x + (state.input.pointerScreenX - state.viewportWidth * 0.5) / state.camera.zoom;
-    const targetY = state.camera.y + (state.input.pointerScreenY - state.viewportHeight * 0.5) / state.camera.zoom;
-    const dx = targetX - player.x;
-    const dy = targetY - player.y;
-    const dist = Math.hypot(dx, dy);
-    if (dist > 10) {
-      const ramp = Math.min(1, dist / 105);
-      desiredVx = (dx / dist) * maxSpeed * ramp;
-      desiredVy = (dy / dist) * maxSpeed * ramp;
-    }
+  if (state.player2) {
+    state.player2.size = player.size;
+    state.player2.targetSize = player.targetSize;
   }
 
-  const accel = player.dashTimer > 0 ? 13.5 : player.iceGlideTimer > 0 ? 3.2 : 8.2;
-  player.vx += (desiredVx - player.vx) * Math.min(1, dt * accel);
-  player.vy += (desiredVy - player.vy) * Math.min(1, dt * accel);
-
-  const prevY = player.y;
-  player.x = clamp(player.x + player.vx * dt, 44, state.worldW - 44);
-  player.y = clamp(player.y + player.vy * dt, 44, state.worldH - 44);
-
-  // Sky Breach Surface Splash!
-  if (stage.biome === 'sky' && stage.hasWaterSurface) {
-    const surfY = state.worldH * stage.surfaceYRatio;
-    if ((prevY < surfY && player.y >= surfY) || (prevY >= surfY && player.y < surfY)) {
-      emitParticles(state, player.x, surfY, 20, ['#ffffff', '#90e0ef', '#ffd166'], {
-        kind: 'bubble',
-        angle: -Math.PI * 0.5,
-        spread: 1.6,
-        minSpeed: 110,
-        maxSpeed: 310,
-        gravity: 340,
-        life: 0.78,
-      });
-      spawnShockwave(state, player.x, surfY, 120, '#ffffff', 4);
-      state.tickEvents.push({ type: 'splash' });
-    }
-  }
-
-  const speed = Math.hypot(player.vx, player.vy);
-  player.swimPhase += dt * (4.8 + speed * 0.028);
-  if (speed > 14) {
-    const targetAngle = Math.atan2(player.vy, player.vx);
-    player.angle = lerpAngle(player.angle, targetAngle, Math.min(1, dt * 11));
-    if (Math.abs(player.vx) > 12) {
-      player.facing = player.vx >= 0 ? 1 : -1;
-    }
-  }
-
-  // Record silky swim/stardust trail & articulated spine history
-  player.trail.push({ x: player.x, y: player.y, r: getPlayerVisualRadius(state) * 0.55, age: 0, hue: (state.time * 220) % 360 });
-  if (player.trail.length > 22) player.trail.shift();
-  for (const pt of player.trail) pt.age += dt;
-
-  // Distinct Tactile Realm & Cosmetic Movement Trails!
-  const isFeverOrRainbow = state.feverTimer > 0 || state.activeEvent?.type === 'rainbow_rush';
-  const trailEmitChance = (player.dashTimer > 0 || isFeverOrRainbow)
-    ? 0.8
-    : speed > 65
-      ? 0.38
-      : 0.1;
-  if (state.rng() < trailEmitChance) {
-    const trailKind = state.selectedTrail;
-    const realmFx = getRealmParticleTheme(stage);
-    const useRealmNative = !isFeverOrRainbow && (trailKind === 'bubbles' || speed > 140);
-    const colors = isFeverOrRainbow || trailKind === 'rainbow'
-      ? ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#c77dff']
-      : trailKind === 'stardust'
-        ? ['#fde047', '#fff7cc', '#38f8ff']
-        : trailKind === 'neon'
-          ? ['#ff52d9', '#38f8ff', '#a855f7']
-          : trailKind === 'galaxy'
-            ? ['#c026d3', '#38f8ff', '#fde047']
-            : realmFx.colors;
-    const pKind = useRealmNative
-      ? realmFx.moveKind
-      : (trailKind === 'stardust' || trailKind === 'galaxy' || stage.isSpace)
-        ? 'star'
-        : 'spark';
-    emitParticles(state, player.x - Math.cos(player.angle) * 24, player.y - Math.sin(player.angle) * 24, stage.trailFx === 'ice' ? 2 : 1, colors, {
-      kind: pKind,
-      angle: player.angle + Math.PI,
-      spread: stage.trailFx === 'ice' || stage.trailFx === 'wheels' ? 1.1 : 1.6,
-      minSpeed: 18,
-      maxSpeed: stage.trailFx === 'ice' || stage.trailFx === 'wheels' ? 95 : 62,
-      minR: 3.2,
-      maxR: 7.8,
-      life: 0.52,
-    });
+  // Step Player 1 and (in 2-Player Co-op) Player 2 independently!
+  stepSinglePlayer(state, state.player, state.input, stage, dt);
+  if (state.player2) {
+    stepSinglePlayer(state, state.player2, state.input2, stage, dt);
+    stepCoopBrothers(state, stage, dt);
   }
 
   // Interactive Realm Gimmicks & World Toys!
   stepGimmicks(state, dt, {
+    getActivePlayers,
     getPlayerVisualRadius,
     isEntityEdible,
     spawnShockwave,
@@ -1135,22 +1057,33 @@ export function stepSimulation(state, rawDt) {
   // Check evolution!
   checkEvolution(state);
 
-  // Smooth camera with subtle look-ahead & cinematic evolution zoom-out pulse
-  const lookAheadX = player.vx * 0.22;
-  const lookAheadY = player.vy * 0.16;
+  // Smooth camera with subtle look-ahead, co-op midpoint framing & cinematic evolution zoom-out pulse
   const phoneZoomBoost = isCompactView ? 0.14 : 0;
-  const desiredZoom = Math.max(0.58, stage.cameraZoom + phoneZoomBoost - state.camera.zoomPulse);
+  let focusX = player.x + player.vx * 0.22;
+  let focusY = player.y + player.vy * 0.16;
+  let desiredZoom = Math.max(0.58, stage.cameraZoom + phoneZoomBoost - state.camera.zoomPulse);
+
+  if (state.player2) {
+    const p2 = state.player2;
+    focusX = (player.x + p2.x) * 0.5 + (player.vx + p2.vx) * 0.11;
+    focusY = (player.y + p2.y) * 0.5 + (player.vy + p2.vy) * 0.08;
+    const spanX = Math.abs(player.x - p2.x) + 340;
+    const spanY = Math.abs(player.y - p2.y) + 270;
+    const fitZoom = Math.min(state.viewportWidth / Math.max(1, spanX), state.viewportHeight / Math.max(1, spanY));
+    const minCoopZoom = Math.max(0.56, stage.cameraZoom * 0.72);
+    desiredZoom = Math.max(minCoopZoom, Math.min(desiredZoom, fitZoom));
+  }
   state.camera.zoom += (desiredZoom - state.camera.zoom) * Math.min(1, dt * 3.0);
 
   const halfViewW = (state.viewportWidth * 0.5) / state.camera.zoom;
   const halfViewH = (state.viewportHeight * 0.5) / state.camera.zoom;
   const targetCamX = clamp(
-    player.x + lookAheadX,
+    focusX,
     Math.min(state.worldW * 0.5, halfViewW),
     Math.max(state.worldW * 0.5, state.worldW - halfViewW)
   );
   const targetCamY = clamp(
-    player.y + lookAheadY,
+    focusY,
     Math.min(state.worldH * 0.5, halfViewH),
     Math.max(state.worldH * 0.5, state.worldH - halfViewH)
   );
@@ -1162,6 +1095,238 @@ export function stepSimulation(state, rawDt) {
   stepShockwaves(state, dt);
 
   return state;
+}
+
+function stepSinglePlayer(state, player, inp, stage, dt) {
+  // Cooldowns & timers
+  if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+  if (player.dizzyTimer > 0) player.dizzyTimer = Math.max(0, player.dizzyTimer - dt);
+  if (player.chompTimer > 0) player.chompTimer = Math.max(0, player.chompTimer - dt);
+  if (player.gulpTimer > 0) player.gulpTimer = Math.max(0, player.gulpTimer - dt);
+  if (player.burpTimer > 0) player.burpTimer = Math.max(0, player.burpTimer - dt);
+  if (player.joyTimer > 0) player.joyTimer = Math.max(0, player.joyTimer - dt);
+  if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
+  if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  if (player.highFiveTimer > 0) player.highFiveTimer = Math.max(0, player.highFiveTimer - dt);
+  player.dashEnergy = Math.min(1, player.dashEnergy + dt * 0.3);
+
+  // Handle Dash trigger (also skips evoCinema flourish early if eager!)
+  if (inp.dashRequested && state.evoCinema && state.evoCinema.timer > 0.18) {
+    state.evoCinema.timer = 0.12;
+  }
+  if (inp.dashRequested && player.dashCooldown <= 0 && player.dashEnergy >= 0.35) {
+    player.dashTimer = 0.44;
+    player.dashCooldown = 0.68;
+    player.dashEnergy = Math.max(0, player.dashEnergy - 0.46);
+    state.tickEvents.push({ type: 'dash', realmId: stage.realmId, playerNum: player.playerNum });
+    const dashCol = state.isCoop ? (player.playerNum === 2 ? '#ff52d9' : '#38f8ff') : stage.accent;
+    spawnShockwave(state, player.x, player.y, getPlayerVisualRadius(state) * 2.4, dashCol, 4);
+    const dashFx = getRealmParticleTheme(stage);
+    emitParticles(state, player.x, player.y, 16, dashFx.colors, {
+      kind: dashFx.dashKind,
+      minSpeed: 85,
+      maxSpeed: 260,
+      life: 0.58,
+    });
+  }
+  inp.dashRequested = false;
+
+  // Player Movement (Keyboard OR Pointer/Touch seamlessly)
+  const turboMult = state.mode === 'turbo' ? 1.16 : 1.0;
+  const rainbowMult =
+    state.feverTimer > 0 ? 1.32 :
+    state.activeEvent?.type === 'rainbow_rush' ? 1.38 :
+    state.activeEvent?.type === 'comet_rush' ? 1.24 : 1.0;
+  const dashMult = player.dashTimer > 0 ? 1.82 : 1.0;
+  const highFiveMult = player.highFiveTimer > 0 ? 1.28 : 1.0;
+  const gimmickMult = player.gimmickBoostTimer > 0 ? 1.55 : player.iceGlideTimer > 0 ? 1.32 : 1.0;
+  const maxSpeed = stage.playerSpeed * turboMult * rainbowMult * dashMult * highFiveMult * gimmickMult;
+
+  let desiredVx = 0;
+  let desiredVy = 0;
+
+  if (inp.keyX !== 0 || inp.keyY !== 0) {
+    const len = Math.hypot(inp.keyX, inp.keyY) || 1;
+    desiredVx = (inp.keyX / len) * maxSpeed;
+    desiredVy = (inp.keyY / len) * maxSpeed;
+  } else if (inp.pointerActive) {
+    const targetX = state.camera.x + (inp.pointerScreenX - state.viewportWidth * 0.5) / state.camera.zoom;
+    const targetY = state.camera.y + (inp.pointerScreenY - state.viewportHeight * 0.5) / state.camera.zoom;
+    const dx = targetX - player.x;
+    const dy = targetY - player.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > 10) {
+      const ramp = Math.min(1, dist / 105);
+      desiredVx = (dx / dist) * maxSpeed * ramp;
+      desiredVy = (dy / dist) * maxSpeed * ramp;
+    }
+  }
+
+  const accel = player.dashTimer > 0 ? 13.5 : player.iceGlideTimer > 0 ? 3.2 : 8.2;
+  player.vx += (desiredVx - player.vx) * Math.min(1, dt * accel);
+  player.vy += (desiredVy - player.vy) * Math.min(1, dt * accel);
+
+  const prevY = player.y;
+  player.x = clamp(player.x + player.vx * dt, 44, state.worldW - 44);
+  player.y = clamp(player.y + player.vy * dt, 44, state.worldH - 44);
+
+  // Sky Breach Surface Splash!
+  if (stage.biome === 'sky' && stage.hasWaterSurface) {
+    const surfY = state.worldH * stage.surfaceYRatio;
+    if ((prevY < surfY && player.y >= surfY) || (prevY >= surfY && player.y < surfY)) {
+      emitParticles(state, player.x, surfY, 20, ['#ffffff', '#90e0ef', '#ffd166'], {
+        kind: 'bubble',
+        angle: -Math.PI * 0.5,
+        spread: 1.6,
+        minSpeed: 110,
+        maxSpeed: 310,
+        gravity: 340,
+        life: 0.78,
+      });
+      spawnShockwave(state, player.x, surfY, 120, '#ffffff', 4);
+      state.tickEvents.push({ type: 'splash', realmId: stage.realmId });
+    }
+  }
+
+  const speed = Math.hypot(player.vx, player.vy);
+  player.swimPhase += dt * (4.8 + speed * 0.028);
+  if (speed > 14) {
+    const targetAngle = Math.atan2(player.vy, player.vx);
+    player.angle = lerpAngle(player.angle, targetAngle, Math.min(1, dt * 11));
+    if (Math.abs(player.vx) > 12) {
+      player.facing = player.vx >= 0 ? 1 : -1;
+    }
+  }
+
+  // Record silky swim/stardust trail & articulated spine history
+  player.trail.push({ x: player.x, y: player.y, r: getPlayerVisualRadius(state) * 0.55, age: 0, hue: (state.time * 220) % 360 });
+  if (player.trail.length > 22) player.trail.shift();
+  for (const pt of player.trail) pt.age += dt;
+
+  // Distinct Tactile Realm & Cosmetic Movement Trails!
+  const isFeverOrRainbow = state.feverTimer > 0 || state.activeEvent?.type === 'rainbow_rush' || player.highFiveTimer > 0;
+  const trailEmitChance = (player.dashTimer > 0 || isFeverOrRainbow)
+    ? 0.75
+    : speed > 65
+      ? 0.36
+      : 0.09;
+  if (state.rng() < trailEmitChance) {
+    const trailKind = state.selectedTrail;
+    const realmFx = getRealmParticleTheme(stage);
+    const useRealmNative = !isFeverOrRainbow && (trailKind === 'bubbles' || speed > 140);
+    const colors = player.highFiveTimer > 0
+      ? (player.playerNum === 2 ? ['#ff52d9', '#ff8fab', '#fde047', '#ffffff'] : ['#38f8ff', '#fde047', '#7bf1a8', '#ffffff'])
+      : (isFeverOrRainbow || trailKind === 'rainbow')
+        ? ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#c77dff']
+        : trailKind === 'stardust'
+          ? ['#fde047', '#fff7cc', '#38f8ff']
+          : trailKind === 'neon'
+            ? ['#ff52d9', '#38f8ff', '#a855f7']
+            : trailKind === 'galaxy'
+              ? ['#c026d3', '#38f8ff', '#fde047']
+              : realmFx.colors;
+    const pKind = player.highFiveTimer > 0
+      ? 'star'
+      : useRealmNative
+        ? realmFx.moveKind
+        : (trailKind === 'stardust' || trailKind === 'galaxy' || stage.isSpace)
+          ? 'star'
+          : 'spark';
+    emitParticles(state, player.x - Math.cos(player.angle) * 24, player.y - Math.sin(player.angle) * 24, stage.trailFx === 'ice' ? 2 : 1, colors, {
+      kind: pKind,
+      angle: player.angle + Math.PI,
+      spread: stage.trailFx === 'ice' || stage.trailFx === 'wheels' ? 1.1 : 1.6,
+      minSpeed: 18,
+      maxSpeed: stage.trailFx === 'ice' || stage.trailFx === 'wheels' ? 95 : 62,
+      minR: 3.2,
+      maxR: 7.8,
+      life: 0.52,
+    });
+  }
+}
+
+function stepCoopBrothers(state, stage, dt) {
+  const p1 = state.player;
+  const p2 = state.player2;
+  if (!p2) return;
+
+  if (state.highFiveCooldown > 0) state.highFiveCooldown = Math.max(0, state.highFiveCooldown - dt);
+  if (state.highFiveFlash > 0) state.highFiveFlash = Math.max(0, state.highFiveFlash - dt * 1.4);
+
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const dist = Math.hypot(dx, dy) || 0.001;
+  const nx = dx / dist;
+  const ny = dy / dist;
+
+  // Keep both brothers comfortably on the same tablet screen with a gentle soft rubber-band tether
+  const maxSpan = Math.min(state.worldW * 0.72, (state.viewportWidth / Math.max(0.56, state.camera.zoom)) * 0.84);
+  if (dist > maxSpan) {
+    const pull = (dist - maxSpan) * 2.4 * dt;
+    p1.x = clamp(p1.x + nx * pull, 44, state.worldW - 44);
+    p1.y = clamp(p1.y + ny * pull, 44, state.worldH - 44);
+    p2.x = clamp(p2.x - nx * pull, 44, state.worldW - 44);
+    p2.y = clamp(p2.y - ny * pull, 44, state.worldH - 44);
+  }
+
+  // Joyful High-Five Sparkle Boost when the brothers boop/bump into each other!
+  const pVisR = getPlayerVisualRadius(state);
+  const boopDist = pVisR * 1.85;
+  if (dist < boopDist) {
+    // Gentle playful separation so neither brother ever gets stuck on top of the other
+    const push = Math.max(145, (boopDist - dist) * 5.2);
+    p1.vx -= nx * push * 0.48;
+    p1.vy -= ny * push * 0.48;
+    p2.vx += nx * push * 0.48;
+    p2.vy += ny * push * 0.48;
+
+    if (state.highFiveCooldown <= 0) {
+      state.highFiveCooldown = 2.2;
+      state.highFiveCount = (state.highFiveCount || 0) + 1;
+      state.highFiveFlash = 0.9;
+      p1.highFiveTimer = 3.6;
+      p2.highFiveTimer = 3.6;
+      p1.joyTimer = 1.15;
+      p2.joyTimer = 1.15;
+      p1.gulpTimer = 0.34;
+      p2.gulpTimer = 0.34;
+      p1.dashEnergy = Math.min(1, p1.dashEnergy + 0.5);
+      p2.dashEnergy = Math.min(1, p2.dashEnergy + 0.5);
+      state.score += 120;
+      state.camera.shake = Math.max(state.camera.shake, 9);
+      state.camera.flash = Math.max(state.camera.flash, 0.28);
+      state.camera.flashColor = '#ff79c6';
+
+      const mx = (p1.x + p2.x) * 0.5;
+      const my = (p1.y + p2.y) * 0.5;
+      spawnShockwave(state, mx, my, 185, '#fde047', 6);
+      spawnShockwave(state, mx, my, 130, '#ff52d9', 5);
+      emitParticles(state, mx, my, 16, ['#ff4d79', '#ff79c6', '#fde047', '#38f8ff'], {
+        kind: 'heart',
+        minSpeed: 85,
+        maxSpeed: 280,
+        minR: 6,
+        maxR: 12,
+        life: 0.95,
+      });
+      emitParticles(state, mx, my, 18, ['#fde047', '#38f8ff', '#ff52d9', '#ffffff'], {
+        kind: 'star',
+        minSpeed: 100,
+        maxSpeed: 310,
+        minR: 5,
+        maxR: 11,
+        life: 0.9,
+      });
+      addPopup(state, mx, my - 36, '💖', '#ff79c6', 1.55);
+      state.tickEvents.push({
+        type: 'high_five',
+        realmId: stage.realmId,
+        count: state.highFiveCount,
+        x: mx,
+        y: my,
+      });
+    }
+  }
 }
 
 function stepTitleShowcase(state, dt) {
@@ -1406,10 +1571,11 @@ function stepBoss(state, dt) {
     });
   }
 
-  const player = state.player;
+  const players = getActivePlayers(state);
   const pVisR = getPlayerVisualRadius(state);
+  const stage = STAGES[state.stageIndex];
 
-  // Check collisions with the 3 orbiting golden weak-spot bubbles!
+  // Check collisions with the 3 orbiting golden weak-spot bubbles (either brother can bonk!)
   let activeOrbs = 0;
   for (const orb of b.orbs) {
     if (orb.hitFlash > 0) orb.hitFlash = Math.max(0, orb.hitFlash - dt * 3);
@@ -1418,34 +1584,39 @@ function stepBoss(state, dt) {
     const a = orb.angle + b.phase * 0.9;
     const ox = b.x + Math.cos(a) * (b.radius * 1.48);
     const oy = b.y + Math.sin(a) * (b.radius * 1.48);
-    const d = Math.hypot(player.x - ox, player.y - oy);
-    if (d < pVisR + 30) {
-      orb.active = false;
-      orb.hitFlash = 1;
-      b.giggleTimer = 0.72;
-      player.chompTimer = 0.26;
-      player.gulpTimer = 0.34;
-      player.joyTimer = 0.55;
-      state.score += 240;
-      state.camera.shake = 10;
-      spawnShockwave(state, ox, oy, 150, b.orbColor || '#ffe66d', 6);
-      emitParticles(state, ox, oy, 14, ['#ffe66d', '#ff52d9', '#5ef2ff', '#ffffff'], { kind: 'star', minSpeed: 90, maxSpeed: 280 });
-      emitParticles(state, ox, oy, 10, ['#fde047', '#f59e0b'], { kind: 'coin', minSpeed: 110, maxSpeed: 260, life: 0.82 });
-      state.tickEvents.push({ type: 'clam_boop', remaining: activeOrbs - 1 });
-      activeOrbs--;
+    for (const p of players) {
+      const d = Math.hypot(p.x - ox, p.y - oy);
+      if (d < pVisR + 30) {
+        orb.active = false;
+        orb.hitFlash = 1;
+        b.giggleTimer = 0.72;
+        p.chompTimer = 0.26;
+        p.gulpTimer = 0.34;
+        p.joyTimer = 0.55;
+        state.score += 240;
+        state.camera.shake = 10;
+        spawnShockwave(state, ox, oy, 150, b.orbColor || '#ffe66d', 6);
+        emitParticles(state, ox, oy, 14, ['#ffe66d', '#ff52d9', '#5ef2ff', '#ffffff'], { kind: 'star', minSpeed: 90, maxSpeed: 280 });
+        emitParticles(state, ox, oy, 10, ['#fde047', '#f59e0b'], { kind: 'coin', minSpeed: 110, maxSpeed: 260, life: 0.82 });
+        state.tickEvents.push({ type: 'clam_boop', remaining: activeOrbs - 1, realmId: stage.realmId });
+        activeOrbs--;
+        break;
+      }
     }
   }
 
-  // Gentle bouncy tickle knockback if player bumps boss body directly (never hurts Gal!)
-  const distBody = Math.hypot(player.x - b.x, player.y - b.y) || 1;
-  if (distBody < pVisR + b.radius * 0.72) {
-    const nx = (player.x - b.x) / distBody;
-    const ny = (player.y - b.y) / distBody;
-    player.vx = nx * 340;
-    player.vy = ny * 340;
-    b.giggleTimer = 0.45;
-    emitParticles(state, player.x, player.y, 8, ['#ff52d9', '#ffffff'], { kind: 'bubble', minSpeed: 60, maxSpeed: 180 });
-    state.tickEvents.push({ type: 'puffer_bounce' });
+  // Gentle bouncy tickle knockback if either player bumps boss body directly (never hurts!)
+  for (const p of players) {
+    const distBody = Math.hypot(p.x - b.x, p.y - b.y) || 1;
+    if (distBody < pVisR + b.radius * 0.72) {
+      const nx = (p.x - b.x) / distBody;
+      const ny = (p.y - b.y) / distBody;
+      p.vx = nx * 340;
+      p.vy = ny * 340;
+      b.giggleTimer = 0.45;
+      emitParticles(state, p.x, p.y, 8, ['#ff52d9', '#ffffff'], { kind: 'bubble', minSpeed: 60, maxSpeed: 180 });
+      state.tickEvents.push({ type: 'puffer_bounce', realmId: stage.realmId });
+    }
   }
 
   // Boss defeated (tickled!) when all 3 golden bubbles pop!
@@ -1455,8 +1626,8 @@ function stepBoss(state, dt) {
     state.camera.flash = 0.5;
     state.camera.flashColor = '#ffd166';
     state.score += 600;
-    const stage = STAGES[state.stageIndex];
-    player.targetSize += (stage.nextSize - stage.minSize) * 0.26;
+    state.player.targetSize += (stage.nextSize - stage.minSize) * 0.26;
+    if (state.player2) state.player2.targetSize = state.player.targetSize;
 
     emitParticles(state, b.x, b.y, 28, ['#fde047', '#fffbeb', '#f59e0b'], {
       kind: 'coin',
@@ -1504,17 +1675,19 @@ function stepBoss(state, dt) {
 }
 
 function stepCreatures(state, dt) {
-  const player = state.player;
+  const players = getActivePlayers(state);
   const pVisR = getPlayerVisualRadius(state);
   const stage = STAGES[state.stageIndex];
-  const isVortex = stage.isBlackHole || state.activeEvent?.type === 'vortex_feast' || state.feverTimer > 0;
+  const baseVortex = stage.isBlackHole || state.activeEvent?.type === 'vortex_feast' || state.feverTimer > 0;
 
-  let nearestEdibleDist = Infinity;
-  let nearestEdibleDx = 0;
-  let nearestEdibleDy = 0;
-  let nearestDangerDist = Infinity;
-  let nearestDangerDx = 0;
-  let nearestDangerDy = 0;
+  const trackStats = players.map(() => ({
+    nearestEdibleDist: Infinity,
+    nearestEdibleDx: 0,
+    nearestEdibleDy: 0,
+    nearestDangerDist: Infinity,
+    nearestDangerDx: 0,
+    nearestDangerDy: 0,
+  }));
 
   for (let i = state.entities.length - 1; i >= 0; i--) {
     const e = state.entities[i];
@@ -1522,24 +1695,40 @@ function stepCreatures(state, dt) {
     if (e.spinTimer > 0) e.spinTimer = Math.max(0, e.spinTimer - dt);
     e.radius = getEntityVisualRadius(state, e.size);
 
-    const dx = player.x - e.x;
-    const dy = player.y - e.y;
-    const dist = Math.hypot(dx, dy) || 0.001;
     const edible = isEntityEdible(state, e);
     const dangerous = isEntityDangerous(state, e);
 
-    if (edible && dist < nearestEdibleDist) {
-      nearestEdibleDist = dist;
-      nearestEdibleDx = -dx;
-      nearestEdibleDy = -dy;
-    }
-    if (dangerous && dist < nearestDangerDist) {
-      nearestDangerDist = dist;
-      nearestDangerDx = -dx;
-      nearestDangerDy = -dy;
+    // Find nearest active player for creature AI & eye tracking, while updating each player's own eye awareness
+    let nearestP = players[0];
+    let dx = nearestP.x - e.x;
+    let dy = nearestP.y - e.y;
+    let dist = Math.hypot(dx, dy) || 0.001;
+
+    for (let pi = 0; pi < players.length; pi++) {
+      const p = players[pi];
+      const pdx = p.x - e.x;
+      const pdy = p.y - e.y;
+      const pdist = Math.hypot(pdx, pdy) || 0.001;
+      const st = trackStats[pi];
+      if (edible && pdist < st.nearestEdibleDist) {
+        st.nearestEdibleDist = pdist;
+        st.nearestEdibleDx = -pdx;
+        st.nearestEdibleDy = -pdy;
+      }
+      if (dangerous && pdist < st.nearestDangerDist) {
+        st.nearestDangerDist = pdist;
+        st.nearestDangerDx = -pdx;
+        st.nearestDangerDy = -pdy;
+      }
+      if (pdist < dist) {
+        nearestP = p;
+        dx = pdx;
+        dy = pdy;
+        dist = pdist;
+      }
     }
 
-    // Track NPC eyes toward player when alert/scared
+    // Track NPC eyes toward nearest player when alert/scared
     if (dist < 280) {
       e.eyeLookX = dx / dist;
       e.eyeLookY = dy / dist;
@@ -1548,18 +1737,20 @@ function stepCreatures(state, dt) {
       e.eyeLookY = 0;
     }
 
-    // Black Hole / Vortex Feast graceful spiral pull (spacious, never a chaotic face pile-up!)
-    if (isVortex && edible && dist < pVisR * 5.0) {
-      const strength = (1 - dist / (pVisR * 5.0)) * (stage.isBlackHole ? 340 : 280);
+    // Black Hole / Vortex Feast / High-Five Magnet graceful spiral pull!
+    const hasMagnet = baseVortex || (nearestP.highFiveTimer || 0) > 0;
+    const magnetRange = (nearestP.highFiveTimer || 0) > 0 && !baseVortex ? pVisR * 4.4 : pVisR * 5.0;
+    if (hasMagnet && edible && dist < magnetRange) {
+      const strength = (1 - dist / magnetRange) * (stage.isBlackHole ? 340 : 295);
       const nx = dx / dist;
       const ny = dy / dist;
-      e.vx += (nx * strength - ny * strength * 0.48) * dt * 1.9;
-      e.vy += (ny * strength + nx * strength * 0.48) * dt * 1.9;
+      e.vx += (nx * strength - ny * strength * 0.42) * dt * 1.95;
+      e.vy += (ny * strength + nx * strength * 0.42) * dt * 1.95;
       e.vortexPull = Math.min(1, e.vortexPull + dt * 2.8);
     } else {
       e.vortexPull = Math.max(0, e.vortexPull - dt * 2);
 
-      if (dangerous && dist < 340 && player.invulnTimer <= 0 && e.spinTimer <= 0) {
+      if (dangerous && dist < 340 && nearestP.invulnTimer <= 0 && e.spinTimer <= 0) {
         const chaseSpeed = e.baseSpeed * (state.mode === 'turbo' ? 1.18 : 0.98);
         e.vx += ((dx / dist) * chaseSpeed - e.vx) * Math.min(1, dt * 2.2);
         e.vy += ((dy / dist) * chaseSpeed - e.vy) * Math.min(1, dt * 2.2);
@@ -1592,7 +1783,7 @@ function stepCreatures(state, dt) {
       }
     }
 
-    // Pufferfish inflates playfully when player is nearby
+    // Pufferfish inflates playfully when any player is nearby
     if (e.behavior === 'puffer') {
       const targetPuff = dist < 230 ? 1 : 0;
       e.puff += (targetPuff - e.puff) * Math.min(1, dt * 5);
@@ -1624,58 +1815,71 @@ function stepCreatures(state, dt) {
     const eatHitRadius = pVisR * 0.94 + e.radius * 0.72;
     const dangerHitRadius = pVisR * 0.7 + e.radius * 0.65;
 
-    if (edible && dist < eatHitRadius) {
-      eatCreature(state, e, i);
-    } else if (dangerous && e.behavior === 'puffer' && (player.dashTimer > 0 || (state.mode === 'adventure' && e.puff > 0.45)) && dist < dangerHitRadius * 1.15 && e.spinTimer <= 0) {
-      // Hilarious Pufferfish Trampoline BOING!
-      const nx = dx / dist;
-      const ny = dy / dist;
-      player.vx = nx * 460;
-      player.vy = ny * 460;
-      e.vx = -nx * 360;
-      e.vy = -ny * 360;
-      e.spinTimer = 1.25;
-      state.score += 35;
-      state.camera.shake = Math.max(state.camera.shake, 7);
-      spawnShockwave(state, e.x, e.y, e.radius * 2.6, '#ffd166', 5);
-      emitParticles(state, e.x, e.y, 12, ['#ffd166', '#ffffff', '#7ef9ff'], { kind: 'bubble', minSpeed: 90, maxSpeed: 240 });
-      addPopup(state, e.x, e.y - 24, '🫧', '#ffd166', 1.3);
-      state.tickEvents.push({ type: 'puffer_bounce' });
-    } else if (dangerous && player.invulnTimer <= 0 && e.spinTimer <= 0 && dist < dangerHitRadius) {
-      handlePredatorBump(state, e, dx, dy, dist);
+    for (const p of players) {
+      const pdx = p.x - e.x;
+      const pdy = p.y - e.y;
+      const pdist = Math.hypot(pdx, pdy) || 0.001;
+      if (edible && pdist < eatHitRadius) {
+        eatCreature(state, e, i, false, p);
+        break;
+      } else if (dangerous && e.behavior === 'puffer' && (p.dashTimer > 0 || ((state.mode === 'adventure' || state.mode === 'coop') && e.puff > 0.45)) && pdist < dangerHitRadius * 1.15 && e.spinTimer <= 0) {
+        // Hilarious Pufferfish Trampoline BOING!
+        const nx = pdx / pdist;
+        const ny = pdy / pdist;
+        p.vx = nx * 460;
+        p.vy = ny * 460;
+        e.vx = -nx * 360;
+        e.vy = -ny * 360;
+        e.spinTimer = 1.25;
+        state.score += 35;
+        state.camera.shake = Math.max(state.camera.shake, 7);
+        spawnShockwave(state, e.x, e.y, e.radius * 2.6, '#ffd166', 5);
+        emitParticles(state, e.x, e.y, 12, ['#ffd166', '#ffffff', '#7ef9ff'], { kind: 'bubble', minSpeed: 90, maxSpeed: 240 });
+        addPopup(state, e.x, e.y - 24, '🫧', '#ffd166', 1.3);
+        state.tickEvents.push({ type: 'puffer_bounce', realmId: stage.realmId });
+        break;
+      } else if (dangerous && p.invulnTimer <= 0 && e.spinTimer <= 0 && pdist < dangerHitRadius) {
+        handlePredatorBump(state, e, pdx, pdy, pdist, p);
+        break;
+      }
     }
   }
 
-  // Expressive eye-tracking & anticipation for Hero Player!
-  const targetMouth = nearestEdibleDist < pVisR * 3.2 ? 1 : 0;
-  player.mouthOpen += (targetMouth - player.mouthOpen) * Math.min(1, dt * 12);
+  // Expressive eye-tracking & anticipation for each active player!
+  for (let pi = 0; pi < players.length; pi++) {
+    const p = players[pi];
+    const st = trackStats[pi];
+    const targetMouth = st.nearestEdibleDist < pVisR * 3.2 ? 1 : 0;
+    p.mouthOpen += (targetMouth - p.mouthOpen) * Math.min(1, dt * 12);
 
-  const dangerClose = nearestDangerDist < 260;
-  player.eyeWiden += ((dangerClose ? 1 : 0) - player.eyeWiden) * Math.min(1, dt * 10);
+    const dangerClose = st.nearestDangerDist < 260;
+    p.eyeWiden += ((dangerClose ? 1 : 0) - p.eyeWiden) * Math.min(1, dt * 10);
 
-  let lookTargetX = player.facing;
-  let lookTargetY = 0;
-  if (dangerClose && nearestDangerDist < nearestEdibleDist * 1.3) {
-    const d = nearestDangerDist || 1;
-    lookTargetX = nearestDangerDx / d;
-    lookTargetY = nearestDangerDy / d;
-  } else if (nearestEdibleDist < 360) {
-    const d = nearestEdibleDist || 1;
-    lookTargetX = nearestEdibleDx / d;
-    lookTargetY = nearestEdibleDy / d;
+    let lookTargetX = p.facing;
+    let lookTargetY = 0;
+    if (dangerClose && st.nearestDangerDist < st.nearestEdibleDist * 1.3) {
+      const d = st.nearestDangerDist || 1;
+      lookTargetX = st.nearestDangerDx / d;
+      lookTargetY = st.nearestDangerDy / d;
+    } else if (st.nearestEdibleDist < 360) {
+      const d = st.nearestEdibleDist || 1;
+      lookTargetX = st.nearestEdibleDx / d;
+      lookTargetY = st.nearestEdibleDy / d;
+    }
+    p.eyeLookX += (lookTargetX - p.eyeLookX) * Math.min(1, dt * 12);
+    p.eyeLookY += (lookTargetY - p.eyeLookY) * Math.min(1, dt * 12);
   }
-  player.eyeLookX += (lookTargetX - player.eyeLookX) * Math.min(1, dt * 12);
-  player.eyeLookY += (lookTargetY - player.eyeLookY) * Math.min(1, dt * 12);
 }
 
-function eatCreature(state, e, index, fromChain = false) {
+function eatCreature(state, e, index, fromChain = false, eater = state.player) {
   state.entities.splice(index, 1);
 
   const player = state.player;
+  const actor = eater || player;
   const stage = STAGES[state.stageIndex];
-  player.chompTimer = 0.26;
-  player.gulpTimer = 0.34;
-  player.joyTimer = 0.48;
+  actor.chompTimer = 0.26;
+  actor.gulpTimer = 0.34;
+  actor.joyTimer = 0.48;
 
   state.combo++;
   state.comboTimer = 3.2;
@@ -1688,12 +1892,12 @@ function eatCreature(state, e, index, fromChain = false) {
 
   // Hilarious Burp Bubble reaction every 4th chomp or big snack!
   if (!fromChain && (state.eatenCount % 4 === 3 || e.size >= player.size * 0.65)) {
-    player.burpTimer = 0.56;
-    const mouthX = player.x + Math.cos(player.angle) * (getPlayerVisualRadius(state) * 0.85);
-    const mouthY = player.y + Math.sin(player.angle) * (getPlayerVisualRadius(state) * 0.85);
+    actor.burpTimer = 0.56;
+    const mouthX = actor.x + Math.cos(actor.angle) * (getPlayerVisualRadius(state) * 0.85);
+    const mouthY = actor.y + Math.sin(actor.angle) * (getPlayerVisualRadius(state) * 0.85);
     emitParticles(state, mouthX, mouthY, 4, ['#e0f9ff', '#5ef2ff', '#f9a8d4', '#ffffff'], {
       kind: 'bubble',
-      angle: player.angle,
+      angle: actor.angle,
       spread: 0.75,
       minSpeed: 65,
       maxSpeed: 165,
@@ -1702,7 +1906,7 @@ function eatCreature(state, e, index, fromChain = false) {
       gravity: -85,
       life: 0.85,
     });
-    state.tickEvents.push({ type: 'burp' });
+    state.tickEvents.push({ type: 'burp', realmId: stage.realmId });
   }
 
   if (player.hearts < player.maxHearts) {
@@ -1710,15 +1914,16 @@ function eatCreature(state, e, index, fromChain = false) {
     if (player.heartRegenProgress >= 8) {
       player.heartRegenProgress = 0;
       player.hearts = Math.min(player.maxHearts, player.hearts + 1);
-      addPopup(state, player.x, player.y - 36, '+❤️', '#ff6b9d', 1.25);
+      addPopup(state, actor.x, actor.y - 36, '+❤️', '#ff6b9d', 1.25);
       state.tickEvents.push({ type: 'heal' });
     }
   }
 
-  // Fast, joyful 56-stage growth pacing (~5-6 chomps per wild transformation!)
+  // Fast, joyful 56-stage growth pacing (~5-6 chomps per wild transformation!) — shared across brothers!
   const stageSpan = stage.nextSize - stage.minSize;
   const growthStep = stageSpan * (0.145 + Math.min(0.085, (e.size / Math.max(1, player.size)) * 0.085));
   player.targetSize += growthStep;
+  if (state.player2) state.player2.targetSize = player.targetSize;
 
   const comboMult = (1 + Math.min(5, Math.floor(state.combo / 3))) * (state.feverTimer > 0 ? 2 : 1);
   const pts = Math.round(e.score * comboMult);
@@ -1765,40 +1970,44 @@ function eatCreature(state, e, index, fromChain = false) {
     type: 'eat',
     combo: state.combo,
     stageIndex: state.stageIndex,
+    realmId: stage.realmId,
     size: e.size,
+    playerNum: actor.playerNum || 1,
   });
 }
 
-function handlePredatorBump(state, predator, dx, dy, dist) {
+function handlePredatorBump(state, predator, dx, dy, dist, bumpedPlayer = state.player) {
   const player = state.player;
+  const victim = bumpedPlayer || player;
+  const stage = STAGES[state.stageIndex];
   const nx = dx / (dist || 1);
   const ny = dy / (dist || 1);
 
-  player.vx = nx * 420;
-  player.vy = ny * 420;
-  player.invulnTimer = 2.3;
-  player.dizzyTimer = 0.85;
+  victim.vx = nx * 420;
+  victim.vy = ny * 420;
+  victim.invulnTimer = 2.3;
+  victim.dizzyTimer = 0.85;
   state.combo = 0;
   state.comboTimer = 0;
   state.camera.shake = 14;
   state.camera.flash = 0.35;
   state.camera.flashColor = '#ff595e';
 
-  emitParticles(state, player.x, player.y, 14, ['#ff595e', '#ffca3a', '#ffffff'], {
+  emitParticles(state, victim.x, victim.y, 14, ['#ff595e', '#ffca3a', '#ffffff'], {
     kind: 'star',
     minSpeed: 100,
     maxSpeed: 260,
     life: 0.65,
   });
 
-  state.tickEvents.push({ type: 'bump' });
+  state.tickEvents.push({ type: 'bump', realmId: stage.realmId });
 
-  if (state.mode === 'adventure') {
+  if (state.mode === 'adventure' || state.mode === 'coop') {
     if (player.hearts > 1) {
       player.hearts--;
     } else {
-      const stage = STAGES[state.stageIndex];
       player.targetSize = Math.max(stage.minSize, player.targetSize - (stage.nextSize - stage.minSize) * 0.12);
+      if (state.player2) state.player2.targetSize = player.targetSize;
       player.hearts = player.maxHearts;
     }
   } else {
@@ -1811,8 +2020,9 @@ function handlePredatorBump(state, predator, dx, dy, dist) {
 }
 
 function stepSpecials(state, dt) {
-  const player = state.player;
+  const players = getActivePlayers(state);
   const pVisR = getPlayerVisualRadius(state);
+  const stage = STAGES[state.stageIndex];
 
   for (let i = state.specials.length - 1; i >= 0; i--) {
     const sp = state.specials[i];
@@ -1843,11 +2053,17 @@ function stepSpecials(state, dt) {
       if (sp.y < 70 || sp.y > state.worldH - 70) sp.vy *= -1;
     }
 
-    const dx = player.x - sp.x;
-    const dy = player.y - sp.y;
-    const dist = Math.hypot(dx, dy);
+    let hitter = null;
+    for (const p of players) {
+      const dist = Math.hypot(p.x - sp.x, p.y - sp.y);
+      if (dist < pVisR + sp.radius * 0.98) {
+        hitter = p;
+        break;
+      }
+    }
 
-    if (dist < pVisR + sp.radius * 0.98) {
+    if (hitter) {
+      const player = state.player;
       if (sp.type === 'pearl_bubble') {
         state.specials.splice(i, 1);
         triggerMiniGame(state, 'bubble_frenzy');
@@ -1874,14 +2090,14 @@ function stepSpecials(state, dt) {
         triggerMysteryBoxSurprise(state, sp.x, sp.y);
       } else if (sp.type === 'parade_duck') {
         state.specials.splice(i, 1);
-        const stage = STAGES[state.stageIndex];
         player.targetSize += (stage.nextSize - stage.minSize) * 0.065;
+        if (state.player2) state.player2.targetSize = player.targetSize;
         state.score += 110;
         state.eatenCount++;
         state.combo++;
         state.comboTimer = 3.2;
-        player.chompTimer = 0.24;
-        player.joyTimer = 0.55;
+        hitter.chompTimer = 0.24;
+        hitter.joyTimer = 0.55;
         spawnShockwave(state, sp.x, sp.y, 95, '#fde047', 4.5);
         emitParticles(state, sp.x, sp.y, 14, ['#fde047', '#fb923c', '#ffffff', '#38f8ff'], {
           kind: 'star',
@@ -1890,36 +2106,36 @@ function stepSpecials(state, dt) {
           life: 0.7,
         });
         addPopup(state, sp.x, sp.y - 22, '🦆', '#fde047', 1.35);
-        state.tickEvents.push({ type: 'duck_squeak', combo: state.combo });
+        state.tickEvents.push({ type: 'duck_squeak', combo: state.combo, realmId: stage.realmId });
       } else if (sp.type === 'comet_ring') {
         state.specials.splice(i, 1);
-        const stage = STAGES[state.stageIndex];
         player.targetSize += (stage.nextSize - stage.minSize) * 0.062;
-        player.dashTimer = Math.max(player.dashTimer, 0.45);
+        if (state.player2) state.player2.targetSize = player.targetSize;
+        hitter.dashTimer = Math.max(hitter.dashTimer, 0.45);
         state.combo++;
         state.comboTimer = 3.2;
         state.score += 95 * (1 + Math.min(4, Math.floor(state.combo / 3)));
         if (state.activeEvent) state.activeEvent.collected++;
         spawnShockwave(state, sp.x, sp.y, 130, '#38f8ff', 5);
         emitParticles(state, sp.x, sp.y, 16, ['#38f8ff', '#ffe66d', '#ffffff'], { kind: 'star', minSpeed: 90, maxSpeed: 280 });
-        state.tickEvents.push({ type: 'comet_whoosh', combo: state.combo });
+        state.tickEvents.push({ type: 'comet_whoosh', combo: state.combo, realmId: stage.realmId });
       } else if (sp.type === 'supernova_node') {
         state.specials.splice(i, 1);
-        const stage = STAGES[state.stageIndex];
         player.targetSize += (stage.nextSize - stage.minSize) * 0.07;
+        if (state.player2) state.player2.targetSize = player.targetSize;
         state.score += 150;
         if (state.activeEvent) state.activeEvent.collected++;
         triggerSupernovaBlast(state, sp.x, sp.y, 0);
       } else if (sp.type === 'bonus_pearl' || sp.type === 'pinata_star') {
         state.specials.splice(i, 1);
-        const stage = STAGES[state.stageIndex];
         player.targetSize += (stage.nextSize - stage.minSize) * 0.068;
+        if (state.player2) state.player2.targetSize = player.targetSize;
         state.score += sp.type === 'pinata_star' ? 95 : 75;
         state.eatenCount++;
         state.combo++;
         state.comboTimer = 3.2;
-        player.chompTimer = 0.22;
-        player.joyTimer = 0.45;
+        hitter.chompTimer = 0.22;
+        hitter.joyTimer = 0.45;
         if (state.activeEvent) state.activeEvent.collected++;
         spawnShockwave(state, sp.x, sp.y, 95, sp.type === 'pinata_star' ? '#ff52d9' : '#fde047', 4);
         emitParticles(state, sp.x, sp.y, 14, ['#fde047', '#ffffff', '#ff52d9', '#5ef2ff'], {
@@ -1929,14 +2145,14 @@ function stepSpecials(state, dt) {
           life: 0.65,
         });
         addPopup(state, sp.x, sp.y - 20, sp.type === 'pinata_star' ? '★' : '✨', '#fde047', 1.25);
-        state.tickEvents.push({ type: 'bubble_pop', combo: state.combo });
+        state.tickEvents.push({ type: 'bubble_pop', combo: state.combo, realmId: stage.realmId });
       } else if (sp.type === 'frenzy_bubble') {
         state.specials.splice(i, 1);
-        const stage = STAGES[state.stageIndex];
         player.targetSize += (stage.nextSize - stage.minSize) * 0.048;
+        if (state.player2) state.player2.targetSize = player.targetSize;
         state.score += 45;
         state.eatenCount++;
-        player.chompTimer = 0.2;
+        hitter.chompTimer = 0.2;
         if (state.activeEvent) state.activeEvent.collected++;
         emitParticles(state, sp.x, sp.y, 10, [`hsl(${sp.hue},95%,68%)`, '#ffffff', '#ffe66d'], {
           kind: 'bubble',
@@ -1944,11 +2160,11 @@ function stepSpecials(state, dt) {
           maxSpeed: 200,
           life: 0.55,
         });
-        state.tickEvents.push({ type: 'bubble_pop', combo: state.activeEvent?.collected || 1 });
+        state.tickEvents.push({ type: 'bubble_pop', combo: state.activeEvent?.collected || 1, realmId: stage.realmId });
       } else if ((sp.type === 'treasure_clam' || sp.type === 'treasure_chest') && sp.hitCooldown <= 0) {
         sp.hp--;
         sp.hitCooldown = 0.35;
-        player.chompTimer = 0.22;
+        hitter.chompTimer = 0.22;
         state.camera.shake = Math.max(state.camera.shake, 7);
         emitParticles(state, sp.x, sp.y, 12, ['#ffd166', '#ffffff', '#ff70e0'], {
           kind: sp.type === 'treasure_chest' ? 'coin' : 'star',
@@ -1956,7 +2172,7 @@ function stepSpecials(state, dt) {
           maxSpeed: 220,
           life: 0.6,
         });
-        state.tickEvents.push({ type: 'clam_boop', remaining: sp.hp });
+        state.tickEvents.push({ type: 'clam_boop', remaining: sp.hp, realmId: stage.realmId });
         if (sp.hp <= 0) {
           const isChest = sp.type === 'treasure_chest';
           state.specials.splice(i, 1);
@@ -1986,7 +2202,7 @@ function stepSpecials(state, dt) {
               c.vy = Math.sin(a) * 145;
             }
           }
-          state.tickEvents.push({ type: 'clam_burst', isChest });
+          state.tickEvents.push({ type: 'clam_burst', isChest, realmId: stage.realmId });
         }
       }
     }
@@ -2026,6 +2242,22 @@ function checkEvolution(state) {
     state.player.joyTimer = 1.1;
     state.player.gulpTimer = 0.36;
     state.player.hearts = state.player.maxHearts;
+    if (state.player2) {
+      state.player2.invulnTimer = state.player.invulnTimer;
+      state.player2.joyTimer = 1.1;
+      state.player2.gulpTimer = 0.36;
+      state.player2.size = state.player.size;
+      state.player2.targetSize = state.player.targetSize;
+      spawnShockwave(state, state.player2.x, state.player2.y, isRealmChange ? 380 : 250, '#ff52d9', isRealmChange ? 9 : 6);
+      emitParticles(state, state.player2.x, state.player2.y, isRealmChange ? 20 : 12, [newStage.accent, '#ff52d9', '#ffffff', '#ffe66d'], {
+        kind: 'star',
+        minSpeed: 110,
+        maxSpeed: 320,
+        minR: 5,
+        maxR: 12,
+        life: 0.95,
+      });
+    }
     state.camera.zoomPulse = isRealmChange ? 0.28 : 0.16;
     state.camera.shake = isRealmChange ? 18 : 11;
     state.camera.flash = isRealmChange ? 0.68 : 0.4;
@@ -2069,6 +2301,7 @@ function checkEvolution(state) {
       type: 'evolve',
       stageIndex: newStage.index,
       realmIndex: newStage.realmIndex,
+      realmId: newStage.realmId,
       isRealmChange,
       icon: newStage.icon,
     });

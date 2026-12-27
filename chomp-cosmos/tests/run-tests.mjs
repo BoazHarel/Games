@@ -12,10 +12,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { REALMS, REALM_BOSSES, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
-import { SPRITE_KEYS, NPC_SPECIES_SPRITE_MAP } from '../src/sprite-art.js';
+import { SPRITE_KEYS, HERO_SPRITE_MAP, NPC_SPECIES_SPRITE_MAP } from '../src/sprite-art.js';
+import { createAudioEngine, REALM_SFX_PROFILES } from '../src/audio.js';
 import {
   EAT_RATIO,
   DANGER_RATIO,
+  getActivePlayers,
   createInitialState,
   startGame,
   continueEndless,
@@ -110,8 +112,8 @@ test('All 10 painted WebP biome backdrops exist, are unique by SHA-256, and stay
   assert.ok(totalBytes < 2.5 * 1024 * 1024, `All 10 backdrops combined should stay fast for GitHub Pages (${(totalBytes / 1024).toFixed(1)} KB)`);
 });
 
-test('All 63 illustrated RGBA WebP sprites exist, are unique by SHA-256, and stay lightweight', () => {
-  assert.equal(SPRITE_KEYS.length, 63, 'Expected 63 illustrated RGBA WebP sprites');
+test('All 74 illustrated RGBA WebP sprites (incl. polished Sky & Micro) exist, are unique by SHA-256, and stay lightweight', () => {
+  assert.equal(SPRITE_KEYS.length, 74, 'Expected 74 illustrated RGBA WebP sprites');
   const seenHashes = new Set();
   let totalBytes = 0;
   for (const key of SPRITE_KEYS) {
@@ -127,7 +129,14 @@ test('All 63 illustrated RGBA WebP sprites exist, are unique by SHA-256, and sta
     seenHashes.add(hash);
     totalBytes += buf.length;
   }
-  assert.ok(totalBytes < 1.5 * 1024 * 1024, `All 63 sprites combined should stay lightweight (${(totalBytes / 1024).toFixed(1)} KB)`);
+  assert.ok(totalBytes < 2.0 * 1024 * 1024, `All 74 sprites combined should stay lightweight (${(totalBytes / 1024).toFixed(1)} KB)`);
+  // Verify upgraded Sky & Micro Pixar sprites are wired
+  for (const k of ['sky_dragon', 'pond_goldfish', 'microbe']) {
+    assert.ok(HERO_SPRITE_MAP[k], `Hero '${k}' mapped to illustrated sprite`);
+  }
+  for (const k of ['biplane', 'jumbo_jet', 'ufo', 'hot_air_balloon', 'sky_castle', 'pond_snail', 'tadpole', 'brine_shrimp', 'amoeba']) {
+    assert.ok(NPC_SPECIES_SPRITE_MAP[k], `NPC '${k}' mapped to illustrated sprite`);
+  }
   // Non-swimming realms must be explicitly top-down grounded
   for (const id of ['livingroom', 'ice', 'wheels', 'kitchen', 'world']) {
     const realm = REALMS.find((r) => r.id === id);
@@ -618,4 +627,118 @@ test('Chomp Cosmos v6: all 56 stages have distinct per-stage visual themes & ico
   assert.ok(state.duckParadeCount >= 2);
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v6 (56-stage) unit tests PASSED!`);
+test('Chomp Cosmos v7: 2-Player Co-op spawns both brothers, steers independently, shares evolution, triggers High-Five Boost & preserves 1P mode', () => {
+  // 1-Player regression check: player2 must stay null in adventure & turbo
+  const solo = createInitialState({ mode: 'adventure', seed: 701 });
+  startGame(solo, 'adventure');
+  assert.equal(solo.isCoop, false);
+  assert.equal(solo.player2, null, '1-Player Adventure must not spawn player2');
+  assert.equal(getActivePlayers(solo).length, 1);
+
+  const soloTurbo = createInitialState({ mode: 'turbo', seed: 702 });
+  startGame(soloTurbo, 'turbo');
+  assert.equal(soloTurbo.isCoop, false);
+  assert.equal(soloTurbo.player2, null, '1-Player Turbo must not spawn player2');
+
+  // 2-Player Co-op mode!
+  const coop = createInitialState({ mode: 'coop', seed: 703 });
+  startGame(coop, 'coop');
+  assert.equal(coop.isCoop, true);
+  assert.ok(coop.player && coop.player2, 'Co-op spawns both Player 1 and Player 2');
+  assert.equal(getActivePlayers(coop).length, 2);
+  assert.equal(coop.player.playerNum, 1);
+  assert.equal(coop.player2.playerNum, 2);
+  assert.ok(coop.player.x < coop.player2.x, 'P1 and P2 spawn side-by-side cleanly separated');
+
+  // Independent steering: P1 moves left/up while P2 moves right/down!
+  const p1Start = { x: coop.player.x, y: coop.player.y };
+  const p2Start = { x: coop.player2.x, y: coop.player2.y };
+  coop.input.keyX = -1;
+  coop.input.keyY = -1;
+  coop.input2.keyX = 1;
+  coop.input2.keyY = 1;
+  for (let i = 0; i < 15; i++) stepSimulation(coop, 1 / 60);
+  assert.ok(coop.player.x < p1Start.x - 20 && coop.player.y < p1Start.y - 20, 'P1 steers independently left/up');
+  assert.ok(coop.player2.x > p2Start.x + 20 && coop.player2.y > p2Start.y + 20, 'P2 steers independently right/down');
+
+  // Independent P2 chomping grows shared progress & evolves BOTH brothers together!
+  coop.input.keyX = 0; coop.input.keyY = 0;
+  coop.input2.keyX = 0; coop.input2.keyY = 0;
+  coop.entities = [];
+  const beforeSize = coop.player.targetSize;
+  const beforeEaten = coop.eatenCount;
+  spawnCreature(coop, {
+    forcePrey: true,
+    size: coop.player.size * 0.45,
+    x: coop.player2.x + 3,
+    y: coop.player2.y,
+  });
+  stepSimulation(coop, 0.016);
+  assert.equal(coop.eatenCount, beforeEaten + 1, 'P2 can chomp snacks');
+  assert.ok(coop.player.targetSize > beforeSize, 'P2 chomping advances shared growth');
+  assert.equal(coop.player2.targetSize, coop.player.targetSize, 'P1 and P2 share exact targetSize');
+
+  // Evolving advances both brothers to Stage 2 together
+  const st0 = STAGES[0];
+  coop.player.size = st0.nextSize + 1;
+  coop.player.targetSize = st0.nextSize + 1;
+  stepSimulation(coop, 0.016);
+  assert.equal(coop.stageIndex, 1, 'Shared evolution advances stage');
+  assert.equal(coop.player2.size, coop.player.size, 'Both brothers evolve to the same size');
+
+  // High-Five Sparkle Boost when brothers boop into each other!
+  coop.highFiveCooldown = 0;
+  coop.player.x = coop.worldW * 0.5;
+  coop.player.y = coop.worldH * 0.5;
+  coop.player2.x = coop.player.x + 12;
+  coop.player2.y = coop.player.y;
+  const scoreBeforeHF = coop.score;
+  stepSimulation(coop, 0.016);
+  assert.equal(coop.highFiveCount, 1, 'Booping brothers triggers High-Five Sparkle Boost');
+  assert.ok(coop.player.highFiveTimer > 2.5 && coop.player2.highFiveTimer > 2.5, 'Both brothers get High-Five speed & magnet boost timer');
+  assert.ok(coop.score >= scoreBeforeHF + 120, 'High-Five awards celebratory bonus score');
+  assert.ok(coop.tickEvents.some((e) => e.type === 'high_five'), 'High-Five emits high_five audio event');
+  assert.ok(coop.particles.some((p) => p.kind === 'heart'), 'High-Five bursts heart particles');
+
+  // P2 can also help bonk Boss weak-spot orbs and activate Realm Gimmicks!
+  setStageForTesting(coop, 27); // Wheels
+  const strip = coop.gimmicks.find((g) => g.kind === 'speed_strip');
+  coop.player.x = 200; coop.player.y = 200;
+  coop.player2.x = strip.x; coop.player2.y = strip.y;
+  strip.cooldown = 0;
+  stepSimulation(coop, 0.016);
+  assert.ok(coop.player2.gimmickBoostTimer > 0.5, 'P2 can trigger Wheels speed boost strip');
+
+  const boss = spawnBossEncounter(coop);
+  const orb = boss.orbs[0];
+  const a = orb.angle + boss.phase * 0.9;
+  coop.player2.x = boss.x + Math.cos(a) * (boss.radius * 1.48);
+  coop.player2.y = boss.y + Math.sin(a) * (boss.radius * 1.48);
+  stepSimulation(coop, 0.016);
+  assert.equal(boss.orbs[0].active, false, 'P2 can bonk boss weak-spot bubbles');
+});
+
+test('Chomp Cosmos v7: all 10 realms have bespoke procedural Web Audio SFX profiles & mute respects silence', () => {
+  assert.equal(Object.keys(REALM_SFX_PROFILES).length, 10, 'All 10 realms have named procedural SFX profiles');
+  const audio = createAudioEngine();
+  for (const r of REALMS) {
+    assert.ok(REALM_SFX_PROFILES[r.id], `Audio profile exists for realm '${r.id}'`);
+    // Ensure handling every realm-themed event never throws even without browser AudioContext
+    audio.handleEvents([
+      { type: 'eat', realmId: r.id, combo: 3, stageIndex: REALM_STAGES[r.index][0].index },
+      { type: 'dash', realmId: r.id, playerNum: 1 },
+      { type: 'puffer_bounce', realmId: r.id },
+      { type: 'gimmick_boost', realmId: r.id },
+      { type: 'gimmick_boing', realmId: r.id },
+      { type: 'high_five', realmId: r.id, count: 1 },
+      { type: 'evolve', realmId: r.id, isRealmChange: true },
+    ]);
+  }
+  assert.equal(audio.isMuted(), false);
+  audio.toggleMute();
+  assert.equal(audio.isMuted(), true);
+  audio.toggleMute();
+  assert.equal(audio.isMuted(), false);
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v7 (56-stage + 2P Co-op) unit tests PASSED!`);

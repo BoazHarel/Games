@@ -463,70 +463,153 @@ function drawWorldOceanCurrent(ctx, g, t, pulse) {
 function drawDewTrampoline(ctx, g, t, pulse, bounceScale) {
   ctx.scale(bounceScale, 2 - bounceScale);
   const r = g.radius;
-  const g1 = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
-  g1.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
-  g1.addColorStop(0.42, 'rgba(94, 242, 255, 0.58)');
-  g1.addColorStop(0.82, 'rgba(183, 255, 112, 0.52)');
-  g1.addColorStop(1, 'rgba(14, 165, 233, 0.72)');
+
+  // Soft aqua-emerald bioluminescent halo underneath the dew-drop pad
+  const aura = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * (1.36 + pulse * 0.2));
+  aura.addColorStop(0, `rgba(94, 242, 255, ${0.34 + pulse * 0.25})`);
+  aura.addColorStop(0.65, 'rgba(183, 255, 112, 0.16)');
+  aura.addColorStop(1, 'rgba(94, 242, 255, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * (1.36 + pulse * 0.2), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Translucent botanical dew-drop cushion with rich storybook depth & warm lime caustic core
+  const g1 = ctx.createRadialGradient(-r * 0.28, -r * 0.3, r * 0.08, 0, r * 0.08, r);
+  g1.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+  g1.addColorStop(0.28, 'rgba(165, 243, 252, 0.78)');
+  g1.addColorStop(0.64, 'rgba(52, 211, 153, 0.62)');
+  g1.addColorStop(0.88, 'rgba(14, 165, 233, 0.74)');
+  g1.addColorStop(1, 'rgba(7, 89, 133, 0.85)');
   ctx.fillStyle = g1;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 3.5;
+  ctx.strokeStyle = 'rgba(224, 255, 252, 0.92)';
+  ctx.lineWidth = 3.2;
   ctx.beginPath();
   ctx.arc(0, 0, r, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Glossy dome highlight + springy concentric ripple
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  // Warm bottom-right refracted golden-lime caustic crescent (real water-droplet optics!)
+  const caustic = ctx.createRadialGradient(r * 0.24, r * 0.28, r * 0.04, r * 0.22, r * 0.26, r * 0.56);
+  caustic.addColorStop(0, 'rgba(236, 252, 203, 0.82)');
+  caustic.addColorStop(0.55, 'rgba(134, 239, 172, 0.42)');
+  caustic.addColorStop(1, 'rgba(134, 239, 172, 0)');
+  ctx.fillStyle = caustic;
   ctx.beginPath();
-  ctx.ellipse(-r * 0.28, -r * 0.3, r * 0.28, r * 0.14, -0.5, 0, Math.PI * 2);
+  ctx.arc(r * 0.18, r * 0.2, r * 0.56, 0, Math.PI * 2);
   ctx.fill();
 
-  const rip = ((t * 1.2 + g.phase) % 1);
-  ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - rip) * 0.65})`;
-  ctx.lineWidth = 2.4;
+  // Twin glossy curved studio specular highlights
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
   ctx.beginPath();
-  ctx.arc(0, 0, r * (0.4 + rip * 0.75), 0, Math.PI * 2);
+  ctx.ellipse(-r * 0.3, -r * 0.32, r * 0.28, r * 0.14, -0.55, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(-r * 0.52, -r * 0.05, r * 0.075, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gentle springy inner ripple + twinkling water sparkle
+  const rip = ((t * 1.15 + g.phase) % 1);
+  ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - rip) * 0.65})`;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * (0.34 + rip * 0.64), 0, Math.PI * 2);
   ctx.stroke();
+  drawStarShape(ctx, -r * 0.36, -r * 0.38, 6 + pulse * 3, '#ffffff');
 }
 
 function drawCloudTrampoline(ctx, g, t, pulse, bounceScale) {
   ctx.scale(bounceScale, 2 - bounceScale);
   const r = g.radius;
 
-  // Rainbow arc beneath cloud
-  const cols = ['#ff595e', '#ffca3a', '#38f8ff'];
+  // Warm sunset golden-rose halo framing the storybook cloud booster!
+  const aura = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * (1.42 + pulse * 0.22));
+  aura.addColorStop(0, `rgba(255, 240, 175, ${0.42 + pulse * 0.28})`);
+  aura.addColorStop(0.58, 'rgba(251, 146, 60, 0.18)');
+  aura.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * (1.42 + pulse * 0.22), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Soft painted pastel rainbow ribbon arching softly over the cloud
+  const cols = ['rgba(255, 107, 138, 0.85)', 'rgba(254, 215, 102, 0.88)', 'rgba(103, 232, 249, 0.85)'];
+  ctx.lineCap = 'round';
   for (let i = 0; i < 3; i++) {
     ctx.strokeStyle = cols[i];
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 4.6;
     ctx.beginPath();
-    ctx.arc(0, 8, r * (0.94 - i * 0.12), Math.PI, Math.PI * 2);
+    ctx.arc(0, 6, r * (0.98 - i * 0.11), Math.PI * 1.08, Math.PI * 1.92);
     ctx.stroke();
   }
 
-  // Fluffy sunlit golden-rimmed cloud puffs
-  const puffs = [[-r * 0.52, 6, r * 0.44], [0, -8, r * 0.54], [r * 0.52, 6, r * 0.44]];
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 3.2;
+  // Painterly Ghibli/Pixar volumetric sunset cloud (peach-cream lit crown + warm lavender-coral shadow base!)
+  const puffs = [
+    [-r * 0.54, 8, r * 0.42],
+    [r * 0.54, 8, r * 0.42],
+    [-r * 0.24, -4, r * 0.48],
+    [r * 0.26, -3, r * 0.45],
+    [0, -10, r * 0.52],
+    [0, 11, r * 0.48],
+  ];
+
+  // Warm rose-violet underside shadow layer
+  ctx.fillStyle = 'rgba(157, 78, 128, 0.34)';
+  ctx.beginPath();
+  for (const [px, py, pr] of puffs) {
+    ctx.moveTo(px + pr, py + 5);
+    ctx.arc(px, py + 5, pr * 0.98, 0, Math.PI * 2);
+  }
+  ctx.fill();
+
+  // Rich sunset-lit volumetric cloud fill
+  const cloudG = ctx.createLinearGradient(0, -r * 0.68, 0, r * 0.62);
+  cloudG.addColorStop(0, '#fffdf5');
+  cloudG.addColorStop(0.45, '#ffedd5');
+  cloudG.addColorStop(0.82, '#fbcfe8');
+  cloudG.addColorStop(1, '#c084fc');
+  ctx.fillStyle = cloudG;
   ctx.beginPath();
   for (const [px, py, pr] of puffs) {
     ctx.moveTo(px + pr, py);
     ctx.arc(px, py, pr, 0, Math.PI * 2);
   }
   ctx.fill();
+
+  // Sun-kissed creamy golden top puff highlights
+  for (const [hx, hy, hr] of [[-r * 0.26, -r * 0.2, r * 0.26], [r * 0.04, -r * 0.3, r * 0.32], [r * 0.34, -r * 0.12, r * 0.22]]) {
+    const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, hr);
+    hg.addColorStop(0, 'rgba(255, 255, 245, 0.95)');
+    hg.addColorStop(1, 'rgba(255, 250, 220, 0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.arc(hx, hy, hr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Soft golden-tinted outline around cloud silhouette
+  ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, -10, r * 0.52, Math.PI * 1.15, Math.PI * 1.85);
   ctx.stroke();
 
-  // Bouncy upward chevron glint
-  const bob = Math.sin(t * 7 + g.phase) * 5;
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 4;
-  ctx.lineCap = 'round';
+  // Floating glowing turquoise-gold upward wind-boost chevrons + stars!
+  const bob = Math.sin(t * 6.5 + g.phase) * 4.5;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+  ctx.lineWidth = 5.2;
+  ctx.lineJoin = 'round';
   ctx.beginPath();
-  ctx.moveTo(-12, -2 + bob);
-  ctx.lineTo(0, -14 + bob);
-  ctx.lineTo(12, -2 + bob);
+  ctx.moveTo(-11, 2 + bob);
+  ctx.lineTo(0, -10 + bob);
+  ctx.lineTo(11, 2 + bob);
   ctx.stroke();
+  ctx.strokeStyle = '#0ea5e9';
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  drawStarShape(ctx, -r * 0.62, -r * 0.35 + bob * 0.4, 5.5, '#fef08a');
+  drawStarShape(ctx, r * 0.64, -r * 0.28 - bob * 0.4, 5, '#ffffff');
 }
 
 function drawCosmosWarpRing(ctx, g, t, pulse) {

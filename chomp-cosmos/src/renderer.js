@@ -9,7 +9,7 @@
  */
 
 import { REALMS, STAGES } from './stages.js';
-import { getPlayerVisualRadius, isEntityEdible, isEntityDangerous } from './sim.js';
+import { getActivePlayers, getPlayerVisualRadius, isEntityEdible, isEntityDangerous } from './sim.js';
 import { areSpritesLoaded } from './sprite-art.js';
 import {
   drawPlayerCreature,
@@ -205,8 +205,11 @@ export function createRenderer(canvas) {
     // 6. Expanding Cinematic Shockwaves
     drawShockwaves(ctx, state);
 
-    // 7. Custom Cosmetic Swim / Stardust / Rainbow Trail
-    drawPlayerTrail(ctx, state, stage);
+    // 7. Custom Cosmetic Swim / Stardust / Rainbow Trail (both brothers in Co-op!)
+    drawPlayerTrail(ctx, state, stage, state.player);
+    if (state.player2) {
+      drawPlayerTrail(ctx, state, stage, state.player2);
+    }
 
     // 8. Special Interactive Surprises (Treasure Chests, Clams, Comet Rings, Supernova Stars, Pearls)
     for (const sp of state.specials) {
@@ -241,28 +244,49 @@ export function createRenderer(canvas) {
       }
     }
 
-    // 11. Hero Player Character (56 Bespoke Forms + Wearable Hats!)
+    // 11. Hero Player Character(s) (56 Bespoke Forms + Wearable Hats + Co-op Halos!)
     const pVisR = getPlayerVisualRadius(state);
-    drawPlayerCreature(ctx, state, state.player.x, state.player.y, pVisR);
+    if (state.isCoop && state.player2 && ((state.player.highFiveTimer || 0) > 0 || (state.highFiveFlash || 0) > 0)) {
+      drawHighFiveSparkleLink(ctx, state.player, state.player2, t, state.highFiveFlash || 0);
+    }
+    drawPlayerCreature(ctx, state, state.player.x, state.player.y, pVisR, state.player);
+    if (state.player2) {
+      drawPlayerCreature(ctx, state, state.player2.x, state.player2.y, pVisR, state.player2);
+    }
 
     // 12. Juicy Particles & Popups
     drawParticles(ctx, state);
     drawPopups(ctx, state);
 
-    // 13. Subtle Shimmering Touch/Pointer Ripple Guide
+    // 13. Subtle Shimmering Touch/Pointer Ripple Guides (Color-coded per brother in Co-op!)
     if (state.phase === 'playing' && state.input.pointerActive) {
       const wx = state.camera.x + (state.input.pointerScreenX - width * 0.5) / state.camera.zoom;
       const wy = state.camera.y + (state.input.pointerScreenY - height * 0.5) / state.camera.zoom;
       const r = 15 + Math.sin(t * 8) * 4;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = state.isCoop ? 'rgba(253, 224, 71, 0.85)' : 'rgba(255, 255, 255, 0.68)';
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.arc(wx, wy, r, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(94, 242, 255, 0.45)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(56, 248, 255, 0.62)';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(wx, wy, r * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (state.phase === 'playing' && state.isCoop && state.input2?.pointerActive) {
+      const wx2 = state.camera.x + (state.input2.pointerScreenX - width * 0.5) / state.camera.zoom;
+      const wy2 = state.camera.y + (state.input2.pointerScreenY - height * 0.5) / state.camera.zoom;
+      const r2 = 15 + Math.cos(t * 8) * 4;
+      ctx.strokeStyle = 'rgba(255, 123, 84, 0.88)';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(wx2, wy2, r2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 82, 217, 0.65)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(wx2, wy2, r2 * 1.5, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -852,9 +876,35 @@ function drawShockwaves(ctx, state) {
   }
 }
 
-function drawPlayerTrail(ctx, state, stage) {
-  const trail = state.player.trail;
-  if (trail.length < 2) return;
+function drawHighFiveSparkleLink(ctx, p1, p2, t, flash) {
+  const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+  if (dist > 520) return;
+  const alpha = Math.min(0.85, (1 - dist / 520) * 0.55 + flash * 0.55);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+  grad.addColorStop(0, '#38f8ff');
+  grad.addColorStop(0.5, '#fde047');
+  grad.addColorStop(1, '#ff52d9');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 4 + flash * 5;
+  ctx.setLineDash([12, 10]);
+  ctx.lineDashOffset = -t * 90;
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const mx = (p1.x + p2.x) * 0.5;
+  const my = (p1.y + p2.y) * 0.5;
+  drawStarShape(ctx, mx, my, 10 + flash * 10, '#fde047');
+  ctx.restore();
+}
+
+function drawPlayerTrail(ctx, state, stage, playerObj = state.player) {
+  const trail = playerObj.trail;
+  if (!trail || trail.length < 2) return;
+  const isP2 = playerObj.playerNum === 2;
   const isRainbow = (state.feverTimer || 0) > 0 || state.activeEvent?.type === 'rainbow_rush' || state.selectedTrail === 'rainbow';
   const kind = state.selectedTrail || 'bubbles';
 
@@ -929,15 +979,17 @@ function drawPlayerTrail(ctx, state, stage) {
 
     ctx.fillStyle = isRainbow
       ? `hsla(${(state.time * 240 + i * 22) % 360}, 95%, 65%, ${frac * 0.45})`
-      : kind === 'neon'
+      : isP2
         ? `rgba(255, 82, 217, ${frac * 0.38})`
-        : kind === 'galaxy'
-          ? `rgba(192, 38, 211, ${frac * 0.4})`
-          : stage.isBlackHole
-            ? `rgba(255, 158, 61, ${frac * 0.3})`
-            : stage.isSpace
-              ? `rgba(192, 132, 252, ${frac * 0.32})`
-              : `rgba(148, 248, 255, ${frac * 0.28})`;
+        : kind === 'neon'
+          ? `rgba(255, 82, 217, ${frac * 0.38})`
+          : kind === 'galaxy'
+            ? `rgba(192, 38, 211, ${frac * 0.4})`
+            : stage.isBlackHole
+              ? `rgba(255, 158, 61, ${frac * 0.3})`
+              : stage.isSpace
+                ? `rgba(192, 132, 252, ${frac * 0.32})`
+                : `rgba(148, 248, 255, ${frac * 0.28})`;
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, pt.r * frac * 0.85, 0, Math.PI * 2);
     ctx.fill();
@@ -1003,6 +1055,19 @@ function drawParticles(ctx, state) {
       ctx.fill();
     } else if (p.kind === 'star') {
       drawStarShape(ctx, p.x, p.y, p.r * 1.28, p.color);
+    } else if (p.kind === 'heart') {
+      ctx.translate(p.x, p.y);
+      const s = p.r * 1.15;
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.72);
+      ctx.bezierCurveTo(-s * 1.1, s * 0.1, -s * 1.05, -s * 0.85, 0, -s * 0.22);
+      ctx.bezierCurveTo(s * 1.05, -s * 0.85, s * 1.1, s * 0.1, 0, s * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else if (p.kind === 'coin') {
       ctx.translate(p.x, p.y);
       ctx.scale(Math.max(0.25, Math.abs(Math.cos(p.life * 10))), 1);
