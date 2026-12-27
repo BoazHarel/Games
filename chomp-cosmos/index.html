@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Chomp Cosmos</title>
+  <link rel="icon" type="image/png" href="../web/favicon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Chomp Cosmos underwater and cosmic growth game"></canvas>
+
+  <!-- In-Game Icon HUD -->
+  <header id="hud" class="hud hidden" aria-label="Game status">
+    <div class="hud-left">
+      <a id="btn-home" class="icon-btn" href="../index.html" aria-label="Games Hub" title="Games Hub">🏠</a>
+      <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+      <button id="btn-restart" class="icon-btn" type="button" aria-label="Restart">🔄</button>
+    </div>
+
+    <div class="hud-center">
+      <div class="evo-pill" aria-label="Evolution progress">
+        <span id="hud-stage-cur" class="evo-icon">🦠</span>
+        <div class="evo-bar-wrap">
+          <div id="hud-evo-fill" class="evo-bar-fill"></div>
+        </div>
+        <span id="hud-stage-next" class="evo-icon">🐠</span>
+      </div>
+      <div id="hud-stage-dots" class="stage-dots" aria-hidden="true"></div>
+    </div>
+
+    <div class="hud-right">
+      <div class="score-pill" aria-label="Score">
+        <span class="score-star">⭐</span>
+        <span id="hud-score">0</span>
+      </div>
+      <div id="hud-hearts" class="hearts-pill" aria-label="Bubble shields"></div>
+    </div>
+  </header>
+
+  <!-- Active Mini-Game / Twist Banner (Icon-Driven, Non-Blocking) -->
+  <div id="event-banner" class="event-banner hidden" aria-hidden="true">
+    <span id="event-icon" class="event-icon">🫧✨</span>
+    <div class="event-bar-wrap">
+      <div id="event-bar-fill" class="event-bar-fill"></div>
+    </div>
+  </div>
+
+  <!-- Evolution Celebration Pop (Non-Blocking) -->
+  <div id="evo-toast" class="evo-toast hidden" aria-hidden="true">
+    <span id="evo-toast-from">🦠</span>
+    <span class="evo-toast-arrow">➔</span>
+    <span id="evo-toast-to">🐠</span>
+    <span>✨</span>
+  </div>
+
+  <!-- Bottom-Right Turbo Dash Button -->
+  <button id="btn-dash" class="dash-btn hidden" type="button" aria-label="Turbo Dash">
+    <span class="dash-icon">💨</span>
+    <span id="dash-ring" class="dash-ring"></span>
+  </button>
+
+  <!-- Title / Start Overlay (Icon-Driven, Zero Text Walls) -->
+  <section id="overlay-title" class="overlay" aria-label="Start screen">
+    <div class="title-top-bar">
+      <a class="icon-btn" href="../index.html" aria-label="Games Hub">🏠</a>
+      <button id="btn-mute-title" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false">🔊</button>
+    </div>
+
+    <div class="title-card">
+      <div class="title-badge" aria-hidden="true">
+        <span class="badge-fish">🐠</span>
+        <span class="badge-spark">✨</span>
+        <span class="badge-bh">🕳️</span>
+      </div>
+      <h1 class="game-title">CHOMP COSMOS</h1>
+
+      <div class="evo-strip" aria-label="Evolution journey">
+        <span>🦠</span><span class="strip-arrow">›</span>
+        <span>🐠</span><span class="strip-arrow">›</span>
+        <span>🦈</span><span class="strip-arrow">›</span>
+        <span>🐉</span><span class="strip-arrow">›</span>
+        <span>🐋</span><span class="strip-arrow">›</span>
+        <span>🪐</span><span class="strip-arrow">›</span>
+        <span>🕳️</span>
+      </div>
+
+      <div class="mode-row" role="group" aria-label="Game mode">
+        <button id="mode-adventure" class="mode-pill active" type="button" data-mode="adventure" aria-pressed="true" aria-label="Friendly Adventure Mode">
+          <span class="mode-emoji">🌟🐠</span>
+        </button>
+        <button id="mode-turbo" class="mode-pill" type="button" data-mode="turbo" aria-pressed="false" aria-label="Turbo Mode">
+          <span class="mode-emoji">⚡🦈</span>
+        </button>
+      </div>
+
+      <button id="btn-play" class="play-btn" type="button" aria-label="Play">
+        <span class="play-tri">▶</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Victory Overlay (Black Hole Supernova Celebration!) -->
+  <section id="overlay-victory" class="overlay hidden" aria-label="Victory">
+    <div class="end-card victory-card">
+      <div class="end-icons">🏆 🕳️ 🌌</div>
+      <div class="end-score">⭐ <span id="victory-score">0</span></div>
+      <div class="end-actions">
+        <button id="btn-endless" class="action-btn action-cosmic" type="button" aria-label="Keep playing">🕳️ ∞</button>
+        <button id="btn-victory-replay" class="action-btn action-play" type="button" aria-label="Play again">🔄</button>
+        <a class="action-btn action-home" href="../index.html" aria-label="Games Hub">🏠</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Game Over Overlay (Turbo Mode) -->
+  <section id="overlay-gameover" class="overlay hidden" aria-label="Try again">
+    <div class="end-card">
+      <div class="end-icons" id="gameover-stage-icon">🐠 💫</div>
+      <div class="end-score">⭐ <span id="gameover-score">0</span></div>
+      <div class="end-actions">
+        <button id="btn-gameover-replay" class="action-btn action-play" type="button" aria-label="Play again">🔄</button>
+        <a class="action-btn action-home" href="../index.html" aria-label="Games Hub">🏠</a>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
