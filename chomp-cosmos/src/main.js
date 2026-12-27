@@ -554,6 +554,10 @@ function syncOverlays() {
   const isPlaying = state.phase === 'playing';
   hudEl.classList.toggle('hidden', !isPlaying);
   dashBtn.classList.toggle('hidden', !isPlaying);
+  if (!isPlaying) {
+    eventBanner.classList.add('hidden');
+    evoToast.classList.add('hidden');
+  }
   overlayTitle.classList.toggle('hidden', state.phase !== 'title');
   overlayVictory.classList.toggle('hidden', state.phase !== 'victory');
   overlayGameOver.classList.toggle('hidden', state.phase !== 'gameover');

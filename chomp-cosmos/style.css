@@ -1087,6 +1087,13 @@ html, body {
 .action-btn .cc-svg {
   width: 34px;
   height: 34px;
+  flex: 0 0 auto;
+}
+
+.action-btn .stage-sticker-img {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
 }
 
 .action-btn:hover,

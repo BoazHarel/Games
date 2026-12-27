@@ -159,18 +159,19 @@ function drawReefUpdraftCurrent(ctx, g, t, pulse) {
   ctx.fill();
   ctx.stroke();
 
-  // 3 undulating translucent current flow ribbons
+  // 3 silky undulating translucent current flow ribbons
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   for (let r = -1; r <= 1; r++) {
-    const oy = r * (hw * 0.44);
+    const oy = r * (hw * 0.42);
     ctx.strokeStyle = r === 0
-      ? `rgba(255, 255, 255, ${0.72 + pulse * 0.25})`
-      : `rgba(125, 249, 255, ${0.58 + pulse * 0.25})`;
-    ctx.lineWidth = r === 0 ? 4.5 : 3;
+      ? `rgba(255, 255, 255, ${0.76 + pulse * 0.22})`
+      : `rgba(125, 249, 255, ${0.56 + pulse * 0.25})`;
+    ctx.lineWidth = r === 0 ? 4.2 : 2.8;
     ctx.beginPath();
-    for (let x = -hl + 12; x <= hl - 10; x += 14) {
-      const wave = Math.sin(x * 0.045 - t * 8.5 + r * 1.4 + g.phase) * 7.5;
-      if (x === -hl + 12) ctx.moveTo(x, oy + wave);
+    for (let x = -hl + 14; x <= hl - 10; x += 6) {
+      const wave = Math.sin(x * 0.032 - t * 6.5 + r * 1.4 + g.phase) * 5.2;
+      if (x === -hl + 14) ctx.moveTo(x, oy + wave);
       else ctx.lineTo(x, oy + wave);
     }
     ctx.stroke();
@@ -853,30 +854,31 @@ export function drawTitleDiorama(ctx, state, w, h, t, bgImages) {
   ctx.fillStyle = skyGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Softly composite our painted Cosmos sky at top & painted Coral Reef at bottom!
+  // Softly composite our painted Cosmos sky at top & painted Coral Reef at bottom with silky horizon blend!
   const cosmosImg = bgImages.get('cosmos');
   const reefImg = bgImages.get('reef');
   if (cosmosImg && cosmosImg.complete && cosmosImg.naturalWidth > 0) {
     ctx.save();
-    ctx.globalAlpha = 0.62;
-    ctx.drawImage(cosmosImg, 0, 0, w, h * 0.56);
+    ctx.globalAlpha = 0.68;
+    ctx.drawImage(cosmosImg, 0, 0, w, h * 0.58);
     ctx.restore();
   }
   if (reefImg && reefImg.complete && reefImg.naturalWidth > 0) {
     ctx.save();
     ctx.globalAlpha = 0.72;
-    ctx.drawImage(reefImg, 0, h * 0.44, w, h * 0.56);
+    ctx.drawImage(reefImg, 0, h * 0.42, w, h * 0.58);
     ctx.restore();
   }
 
-  // Smooth luminous horizon blend band between cosmos sky and sunlit reef!
-  const seam = ctx.createLinearGradient(0, h * 0.34, 0, h * 0.62);
+  // Deep silky atmospheric horizon mist that melts Cosmos seamlessly into Sunlit Coral Reef!
+  const seam = ctx.createLinearGradient(0, h * 0.28, 0, h * 0.66);
   seam.addColorStop(0, 'rgba(15, 23, 66, 0)');
-  seam.addColorStop(0.45, 'rgba(56, 189, 248, 0.46)');
-  seam.addColorStop(0.55, 'rgba(255, 244, 180, 0.25)');
+  seam.addColorStop(0.36, 'rgba(22, 78, 148, 0.72)');
+  seam.addColorStop(0.52, 'rgba(14, 140, 198, 0.82)');
+  seam.addColorStop(0.7, 'rgba(12, 118, 165, 0.48)');
   seam.addColorStop(1, 'rgba(6, 78, 107, 0)');
   ctx.fillStyle = seam;
-  ctx.fillRect(0, h * 0.34, w, h * 0.28);
+  ctx.fillRect(0, h * 0.28, w, h * 0.38);
 
   // 2. Twinkling Cosmic Starfield & Shooting Comets in Upper Sky
   for (let i = 0; i < 65; i++) {
@@ -925,27 +927,27 @@ export function drawTitleDiorama(ctx, state, w, h, t, bgImages) {
   const compact = h <= 460;
   const sc = compact ? 0.62 : 1.0;
 
-  // Actor helper: continuous horizontal wrap with gentle bobbing & glow
+  // Actor helper: lively scenic lanes positioned cleanly around the Title card so every hero pops!
   const parade = [
-    // Upper Cosmos Ring: Ringed Planet (procedural), Shooting Star, Cute Black Hole & Cosmic Dragon
-    { kind: 'planet', x: ((w * 0.14 + t * 18) % (w + 180)) - 90, y: h * 0.16 + Math.sin(t * 1.1) * 14, size: 78 * sc },
-    { kind: 'sprite', key: 'boss_cosmos_dragon', x: ((w * 0.84 - t * 28) % (w + 220) + w + 220) % (w + 220) - 110, y: h * 0.19 + Math.cos(t * 1.3) * 16, size: 112 * sc, flip: -1 },
-    { kind: 'blackhole', x: ((w * 0.88 + t * 14) % (w + 180)) - 90, y: h * 0.28 + Math.sin(t * 1.5 + 1) * 12, size: 54 * sc },
+    // Upper Cosmos Ring: Ringed Planet, Cosmic Dragon, Cute Black Hole & Donut!
+    { kind: 'planet', x: ((w * 0.11 + t * 18) % (w + 180)) - 90, y: h * 0.17 + Math.sin(t * 1.1) * 14, size: 78 * sc },
+    { kind: 'sprite', key: 'donut', x: ((w * 0.24 + t * 20) % (w + 180)) - 90, y: h * 0.12 + Math.sin(t * 2.1 + 3) * 10, size: 70 * sc, flip: 1 },
+    { kind: 'sprite', key: 'boss_cosmos_dragon', x: ((w * 0.86 - t * 22) % (w + 220) + w + 220) % (w + 220) - 110, y: h * 0.15 + Math.cos(t * 1.3) * 12, size: 108 * sc, flip: -1 },
+    { kind: 'blackhole', x: ((w * 0.89 + t * 12) % (w + 180)) - 90, y: h * 0.31 + Math.sin(t * 1.5 + 1) * 12, size: 56 * sc },
 
-    // Mid-Left & Mid-Right Fun Realms: World Map Countries, Firetruck-Garbage-Truck, Race Kart, Zamboni, Robot Vac!
-    { kind: 'sprite', key: 'italy_boot', x: ((w * 0.09 + t * 26) % (w + 180)) - 90, y: h * 0.36 + Math.sin(t * 1.4 + 2) * 14, size: 96 * sc, flip: 1 },
-    { kind: 'sprite', key: 'brazil_map', x: ((w * 0.91 - t * 22) % (w + 180) + w + 180) % (w + 180) - 90, y: h * 0.42 + Math.cos(t * 1.2) * 15, size: 96 * sc, flip: 1 },
-    { kind: 'sprite', key: 'fire_garbage_mashup', x: ((w * 0.13 + t * 62) % (w + 220)) - 110, y: h * 0.56 + Math.sin(t * 2.2) * 12, size: 124 * sc, flip: 1, roadSpark: true },
-    { kind: 'sprite', key: 'race_kart', x: ((w * 0.87 + t * 74) % (w + 220)) - 110, y: h * 0.64 + Math.cos(t * 2.6) * 10, size: 96 * sc, flip: 1, roadSpark: true },
-    { kind: 'sprite', key: 'robo_vac', x: ((w * 0.18 - t * 34) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.72 + Math.sin(t * 2.1 + 1) * 10, size: 88 * sc, flip: -1 },
-    { kind: 'sprite', key: 'zamboni', x: ((w * 0.82 - t * 44) % (w + 220) + w + 220) % (w + 220) - 110, y: h * 0.76 + Math.sin(t * 1.8) * 10, size: 108 * sc, flip: -1 },
+    // Mid-Left & Mid-Right Fun Realms: World Map Countries, Firetruck-Garbage-Truck, Race Kart, Robot Vac, Zamboni!
+    { kind: 'sprite', key: 'italy_boot', x: ((w * 0.08 + t * 22) % (w + 180)) - 90, y: h * 0.36 + Math.sin(t * 1.4 + 2) * 14, size: 96 * sc, flip: 1 },
+    { kind: 'sprite', key: 'brazil_map', x: ((w * 0.91 - t * 20) % (w + 180) + w + 180) % (w + 180) - 90, y: h * 0.45 + Math.cos(t * 1.2) * 14, size: 96 * sc, flip: 1 },
+    { kind: 'sprite', key: 'fire_garbage_mashup', x: ((w * 0.11 + t * 52) % (w + 220)) - 110, y: h * 0.56 + Math.sin(t * 2.2) * 10, size: 122 * sc, flip: 1, roadSpark: true },
+    { kind: 'sprite', key: 'race_kart', x: ((w * 0.88 + t * 60) % (w + 220)) - 110, y: h * 0.64 + Math.cos(t * 2.6) * 10, size: 98 * sc, flip: 1, roadSpark: true },
+    { kind: 'sprite', key: 'robo_vac', x: ((w * 0.12 - t * 28) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.72 + Math.sin(t * 2.1 + 1) * 10, size: 86 * sc, flip: -1 },
+    { kind: 'sprite', key: 'zamboni', x: ((w * 0.86 - t * 34) % (w + 220) + w + 220) % (w + 220) - 110, y: h * 0.86 + Math.sin(t * 1.8) * 8, size: 102 * sc, flip: -1 },
 
-    // Lower Coral Reef Ocean: Clownfish, Baby Dolphin, Pufferfish, Sea Turtle, Treasure Chest!
-    { kind: 'sprite', key: 'reef_fish', x: ((w * 0.24 + t * 46) % (w + 180)) - 90, y: h * 0.84 + Math.sin(t * 2.5) * 14, size: 98 * sc, flip: 1 },
-    { kind: 'sprite', key: 'helper_dolphin', x: ((w * 0.74 - t * 52) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.86 + Math.cos(t * 2.3) * 16, size: 106 * sc, flip: -1 },
-    { kind: 'sprite', key: 'puffer_hero', x: ((w * 0.08 + t * 32) % (w + 180)) - 90, y: h * 0.89 + Math.sin(t * 2.0 + 2) * 10, size: 86 * sc, flip: 1 },
-    { kind: 'sprite', key: 'turtle_hero', x: ((w * 0.92 - t * 36) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.9 + Math.cos(t * 1.9 + 1) * 10, size: 102 * sc, flip: -1 },
-    { kind: 'sprite', key: 'donut', x: ((w * 0.34 + t * 24) % (w + 180)) - 90, y: h * 0.24 + Math.sin(t * 2.1 + 3) * 12, size: 74 * sc, flip: 1 },
+    // Lower Coral Reef Ocean: Clownfish, Baby Dolphin, Pufferfish, Sea Turtle!
+    { kind: 'sprite', key: 'reef_fish', x: ((w * 0.25 + t * 40) % (w + 180)) - 90, y: h * 0.88 + Math.sin(t * 2.5) * 10, size: 96 * sc, flip: 1 },
+    { kind: 'sprite', key: 'helper_dolphin', x: ((w * 0.64 - t * 44) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.89 + Math.cos(t * 2.3) * 10, size: 104 * sc, flip: -1 },
+    { kind: 'sprite', key: 'puffer_hero', x: ((w * 0.06 + t * 28) % (w + 180)) - 90, y: h * 0.89 + Math.sin(t * 2.0 + 2) * 10, size: 84 * sc, flip: 1 },
+    { kind: 'sprite', key: 'turtle_hero', x: ((w * 0.94 - t * 30) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.77 + Math.cos(t * 1.9 + 1) * 10, size: 96 * sc, flip: -1 },
   ];
 
   for (let i = 0; i < parade.length; i++) {
@@ -1072,24 +1074,27 @@ export function drawVictoryFinaleCanvas(ctx, state, w, h, t) {
     const spokes = fw.spokes || 14;
     for (let i = 0; i < spokes; i++) {
       const a = (i / spokes) * Math.PI * 2 + fw.spin;
-      const d1 = ringR * 0.35;
-      const d2 = ringR * (0.85 + (i % 2) * 0.22);
-      const drop = prog * prog * 46;
+      const d1 = ringR * 0.25;
+      const d2 = ringR * (0.88 + (i % 2) * 0.24);
+      const drop = prog * prog * 36;
       const x1 = cx + Math.cos(a) * d1;
-      const y1 = cy + Math.sin(a) * d1 + drop * 0.35;
+      const y1 = cy + Math.sin(a) * d1 + drop * 0.3;
       const x2 = cx + Math.cos(a) * d2;
       const y2 = cy + Math.sin(a) * d2 + drop;
 
       ctx.strokeStyle = i % 2 === 0 ? fw.color : '#ffffff';
-      ctx.lineWidth = Math.max(1.5, 4.2 * (1 - prog));
+      ctx.lineWidth = Math.max(2.2, 5.2 * (1 - prog * 0.7));
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
 
-      drawStarShape(ctx, x2, y2, Math.max(3, 8.5 * (1 - prog * 0.6)), i % 2 === 0 ? '#fde047' : fw.color);
+      drawStarShape(ctx, x2, y2, Math.max(4.5, 11 * (1 - prog * 0.45)), i % 2 === 0 ? '#fde047' : fw.color);
     }
+
+    // Bright starburst core flash
+    drawStarShape(ctx, cx, cy, Math.max(6, 18 * (1 - prog * 0.7)), '#ffffff');
     ctx.restore();
   }
 

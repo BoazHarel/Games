@@ -44,7 +44,7 @@ export function populateRealmGimmicks(state) {
   const W = state.worldW;
   const H = state.worldH;
   const isCompact = state.viewportHeight <= 460;
-  const topSafe = isCompact ? Math.max(190, H * 0.34) : Math.max(150, H * 0.18);
+  const topSafe = isCompact ? Math.max(225, H * 0.4) : Math.max(185, H * 0.22);
   const botSafe = H - Math.max(120, H * 0.14);
   const skyMaxY = stage.biome === 'sky' && stage.hasWaterSurface
     ? Math.max(topSafe + 80, H * stage.surfaceYRatio - 70)
@@ -54,13 +54,13 @@ export function populateRealmGimmicks(state) {
   const cx = clamp(state.player.x, W * 0.28, W * 0.72);
   const cy = clamp(state.player.y, topSafe + 60, skyMaxY - 50);
 
-  // Hand-crafted balanced layout offsets relative to arena center so players
-  // immediately spot a toy on screen and discover more as they explore!
+  // Hand-crafted spacious layout offsets relative to arena center so players
+  // immediately spot toys on screen without visual crowding!
   const offsets = [
-    { dx: 250, dy: 40, dir: 0 },
-    { dx: -265, dy: -55, dir: Math.PI },
-    { dx: 110, dy: 215, dir: -Math.PI * 0.35 },
-    { dx: -140, dy: -210, dir: Math.PI * 0.25 },
+    { dx: 315, dy: 45, dir: 0 },
+    { dx: -330, dy: -65, dir: Math.PI },
+    { dx: 145, dy: 240, dir: -Math.PI * 0.35 },
+    { dx: -175, dy: -225, dir: Math.PI * 0.25 },
   ];
 
   for (let i = 0; i < cfg.count; i++) {

@@ -238,22 +238,33 @@ export function triggerVictoryFinale(state) {
   if (state.stageIndex !== finalIdx) {
     setStageForTesting(state, finalIdx);
   }
+  state.prevStageIndex = finalIdx;
+  state.prevRealmIndex = finalStage.realmIndex;
+  state.realmTransition = 0;
+  state.stageTransition = 0;
+  state.activeEvent = null;
+  state.eventCelebration = null;
+  state.evolutionBannerTimer = 0;
+  state.evoCinema = null;
+  state.boss = null;
   state.player.size = finalStage.nextSize + 10;
   state.player.targetSize = finalStage.nextSize + 10;
   state.victoryTriggered = true;
   state.endlessMode = false;
   state.phase = 'victory';
-  state.camera.flash = 0.65;
+  state.camera.flash = 0.45;
   state.camera.flashColor = '#ffd166';
   state.finaleFireworks = [];
   state.finaleFireworkTimer = 0.25;
-  // Seed an immediate dazzling bouquet of cosmic fireworks!
+  // Seed an immediate dazzling bouquet of cosmic fireworks framing the Victory card!
   const seedPos = [
-    { xFrac: 0.16, yFrac: 0.24, color: '#fde047', radius: 135 },
-    { xFrac: 0.84, yFrac: 0.22, color: '#38f8ff', radius: 145 },
-    { xFrac: 0.22, yFrac: 0.72, color: '#ff52d9', radius: 120 },
-    { xFrac: 0.8, yFrac: 0.74, color: '#7bf1a8', radius: 130 },
-    { xFrac: 0.5, yFrac: 0.14, color: '#ff9e3d', radius: 150 },
+    { xFrac: 0.13, yFrac: 0.22, color: '#fde047', radius: 155 },
+    { xFrac: 0.87, yFrac: 0.22, color: '#38f8ff', radius: 165 },
+    { xFrac: 0.14, yFrac: 0.74, color: '#ff52d9', radius: 145 },
+    { xFrac: 0.86, yFrac: 0.74, color: '#7bf1a8', radius: 150 },
+    { xFrac: 0.5, yFrac: 0.11, color: '#ff9e3d', radius: 135 },
+    { xFrac: 0.24, yFrac: 0.48, color: '#c084fc', radius: 120 },
+    { xFrac: 0.76, yFrac: 0.48, color: '#fde047', radius: 125 },
   ];
   for (let i = 0; i < seedPos.length; i++) {
     const sp = seedPos[i];
@@ -262,10 +273,10 @@ export function triggerVictoryFinale(state) {
       yFrac: sp.yFrac,
       color: sp.color,
       radius: sp.radius,
-      spokes: 14 + (i % 3) * 2,
-      spin: i * 0.4,
-      life: 1.25 - i * 0.12,
-      maxLife: 1.65,
+      spokes: 16 + (i % 3) * 2,
+      spin: i * 0.42,
+      life: 1.32 - (i % 4) * 0.14,
+      maxLife: 1.75,
     });
   }
   spawnShockwave(state, state.player.x, state.player.y, 520, '#ffd166', 12);

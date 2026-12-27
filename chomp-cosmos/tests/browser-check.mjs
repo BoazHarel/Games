@@ -309,10 +309,10 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'gimmick-reef-or-room-1340x800.png') });
     }
 
-    console.log('5. Capturing Upgraded Mini-Game Spectacle in action (entrance medallion + live counter + frenzy bubbles)...');
+    console.log('5. Capturing Upgraded Mini-Game Spectacle in action (entrance medallion + live counter + piñata stars + bouncy cushions)...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(13); // Living Room Robot Vacuum + Bouncy Cushions + Bubble/Piñata Spectacle!
+      api.setStage(13); // Living Room Robot Vacuum + Bouncy Cushions + Piñata Spectacle!
       api.setHat('party');
       api.setTrail('rainbow');
       api.state.score = 6420;
@@ -323,10 +323,21 @@ async function main() {
       api.state.evolutionBannerTimer = 0;
       api.state.player.invulnTimer = 0;
       api.state.realmTransition = 0;
-      api.state.player.x = api.state.worldW * 0.44;
-      api.state.player.y = api.state.worldH * 0.58;
       api.state.camera.x = api.state.worldW * 0.5;
       api.state.camera.y = api.state.worldH * 0.54;
+      api.state.player.x = api.state.camera.x - 195;
+      api.state.player.y = api.state.camera.y + 95;
+      // Keep cushions nicely framed away from the top banner!
+      if (api.state.gimmicks.length >= 4) {
+        api.state.gimmicks[0].x = api.state.camera.x + 310;
+        api.state.gimmicks[0].y = api.state.camera.y - 35;
+        api.state.gimmicks[1].x = api.state.camera.x - 325;
+        api.state.gimmicks[1].y = api.state.camera.y - 45;
+        api.state.gimmicks[2].x = api.state.camera.x + 225;
+        api.state.gimmicks[2].y = api.state.camera.y + 150;
+        api.state.gimmicks[3].x = api.state.camera.x - 270;
+        api.state.gimmicks[3].y = api.state.camera.y + 165;
+      }
       api.triggerMiniGame('pinata_dash');
       api.state.activeEvent.collected = 7;
       api.state.activeEvent.introTimer = 0.72; // Peak spectacle medallion visibility!
@@ -427,11 +438,15 @@ async function main() {
       api.state.realmTransition = 0;
       api.state.camera.x = api.state.player.x;
       api.state.camera.y = api.state.player.y;
-      if (api.state.gimmicks.length >= 2) {
-        api.state.gimmicks[0].x = api.state.player.x - 195;
-        api.state.gimmicks[0].y = api.state.player.y + 18;
-        api.state.gimmicks[1].x = api.state.player.x + 215;
-        api.state.gimmicks[1].y = api.state.player.y + 12;
+      if (api.state.gimmicks.length >= 4) {
+        api.state.gimmicks[0].x = api.state.player.x - 210;
+        api.state.gimmicks[0].y = api.state.player.y + 38;
+        api.state.gimmicks[1].x = api.state.player.x + 225;
+        api.state.gimmicks[1].y = api.state.player.y + 32;
+        api.state.gimmicks[2].x = api.state.player.x - 165;
+        api.state.gimmicks[2].y = api.state.player.y + 150;
+        api.state.gimmicks[3].x = api.state.player.x + 175;
+        api.state.gimmicks[3].y = api.state.player.y + 155;
       }
       api.state.shockwaves = [];
       for (let i = 0; i < 12; i++) api.step(1 / 60);
