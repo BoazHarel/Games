@@ -1,25 +1,32 @@
 /**
- * Chomp Cosmos v3 — Illustrated Pixar/Storybook RGBA WebP Sprite Registry
+ * Chomp Cosmos v4 — Illustrated Pixar/Storybook RGBA WebP Sprite Registry
  *
- * Preloads all 42 crisp 256x256 RGBA WebP foreground sprites (zero external CDNs)
- * with clean fallback to the procedural renderer before decode completes.
- * Maps hero shapes, NPC species/shapes, treasure chests, pearl clams, and bosses
- * to their painted artwork, plus live animated overlays (sirens, brushes, shimmer).
+ * Preloads all 63 crisp 256x256 RGBA WebP foreground sprites (zero external CDNs):
+ *  - All 10 Realm-Specific Signature Bosses
+ *  - 9 Unmistakable Real-World Geography Country Silhouettes for World Map
+ *  - Reef Helper Dolphin, Turbo Quad-Drone, Reef Minnow, Seahorse
+ *  - Upgraded Pixar-grade Living Room, Ice Rink, Kitchen, Wheels & Treasure sprites
+ * With clean fallback to the procedural renderer before decode completes,
+ * plus live animated overlays (sirens, beacons, exhaust flames, brushes, shimmer).
  */
 
 export const SPRITE_KEYS = [
-  // Micro & Coral Reef (AI Pixar Sheet)
+  // Micro & Coral Reef + Helpers (Pixar Illustrated)
   'waterdrop',
   'water_bear',
   'reef_fish',
+  'reef_minnow',
+  'reef_seahorse',
   'puffer_hero',
   'turtle_hero',
   'ocean_shark',
   'abyss_dragon',
   'jelly',
   'crab',
+  'helper_dolphin',
+  'helper_drone',
 
-  // Wheels / Vehicles / City Top-Down (AI Pixar Sheet)
+  // Wheels / Vehicles / City Top-Down
   'tricycle',
   'bmx_bike',
   'race_kart',
@@ -35,6 +42,8 @@ export const SPRITE_KEYS = [
   'mega_vac_bot',
   'couch_monster',
   'dust_bunny',
+  'plush_pillow',
+  'rubber_duck',
   'cookie_crumb',
   'lego_brick',
 
@@ -51,21 +60,36 @@ export const SPRITE_KEYS = [
   'sushi_roll',
   'donut',
   'burger',
+  'cupcake',
+  'taco',
 
-  // World Map Countries (Geographic Storybook Relief Art)
+  // World Map Countries (9 Recognizable Real-World Geography Relief Islands!)
   'vatican_city',
   'italy_boot',
+  'france_hex',
+  'brazil_map',
+  'japan_map',
+  'uk_map',
+  'canada_map',
   'mega_island_continent',
   'giant_russia',
 
-  // Specials & Bosses
+  // Specials & All 10 Signature Realm Bosses
   'treasure_chest',
   'treasure_clam',
+  'boss_micro_king',
   'boss_octopus',
+  'boss_livingroom',
+  'boss_ice_zamboni',
+  'boss_wheels_monster',
+  'boss_kitchen_chef',
+  'boss_world_globe',
+  'boss_sky_zeppelin',
+  'boss_cosmos_dragon',
   'boss_cosmic_kraken',
 ];
 
-// Map heroShape -> { key, scale, radial?, flipOnLeft? }
+// Map heroShape -> { key, scale, topDownRotate? }
 export const HERO_SPRITE_MAP = {
   waterdrop: { key: 'waterdrop', scale: 2.35 },
   water_bear: { key: 'water_bear', scale: 2.45 },
@@ -76,6 +100,7 @@ export const HERO_SPRITE_MAP = {
   abyss_dragon: { key: 'abyss_dragon', scale: 2.85 },
 
   dust_bunny: { key: 'dust_bunny', scale: 2.4 },
+  toy_duck: { key: 'rubber_duck', scale: 2.4 },
   robo_vac: { key: 'robo_vac', scale: 2.38, topDownRotate: true },
   mega_vac_bot: { key: 'mega_vac_bot', scale: 2.45, topDownRotate: true },
   couch_monster: { key: 'couch_monster', scale: 2.55 },
@@ -95,13 +120,17 @@ export const HERO_SPRITE_MAP = {
   pizza_wheel: { key: 'pizza_wheel', scale: 2.42 },
 
   vatican_city: { key: 'vatican_city', scale: 2.5 },
-  italy_boot: { key: 'italy_boot', scale: 2.55 },
-  mega_island_continent: { key: 'mega_island_continent', scale: 2.6 },
-  giant_russia: { key: 'giant_russia', scale: 2.75 },
+  italy_boot: { key: 'italy_boot', scale: 2.58 },
+  mega_island_continent: { key: 'mega_island_continent', scale: 2.62 },
+  giant_russia: { key: 'giant_russia', scale: 2.78 },
 };
 
-// Map NPC speciesId (priority) or shape -> { key, scale, topDownRotate? }
+// Map NPC speciesId (priority) -> { key, scale, topDownRotate? }
 export const NPC_SPECIES_SPRITE_MAP = {
+  minnow_fry: { key: 'reef_minnow', scale: 2.45 },
+  neon_tetra: { key: 'reef_minnow', scale: 2.45 },
+  sardine: { key: 'reef_minnow', scale: 2.5 },
+  seahorse: { key: 'reef_seahorse', scale: 2.45 },
   clownfish: { key: 'reef_fish', scale: 2.45 },
   pufferfish: { key: 'puffer_hero', scale: 2.35 },
   turtle: { key: 'turtle_hero', scale: 2.55 },
@@ -112,6 +141,8 @@ export const NPC_SPECIES_SPRITE_MAP = {
 
   crumb: { key: 'cookie_crumb', scale: 2.2 },
   lego_brick: { key: 'lego_brick', scale: 2.25 },
+  rubber_duck: { key: 'rubber_duck', scale: 2.35 },
+  pillow: { key: 'plush_pillow', scale: 2.4 },
   robo_vac_npc: { key: 'robo_vac', scale: 2.35, topDownRotate: true },
   armchair: { key: 'couch_monster', scale: 2.45 },
   sofa_npc: { key: 'couch_monster', scale: 2.6 },
@@ -131,11 +162,20 @@ export const NPC_SPECIES_SPRITE_MAP = {
   skyscraper: { key: 'skyscraper', scale: 2.55 },
 
   donut: { key: 'donut', scale: 2.3 },
-  burger: { key: 'burger', scale: 2.35 },
+  cupcake: { key: 'cupcake', scale: 2.35 },
+  taco: { key: 'taco', scale: 2.38 },
+  burger: { key: 'burger', scale: 2.38 },
 
+  // World Map Real-World Geography Countries!
   vatican_npc: { key: 'vatican_city', scale: 2.45 },
-  italy_npc: { key: 'italy_boot', scale: 2.55 },
-  russia_npc: { key: 'giant_russia', scale: 2.75 },
+  italy_npc: { key: 'italy_boot', scale: 2.58 },
+  france_npc: { key: 'france_hex', scale: 2.55 },
+  brazil_npc: { key: 'brazil_map', scale: 2.62 },
+  japan_npc: { key: 'japan_map', scale: 2.55 },
+  uk_npc: { key: 'uk_map', scale: 2.55 },
+  canada_npc: { key: 'canada_map', scale: 2.68 },
+  australia_npc: { key: 'mega_island_continent', scale: 2.62 },
+  russia_npc: { key: 'giant_russia', scale: 2.8 },
 };
 
 const spriteImages = new Map();
@@ -222,18 +262,53 @@ export function drawIllustratedSprite(ctx, key, drawSize, t, opts = {}) {
     ctx.beginPath();
     ctx.arc(lx, ly, drawSize * 0.17, 0, Math.PI * 2);
     ctx.fill();
-  } else if (key === 'zamboni') {
-    // Rotating amber warning beacon on top of Zamboni!
-    const pulse = 0.55 + Math.sin(t * 12) * 0.35;
-    const bx = -drawSize * 0.09;
-    const g = ctx.createRadialGradient(bx, 0, 1, bx, 0, drawSize * 0.14);
+  } else if (key === 'zamboni' || key === 'boss_ice_zamboni') {
+    // Rotating amber warning beacon on top of Zamboni / Giant Zamboni Boss!
+    const pulse = 0.55 + Math.sin(t * 14) * 0.38;
+    const bx = key === 'boss_ice_zamboni' ? 0 : -drawSize * 0.09;
+    const by = key === 'boss_ice_zamboni' ? -drawSize * 0.16 : 0;
+    const g = ctx.createRadialGradient(bx, by, 1, bx, by, drawSize * 0.18);
     g.addColorStop(0, `rgba(255, 251, 210, ${pulse})`);
-    g.addColorStop(0.5, `rgba(251, 191, 36, ${pulse * 0.7})`);
+    g.addColorStop(0.5, `rgba(251, 191, 36, ${pulse * 0.72})`);
     g.addColorStop(1, 'rgba(251, 191, 36, 0)');
     ctx.fillStyle = g;
     ctx.beginPath();
-    ctx.arc(bx, 0, drawSize * 0.14, 0, Math.PI * 2);
+    ctx.arc(bx, by, drawSize * 0.18, 0, Math.PI * 2);
     ctx.fill();
+  } else if (key === 'boss_wheels_monster') {
+    // Twin roaring orange-gold exhaust flames flickering behind the Mega Monster Truck Boss!
+    const fl = 0.75 + Math.sin(t * 28) * 0.25;
+    for (const side of [-1, 1]) {
+      const fx = -drawSize * 0.44;
+      const fy = side * drawSize * 0.17;
+      const fg = ctx.createRadialGradient(fx, fy, 1, fx - drawSize * 0.06, fy, drawSize * 0.16 * fl);
+      fg.addColorStop(0, '#ffffff');
+      fg.addColorStop(0.35, 'rgba(253, 224, 71, 0.92)');
+      fg.addColorStop(0.7, 'rgba(249, 115, 22, 0.72)');
+      fg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(fx - drawSize * 0.04, fy, drawSize * 0.16 * fl, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (key === 'boss_kitchen_chef') {
+    // Swirling strawberry smoothie vortex glint!
+    const pulse = 0.5 + Math.sin(t * 11) * 0.35;
+    ctx.strokeStyle = `rgba(255, 240, 250, ${pulse})`;
+    ctx.lineWidth = Math.max(2, drawSize * 0.018);
+    ctx.beginPath();
+    ctx.ellipse(0, -drawSize * 0.02, drawSize * 0.16, drawSize * 0.05, Math.sin(t * 6) * 0.2, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (key === 'helper_drone') {
+    // Spinning cyan hover-rotor gleam on Turbo Drone helper!
+    const pulse = 0.55 + Math.sin(t * 22) * 0.35;
+    ctx.strokeStyle = `rgba(103, 232, 249, ${pulse})`;
+    ctx.lineWidth = 2.4;
+    for (const [rx, ry] of [[-0.27, -0.25], [0.27, -0.25], [-0.27, 0.25], [0.27, 0.25]]) {
+      ctx.beginPath();
+      ctx.arc(rx * drawSize, ry * drawSize, drawSize * 0.11, t * 14, t * 14 + Math.PI * 1.2);
+      ctx.stroke();
+    }
   } else if (key === 'treasure_chest' || key === 'vatican_city') {
     // Twinkling golden glints!
     const glint = 0.45 + Math.sin(t * 7 + (opts.phase || 0)) * 0.45;
