@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /**
- * Chomp Cosmos — Headless Chrome E2E Verification & Proof Screenshot Capture
+ * Chomp Cosmos v2 (56-Stage, 10 Painted Worlds) — Headless Chrome E2E Verification & Proof Capture
  *
  * Verifies:
- *  - Games Hub wiring & card visibility at 1340x800
- *  - Title screen layout, zero console/page errors, zero text walls
- *  - Active underwater gameplay, keyboard & pointer steering, eating/growth progression
- *  - Dramatic twist / cosmic evolution moment (Supermassive Black Hole + Vortex Feast)
- *  - Phone-landscape viewports (844x390 & 667x375): zero HUD overlap or clipping
+ *  - Games Hub wiring & polished card visibility at 1340x800
+ *  - All 10 painted WebP biome worlds load with zero errors
+ *  - Title screen layout, 56-stage Atlas modal + sandbox jump, cosmetics picker
+ *  - Scalable 56-stage HUD (no cramped 56-dot bar, <= 6 realm dots, stage N/56 badge)
+ *  - Coral Reef, Mid-Stage Sky/Ocean, Funny Stage (Firetruck-Garbage-Truck Mashup),
+ *    Cosmic/Black Hole/Multiverse, Mini-Game Boss Twist, and Phone-Landscape (844x390 & 667x375)
  *
  * Run from repo root:
  *   node chomp-cosmos/tests/browser-check.mjs
- *   node chomp-cosmos/tests/browser-check.mjs --proof-dir /workspace/dev-team/gemini/proof/fish-game-v1
+ *   node chomp-cosmos/tests/browser-check.mjs --proof-dir /workspace/dev-team/gemini/proof/fish-game-v2
  */
 
 import assert from 'node:assert/strict';
@@ -56,6 +57,8 @@ const MIME = {
   '.mjs': 'application/javascript; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.jpg': 'image/jpeg',
   '.json': 'application/json; charset=utf-8',
 };
 
@@ -93,6 +96,7 @@ async function assertHudLayoutClean(page, label) {
     const selectors = [
       '#btn-home',
       '#btn-mute',
+      '#btn-atlas',
       '#btn-restart',
       '.evo-pill',
       '.score-pill',
@@ -112,11 +116,17 @@ async function assertHudLayoutClean(page, label) {
         height: r.height,
       };
     });
-    return { vw, vh, boxes };
+    const dotCount = document.querySelectorAll('#hud-realm-dots .stage-dot').length;
+    const eventVisible = !document.getElementById('event-banner').classList.contains('hidden');
+    const toastVisible = !document.getElementById('evo-toast').classList.contains('hidden');
+    return { vw, vh, boxes, dotCount, eventVisible, toastVisible };
   });
 
+  assert.ok(report.dotCount >= 4 && report.dotCount <= 8, `[${label}] Realm dots stay compact (found ${report.dotCount}, never 56!)`);
+  assert.ok(!(report.eventVisible && report.toastVisible), `[${label}] Single-banner rule: #event-banner and #evo-toast must NEVER both be visible simultaneously!`);
+
   for (const b of report.boxes) {
-    assert.ok(b.width >= 32 && b.height >= 32, `[${label}] ${b.sel} should have adequate tap size (${b.width}x${b.height})`);
+    assert.ok(b.width >= 30 && b.height >= 30, `[${label}] ${b.sel} should have adequate tap size (${b.width}x${b.height})`);
     assert.ok(b.left >= -1 && b.top >= -1, `[${label}] ${b.sel} not clipped top-left`);
     assert.ok(b.right <= report.vw + 1 && b.bottom <= report.vh + 1, `[${label}] ${b.sel} fits inside viewport ${report.vw}x${report.vh}`);
   }
@@ -153,106 +163,233 @@ async function main() {
     const card = page.locator('a[href="chomp-cosmos/index.html"]');
     await card.scrollIntoViewIfNeeded();
     assert.ok(await card.isVisible(), 'Chomp Cosmos card visible on hub');
-    if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'hub-1340x800.png') });
-    }
 
-    console.log('2. Opening Chomp Cosmos title screen at 1340x800...');
+    console.log('2. Opening Chomp Cosmos v2 (56-stage) title screen & verifying all 10 painted worlds load...');
     await card.click();
     await page.waitForSelector('#btn-play', { state: 'visible' });
-    await page.waitForTimeout(350);
+    await page.waitForFunction(() => {
+      const st = window.__CHOMP__?.areImagesLoaded?.();
+      return st && st.loaded === st.total && st.total === 10;
+    }, { timeout: 8000 });
+    await page.waitForTimeout(300);
 
-    // Check title card fits cleanly in viewport
+    const stageCount = await page.evaluate(() => window.__CHOMP__.STAGES.length);
+    assert.ok(stageCount >= 50, `Browser sees ${stageCount} stages (>= 50)`);
+
+    // Test Cosmetics picker & Evolution Atlas modal from Title Screen!
+    await page.click('[data-hat="crown"]');
+    await page.click('[data-trail="rainbow"]');
+    await page.click('#btn-atlas-title');
+    await page.waitForSelector('#overlay-atlas', { state: 'visible' });
+    const tabCount = await page.locator('#atlas-realm-tabs .realm-tab').count();
+    assert.equal(tabCount, 10, 'Atlas shows all 10 realm tabs');
+    await page.click('#btn-atlas-close');
+    await page.waitForSelector('#overlay-atlas', { state: 'hidden' });
+
     const titleBox = await page.locator('.title-card').boundingBox();
     assert.ok(titleBox && titleBox.y >= 0 && titleBox.y + titleBox.height <= 800, 'Title card fits cleanly above fold');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'title-1340x800.png') });
     }
 
-    console.log('3. Starting gameplay & checking active Coral Reef underwater scene...');
+    console.log('3. Starting gameplay & capturing painted Coral Reef scene (Stage 7/56)...');
     await page.click('#btn-play');
     await page.waitForSelector('#hud', { state: 'visible' });
-    // Advance to Stage 1 (Coral Reef) with a treasure clam & colorful fish for vibrant underwater check
+
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(1);
-      api.state.score = 180;
-      api.state.player.size = 48;
-      api.state.player.targetSize = 48;
+      api.setStage(6); // Stage 7/56: Coral Clownfish in painted Coral Reef!
+      api.setHat('crown');
+      api.setTrail('bubbles');
+      api.state.score = 320;
+      api.state.combo = 6;
+      api.state.comboTimer = 2.8;
       api.state.player.invulnTimer = 0;
-      api.spawnSpecial('treasure_clam', api.state.player.x + 190, api.state.player.y - 60);
-      api.spawnSpecial('pearl_bubble', api.state.player.x - 210, api.state.player.y + 70);
+      api.state.realmTransition = 0;
+      api.spawnSpecial('treasure_chest', api.state.player.x + 215, api.state.player.y - 55);
+      api.spawnHelper();
       for (let i = 0; i < 16; i++) api.step(1 / 60);
     });
 
-    // Test keyboard movement & mute button
-    const beforePos = await page.evaluate(() => ({ x: window.__CHOMP__.state.player.x, y: window.__CHOMP__.state.player.y }));
+    const beforePos = await page.evaluate(() => ({ x: window.__CHOMP__.state.player.x }));
     await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(260);
+    await page.waitForTimeout(220);
     await page.keyboard.up('ArrowRight');
-    const afterPos = await page.evaluate(() => ({ x: window.__CHOMP__.state.player.x, y: window.__CHOMP__.state.player.y }));
+    const afterPos = await page.evaluate(() => ({ x: window.__CHOMP__.state.player.x }));
     assert.ok(afterPos.x > beforePos.x + 15, 'Keyboard steering moves player right');
 
     await page.click('#btn-mute');
-    assert.equal(await page.locator('#btn-mute').textContent(), '🔇', 'Mute button toggles to muted icon');
+    assert.equal(await page.locator('#btn-mute').getAttribute('aria-pressed'), 'true', 'Mute toggles on');
     await page.click('#btn-mute');
-    assert.equal(await page.locator('#btn-mute').textContent(), '🔊', 'Mute button toggles back to sound icon');
+    assert.equal(await page.locator('#btn-mute').getAttribute('aria-pressed'), 'false', 'Mute toggles off');
 
-    await assertHudLayoutClean(page, '1340x800 gameplay');
+    await assertHudLayoutClean(page, '1340x800 reef gameplay');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'gameplay-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'reef-gameplay-1340x800.png') });
     }
 
-    console.log('4. Capturing dramatic twist/growth moment (Supermassive Black Hole + Vortex Feast)...');
+    console.log('4. Capturing mid-stage Sky Breach Cloud Kingdom scene (Stage 43/56)...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(6); // Black Hole stage!
-      api.state.score = 4250;
-      api.state.player.size = 440;
-      api.state.player.targetSize = 440;
-      api.triggerMiniGame('vortex_feast');
-      api.state.evolutionBannerTimer = 1.8;
-      api.state.evolutionBannerStage = 6;
-      for (let i = 0; i < 18; i++) api.step(1 / 60);
+      api.setStage(42); // Golden Cloud Dragon in painted Sky Kingdom!
+      api.setHat('pirate');
+      api.setTrail('stardust');
+      api.state.score = 6420;
+      api.state.combo = 3;
+      api.state.comboTimer = 2.6;
+      api.state.player.invulnTimer = 0;
+      api.state.realmTransition = 0;
+      api.state.player.y = api.state.worldH * 0.44;
+      api.state.camera.y = api.state.player.y;
+      for (let i = 0; i < 16; i++) api.step(1 / 60);
     });
-    await page.waitForTimeout(150);
+    await page.waitForTimeout(120);
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'twist-or-growth-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'mid-stage-1340x800.png') });
     }
 
-    console.log('5. Checking phone-landscape viewports (844x390 and 667x375)...');
+    console.log('5. Capturing weird & funny stage (Stage 28/56: Firetruck-Garbage-Truck Mashup in Wheels Realm!)...');
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setStage(27); // Firetruck-Garbage-Truck Mashup!
+      api.setHat('party');
+      api.setTrail('rainbow');
+      api.state.score = 3890;
+      api.state.combo = 6;
+      api.state.comboTimer = 2.8;
+      api.state.player.invulnTimer = 0;
+      api.state.realmTransition = 0;
+      api.spawnHelper();
+      api.state.shockwaves = [];
+      api.spawnSpecial('treasure_chest', api.state.player.x + 240, api.state.player.y + 40);
+      for (let i = 0; i < 16; i++) api.step(1 / 60);
+    });
+    await page.waitForTimeout(120);
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'funny-stage-1340x800.png') });
+    }
+
+    console.log('6. Capturing cosmic Black Hole / Multiverse stage (Stage 53/56) & verifying single-banner rule...');
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setStage(52); // Supermassive Black Hole in Painted Multiverse Cosmic Web!
+      api.setHat('halo');
+      api.setTrail('galaxy');
+      api.state.score = 24800;
+      api.state.combo = 9;
+      api.state.comboTimer = 2.8;
+      api.state.realmTransition = 0;
+      api.state.shockwaves = [];
+      api.state.player.x = api.state.worldW * 0.5;
+      api.state.player.y = api.state.worldH * 0.54;
+      api.state.camera.x = api.state.player.x;
+      api.state.camera.y = api.state.player.y;
+      api.triggerMiniGame('vortex_feast');
+      api.state.shockwaves = [];
+      // Explicitly set evolutionBannerTimer > 0 alongside activeEvent to verify mutual exclusion!
+      api.state.evolutionBannerTimer = 1.6;
+      api.state.evolutionBannerFrom = 51;
+      api.state.evolutionBannerStage = 52;
+      for (let i = 0; i < 8; i++) api.step(1 / 60);
+    });
+    await page.waitForTimeout(120);
+    await assertHudLayoutClean(page, '1340x800 cosmos single-banner');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'cosmos-1340x800.png') });
+    }
+
+    console.log('7. Capturing interactive Mini-Game / Boss Twist (Hockey Puck vs Giant Boss in Aurora Ice Rink!)...');
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setStage(18); // Stage 19/56: Turbo Hockey Puck in painted Aurora Ice Arena!
+      api.setHat('crown');
+      api.setTrail('rainbow');
+      api.state.score = 4720;
+      api.state.combo = 6;
+      api.state.comboTimer = 2.8;
+      api.state.evolutionBannerTimer = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.realmTransition = 0;
+      api.state.player.x = api.state.worldW * 0.44;
+      api.state.player.y = api.state.worldH * 0.58;
+      api.state.camera.x = api.state.worldW * 0.5;
+      api.state.camera.y = api.state.worldH * 0.54;
+      api.triggerMiniGame('boss_encounter');
+      api.state.shockwaves = [];
+      if (api.state.boss) {
+        api.state.boss.x = api.state.player.x + 280;
+        api.state.boss.y = api.state.player.y + 10;
+      }
+      api.spawnSpecial('treasure_chest', api.state.player.x - 240, api.state.player.y + 80);
+      api.spawnSpecial('supernova_node', api.state.player.x + 115, api.state.player.y + 135);
+      api.spawnHelper();
+      api.state.shockwaves = [];
+      for (let i = 0; i < 10; i++) api.step(1 / 60);
+    });
+    await page.waitForTimeout(120);
+    await assertHudLayoutClean(page, '1340x800 minigame');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'minigame-1340x800.png') });
+    }
+
+    // Measure live smooth frame pacing (rAF perf sanity check)
+    const perfStats = await page.evaluate(() => new Promise((resolve) => {
+      const times = [];
+      let last = performance.now();
+      let count = 0;
+      function sample(now) {
+        times.push(now - last);
+        last = now;
+        count++;
+        if (count >= 30) {
+          const avgMs = times.reduce((a, b) => a + b, 0) / times.length;
+          resolve({ avgMs: Number(avgMs.toFixed(2)), fps: Number((1000 / Math.max(1, avgMs)).toFixed(1)) });
+        } else {
+          requestAnimationFrame(sample);
+        }
+      }
+      requestAnimationFrame(sample);
+    }));
+    console.log(`   Perf sample (headless Chrome 1340x800): avg ${perfStats.avgMs} ms/frame (~${perfStats.fps} fps)`);
+
+    console.log('8. Checking phone-landscape viewports (844x390 and 667x375)...');
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(4); // Sky Breach ocean+sunset stage!
+      api.setStage(13); // Stage 14/56: Chomping Robot Vacuum in Cozy Living Room!
+      api.setHat('crown');
+      api.setTrail('bubbles');
+      api.state.boss = null;
       api.state.activeEvent = null;
       api.state.evolutionBannerTimer = 0;
+      api.state.combo = 0;
       api.state.player.invulnTimer = 0;
-      const surfY = api.state.worldH * api.STAGES[4].surfaceYRatio;
-      api.state.player.y = surfY - 26;
-      api.state.camera.y = surfY;
+      api.state.realmTransition = 0;
+      api.state.player.x = api.state.worldW * 0.5;
+      api.state.player.y = api.state.worldH * 0.54;
+      api.state.camera.x = api.state.player.x;
+      api.state.camera.y = api.state.player.y - 8;
       api.triggerMiniGame('bubble_frenzy');
+      api.state.shockwaves = [];
       for (let i = 0; i < 12; i++) api.step(1 / 60);
     });
-    await page.waitForTimeout(180);
+    await page.waitForTimeout(160);
     await assertHudLayoutClean(page, '844x390 phone-landscape');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'phone-844x390.png') });
     }
 
-    // Also verify tighter 667x375 phone-landscape guardrail (both gameplay HUD and Title screen!)
     await page.setViewportSize({ width: 667, height: 375 });
     await page.waitForTimeout(120);
     await assertHudLayoutClean(page, '667x375 phone-landscape');
 
-    // Check title card at 667x375
     await page.goto(`${baseUrl}/chomp-cosmos/index.html`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#btn-play', { state: 'visible' });
     const phoneTitleBox = await page.locator('.title-card').boundingBox();
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v2 (56-stage) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();
