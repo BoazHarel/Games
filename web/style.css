@@ -42,6 +42,7 @@ body {
 
 .grid-item-chomp {
     position: relative;
+    box-sizing: border-box;
     overflow: hidden;
     align-items: flex-end;
     justify-content: center;

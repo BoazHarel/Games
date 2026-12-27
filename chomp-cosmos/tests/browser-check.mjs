@@ -175,19 +175,21 @@ async function main() {
   });
 
   try {
-    console.log('1. Checking upgraded Games Hub card at 1340x800...');
+    console.log('1. Checking upgraded Games Hub card at 1340x800 from top of page (full hub view)...');
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => window.scrollTo(0, 0));
     const card = page.locator('a[href="chomp-cosmos/index.html"]');
-    await card.scrollIntoViewIfNeeded();
-    assert.ok(await card.isVisible(), 'Chomp Cosmos card visible on hub');
+    assert.equal(await card.count(), 1, 'Chomp Cosmos card present on hub');
     const thumbOk = await page.evaluate(() => {
       const img = document.querySelector('.chomp-hub-thumb');
       return Boolean(img && img.complete && img.naturalWidth > 200);
     });
     assert.ok(thumbOk, 'Upgraded Chomp Cosmos illustrated thumbnail decoded cleanly on Games Hub');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'hub-card-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'hub-card-1340x800.png'), fullPage: true });
     }
+    await card.scrollIntoViewIfNeeded();
+    assert.ok(await card.isVisible(), 'Chomp Cosmos card visible on hub');
 
     console.log('2. Opening Chomp Cosmos v8 title screen, Trophy Room & expanded Silly Dress-Up persistence...');
     await card.click();

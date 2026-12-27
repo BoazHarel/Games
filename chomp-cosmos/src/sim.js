@@ -21,6 +21,34 @@ export const MAX_ENTITIES = 64;
 export const MAX_PARTICLES = 210;
 export const MAX_POPUPS = 32;
 
+// Longer, more satisfying stage pacing across all 56 stages:
+//  - Adventure: ~12-13 typical chomps per stage (up from ~5) so Gal & Daniel savor every creature, truck, country & planet!
+//  - Turbo: ~9-10 chomps per stage (~32% brisker than Adventure, plus 1.22x speed)
+//  - 2P Co-op: ~17 combined chomps (~8-9 each) so both brothers enjoy every stage together without rushing!
+export const MODE_GROWTH_MULT = {
+  adventure: 1.0,
+  turbo: 1.32,
+  coop: 0.72,
+};
+
+export function getModeGrowthMult(mode) {
+  return MODE_GROWTH_MULT[mode] ?? MODE_GROWTH_MULT.adventure;
+}
+
+export function computeChompGrowth(state, entitySize, stage = STAGES[state.stageIndex]) {
+  const stageSpan = stage.nextSize - stage.minSize;
+  const sizeRatio = entitySize / Math.max(1, state.player.size);
+  const baseFrac = 0.062 + Math.min(0.036, sizeRatio * 0.036);
+  return stageSpan * baseFrac * getModeGrowthMult(state.mode);
+}
+
+function applySpecialGrowth(state, baseFrac, stage = STAGES[state.stageIndex]) {
+  const delta = (stage.nextSize - stage.minSize) * baseFrac * getModeGrowthMult(state.mode);
+  state.player.targetSize += delta;
+  if (state.player2) state.player2.targetSize = state.player.targetSize;
+  return delta;
+}
+
 export function createRng(seed = 1337) {
   let s = seed >>> 0;
   return () => {
@@ -1827,8 +1855,7 @@ function stepBoss(state, dt) {
     state.camera.flash = 0.5;
     state.camera.flashColor = '#ffd166';
     state.score += 600;
-    state.player.targetSize += (stage.nextSize - stage.minSize) * 0.26;
-    if (state.player2) state.player2.targetSize = state.player.targetSize;
+    applySpecialGrowth(state, 0.18, stage);
 
     emitParticles(state, b.x, b.y, 28, ['#fde047', '#fffbeb', '#f59e0b'], {
       kind: 'coin',
@@ -2362,9 +2389,8 @@ function eatCreature(state, e, index, fromChain = false, eater = state.player) {
     }
   }
 
-  // Fast, joyful 56-stage growth pacing (~5-6 chomps per wild transformation!) — shared across brothers!
-  const stageSpan = stage.nextSize - stage.minSize;
-  const growthStep = stageSpan * (0.145 + Math.min(0.085, (e.size / Math.max(1, player.size)) * 0.085));
+  // Satisfying, tuned 56-stage growth pacing (~12-13 chomps Adventure, ~9-10 Turbo, ~17 combined in 2P Co-op!)
+  const growthStep = computeChompGrowth(state, e.size, stage);
   player.targetSize += growthStep;
   if (state.player2) state.player2.targetSize = player.targetSize;
 
@@ -2536,8 +2562,7 @@ function stepSpecials(state, dt) {
         triggerMegaChomp(state);
       } else if (sp.type === 'rainbow_popsicle' || sp.type === 'golden_seasoning' || sp.type === 'star_candy') {
         state.specials.splice(i, 1);
-        player.targetSize += (stage.nextSize - stage.minSize) * 0.072;
-        if (state.player2) state.player2.targetSize = player.targetSize;
+        applySpecialGrowth(state, 0.042, stage);
         state.score += sp.type === 'star_candy' ? 140 : 125;
         state.eatenCount++;
         state.combo++;
@@ -2562,8 +2587,7 @@ function stepSpecials(state, dt) {
         state.tickEvents.push({ type: 'encounter_treat', encounterKind: encKind, combo: state.combo, realmId: stage.realmId });
       } else if (sp.type === 'parade_duck') {
         state.specials.splice(i, 1);
-        player.targetSize += (stage.nextSize - stage.minSize) * 0.065;
-        if (state.player2) state.player2.targetSize = player.targetSize;
+        applySpecialGrowth(state, 0.036, stage);
         state.score += 110;
         state.eatenCount++;
         state.combo++;
@@ -2581,8 +2605,7 @@ function stepSpecials(state, dt) {
         state.tickEvents.push({ type: 'duck_squeak', combo: state.combo, realmId: stage.realmId });
       } else if (sp.type === 'comet_ring') {
         state.specials.splice(i, 1);
-        player.targetSize += (stage.nextSize - stage.minSize) * 0.062;
-        if (state.player2) state.player2.targetSize = player.targetSize;
+        applySpecialGrowth(state, 0.036, stage);
         hitter.dashTimer = Math.max(hitter.dashTimer, 0.45);
         state.combo++;
         state.comboTimer = 3.2;
@@ -2593,15 +2616,13 @@ function stepSpecials(state, dt) {
         state.tickEvents.push({ type: 'comet_whoosh', combo: state.combo, realmId: stage.realmId });
       } else if (sp.type === 'supernova_node') {
         state.specials.splice(i, 1);
-        player.targetSize += (stage.nextSize - stage.minSize) * 0.07;
-        if (state.player2) state.player2.targetSize = player.targetSize;
+        applySpecialGrowth(state, 0.04, stage);
         state.score += 150;
         if (state.activeEvent) state.activeEvent.collected++;
         triggerSupernovaBlast(state, sp.x, sp.y, 0);
       } else if (sp.type === 'bonus_pearl' || sp.type === 'pinata_star') {
         state.specials.splice(i, 1);
-        player.targetSize += (stage.nextSize - stage.minSize) * 0.068;
-        if (state.player2) state.player2.targetSize = player.targetSize;
+        applySpecialGrowth(state, 0.038, stage);
         state.score += sp.type === 'pinata_star' ? 95 : 75;
         state.eatenCount++;
         state.combo++;
@@ -2620,8 +2641,7 @@ function stepSpecials(state, dt) {
         state.tickEvents.push({ type: 'bubble_pop', combo: state.combo, realmId: stage.realmId });
       } else if (sp.type === 'frenzy_bubble') {
         state.specials.splice(i, 1);
-        player.targetSize += (stage.nextSize - stage.minSize) * 0.048;
-        if (state.player2) state.player2.targetSize = player.targetSize;
+        applySpecialGrowth(state, 0.026, stage);
         state.score += 45;
         state.eatenCount++;
         hitter.chompTimer = 0.2;

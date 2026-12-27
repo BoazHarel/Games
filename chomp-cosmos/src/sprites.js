@@ -361,10 +361,10 @@ function drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, selectedHat) {
 function drawHeroChompReactions(ctx, player, visR, t, isFever) {
   // 1. Hilarious wobbling Burp Bubbles popping out near the hero!
   if (player.burpTimer > 0) {
-    const p = 1 - player.burpTimer / 0.56;
+    const p = Math.max(0, Math.min(1, 1 - player.burpTimer / 0.72));
     const bx = player.facing * visR * (0.85 + p * 0.65);
     const by = -visR * (0.25 + p * 0.85);
-    const br = (7 + Math.sin(p * Math.PI) * 9) * (1 - p * 0.25);
+    const br = Math.max(3, (7 + Math.sin(p * Math.PI) * 9) * (1 - p * 0.25));
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - p * 0.85);
     const bg = ctx.createRadialGradient(bx - br * 0.3, by - br * 0.3, 1, bx, by, br);

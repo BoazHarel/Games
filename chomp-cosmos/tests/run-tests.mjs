@@ -17,6 +17,9 @@ import { createAudioEngine, REALM_SFX_PROFILES } from '../src/audio.js';
 import {
   EAT_RATIO,
   DANGER_RATIO,
+  MODE_GROWTH_MULT,
+  getModeGrowthMult,
+  computeChompGrowth,
   getActivePlayers,
   createInitialState,
   startGame,
@@ -896,4 +899,75 @@ test('Chomp Cosmos v8: All 3 Random Mid-Realm Encounters (Ice Cream Truck, Sneez
   assert.match(hubHtml, /chomp-cosmos\/assets\/hub-thumb\.webp/, 'Hub index.html renders upgraded Chomp Cosmos illustrated thumbnail');
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v8 (56-stage + Trophy Room + Mega-Chomp + Encounters) unit tests PASSED!`);
+test('Chomp Cosmos v8: Longer stage pacing tuned across all 56 stages (Adventure > Turbo speed, Co-op balanced for 2 brothers)', () => {
+  assert.ok(MODE_GROWTH_MULT.turbo > MODE_GROWTH_MULT.adventure, 'Turbo grows faster per chomp than Adventure');
+  assert.ok(MODE_GROWTH_MULT.coop < MODE_GROWTH_MULT.adventure, 'Co-op scales per-chomp growth down so 2 brothers do not rush stages');
+
+  // Measure actual chomps required to complete a full stage from minSize -> nextSize in each mode!
+  function countChompsToEvolve(mode, stageIdx) {
+    const st = createInitialState({ mode, seed: 910 + stageIdx });
+    startGame(st, mode);
+    if (stageIdx > 0) setStageForTesting(st, stageIdx);
+    const stage = STAGES[st.stageIndex];
+    st.player.size = stage.minSize;
+    st.player.targetSize = stage.minSize;
+    if (st.player2) {
+      st.player2.size = stage.minSize;
+      st.player2.targetSize = stage.minSize;
+    }
+    st.specials = [];
+    st.gimmicks = [];
+    st.eatenCount = 0;
+    let safety = 0;
+    while (st.stageIndex === stageIdx && safety < 40) {
+      st.entities = [];
+      st.specials = [];
+      const snackSize = st.player.size * 0.55;
+      spawnCreature(st, {
+        forcePrey: true,
+        size: snackSize,
+        x: st.player.x + 2,
+        y: st.player.y,
+      });
+      stepSimulation(st, 1 / 60);
+      // Let size smoothly catch up to targetSize without eating extra auto-spawned prey
+      st.entities = [];
+      for (let t = 0; t < 24 && st.stageIndex === stageIdx; t++) {
+        st.entities = [];
+        stepSimulation(st, 1 / 60);
+      }
+      safety++;
+    }
+    return st.eatenCount;
+  }
+
+  for (const idx of [0, 6, 27, 47]) {
+    const advChomps = countChompsToEvolve('adventure', idx);
+    const turboChomps = countChompsToEvolve('turbo', idx);
+    const coopChomps = countChompsToEvolve('coop', idx);
+
+    assert.ok(advChomps >= 11 && advChomps <= 16, `Stage ${idx} Adventure should take ~12-13 chomps (got ${advChomps}, up from old ~5)`);
+    assert.ok(turboChomps >= 8 && turboChomps <= 12, `Stage ${idx} Turbo should take ~9-10 chomps (got ${turboChomps})`);
+    assert.ok(turboChomps < advChomps, `Stage ${idx} Turbo (${turboChomps}) must be brisker than Adventure (${advChomps})`);
+    assert.ok(coopChomps >= 15 && coopChomps <= 22, `Stage ${idx} 2P Co-op should take ~17 combined chomps (got ${coopChomps})`);
+    assert.ok(coopChomps > advChomps, `Stage ${idx} Co-op combined chomps (${coopChomps}) > Adventure (${advChomps}) so brothers do not rush`);
+  }
+
+  // Verify computeChompGrowth scales cleanly across ALL 56 stages
+  const probeAdv = createInitialState({ mode: 'adventure', seed: 955 });
+  const probeTurbo = createInitialState({ mode: 'turbo', seed: 956 });
+  const probeCoop = createInitialState({ mode: 'coop', seed: 957 });
+  for (let i = 0; i < STAGES.length; i++) {
+    const st = STAGES[i];
+    probeAdv.stageIndex = i; probeAdv.player.size = st.minSize;
+    probeTurbo.stageIndex = i; probeTurbo.player.size = st.minSize;
+    probeCoop.stageIndex = i; probeCoop.player.size = st.minSize;
+    const gAdv = computeChompGrowth(probeAdv, st.minSize * 0.55, st);
+    const gTurbo = computeChompGrowth(probeTurbo, st.minSize * 0.55, st);
+    const gCoop = computeChompGrowth(probeCoop, st.minSize * 0.55, st);
+    assert.ok(gTurbo > gAdv && gAdv > gCoop && gCoop > 0, `Stage ${i} growth ordering Turbo > Adventure > Co-op > 0`);
+    assert.ok(getModeGrowthMult('turbo') > getModeGrowthMult('adventure'));
+  }
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v8 (56-stage + Trophy Room + Mega-Chomp + Encounters + Pacing) unit tests PASSED!`);
