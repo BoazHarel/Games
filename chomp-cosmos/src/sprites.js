@@ -116,9 +116,10 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
   // Smooth orientation: 360° true top-down steering for top-down vehicles/vacuums/puck, clean left/right flip for swimmers!
   const isRadialHero = [
     'spark_crumb', 'snowflake', 'hockey_arena', 'glacier_mountain', 'pizza_wheel',
-    'birthday_cake', 'vatican_city', 'giant_russia', 'orbital_ring', 'cheese_moon',
+    'birthday_cake', 'vatican_city', 'italy_boot', 'france_hex', 'brazil_map',
+    'mega_island_continent', 'giant_russia', 'orbital_ring', 'cheese_moon',
     'ringed_giant', 'golden_sun', 'quasar_pulsar', 'spiral_galaxy', 'galaxy_cluster',
-    'universe_bubble', 'multiverse_chomp', 'italy_boot', 'mega_island_continent',
+    'universe_bubble', 'multiverse_chomp',
     'couch_monster', 'dust_bunny', 'sushi_roll', 'giant_snowball',
   ].includes(heroShape);
 

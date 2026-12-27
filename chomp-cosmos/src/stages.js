@@ -128,7 +128,7 @@ export const REALMS = [
   {
     id: 'world',
     index: 6,
-    iconStageIndex: 36,
+    iconStageIndex: 35,
     bgAsset: 'assets/bg/world.webp',
     bgTop: '#06b6d4',
     bgMid: '#0284c7',
@@ -364,13 +364,13 @@ const RAW_STAGES = [
   { id: 'birthday_cake', realm: 5, heroShape: 'birthday_cake', icon: '🎂', funny: true, prey: ['taco', 'burger', 'pizza_slice', 'icecream_truck', 'picnic_table'], pred: ['ferris_wheel', 'rollercoaster'] },
   { id: 'banana_blimp', realm: 5, heroShape: 'banana_blimp', icon: '🍌', funny: true, prey: ['pizza_slice', 'icecream_truck', 'picnic_table', 'ferris_wheel', 'rollercoaster'], pred: ['rollercoaster'] },
 
-  // REALM 6: LIVING OCEAN TO VATICAN-TO-RUSSIA WORLD MAP (Stages 34-39) — WEIRD & FUNNY!
-  { id: 'mega_whale', realm: 6, heroShape: 'mega_whale', icon: '🐋', prey: ['mini_sub', 'orca', 'sailboat', 'cruise_ship', 'lighthouse'], pred: ['island', 'kraken'] },
-  { id: 'living_ocean', realm: 6, heroShape: 'living_ocean', icon: '🌊', funny: true, prey: ['sailboat', 'cruise_ship', 'lighthouse', 'vatican_npc', 'uk_npc'], pred: ['italy_npc', 'france_npc'] },
-  { id: 'vatican_city', realm: 6, heroShape: 'vatican_city', icon: '🏛️', funny: true, prey: ['tiny_flag', 'sailboat', 'lighthouse', 'monaco_islet', 'uk_npc'], pred: ['italy_npc', 'france_npc', 'japan_npc'] },
-  { id: 'italy_boot', realm: 6, heroShape: 'italy_boot', icon: '🥾', funny: true, prey: ['vatican_npc', 'uk_npc', 'japan_npc', 'france_npc', 'brazil_npc'], pred: ['canada_npc', 'russia_npc'] },
-  { id: 'mega_island_continent', realm: 6, heroShape: 'mega_island_continent', icon: '🦘', funny: true, prey: ['vatican_npc', 'italy_npc', 'france_npc', 'japan_npc', 'uk_npc', 'brazil_npc'], pred: ['canada_npc', 'russia_npc'] },
-  { id: 'giant_russia', realm: 6, heroShape: 'giant_russia', icon: '🏰', funny: true, prey: ['vatican_npc', 'italy_npc', 'france_npc', 'japan_npc', 'uk_npc', 'brazil_npc', 'australia_npc', 'canada_npc'], pred: ['storm_dragon'] },
+  // REALM 6: WORLD MAP GEOGRAPHY — TINY VATICAN DOT TO GIANT RUSSIA (Stages 34-39) — FOR DANIEL!
+  { id: 'vatican_city', realm: 6, heroShape: 'vatican_city', icon: '🏛️', funny: true, prey: ['tiny_flag', 'sailboat', 'lighthouse', 'monaco_islet', 'island'], pred: ['uk_npc', 'japan_npc', 'italy_npc'] },
+  { id: 'italy_boot', realm: 6, heroShape: 'italy_boot', icon: '🥾', funny: true, prey: ['vatican_npc', 'uk_npc', 'japan_npc', 'sailboat', 'cruise_ship'], pred: ['france_npc', 'brazil_npc'] },
+  { id: 'france_hex', realm: 6, heroShape: 'france_hex', icon: '🗼', funny: true, prey: ['vatican_npc', 'uk_npc', 'japan_npc', 'italy_npc', 'cruise_ship'], pred: ['australia_npc', 'brazil_npc'] },
+  { id: 'mega_island_continent', realm: 6, heroShape: 'mega_island_continent', icon: '🦘', funny: true, prey: ['vatican_npc', 'uk_npc', 'japan_npc', 'italy_npc', 'france_npc'], pred: ['brazil_npc', 'canada_npc'] },
+  { id: 'brazil_map', realm: 6, heroShape: 'brazil_map', icon: '🇧🇷', funny: true, prey: ['vatican_npc', 'italy_npc', 'france_npc', 'japan_npc', 'uk_npc', 'australia_npc'], pred: ['canada_npc', 'russia_npc'] },
+  { id: 'giant_russia', realm: 6, heroShape: 'giant_russia', icon: '🏰', funny: true, prey: ['vatican_npc', 'italy_npc', 'france_npc', 'japan_npc', 'uk_npc', 'australia_npc', 'brazil_npc', 'canada_npc'], pred: ['storm_dragon'] },
 
   // REALM 7: SKY BREACH & CLOUD KINGDOM (Stages 40-44)
   { id: 'puff_cloud', realm: 7, heroShape: 'puff_cloud', icon: '☁️', funny: true, prey: ['seagull_npc', 'kite', 'hot_air_balloon', 'biplane'], pred: ['jumbo_jet', 'storm_dragon'] },

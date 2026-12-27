@@ -315,24 +315,6 @@ function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagull
     }
     ctx.stroke();
     ctx.restore();
-
-    // Subtle live swaying kelp fronds at the very bottom edges to give motion parallax over the painted reef!
-    if (stage.biome === 'reef') {
-      const kelpSpan = 16 * 165;
-      for (const k of kelpStalks) {
-        const sx = ((k.x - state.camera.x * 0.42) % kelpSpan + kelpSpan) % kelpSpan - 90;
-        if (sx < -100 || sx > w + 100) continue;
-        const kh = Math.min(h * 0.34, k.height);
-        const sway = Math.sin(t * 1.8 + k.phase) * 22;
-        ctx.strokeStyle = 'rgba(20, 184, 166, 0.42)';
-        ctx.lineWidth = 6.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(sx, h + 6);
-        ctx.quadraticCurveTo(sx + sway * 0.6, h - kh * 0.5, sx + sway, h - kh);
-        ctx.stroke();
-      }
-    }
   } else if (stage.biome === 'sky') {
     // Animated soaring seagulls across the painted Ghibli sunset sky!
     ctx.strokeStyle = 'rgba(72, 28, 62, 0.68)';

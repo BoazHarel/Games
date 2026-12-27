@@ -119,10 +119,12 @@ export const HERO_SPRITE_MAP = {
   sushi_roll: { key: 'sushi_roll', scale: 2.35 },
   pizza_wheel: { key: 'pizza_wheel', scale: 2.42 },
 
-  vatican_city: { key: 'vatican_city', scale: 2.5 },
-  italy_boot: { key: 'italy_boot', scale: 2.58 },
-  mega_island_continent: { key: 'mega_island_continent', scale: 2.62 },
-  giant_russia: { key: 'giant_russia', scale: 2.78 },
+  vatican_city: { key: 'vatican_city', scale: 2.0 },
+  italy_boot: { key: 'italy_boot', scale: 3.1 },
+  france_hex: { key: 'france_hex', scale: 3.05 },
+  mega_island_continent: { key: 'mega_island_continent', scale: 3.2 },
+  brazil_map: { key: 'brazil_map', scale: 3.25 },
+  giant_russia: { key: 'giant_russia', scale: 3.6 },
 };
 
 // Map NPC speciesId (priority) -> { key, scale, topDownRotate? }
@@ -166,16 +168,16 @@ export const NPC_SPECIES_SPRITE_MAP = {
   taco: { key: 'taco', scale: 2.38 },
   burger: { key: 'burger', scale: 2.38 },
 
-  // World Map Real-World Geography Countries!
-  vatican_npc: { key: 'vatican_city', scale: 2.45 },
-  italy_npc: { key: 'italy_boot', scale: 2.58 },
-  france_npc: { key: 'france_hex', scale: 2.55 },
-  brazil_npc: { key: 'brazil_map', scale: 2.62 },
-  japan_npc: { key: 'japan_map', scale: 2.55 },
-  uk_npc: { key: 'uk_map', scale: 2.55 },
-  canada_npc: { key: 'canada_map', scale: 2.68 },
-  australia_npc: { key: 'mega_island_continent', scale: 2.62 },
-  russia_npc: { key: 'giant_russia', scale: 2.8 },
+  // World Map Real-World Geography Countries (generously scaled so coastlines read unmistakably, with Vatican tiny!)
+  vatican_npc: { key: 'vatican_city', scale: 1.85 },
+  italy_npc: { key: 'italy_boot', scale: 3.1 },
+  france_npc: { key: 'france_hex', scale: 3.05 },
+  brazil_npc: { key: 'brazil_map', scale: 3.2 },
+  japan_npc: { key: 'japan_map', scale: 3.15 },
+  uk_npc: { key: 'uk_map', scale: 3.1 },
+  canada_npc: { key: 'canada_map', scale: 3.4 },
+  australia_npc: { key: 'mega_island_continent', scale: 3.2 },
+  russia_npc: { key: 'giant_russia', scale: 3.65 },
 };
 
 const spriteImages = new Map();
