@@ -735,6 +735,234 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
+}
+
+.toybox-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px;
+  border-radius: 999px;
+  background: rgba(6, 18, 44, 0.72);
+  border: 2px solid rgba(148, 226, 255, 0.36);
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.toybox-mode-tab {
+  height: 44px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e0f2fe;
+  font-size: 16px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.toybox-mode-tab:hover {
+  transform: scale(1.06);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.toybox-mode-tab.active {
+  border-color: #fde047;
+  background: linear-gradient(135deg, rgba(253, 224, 71, 0.32), rgba(236, 72, 153, 0.34));
+  color: #fffbeb;
+  box-shadow: 0 0 20px rgba(253, 224, 71, 0.45), inset 0 2px 6px rgba(255, 255, 255, 0.25);
+  transform: scale(1.05);
+}
+
+.toybox-tab-svg {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+}
+
+.toybox-tab-num {
+  letter-spacing: 0.02em;
+}
+
+.atlas-boss-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+.atlas-boss-card {
+  position: relative;
+  height: 158px;
+  padding: 10px 8px 8px;
+  border-radius: 22px;
+  border: 2.5px solid color-mix(in srgb, var(--boss-accent, #fde047) 72%, white);
+  background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--boss-accent, #fde047) 34%, rgba(30, 41, 88, 0.92)), rgba(10, 16, 44, 0.96));
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4), 0 0 18px color-mix(in srgb, var(--boss-accent, #fde047) 32%, transparent), inset 0 2px 10px rgba(255, 255, 255, 0.18);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.atlas-boss-card::before {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  background: var(--boss-bg) center / cover no-repeat;
+  opacity: 0.34;
+  filter: blur(4px) brightness(0.65) saturate(1.2);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.atlas-boss-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.atlas-boss-card:hover {
+  transform: translateY(-3px) scale(1.05);
+  border-color: #fde047;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.48), 0 0 26px rgba(253, 224, 71, 0.56);
+}
+
+.atlas-boss-card.defeated {
+  border-color: #fde047;
+}
+
+.boss-card-art {
+  width: 96px;
+  height: 96px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.boss-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.6));
+}
+
+.boss-card-trophy {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 26px;
+  height: 26px;
+  padding: 3px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047, #d97706);
+  border: 2px solid #fffbeb;
+  box-shadow: 0 3px 10px rgba(245, 158, 11, 0.6);
+  display: inline-flex;
+}
+
+.atlas-party-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  width: 100%;
+}
+
+.atlas-party-card {
+  position: relative;
+  height: 158px;
+  padding: 12px;
+  border-radius: 24px;
+  border: 3px solid rgba(255, 255, 255, 0.72);
+  background: var(--party-bg, linear-gradient(145deg, #a855f7, #ec4899));
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.4), 0 0 22px color-mix(in srgb, var(--party-accent, #fde047) 44%, transparent), inset 0 3px 14px rgba(255, 255, 255, 0.34);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.atlas-party-card:hover {
+  transform: translateY(-4px) scale(1.06);
+  border-color: #fde047;
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.5), 0 0 30px rgba(253, 224, 71, 0.65);
+}
+
+.party-card-art {
+  width: 96px;
+  height: 96px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.42));
+}
+
+/* ---------- Boss & Grand Finale Victory Polaroid Snapshot Overlay ---------- */
+#overlay-snapshot {
+  z-index: 44;
+}
+
+.snapshot-card {
+  position: relative;
+  overflow: hidden;
+  width: min(560px, 92vw);
+  padding: 18px 24px 20px;
+  gap: 12px;
+  border: 4px solid #fde047;
+  background: radial-gradient(circle at 50% 24%, rgba(88, 28, 135, 0.92), rgba(15, 23, 66, 0.94) 65%, rgba(8, 10, 34, 0.96));
+  box-shadow: 0 26px 72px rgba(0, 0, 0, 0.62), 0 0 64px rgba(253, 224, 71, 0.52), inset 0 2px 18px rgba(255, 248, 196, 0.3);
+}
+
+.snapshot-card > *:not(.victory-rays) {
+  position: relative;
+  z-index: 1;
+}
+
+.snapshot-badge-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(253, 224, 71, 0.28), rgba(236, 72, 153, 0.34));
+  border: 2.5px solid #fde047;
+  box-shadow: 0 0 22px rgba(253, 224, 71, 0.48);
+}
+
+.snapshot-badge-icon {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+}
+
+.snapshot-boss-pill {
+  font-size: 22px;
+  font-weight: 900;
+  color: #fffbeb;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+
+.snapshot-canvas {
+  width: min(440px, 84vw);
+  height: auto;
+  aspect-ratio: 460 / 340;
+  display: block;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.45));
+}
+
+.victory-snapshot-canvas {
+  width: min(410px, 80vw);
+  aspect-ratio: 440 / 310;
 }
 
 .atlas-counter {
@@ -1857,8 +2085,87 @@ html, body {
   }
 
   .atlas-card {
-    padding: 10px 14px;
+    padding: 8px 12px;
+    gap: 6px;
+  }
+
+  .toybox-mode-tabs {
+    padding: 3px;
+    gap: 4px;
+  }
+
+  .toybox-mode-tab {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 13px;
+    gap: 4px;
+  }
+
+  .toybox-tab-svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .atlas-boss-grid {
+    gap: 6px;
+  }
+
+  .atlas-boss-card {
+    height: 92px;
+    padding: 4px;
+    border-radius: 14px;
+  }
+
+  .boss-card-art {
+    width: 56px;
+    height: 56px;
+  }
+
+  .boss-card-trophy {
+    width: 18px;
+    height: 18px;
+    top: 4px;
+    right: 4px;
+  }
+
+  .atlas-party-grid {
     gap: 7px;
+  }
+
+  .atlas-party-card {
+    height: 94px;
+    padding: 6px;
+    border-radius: 16px;
+  }
+
+  .party-card-art {
+    width: 58px;
+    height: 58px;
+  }
+
+  .snapshot-card {
+    padding: 8px 14px 10px;
+    gap: 6px;
+    width: min(460px, 90vw);
+  }
+
+  .snapshot-badge-row {
+    padding: 3px 12px;
+    gap: 6px;
+  }
+
+  .snapshot-badge-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .snapshot-boss-pill {
+    font-size: 15px;
+  }
+
+  .snapshot-canvas,
+  .victory-snapshot-canvas {
+    width: min(280px, 60vw);
   }
 
   .atlas-realm-tabs {
@@ -1919,13 +2226,45 @@ html, body {
 }
 
 @media (max-width: 680px) {
+  .hud {
+    padding: 5px 6px;
+    gap: 4px;
+  }
+  .hud-left,
+  .hud-right {
+    gap: 4px;
+  }
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    padding: 5px;
+  }
   .hud-center {
-    flex: 0 1 205px;
+    flex: 0 1 186px;
+  }
+  .evo-pill {
+    height: 32px;
+    padding: 0 5px;
+    gap: 4px;
+  }
+  .evo-icon {
+    width: 21px;
+    height: 21px;
+  }
+  .stage-num-badge {
+    font-size: 10px;
+    padding: 1px 4px;
   }
   .score-pill,
   .hearts-pill,
   .combo-pill {
-    padding: 0 7px;
-    font-size: 13px;
+    height: 32px;
+    padding: 0 6px;
+    font-size: 12px;
+    gap: 3px;
+  }
+  .heart-pip {
+    width: 14px;
+    height: 14px;
   }
 }

@@ -96,6 +96,7 @@ async function assertHudLayoutClean(page, label) {
     const selectors = [
       { sel: '#btn-home', tapTarget: true },
       { sel: '#btn-mute', tapTarget: true },
+      { sel: '#btn-music', tapTarget: true },
       { sel: '#btn-atlas', tapTarget: true },
       { sel: '#btn-restart', tapTarget: true },
       { sel: '.evo-pill', tapTarget: false },
@@ -473,8 +474,108 @@ async function main() {
     assert.ok(truckOk, 'Runaway Ice Cream Truck active in Wheels realm');
     await assertHudLayoutClean(page, '1340x800 wheels icecream');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'wheels-icecream-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'wheels-icecream-topdown-1340x800.png') });
     }
+
+    console.log('4b. Testing upgraded Toybox icon tabs (Realms / Boss Rush / Party Mini-Games), direct Boss Launch & Victory Polaroid Snapshot...');
+    // Keep 2P Co-op active with Propeller Beanie + Superhero Cape to verify Co-op Boss Rush + Polaroid Snapshot!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setHat('propeller');
+      api.setAccessory('cape');
+      api.state.encounter = null;
+    });
+    await page.click('#btn-atlas');
+    await page.waitForSelector('#overlay-atlas', { state: 'visible' });
+    const modeTabCount = await page.locator('#toybox-mode-tabs .toybox-mode-tab').count();
+    assert.equal(modeTabCount, 3, 'Upgraded Toybox displays 3 icon mode tabs (Realms / Bosses / Party)');
+    // Switch to Boss Rush tab & verify all 10 Realm Bosses render!
+    await page.click('#toybox-tab-bosses');
+    await page.waitForSelector('#atlas-boss-grid', { state: 'visible' });
+    const bossCardCount = await page.locator('#atlas-boss-grid .atlas-boss-card').count();
+    assert.equal(bossCardCount, 10, 'Toybox Boss Rush tab lists all 10 Realm Bosses');
+    await page.waitForTimeout(160);
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'toybox-tabs-1340x800.png') });
+    }
+
+    // Also verify Party Mini-Games tab lists all 8 Party Spectacles & can launch Duck Parade / Disco Party / Piñata Candy Rain!
+    await page.click('#toybox-tab-party');
+    await page.waitForSelector('#atlas-party-grid', { state: 'visible' });
+    const partyCardCount = await page.locator('#atlas-party-grid .atlas-party-card').count();
+    assert.equal(partyCardCount, 8, 'Toybox Party Mini-Games tab lists all 8 Party Spectacles');
+    await page.click('#atlas-party-grid [data-party-launch="duck_parade"]');
+    await page.waitForSelector('#overlay-atlas', { state: 'hidden' });
+    const duckLaunched = await page.evaluate(() => window.__CHOMP__.state.specials.some((s) => s.type === 'parade_duck'));
+    assert.ok(duckLaunched, 'Launching Duck Parade from Toybox spawns rubber duck parade immediately');
+
+    // Now launch Giant Zamboni Boss (#4) directly from Toybox Boss Rush tab!
+    await page.click('#btn-atlas');
+    await page.waitForSelector('#overlay-atlas', { state: 'visible' });
+    await page.click('#toybox-tab-bosses');
+    await page.waitForSelector('#atlas-boss-grid', { state: 'visible' });
+    await page.click('#atlas-boss-grid [data-boss-rush="3"]'); // Realm 3 = Ice Rink Giant Zamboni Boss!
+    await page.waitForSelector('#overlay-atlas', { state: 'hidden' });
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.state.activeEvent.introTimer = 0; // clear entrance curtain so boss + arena shine crisply!
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.52;
+      api.state.boss.x = cx + 120;
+      api.state.boss.y = cy - 12;
+      api.state.player.x = cx - 190;
+      api.state.player.y = cy + 36;
+      api.state.player.facing = 1;
+      api.state.player.angle = -0.15;
+      if (api.state.player2) {
+        api.state.player2.x = cx - 120;
+        api.state.player2.y = cy - 110;
+        api.state.player2.facing = 1;
+        api.state.player2.angle = 0.25;
+      }
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      for (let i = 0; i < 6; i++) api.step(1 / 60);
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+    });
+    const launchedZamboni = await page.evaluate(() => window.__CHOMP__.state.boss?.bossId);
+    assert.equal(launchedZamboni, 'boss_ice_zamboni', 'Boss Rush launched Giant Zamboni Boss Fight directly');
+    await assertHudLayoutClean(page, '1340x800 toybox boss fight');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'toybox-boss-fight-1340x800.png') });
+    }
+
+    // Defeat the Toybox-launched Giant Zamboni Boss -> verify Trophy Room award + Victory Polaroid Snapshot Celebration!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.state.score = 14850;
+      for (let i = 0; i < 3; i++) {
+        const orb = api.state.boss?.orbs?.[i];
+        if (!orb) break;
+        const a = orb.angle + api.state.boss.phase * 0.9;
+        api.state.player.x = api.state.boss.x + Math.cos(a) * (api.state.boss.radius * 1.48);
+        api.state.player.y = api.state.boss.y + Math.sin(a) * (api.state.boss.radius * 1.48);
+        api.step(0.016);
+      }
+    });
+    await page.waitForSelector('#overlay-snapshot', { state: 'visible', timeout: 5000 });
+    await page.waitForTimeout(200);
+    const snapshotCheck = await page.evaluate(() => {
+      const hasZamboniTrophy = window.__CHOMP__.progress.bossesDefeated.includes('boss_ice_zamboni');
+      const canvas = document.getElementById('snapshot-canvas');
+      const ctx = canvas.getContext('2d');
+      const px = ctx.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+      return { hasZamboniTrophy, nonBlankCenter: px[3] > 200 };
+    });
+    assert.ok(snapshotCheck.hasZamboniTrophy, 'Beating Toybox-launched Giant Zamboni awarded its shiny trophy in Trophy Room');
+    assert.ok(snapshotCheck.nonBlankCenter, 'Victory Polaroid Snapshot canvas rendered crisp non-blank artwork');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'victory-snapshot-1340x800.png') });
+    }
+    await page.click('#btn-snapshot-continue');
+    await page.waitForSelector('#overlay-snapshot', { state: 'hidden' });
 
     // Verify Sneezy Pepper Cloud in Kitchen runs cleanly with zero errors!
     await page.evaluate(() => {
@@ -493,9 +594,11 @@ async function main() {
     });
     await page.waitForSelector('#btn-dash-p2', { state: 'hidden' });
 
-    // Open Evolution Atlas / Toybox -> Unlock all 56 -> verify 1-tap jump!
+    // Open Evolution Atlas / Toybox -> Realms tab -> Unlock all 56 -> verify 1-tap jump!
     await page.click('#btn-atlas');
     await page.waitForSelector('#overlay-atlas', { state: 'visible' });
+    await page.click('#toybox-tab-realms');
+    await page.waitForSelector('#atlas-realm-tabs', { state: 'visible' });
     const tabCount = await page.locator('#atlas-realm-tabs .realm-tab').count();
     assert.equal(tabCount, 10, 'Atlas shows all 10 realm tabs');
     await page.click('#btn-atlas-unlock');
@@ -587,7 +690,16 @@ async function main() {
     await page.click('#btn-mute');
     assert.equal(await page.locator('#btn-mute').getAttribute('aria-pressed'), 'false', 'Mute toggles off');
 
-    console.log('7. Checking Stage 56 Grand Finale, single-banner rule & signature bosses...');
+    // Verify independent icon-only Music-Note toggle + 10-realm music engine state in browser!
+    await page.click('#btn-music');
+    assert.equal(await page.locator('#btn-music').getAttribute('aria-pressed'), 'true', 'Music-note toggle mutes music');
+    assert.equal(await page.locator('#btn-mute').getAttribute('aria-pressed'), 'false', 'Music toggle keeps master SFX active');
+    await page.click('#btn-music');
+    assert.equal(await page.locator('#btn-music').getAttribute('aria-pressed'), 'false', 'Music-note toggle unmutes music');
+    const musicMeta = await page.evaluate(() => window.__CHOMP__.audio.getMusicState());
+    assert.equal(musicMeta.themeCount, 10, 'Browser audio engine exposes all 10 unique realm music themes');
+
+    console.log('7. Checking Stage 56 Grand Finale Polaroid Snapshot, single-banner rule & signature bosses...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.state.score = 56840;
@@ -595,6 +707,13 @@ async function main() {
       for (let i = 0; i < 10; i++) api.step(1 / 60);
     });
     await page.waitForSelector('#overlay-victory', { state: 'visible' });
+    const finaleSnapOk = await page.evaluate(() => {
+      const c = document.getElementById('victory-snapshot-canvas');
+      if (!c) return false;
+      const px = c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data;
+      return px[3] > 200;
+    });
+    assert.ok(finaleSnapOk, 'Stage 56 Grand Finale renders Polaroid Victory Snapshot canvas');
     await page.click('#btn-endless');
     await page.waitForSelector('#overlay-victory', { state: 'hidden' });
     await page.waitForSelector('#hud', { state: 'visible' });
@@ -718,7 +837,7 @@ async function main() {
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v8 (Trophy Room + Dress-Up + Mega-Chomp + Encounters + 2P Co-op) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v9 (Toybox Boss Rush/Party + 10-Realm Music + Top-Down Truck + Victory Polaroid Snapshot) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();

@@ -12,8 +12,19 @@
  *   5. Supernova Chain Reaction ('supernova_chain')
  */
 
-import { STAGES, REALM_BOSSES, SPECIES, getStageForSize, getStageProgress } from './stages.js';
+import { REALMS, STAGES, REALM_BOSSES, SPECIES, getStageForSize, getStageProgress } from './stages.js';
 import { populateRealmGimmicks, stepGimmicks } from './gimmicks.js';
+
+export const TOYBOX_PARTY_GAMES = [
+  { id: 'duck_parade', iconKind: 'sticker', iconId: 'duck_parade', accent: '#fde047', bg: 'linear-gradient(145deg, #f59e0b, #eab308)', stageIndex: null },
+  { id: 'disco_party', iconKind: 'sticker', iconId: 'disco_party', accent: '#ff52d9', bg: 'linear-gradient(145deg, #a855f7, #ec4899)', stageIndex: null },
+  { id: 'ice_cream_truck', iconKind: 'event', iconId: 'ice_cream_truck', accent: '#f472b6', bg: 'linear-gradient(145deg, #fb7185, #38bdf8)', stageIndex: 27 },
+  { id: 'pinata_candy_rain', iconKind: 'event', iconId: 'meteor_pinata', accent: '#c084fc', bg: 'linear-gradient(145deg, #7c3aed, #ec4899)', stageIndex: 47 },
+  { id: 'mega_chomp', iconKind: 'event', iconId: 'mega_chomp', accent: '#fb923c', bg: 'linear-gradient(145deg, #ef4444, #f59e0b, #22c55e, #38bdf8)', stageIndex: null },
+  { id: 'bubble_frenzy', iconKind: 'event', iconId: 'bubble_frenzy', accent: '#38f8ff', bg: 'linear-gradient(145deg, #0ea5e9, #22d3ee)', stageIndex: 6 },
+  { id: 'rainbow_rush', iconKind: 'event', iconId: 'rainbow_rush', accent: '#ffca3a', bg: 'linear-gradient(145deg, #ff595e, #ffca3a, #38bdf8)', stageIndex: null },
+  { id: 'sneezy_pepper', iconKind: 'event', iconId: 'sneezy_pepper', accent: '#fbbf24', bg: 'linear-gradient(145deg, #f97316, #eab308)', stageIndex: 31 },
+];
 
 export const EAT_RATIO = 0.96;      // Creature is edible if creature.radius <= player.radius * EAT_RATIO
 export const DANGER_RATIO = 1.08;   // Creature is dangerous if creature.radius >= player.radius * DANGER_RATIO
@@ -1066,6 +1077,81 @@ export function triggerMiniGame(state, type) {
   }
 }
 
+/**
+ * Toybox Boss Rush Quick-Jump: immediately jumps to the selected Realm (0..9)
+ * and launches that realm's Signature Boss Fight! Works in 1P and 2P Co-op.
+ */
+export function launchBossRush(state, realmIndex) {
+  const clampedRealm = Math.max(0, Math.min(REALMS.length - 1, Number(realmIndex) || 0));
+  const realm = REALMS[clampedRealm] || REALMS[0];
+  const targetStageIdx = realm.iconStageIndex ?? 0;
+  setStageForTesting(state, targetStageIdx);
+  state.realmTransition = 0;
+  state.stageTransition = 0;
+  state.evoCinema = null;
+  state.evolutionBannerTimer = 0;
+  state.encounter = null;
+  state.player.invulnTimer = 1.4;
+  if (state.player2) state.player2.invulnTimer = 1.4;
+  triggerMiniGame(state, 'boss_encounter');
+  return state.boss;
+}
+
+/**
+ * Toybox Party Mini-Game / Bonus Spectacle Quick-Jump: launches any favorite
+ * party spectacle on demand (Duck Parade, Disco Party, Runaway Ice Cream Truck,
+ * Piñata Candy Rain, Giant Mega-Chomp, Bubble Frenzy, Rainbow Rush, Sneezy Pepper)!
+ * Works seamlessly in 1-Player and 2-Player Co-op.
+ */
+export function launchPartyGame(state, partyId) {
+  const def = TOYBOX_PARTY_GAMES.find((p) => p.id === partyId);
+  if (!def) return null;
+
+  if (def.stageIndex != null) {
+    setStageForTesting(state, def.stageIndex);
+  }
+  state.realmTransition = 0;
+  state.stageTransition = 0;
+  state.evoCinema = null;
+  state.evolutionBannerTimer = 0;
+  state.boss = null;
+  state.activeEvent = null;
+  state.encounter = null;
+  state.player.invulnTimer = 1.2;
+  if (state.player2) state.player2.invulnTimer = 1.2;
+
+  switch (partyId) {
+    case 'duck_parade':
+      triggerMysteryBoxSurprise(state);
+      break;
+    case 'disco_party':
+      triggerDiscoParty(state, 9.0);
+      break;
+    case 'ice_cream_truck':
+      triggerRealmEncounter(state, 'ice_cream_truck');
+      break;
+    case 'pinata_candy_rain':
+      triggerMiniGame(state, 'pinata_dash');
+      triggerRealmEncounter(state, 'meteor_pinata');
+      break;
+    case 'mega_chomp':
+      triggerMegaChomp(state, 6.5);
+      break;
+    case 'bubble_frenzy':
+      triggerMiniGame(state, 'bubble_frenzy');
+      break;
+    case 'rainbow_rush':
+      triggerMiniGame(state, 'rainbow_rush');
+      break;
+    case 'sneezy_pepper':
+      triggerRealmEncounter(state, 'sneezy_pepper');
+      break;
+    default:
+      return null;
+  }
+  return def;
+}
+
 function triggerSupernovaBlast(state, x, y, depth = 0) {
   const blastR = 230;
   spawnShockwave(state, x, y, blastR, depth === 0 ? '#ffe66d' : '#ff7b29', 8);
@@ -1894,7 +1980,14 @@ function stepBoss(state, dt) {
         c.vy = Math.sin(a) * 160;
       }
     }
-    state.tickEvents.push({ type: 'boss_defeat', bossId: b.bossId, realmId: b.realmId });
+    state.tickEvents.push({
+      type: 'boss_defeat',
+      bossId: b.bossId,
+      realmId: b.realmId,
+      realmIndex: stage.realmIndex,
+      bossSpriteKey: b.spriteKey,
+      bossAccent: b.accentColor,
+    });
     state.boss = null;
     if (state.activeEvent?.type === 'boss_encounter') {
       state.activeEvent = null;

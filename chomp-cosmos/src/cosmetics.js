@@ -66,6 +66,7 @@ export function createDefaultProgress() {
     bestScore: 0,
     gamesPlayed: 0,
     sandboxAllUnlocked: false,
+    musicMuted: false,
     bossesDefeated: [],
     stickersEarned: [],
   };
@@ -145,6 +146,7 @@ export function loadProgress(storage = null) {
       bestScore: Math.max(0, Number(parsed.bestScore) || 0),
       gamesPlayed: Math.max(0, Number(parsed.gamesPlayed) || 0),
       sandboxAllUnlocked: Boolean(parsed.sandboxAllUnlocked),
+      musicMuted: Boolean(parsed.musicMuted),
       bossesDefeated,
       stickersEarned,
     };
@@ -175,6 +177,7 @@ export function saveProgress(progress, storage = null) {
       bestScore: progress.bestScore,
       gamesPlayed: progress.gamesPlayed,
       sandboxAllUnlocked: Boolean(progress.sandboxAllUnlocked),
+      musicMuted: Boolean(progress.musicMuted),
       bossesDefeated: Array.isArray(progress.bossesDefeated) ? progress.bossesDefeated : [],
       stickersEarned: Array.isArray(progress.stickersEarned) ? progress.stickersEarned : [],
     }));
