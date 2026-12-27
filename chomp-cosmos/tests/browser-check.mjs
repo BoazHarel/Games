@@ -117,10 +117,13 @@ async function assertHudLayoutClean(page, label) {
       };
     });
     const dotCount = document.querySelectorAll('#hud-realm-dots .stage-dot').length;
-    return { vw, vh, boxes, dotCount };
+    const eventVisible = !document.getElementById('event-banner').classList.contains('hidden');
+    const toastVisible = !document.getElementById('evo-toast').classList.contains('hidden');
+    return { vw, vh, boxes, dotCount, eventVisible, toastVisible };
   });
 
   assert.ok(report.dotCount >= 4 && report.dotCount <= 8, `[${label}] Realm dots stay compact (found ${report.dotCount}, never 56!)`);
+  assert.ok(!(report.eventVisible && report.toastVisible), `[${label}] Single-banner rule: #event-banner and #evo-toast must NEVER both be visible simultaneously!`);
 
   for (const b of report.boxes) {
     assert.ok(b.width >= 30 && b.height >= 30, `[${label}] ${b.sel} should have adequate tap size (${b.width}x${b.height})`);
@@ -257,6 +260,7 @@ async function main() {
       api.state.player.invulnTimer = 0;
       api.state.realmTransition = 0;
       api.spawnHelper();
+      api.state.shockwaves = [];
       api.spawnSpecial('treasure_chest', api.state.player.x + 240, api.state.player.y + 40);
       for (let i = 0; i < 16; i++) api.step(1 / 60);
     });
@@ -265,7 +269,7 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'funny-stage-1340x800.png') });
     }
 
-    console.log('6. Capturing cosmic Black Hole / Multiverse stage (Stage 53/56)...');
+    console.log('6. Capturing cosmic Black Hole / Multiverse stage (Stage 53/56) & verifying single-banner rule...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.setStage(52); // Supermassive Black Hole in Painted Multiverse Cosmic Web!
@@ -275,17 +279,21 @@ async function main() {
       api.state.combo = 9;
       api.state.comboTimer = 2.8;
       api.state.realmTransition = 0;
+      api.state.shockwaves = [];
       api.state.player.x = api.state.worldW * 0.5;
-      api.state.player.y = api.state.worldH * 0.56;
+      api.state.player.y = api.state.worldH * 0.54;
       api.state.camera.x = api.state.player.x;
-      api.state.camera.y = api.state.player.y - 30;
+      api.state.camera.y = api.state.player.y;
       api.triggerMiniGame('vortex_feast');
-      api.state.evolutionBannerTimer = 1.9;
+      api.state.shockwaves = [];
+      // Explicitly set evolutionBannerTimer > 0 alongside activeEvent to verify mutual exclusion!
+      api.state.evolutionBannerTimer = 1.6;
       api.state.evolutionBannerFrom = 51;
       api.state.evolutionBannerStage = 52;
-      for (let i = 0; i < 12; i++) api.step(1 / 60);
+      for (let i = 0; i < 8; i++) api.step(1 / 60);
     });
     await page.waitForTimeout(120);
+    await assertHudLayoutClean(page, '1340x800 cosmos single-banner');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'cosmos-1340x800.png') });
     }
@@ -307,6 +315,7 @@ async function main() {
       api.state.camera.x = api.state.worldW * 0.5;
       api.state.camera.y = api.state.worldH * 0.54;
       api.triggerMiniGame('boss_encounter');
+      api.state.shockwaves = [];
       if (api.state.boss) {
         api.state.boss.x = api.state.player.x + 280;
         api.state.boss.y = api.state.player.y + 10;
@@ -314,9 +323,11 @@ async function main() {
       api.spawnSpecial('treasure_chest', api.state.player.x - 240, api.state.player.y + 80);
       api.spawnSpecial('supernova_node', api.state.player.x + 115, api.state.player.y + 135);
       api.spawnHelper();
+      api.state.shockwaves = [];
       for (let i = 0; i < 10; i++) api.step(1 / 60);
     });
     await page.waitForTimeout(120);
+    await assertHudLayoutClean(page, '1340x800 minigame');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'minigame-1340x800.png') });
     }
@@ -359,6 +370,7 @@ async function main() {
       api.state.camera.x = api.state.player.x;
       api.state.camera.y = api.state.player.y - 8;
       api.triggerMiniGame('bubble_frenzy');
+      api.state.shockwaves = [];
       for (let i = 0; i < 12; i++) api.step(1 / 60);
     });
     await page.waitForTimeout(160);

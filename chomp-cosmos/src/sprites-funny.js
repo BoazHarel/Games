@@ -1947,16 +1947,39 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
     }
     case 'nebula_obj':
     case 'filament_obj': {
-      const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.35);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, c1); g.addColorStop(0.8, c2); g.addColorStop(1, 'rgba(0,0,0,0)');
+      // Crisp glittering Star Constellation Cluster (no giant blurry pink discs!)
+      const pts = [
+        [-0.58, -0.28, 0.24],
+        [0.05, -0.52, 0.3],
+        [0.62, -0.1, 0.22],
+        [0.24, 0.46, 0.26],
+        [-0.42, 0.36, 0.2],
+      ];
+      const g = ctx.createRadialGradient(0, 0, r * 0.05, 0, 0, r * 0.92);
+      g.addColorStop(0, 'rgba(244, 114, 182, 0.34)');
+      g.addColorStop(0.6, 'rgba(56, 248, 255, 0.14)');
+      g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.35, 0, Math.PI * 2); ctx.fill();
-      drawStarShape(ctx, 0, 0, r * 0.52, c3);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(224, 249, 255, 0.72)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      pts.forEach(([px, py], idx) => {
+        if (idx === 0) ctx.moveTo(px * r, py * r);
+        else ctx.lineTo(px * r, py * r);
+      });
+      ctx.closePath();
+      ctx.stroke();
+      pts.forEach(([px, py, sr], idx) => {
+        drawStarShape(ctx, px * r, py * r, sr * r, idx % 2 === 0 ? c3 : '#ffffff');
+      });
       return true;
     }
     case 'pulsar_obj': {
       ctx.rotate(t * 2.2);
-      const jG = ctx.createLinearGradient(0, -r * 1.85, 0, r * 1.85);
+      const jG = ctx.createLinearGradient(0, -r * 1.55, 0, r * 1.55);
       jG.addColorStop(0, 'rgba(56,248,255,0)');
       jG.addColorStop(0.35, 'rgba(56,248,255,0.82)');
       jG.addColorStop(0.5, '#ffffff');
@@ -1964,32 +1987,54 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       jG.addColorStop(1, 'rgba(192,132,252,0)');
       ctx.fillStyle = jG;
       ctx.beginPath();
-      ctx.moveTo(-r * 0.22, -r * 1.85); ctx.lineTo(r * 0.22, -r * 1.85);
-      ctx.lineTo(r * 0.08, 0); ctx.lineTo(r * 0.22, r * 1.85);
-      ctx.lineTo(-r * 0.22, r * 1.85); ctx.lineTo(-r * 0.08, 0); ctx.closePath();
+      ctx.moveTo(-r * 0.18, -r * 1.55); ctx.lineTo(r * 0.18, -r * 1.55);
+      ctx.lineTo(r * 0.07, 0); ctx.lineTo(r * 0.18, r * 1.55);
+      ctx.lineTo(-r * 0.18, r * 1.55); ctx.lineTo(-r * 0.07, 0); ctx.closePath();
       ctx.fill();
-      const cG = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 0.95);
+      const cG = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 0.85);
       cG.addColorStop(0, '#ffffff');
-      cG.addColorStop(0.5, c1);
+      cG.addColorStop(0.45, c1);
       cG.addColorStop(1, 'rgba(56,248,255,0)');
       ctx.fillStyle = cG;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.85, 0, Math.PI * 2); ctx.fill();
       return true;
     }
     case 'mini_bh_obj': {
-      const g = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.45);
-      g.addColorStop(0, c1); g.addColorStop(0.55, c2); g.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#04010d'; ctx.strokeStyle = c3; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Luminous Swirling Wormhole Star Jewel (ZERO flat solid-black placeholder discs!)
+      ctx.rotate(t * 1.5);
+      const glow = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.12);
+      glow.addColorStop(0, '#fffce0');
+      glow.addColorStop(0.45, 'rgba(255, 180, 70, 0.72)');
+      glow.addColorStop(0.78, 'rgba(217, 70, 239, 0.32)');
+      glow.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = Math.max(2.4, r * 0.12);
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.94, r * 0.34, 0.35, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#38f8ff';
+      ctx.lineWidth = Math.max(2, r * 0.09);
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.86, r * 0.32, -0.55, 0, Math.PI * 2); ctx.stroke();
+      drawStarShape(ctx, 0, 0, r * 0.44, '#ffffff');
       return true;
     }
     case 'universe_obj': {
-      const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 1.05);
-      g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, c3); g.addColorStop(0.8, c2); g.addColorStop(1, '#1e1b4b');
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = c1; ctx.lineWidth = 3; ctx.stroke();
-      drawStarShape(ctx, 0, 0, r * 0.45, c1);
+      // Iridescent Crystal Universe Bubble with miniature glowing star core!
+      const g = ctx.createRadialGradient(-r * 0.28, -r * 0.28, r * 0.08, 0, 0, r * 0.92);
+      g.addColorStop(0, 'rgba(255,255,255,0.92)');
+      g.addColorStop(0.42, 'rgba(56, 248, 255, 0.46)');
+      g.addColorStop(0.78, 'rgba(168, 85, 247, 0.62)');
+      g.addColorStop(1, 'rgba(253, 224, 71, 0.85)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 252, 220, 0.9)';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+      drawStarShape(ctx, 0, 0, r * 0.36, '#fff9c4');
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.3, -r * 0.3, r * 0.2, r * 0.09, -0.7, 0, Math.PI * 2);
+      ctx.fill();
       return true;
     }
     default:

@@ -256,7 +256,7 @@ const RAW_STAGES = [
   // REALM 9: BLACK HOLE TO MULTIVERSE BEYOND (Stages 50-55)
   { id: 'quasar_pulsar', realm: 9, heroShape: 'quasar_pulsar', icon: '💫', prey: ['ringed_planet', 'sun_star', 'red_giant', 'nebula_cloud', 'pulsar_star'], pred: ['galaxy', 'mini_blackhole'] },
   { id: 'spiral_galaxy', realm: 9, heroShape: 'spiral_galaxy', icon: '🌀', prey: ['sun_star', 'red_giant', 'nebula_cloud', 'pulsar_star', 'galaxy'], pred: ['mini_blackhole'] },
-  { id: 'black_hole', realm: 9, heroShape: 'black_hole', icon: '🕳️', isBlackHole: true, prey: ['ringed_planet', 'sun_star', 'nebula_cloud', 'pulsar_star', 'galaxy', 'mini_blackhole'], pred: [] },
+  { id: 'black_hole', realm: 9, heroShape: 'black_hole', icon: '🕳️', isBlackHole: true, prey: ['comet', 'ringed_planet', 'sun_star', 'nebula_cloud', 'pulsar_star', 'galaxy'], pred: [] },
   { id: 'galaxy_cluster', realm: 9, heroShape: 'galaxy_cluster', icon: '🕸️', isBlackHole: true, prey: ['pulsar_star', 'galaxy', 'mini_blackhole', 'cosmic_filament'], pred: [] },
   { id: 'universe_bubble', realm: 9, heroShape: 'universe_bubble', icon: '🫧', isBlackHole: true, prey: ['galaxy', 'mini_blackhole', 'cosmic_filament', 'universe_orb'], pred: [] },
   { id: 'multiverse_chomp', realm: 9, heroShape: 'multiverse_chomp', icon: '👑', isBlackHole: true, prey: ['galaxy', 'mini_blackhole', 'cosmic_filament', 'universe_orb'], pred: [] },

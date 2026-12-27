@@ -881,16 +881,15 @@ function drawHeroSpaceWhale(ctx, r, t, wag, mouth, isRainbow, eyeInfo) {
 }
 
 function drawBlackHolePlayer(ctx, r, t, player, chompPulse) {
-  // 1. Wide gravitational lensing glow halo
-  const halo = ctx.createRadialGradient(0, 0, r * 0.65, 0, 0, r * 2.85);
-  halo.addColorStop(0, 'rgba(255, 210, 100, 0.92)');
-  halo.addColorStop(0.28, 'rgba(249, 115, 22, 0.62)');
-  halo.addColorStop(0.55, 'rgba(192, 38, 211, 0.34)');
-  halo.addColorStop(0.8, 'rgba(56, 189, 248, 0.14)');
+  // 1. Refined, crisp gravitational lensing glow halo (dramatic without washing out the background!)
+  const halo = ctx.createRadialGradient(0, 0, r * 0.72, 0, 0, r * 2.05);
+  halo.addColorStop(0, 'rgba(255, 215, 110, 0.88)');
+  halo.addColorStop(0.38, 'rgba(249, 115, 22, 0.48)');
+  halo.addColorStop(0.7, 'rgba(192, 38, 211, 0.22)');
   halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
   ctx.fillStyle = halo;
   ctx.beginPath();
-  ctx.arc(0, 0, r * 2.85, 0, Math.PI * 2);
+  ctx.arc(0, 0, r * 2.05, 0, Math.PI * 2);
   ctx.fill();
 
   // 2. Gargantua-style warped upper & lower gravitational lensing photon arches!
@@ -1885,15 +1884,15 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t) {
       break;
     }
     case 'sun': {
-      // Blazing solar corona + animated prominence flare loops!
-      const glow = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 1.75);
+      // Crisp blazing solar corona + animated prominence flare loops!
+      const glow = ctx.createRadialGradient(0, 0, r * 0.42, 0, 0, r * 1.35);
       glow.addColorStop(0, '#fffce6');
-      glow.addColorStop(0.45, c1);
-      glow.addColorStop(0.75, c2);
+      glow.addColorStop(0.48, c1);
+      glow.addColorStop(0.78, c2);
       glow.addColorStop(1, 'rgba(255, 84, 0, 0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 1.35, 0, Math.PI * 2);
       ctx.fill();
 
       // Animated solar prominence arcs
@@ -1920,18 +1919,18 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t) {
       break;
     }
     case 'galaxy': {
-      // Rich painterly tilted multi-arm spiral galaxy!
+      // Crisp painterly tilted multi-arm spiral galaxy!
       ctx.rotate(t * 0.75 + e.id);
       ctx.scale(1, 0.68);
-      const glow = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 1.65);
+      const glow = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r * 1.32);
       glow.addColorStop(0, '#ffffff');
-      glow.addColorStop(0.25, '#fde047');
-      glow.addColorStop(0.55, c1);
-      glow.addColorStop(0.8, c2);
+      glow.addColorStop(0.28, '#fde047');
+      glow.addColorStop(0.6, c1);
+      glow.addColorStop(0.84, c2);
       glow.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 1.32, 0, Math.PI * 2);
       ctx.fill();
 
       for (let arm = 0; arm < 4; arm++) {

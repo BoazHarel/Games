@@ -445,28 +445,29 @@ function drawGravityRipplesAndStreams(ctx, state, t) {
   const isBH = STAGES[state.stageIndex].isBlackHole;
 
   ctx.save();
-  for (let i = 0; i < 4; i++) {
-    const phase = (t * 0.85 + i * 0.25) % 1;
-    const rad = baseR * (6.6 - phase * 5.2);
+  // Tight, delicate gravitational lensing ripples localized cleanly around the hero (never giant screen-covering rings!)
+  for (let i = 0; i < 2; i++) {
+    const phase = (t * 0.9 + i * 0.5) % 1;
+    const rad = baseR * (2.65 - phase * 1.55);
     ctx.strokeStyle = isBH
-      ? `rgba(255, 190, 82, ${phase * 0.36})`
-      : `rgba(217, 70, 239, ${phase * 0.36})`;
-    ctx.lineWidth = 3.2;
+      ? `rgba(255, 200, 95, ${phase * 0.28})`
+      : `rgba(217, 70, 239, ${phase * 0.28})`;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
     ctx.arc(px, py, rad, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   for (const e of state.entities) {
-    if (e.vortexPull > 0.1) {
-      const midX = (e.x + px) * 0.5 - (py - e.y) * 0.26;
-      const midY = (e.y + py) * 0.5 + (px - e.x) * 0.26;
+    if (e.vortexPull > 0.22) {
+      const midX = (e.x + px) * 0.5 - (py - e.y) * 0.24;
+      const midY = (e.y + py) * 0.5 + (px - e.x) * 0.24;
       const g = ctx.createLinearGradient(e.x, e.y, px, py);
       g.addColorStop(0, 'rgba(253, 224, 71, 0)');
-      g.addColorStop(0.5, `rgba(255, 180, 72, ${e.vortexPull * 0.55})`);
-      g.addColorStop(1, `rgba(217, 70, 239, ${e.vortexPull * 0.82})`);
+      g.addColorStop(0.55, `rgba(255, 185, 78, ${e.vortexPull * 0.42})`);
+      g.addColorStop(1, `rgba(217, 70, 239, ${e.vortexPull * 0.62})`);
       ctx.strokeStyle = g;
-      ctx.lineWidth = Math.max(2.5, e.radius * 0.18);
+      ctx.lineWidth = Math.max(2, e.radius * 0.12);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(e.x, e.y);
@@ -481,9 +482,9 @@ function drawShockwaves(ctx, state) {
   for (const sw of state.shockwaves) {
     const alpha = Math.max(0, sw.life / sw.maxLife);
     ctx.save();
-    ctx.globalAlpha = alpha * 0.85;
+    ctx.globalAlpha = alpha * 0.55;
     ctx.strokeStyle = sw.color;
-    ctx.lineWidth = sw.width * alpha + 1.5;
+    ctx.lineWidth = sw.width * alpha + 1;
     ctx.beginPath();
     ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
     ctx.stroke();

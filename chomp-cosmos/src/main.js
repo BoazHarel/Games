@@ -568,20 +568,9 @@ function syncHud() {
 
   dashBtn.classList.toggle('recharging', state.player.dashEnergy < 0.35 || state.player.dashCooldown > 0);
 
-  if (state.activeEvent) {
-    eventBanner.classList.remove('hidden');
-    if (lastEventType !== state.activeEvent.type) {
-      lastEventType = state.activeEvent.type;
-      eventIconEl.innerHTML = eventSvgCache[state.activeEvent.type] || getUiIconSvg('star');
-    }
-    const pct = Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100));
-    eventBarFill.style.width = `${pct}%`;
-  } else {
-    eventBanner.classList.add('hidden');
-    lastEventType = null;
-  }
-
+  // Strict Single-Banner Rule: NEVER stack #evo-toast and #event-banner at the same time!
   if (state.evolutionBannerTimer > 0) {
+    eventBanner.classList.add('hidden');
     evoToast.classList.remove('hidden');
     if (lastEvoToastStage !== state.evolutionBannerStage) {
       lastEvoToastStage = state.evolutionBannerStage;
@@ -593,6 +582,18 @@ function syncHud() {
   } else {
     evoToast.classList.add('hidden');
     lastEvoToastStage = -1;
+    if (state.activeEvent) {
+      eventBanner.classList.remove('hidden');
+      if (lastEventType !== state.activeEvent.type) {
+        lastEventType = state.activeEvent.type;
+        eventIconEl.innerHTML = eventSvgCache[state.activeEvent.type] || getUiIconSvg('star');
+      }
+      const pct = Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100));
+      eventBarFill.style.width = `${pct}%`;
+    } else {
+      eventBanner.classList.add('hidden');
+      lastEventType = null;
+    }
   }
 }
 

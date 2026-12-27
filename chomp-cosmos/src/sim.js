@@ -207,7 +207,7 @@ export function setStageForTesting(state, stageIndex) {
   state.specials = [];
   state.boss = null;
   state.helper = null;
-  populateWorld(state, 28);
+  populateWorld(state, stage.isBlackHole ? 14 : 24);
   return state;
 }
 
@@ -215,10 +215,10 @@ export function getPlayerVisualRadius(state) {
   const stage = STAGES[state.stageIndex];
   const prog = getStageProgress(state.player.size, stage);
   if (stage.isBlackHole) {
-    const extra = Math.min(1.5, (state.player.size - stage.minSize) / 180);
-    return 48 + extra * 22;
+    const extra = Math.min(1.0, (state.player.size - stage.minSize) / Math.max(1, stage.nextSize - stage.minSize));
+    return 44 + extra * 12;
   }
-  return 27 + prog * 23;
+  return 27 + prog * 21;
 }
 
 export function isEntityEdible(state, entity) {
@@ -236,24 +236,31 @@ export function isEntityDangerous(state, entity) {
 
 function getEntityVisualRadius(state, entitySize) {
   const pVis = getPlayerVisualRadius(state);
+  const stage = STAGES[state.stageIndex];
   const ratio = entitySize / Math.max(1, state.player.size);
+  if (stage.isBlackHole) {
+    // Keep cosmic targets crisp, jewel-like, and spacious around the hero Black Hole!
+    const mapped = 0.34 + Math.min(0.42, Math.pow(Math.max(0.18, ratio), 0.7) * 0.42);
+    return Math.max(14, Math.min(36, pVis * mapped));
+  }
   const mapped = ratio >= 1
-    ? 1 + Math.pow(ratio - 1, 0.78) * 0.95
+    ? 1 + Math.pow(ratio - 1, 0.78) * 0.92
     : Math.pow(Math.max(0.18, ratio), 0.85);
-  return Math.max(11, Math.min(118, pVis * mapped));
+  return Math.max(11, Math.min(72, pVis * mapped));
 }
 
-export function spawnShockwave(state, x, y, maxR, color, width = 7) {
-  if (state.shockwaves.length > 14) state.shockwaves.shift();
+export function spawnShockwave(state, x, y, maxR, color, width = 5) {
+  if (state.shockwaves.length > 10) state.shockwaves.shift();
+  const cappedR = Math.min(185, maxR);
   state.shockwaves.push({
     x,
     y,
     r: 12,
-    maxR,
+    maxR: cappedR,
     color,
-    width,
-    life: 0.75,
-    maxLife: 0.75,
+    width: Math.min(6, width),
+    life: 0.42,
+    maxLife: 0.42,
   });
 }
 
@@ -489,14 +496,14 @@ export function triggerMiniGame(state, type) {
       spawnSpecial(state, 'frenzy_bubble', clamp(bx, 80, state.worldW - 80), clamp(by, 120, state.worldH - 60));
     }
   } else if (type === 'vortex_feast') {
-    const count = 18;
+    const count = 8;
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2;
-      const dist = 230 + (i % 2) * 95;
+      const a = (i / count) * Math.PI * 2 + 0.2;
+      const dist = 285 + (i % 2) * 115;
       spawnCreature(state, {
         forcePrey: true,
-        x: clamp(state.player.x + Math.cos(a) * dist, 80, state.worldW - 80),
-        y: clamp(state.player.y + Math.sin(a) * dist, 80, state.worldH - 80),
+        x: clamp(state.player.x + Math.cos(a) * dist, 100, state.worldW - 100),
+        y: clamp(state.player.y + Math.sin(a) * dist, 100, state.worldH - 100),
       });
     }
   } else if (type === 'comet_rush') {
@@ -805,15 +812,15 @@ export function stepSimulation(state, rawDt) {
   // Update specials (Pearls, Rainbow Stars, Treasure Chests/Clams, Comet Rings, Supernova Nodes)
   stepSpecials(state, dt);
 
-  // Maintain healthy ecosystem density
-  const desiredCount = stage.isBlackHole ? 36 : 30;
-  if (state.entities.length < desiredCount && state.rng() < dt * 4.5) {
+  // Maintain healthy ecosystem density (clean & spacious in cosmic black-hole stages!)
+  const desiredCount = stage.isBlackHole ? 16 : 24;
+  if (state.entities.length < desiredCount && state.rng() < dt * 4.0) {
     spawnCreature(state, { edgeSpawn: true });
   }
 
   // Ensure there are ALWAYS plenty of edible snacks near the player (never starve!)
   const edibleCount = state.entities.filter((e) => isEntityEdible(state, e)).length;
-  if (edibleCount < 10) {
+  if (edibleCount < (stage.isBlackHole ? 9 : 10)) {
     spawnCreature(state, { forcePrey: true, edgeSpawn: true });
   }
 
@@ -1133,14 +1140,14 @@ function stepCreatures(state, dt) {
       e.eyeLookY = 0;
     }
 
-    // Black Hole / Vortex Feast gravitational spiral pull!
-    if (isVortex && edible && dist < pVisR * 7.4) {
-      const strength = (1 - dist / (pVisR * 7.4)) * (stage.isBlackHole ? 540 : 360);
+    // Black Hole / Vortex Feast graceful spiral pull (spacious, never a chaotic face pile-up!)
+    if (isVortex && edible && dist < pVisR * 5.0) {
+      const strength = (1 - dist / (pVisR * 5.0)) * (stage.isBlackHole ? 340 : 280);
       const nx = dx / dist;
       const ny = dy / dist;
-      e.vx += (nx * strength - ny * strength * 0.45) * dt * 2.2;
-      e.vy += (ny * strength + nx * strength * 0.45) * dt * 2.2;
-      e.vortexPull = Math.min(1, e.vortexPull + dt * 3);
+      e.vx += (nx * strength - ny * strength * 0.48) * dt * 1.9;
+      e.vy += (ny * strength + nx * strength * 0.48) * dt * 1.9;
+      e.vortexPull = Math.min(1, e.vortexPull + dt * 2.8);
     } else {
       e.vortexPull = Math.max(0, e.vortexPull - dt * 2);
 
