@@ -10,6 +10,8 @@
  *   - Star Ocean & Black Hole (heroic soaring cosmic synth & celestial pads)
  */
 
+import { STAGES } from './stages.js';
+
 const PENTATONIC = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
 // Realm musical themes (frequencies in Hz)
@@ -22,6 +24,36 @@ const THEMES = {
     leadType: 'triangle',
     bassType: 'sine',
     leadGain: 0.045,
+    padFreqs: [261.63, 329.63, 392.0],
+  },
+  playful: {
+    stepSec: 0.21,
+    melody: [523.25, 659.25, 783.99, 659.25, 880.0, 0, 783.99, 659.25, 587.33, 659.25, 523.25, 0, 783.99, 880.0, 1046.5, 0],
+    bass:   [130.81, 0, 196.0, 0, 174.61, 0, 196.0, 0, 146.83, 0, 196.0, 0, 130.81, 0, 196.0, 0],
+    arp:    [329.63, 392.0, 523.25, 659.25],
+    leadType: 'triangle',
+    bassType: 'triangle',
+    leadGain: 0.044,
+    padFreqs: [261.63, 329.63, 440.0],
+  },
+  ice: {
+    stepSec: 0.26,
+    melody: [659.25, 0, 783.99, 987.77, 1046.5, 0, 987.77, 783.99, 880.0, 0, 783.99, 659.25, 587.33, 0, 659.25, 0],
+    bass:   [164.81, 0, 0, 0, 196.0, 0, 0, 0, 146.83, 0, 0, 0, 130.81, 0, 0, 0],
+    arp:    [392.0, 523.25, 659.25, 783.99],
+    leadType: 'sine',
+    bassType: 'sine',
+    leadGain: 0.042,
+    padFreqs: [329.63, 392.0, 523.25],
+  },
+  wheels: {
+    stepSec: 0.20,
+    melody: [392.0, 392.0, 523.25, 0, 587.33, 659.25, 783.99, 0, 659.25, 587.33, 523.25, 392.0, 523.25, 659.25, 783.99, 0],
+    bass:   [130.81, 0, 130.81, 0, 146.83, 0, 196.0, 0, 174.61, 0, 196.0, 0, 130.81, 0, 196.0, 0],
+    arp:    [261.63, 329.63, 392.0, 523.25],
+    leadType: 'sawtooth',
+    bassType: 'triangle',
+    leadGain: 0.024,
     padFreqs: [261.63, 329.63, 392.0],
   },
   abyss: {
@@ -57,10 +89,8 @@ const THEMES = {
 };
 
 function getThemeKey(stageIndex) {
-  if (stageIndex <= 2) return 'reef';
-  if (stageIndex === 3) return 'abyss';
-  if (stageIndex === 4) return 'surface';
-  return 'cosmos';
+  const st = STAGES[stageIndex];
+  return st?.musicTheme || 'reef';
 }
 
 export function createAudioEngine() {

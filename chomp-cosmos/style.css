@@ -28,11 +28,13 @@ html, body {
   display: none !important;
 }
 
-.cc-svg {
+.cc-svg,
+.stage-sticker-img {
   width: 100%;
   height: 100%;
   display: block;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.42));
 }
 
 /* ---------- Floating Storybook Glass HUD ---------- */
@@ -51,7 +53,8 @@ html, body {
 }
 
 .hud-left,
-.hud-right {
+.hud-right,
+.title-top-right {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -64,17 +67,17 @@ html, body {
   align-items: center;
   gap: 6px;
   pointer-events: none;
-  flex: 0 1 370px;
+  flex: 0 1 400px;
   min-width: 0;
 }
 
 .icon-btn {
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   padding: 9px;
   border-radius: 999px;
-  border: 2.5px solid rgba(170, 245, 255, 0.45);
-  background: linear-gradient(160deg, rgba(12, 48, 92, 0.72), rgba(7, 22, 54, 0.76));
+  border: 2.5px solid rgba(170, 245, 255, 0.48);
+  background: linear-gradient(160deg, rgba(12, 48, 92, 0.76), rgba(7, 22, 54, 0.82));
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: #ffffff;
@@ -83,7 +86,7 @@ html, body {
   justify-content: center;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.32), inset 0 2px 6px rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34), inset 0 2px 6px rgba(255, 255, 255, 0.22);
   transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
 }
 
@@ -91,41 +94,53 @@ html, body {
 .icon-btn:active {
   transform: scale(1.08);
   border-color: #ffe66d;
-  background: rgba(18, 72, 128, 0.86);
+  background: rgba(18, 72, 128, 0.88);
 }
 
 .evo-pill {
   width: 100%;
-  max-width: 356px;
-  height: 50px;
+  max-width: 390px;
+  height: 52px;
   padding: 0 12px;
   border-radius: 999px;
-  background: linear-gradient(160deg, rgba(10, 38, 78, 0.72), rgba(14, 18, 56, 0.78));
-  border: 2.5px solid rgba(160, 245, 255, 0.42);
+  background: linear-gradient(160deg, rgba(10, 38, 78, 0.78), rgba(14, 18, 56, 0.84));
+  border: 2.5px solid rgba(160, 245, 255, 0.48);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   display: flex;
   align-items: center;
-  gap: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34), inset 0 2px 6px rgba(255, 255, 255, 0.18);
+  gap: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), inset 0 2px 6px rgba(255, 255, 255, 0.18);
 }
 
 .evo-icon {
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
+.stage-num-badge {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 230, 109, 0.2);
+  border: 1.5px solid rgba(255, 230, 109, 0.65);
+  color: #fff8c9;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+}
+
 .evo-bar-wrap {
   flex: 1 1 auto;
-  height: 17px;
+  height: 16px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
   overflow: hidden;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 
@@ -141,51 +156,62 @@ html, body {
 .stage-dots {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(6, 22, 48, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.22);
 }
 
 .stage-dot {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.26);
-  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  background: rgba(255, 255, 255, 0.28);
+  border: 1.5px solid rgba(255, 255, 255, 0.44);
   transition: transform 0.2s ease, background 0.2s ease;
 }
 
 .stage-dot.done {
   background: #7bf1a8;
-  box-shadow: 0 0 9px #7bf1a8;
+  box-shadow: 0 0 8px #7bf1a8;
 }
 
 .stage-dot.current {
   background: #ffe66d;
-  transform: scale(1.45);
-  box-shadow: 0 0 12px #ffe66d;
+  transform: scale(1.4);
+  box-shadow: 0 0 10px #ffe66d;
+}
+
+.realm-pip-label {
+  color: #bae6fd;
+  font-size: 11px;
+  font-weight: 900;
+  margin-right: 4px;
 }
 
 .score-pill,
 .hearts-pill,
 .combo-pill {
-  height: 50px;
+  height: 48px;
   padding: 0 14px;
   border-radius: 999px;
-  background: linear-gradient(160deg, rgba(10, 38, 78, 0.72), rgba(14, 18, 56, 0.78));
-  border: 2.5px solid rgba(160, 245, 255, 0.42);
+  background: linear-gradient(160deg, rgba(10, 38, 78, 0.76), rgba(14, 18, 56, 0.82));
+  border: 2.5px solid rgba(160, 245, 255, 0.46);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   color: #ffffff;
-  font-size: 21px;
+  font-size: 20px;
   font-weight: 900;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32), inset 0 2px 6px rgba(255, 255, 255, 0.18);
 }
 
 .combo-pill {
   border-color: #ffe66d;
-  background: linear-gradient(155deg, rgba(168, 85, 247, 0.82), rgba(249, 115, 22, 0.85));
+  background: linear-gradient(155deg, rgba(168, 85, 247, 0.86), rgba(249, 115, 22, 0.88));
   color: #fffbe6;
   box-shadow: 0 0 22px rgba(255, 214, 102, 0.65);
   animation: comboPulse 0.65s ease-in-out infinite alternate;
@@ -193,14 +219,14 @@ html, body {
 
 .score-star,
 .combo-star {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   display: inline-flex;
 }
 
 .heart-pip {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
   display: inline-flex;
   transition: transform 0.2s ease, opacity 0.2s ease;
 }
@@ -213,7 +239,7 @@ html, body {
 /* ---------- Active Mini-Game Banner ---------- */
 .event-banner {
   position: fixed;
-  top: 84px;
+  top: 90px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 19;
@@ -222,7 +248,7 @@ html, body {
   gap: 12px;
   padding: 7px 18px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(24, 12, 66, 0.86), rgba(10, 44, 92, 0.86));
+  background: linear-gradient(135deg, rgba(24, 12, 66, 0.88), rgba(10, 44, 92, 0.88));
   border: 2.5px solid rgba(255, 230, 109, 0.9);
   box-shadow: 0 0 28px rgba(94, 242, 255, 0.55);
   pointer-events: none;
@@ -269,16 +295,21 @@ html, body {
 }
 
 .toast-icon {
-  width: 50px;
-  height: 50px;
+  width: 54px;
+  height: 54px;
   display: inline-flex;
 }
 
-.toast-arrow,
-.toast-spark {
+.toast-arrow {
   width: 30px;
   height: 30px;
   display: inline-flex;
+}
+
+.toast-num {
+  color: #ffe66d;
+  font-size: 22px;
+  font-weight: 900;
 }
 
 /* ---------- Turbo Dash Button ---------- */
@@ -292,7 +323,7 @@ html, body {
   padding: 15px;
   border-radius: 999px;
   border: 3.5px solid rgba(145, 248, 255, 0.92);
-  background: radial-gradient(circle at 30% 30%, rgba(56, 248, 255, 0.76), rgba(14, 74, 140, 0.88));
+  background: radial-gradient(circle at 30% 30%, rgba(56, 248, 255, 0.78), rgba(14, 74, 140, 0.88));
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   display: flex;
@@ -317,7 +348,7 @@ html, body {
   opacity: 0.52;
 }
 
-/* ---------- Title / End Overlays ---------- */
+/* ---------- Title / Atlas / End Overlays ---------- */
 .overlay {
   position: fixed;
   inset: 0;
@@ -327,7 +358,7 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 14px;
-  background: radial-gradient(circle at center, rgba(6, 22, 52, 0.1), rgba(3, 12, 32, 0.45));
+  background: radial-gradient(circle at center, rgba(6, 22, 52, 0.14), rgba(3, 12, 32, 0.52));
 }
 
 .title-top-bar {
@@ -342,15 +373,16 @@ html, body {
 }
 
 .title-card,
-.end-card {
-  width: min(620px, 92vw);
-  padding: 24px 26px 22px;
+.end-card,
+.atlas-card {
+  width: min(670px, 94vw);
+  padding: 22px 26px 22px;
   border-radius: 34px;
-  background: linear-gradient(155deg, rgba(10, 40, 82, 0.8), rgba(24, 14, 68, 0.84));
-  border: 3px solid rgba(135, 246, 255, 0.54);
+  background: linear-gradient(155deg, rgba(10, 40, 82, 0.84), rgba(24, 14, 68, 0.88));
+  border: 3px solid rgba(135, 246, 255, 0.56);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), 0 0 44px rgba(56, 248, 255, 0.24), inset 0 2px 12px rgba(255, 255, 255, 0.18);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52), 0 0 44px rgba(56, 248, 255, 0.25), inset 0 2px 12px rgba(255, 255, 255, 0.18);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -366,8 +398,8 @@ html, body {
 }
 
 .badge-svg-lg {
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
 }
 
 .badge-svg-sm {
@@ -392,24 +424,39 @@ html, body {
   align-items: center;
   justify-content: center;
   flex-wrap: nowrap;
-  gap: 6px;
-  padding: 8px 16px;
+  gap: 5px;
+  padding: 7px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.12);
   border: 1.5px solid rgba(255, 255, 255, 0.24);
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .strip-stage {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 auto;
   display: inline-flex;
 }
 
 .strip-arrow {
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   opacity: 0.85;
+  flex: 0 0 auto;
   display: inline-flex;
+}
+
+.strip-count-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 230, 109, 0.25);
+  border: 1.5px solid #ffe66d;
+  color: #fff9c4;
+  font-size: 13px;
+  font-weight: 900;
+  margin-left: 4px;
 }
 
 /* Cosmetics Icon Picker */
@@ -537,6 +584,135 @@ html, body {
   transform: scale(0.95);
 }
 
+/* ---------- Visual 56-Stage Evolution Atlas Modal ---------- */
+.atlas-card {
+  width: min(760px, 95vw);
+  max-height: 92vh;
+  padding: 18px 22px;
+  gap: 12px;
+}
+
+.atlas-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.atlas-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(255, 230, 109, 0.18);
+  border: 2px solid #ffe66d;
+  color: #fff8c9;
+  font-size: 22px;
+  font-weight: 900;
+}
+
+.atlas-star {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+}
+
+.atlas-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.atlas-key-btn.active {
+  border-color: #fde047;
+  background: rgba(253, 224, 71, 0.35);
+  box-shadow: 0 0 22px rgba(253, 224, 71, 0.65);
+}
+
+.atlas-realm-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.realm-tab {
+  width: 56px;
+  height: 52px;
+  padding: 5px;
+  border-radius: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.realm-tab.active {
+  border-color: #ffe66d;
+  background: rgba(255, 230, 109, 0.28);
+  transform: scale(1.08);
+  box-shadow: 0 0 18px rgba(255, 230, 109, 0.45);
+}
+
+.atlas-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+.atlas-stage-card {
+  position: relative;
+  height: 112px;
+  padding: 10px;
+  border-radius: 22px;
+  border: 2.5px solid rgba(160, 245, 255, 0.4);
+  background: linear-gradient(155deg, rgba(16, 56, 104, 0.72), rgba(32, 16, 76, 0.78));
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.atlas-stage-card:hover:not(.locked) {
+  transform: scale(1.05);
+  border-color: #ffe66d;
+  box-shadow: 0 0 22px rgba(255, 230, 109, 0.42);
+}
+
+.atlas-stage-card.current {
+  border-color: #3ef0a5;
+  box-shadow: 0 0 24px rgba(62, 240, 165, 0.52);
+}
+
+.atlas-stage-card.locked {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.atlas-stage-sticker {
+  width: 66px;
+  height: 66px;
+}
+
+.atlas-stage-num {
+  position: absolute;
+  top: 7px;
+  left: 10px;
+  color: #bae6fd;
+  font-size: 13px;
+  font-weight: 900;
+}
+
 /* End / Victory Cards */
 .end-icons {
   display: flex;
@@ -642,25 +818,30 @@ html, body {
 /* ---------- Phone Landscape & Compact Heights (844x390 & 667x375) ---------- */
 @media (max-height: 460px) {
   .hud {
-    padding: 6px 10px;
-    gap: 6px;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+
+  .hud-left,
+  .hud-right {
+    gap: 5px;
   }
 
   .icon-btn {
-    width: 38px;
-    height: 38px;
+    width: 36px;
+    height: 36px;
     padding: 6px;
   }
 
   .hud-center {
-    flex: 0 1 245px;
+    flex: 0 1 250px;
     gap: 3px;
   }
 
   .evo-pill {
-    height: 38px;
-    padding: 0 8px;
-    gap: 7px;
+    height: 36px;
+    padding: 0 7px;
+    gap: 5px;
   }
 
   .evo-icon {
@@ -668,37 +849,47 @@ html, body {
     height: 24px;
   }
 
+  .stage-num-badge {
+    font-size: 11px;
+    padding: 1px 6px;
+  }
+
   .evo-bar-wrap {
-    height: 12px;
+    height: 11px;
+  }
+
+  .stage-dots {
+    padding: 2px 7px;
+    gap: 5px;
   }
 
   .stage-dot {
-    width: 7px;
-    height: 7px;
+    width: 6px;
+    height: 6px;
   }
 
   .score-pill,
   .hearts-pill,
   .combo-pill {
-    height: 38px;
-    padding: 0 10px;
-    font-size: 15px;
+    height: 36px;
+    padding: 0 8px;
+    font-size: 14px;
     gap: 4px;
   }
 
   .score-star,
   .combo-star {
-    width: 19px;
-    height: 19px;
-  }
-
-  .heart-pip {
     width: 18px;
     height: 18px;
   }
 
+  .heart-pip {
+    width: 16px;
+    height: 16px;
+  }
+
   .event-banner {
-    top: 56px;
+    top: 58px;
     padding: 4px 12px;
   }
 
@@ -710,8 +901,8 @@ html, body {
   .dash-btn {
     right: 12px;
     bottom: 12px;
-    width: 56px;
-    height: 56px;
+    width: 54px;
+    height: 54px;
     padding: 10px;
   }
 
@@ -723,21 +914,21 @@ html, body {
 
   .title-card,
   .end-card {
-    width: min(560px, 88vw);
-    padding: 10px 16px 12px;
-    gap: 7px;
+    width: min(580px, 90vw);
+    padding: 9px 16px 11px;
+    gap: 6px;
     border-radius: 22px;
     max-height: 94vh;
   }
 
   .badge-svg-lg {
-    width: 32px;
-    height: 32px;
+    width: 30px;
+    height: 30px;
   }
 
   .badge-svg-sm {
-    width: 22px;
-    height: 22px;
+    width: 20px;
+    height: 20px;
   }
 
   .game-title {
@@ -745,8 +936,8 @@ html, body {
   }
 
   .evo-strip {
-    padding: 4px 10px;
-    gap: 4px;
+    padding: 3px 10px;
+    gap: 3px;
   }
 
   .strip-stage {
@@ -755,8 +946,13 @@ html, body {
   }
 
   .strip-arrow {
-    width: 10px;
-    height: 10px;
+    width: 9px;
+    height: 9px;
+  }
+
+  .strip-count-pill {
+    font-size: 11px;
+    padding: 1px 6px;
   }
 
   .cosmetics-panel {
@@ -786,50 +982,50 @@ html, body {
   }
 
   .mode-pill {
-    width: 54px;
-    height: 42px;
+    width: 52px;
+    height: 40px;
     padding: 5px;
   }
 
   .play-btn {
-    min-width: 138px;
-    height: 46px;
+    min-width: 136px;
+    height: 44px;
     padding: 8px 20px;
   }
 
   .play-btn .cc-svg {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
   }
 
-  .end-icon-svg {
-    width: 44px;
-    height: 44px;
+  .atlas-card {
+    padding: 10px 14px;
+    gap: 8px;
   }
 
-  .end-score {
-    font-size: 26px;
+  .realm-tab {
+    width: 42px;
+    height: 38px;
   }
 
-  .end-star {
-    width: 28px;
-    height: 28px;
+  .atlas-stage-card {
+    height: 76px;
   }
 
-  .action-btn {
+  .atlas-stage-sticker {
+    width: 48px;
     height: 48px;
-    padding: 6px 16px;
   }
 }
 
 @media (max-width: 680px) {
   .hud-center {
-    flex: 0 1 200px;
+    flex: 0 1 205px;
   }
   .score-pill,
   .hearts-pill,
   .combo-pill {
-    padding: 0 8px;
-    font-size: 14px;
+    padding: 0 7px;
+    font-size: 13px;
   }
 }

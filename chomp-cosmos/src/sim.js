@@ -57,9 +57,12 @@ export function createInitialState({
 
     stageIndex: 0,
     prevStageIndex: 0,
+    prevRealmIndex: 0,
     stageTransition: 0, // 0..1 visual blend timer when evolving
+    realmTransition: 0, // 0..1 smooth painted-backdrop cross-fade between realms
     evolutionBannerTimer: 0,
     evolutionBannerStage: 0,
+    evolutionBannerFrom: 0,
     slowMoTimer: 0,
     victoryTriggered: false,
     endlessMode: false,
@@ -189,10 +192,13 @@ export function continueEndless(state) {
 
 export function setStageForTesting(state, stageIndex) {
   const clamped = Math.max(0, Math.min(STAGES.length - 1, stageIndex));
+  const prevStage = STAGES[state.stageIndex] || STAGES[0];
   const stage = STAGES[clamped];
   state.prevStageIndex = state.stageIndex;
+  state.prevRealmIndex = prevStage.realmIndex;
   state.stageIndex = clamped;
-  state.stageTransition = 1;
+  state.stageTransition = 0.85;
+  state.realmTransition = prevStage.realmIndex !== stage.realmIndex ? 1.0 : 0;
   state.player.size = stage.minSize + (stage.nextSize - stage.minSize) * 0.24;
   state.player.targetSize = state.player.size;
   state.camera.zoom = stage.cameraZoom;
@@ -297,15 +303,14 @@ export function spawnCreature(state, opts = {}) {
         x = 80 + rng() * (state.worldW - 160);
         y = 80 + rng() * (state.worldH - 160);
       }
-      if (stage.biome === 'surface') {
+      if (stage.biome === 'sky') {
         const surfY = state.worldH * stage.surfaceYRatio;
         if (spec.behavior === 'surface') {
           y = surfY - 12 + (rng() - 0.5) * 20;
         } else if (spec.behavior === 'sky' || spec.id === 'storm_dragon') {
           y = 70 + rng() * Math.max(80, surfY - 125);
         } else {
-          // Aquatic creatures (orca, mini_sub, etc.) stay cleanly below the waves!
-          y = surfY + 75 + rng() * Math.max(100, state.worldH - surfY - 140);
+          y = surfY + 70 + rng() * Math.max(80, state.worldH - surfY - 110);
         }
       }
       const dx = x - state.player.x;
@@ -400,6 +405,11 @@ export function spawnSpecial(state, type, x, y) {
 
 export function spawnHelperBuddy(state) {
   const stage = STAGES[state.stageIndex];
+  const helperKind = stage.isSpace || stage.biome === 'sky'
+    ? 'star_comet'
+    : (stage.biome === 'micro' || stage.biome === 'reef' || stage.biome === 'world')
+      ? 'baby_dolphin'
+      : 'turbo_drone';
   state.helper = {
     x: state.player.x - state.player.facing * 95,
     y: state.player.y - 40,
@@ -410,7 +420,7 @@ export function spawnHelperBuddy(state) {
     timer: 14,
     maxTimer: 14,
     phase: 0,
-    kind: stage.isSpace ? 'star_comet' : 'baby_dolphin',
+    kind: helperKind,
     dropTimer: 1.8,
   };
   spawnShockwave(state, state.helper.x, state.helper.y, 130, '#5ef2ff', 5);
@@ -648,7 +658,8 @@ export function stepSimulation(state, rawDt) {
     state.comboTimer = Math.max(0, state.comboTimer - dt);
     if (state.comboTimer === 0) state.combo = 0;
   }
-  if (state.stageTransition > 0) state.stageTransition = Math.max(0, state.stageTransition - dt * 0.72);
+  if (state.stageTransition > 0) state.stageTransition = Math.max(0, state.stageTransition - dt * 0.85);
+  if (state.realmTransition > 0) state.realmTransition = Math.max(0, state.realmTransition - dt * 0.72);
   if (state.evolutionBannerTimer > 0) state.evolutionBannerTimer = Math.max(0, state.evolutionBannerTimer - dt);
   if (state.camera.shake > 0) state.camera.shake = Math.max(0, state.camera.shake - dt * 28);
   if (state.camera.flash > 0) state.camera.flash = Math.max(0, state.camera.flash - dt * 1.35);
@@ -714,8 +725,8 @@ export function stepSimulation(state, rawDt) {
   player.x = clamp(player.x + player.vx * dt, 44, state.worldW - 44);
   player.y = clamp(player.y + player.vy * dt, 44, state.worldH - 44);
 
-  // Stage 4 Surface Breach Splash!
-  if (stage.biome === 'surface') {
+  // Sky Breach Surface Splash!
+  if (stage.biome === 'sky' && stage.hasWaterSurface) {
     const surfY = state.worldH * stage.surfaceYRatio;
     if ((prevY < surfY && player.y >= surfY) || (prevY >= surfY && player.y < surfY)) {
       emitParticles(state, player.x, surfY, 20, ['#ffffff', '#90e0ef', '#ffd166'], {
@@ -795,7 +806,7 @@ export function stepSimulation(state, rawDt) {
   stepSpecials(state, dt);
 
   // Maintain healthy ecosystem density
-  const desiredCount = state.stageIndex === 6 ? 36 : 30;
+  const desiredCount = stage.isBlackHole ? 36 : 30;
   if (state.entities.length < desiredCount && state.rng() < dt * 4.5) {
     spawnCreature(state, { edgeSpawn: true });
   }
@@ -1150,7 +1161,7 @@ function stepCreatures(state, dt) {
         e.scared = Math.max(0, e.scared - dt * 2.5);
         if (e.behavior === 'bob') {
           e.vy += (Math.sin(e.phase * 0.6) * 55 - e.vy) * dt * 1.5;
-        } else if (e.behavior === 'surface' && stage.biome === 'surface') {
+        } else if (e.behavior === 'surface' && stage.biome === 'sky') {
           const surfY = state.worldH * stage.surfaceYRatio;
           e.vy += ((surfY - 12 - e.y) * 2.5 - e.vy) * dt * 2;
         } else {
@@ -1181,8 +1192,8 @@ function stepCreatures(state, dt) {
     if (e.y < margin) { e.y = margin; e.vy = Math.abs(e.vy); }
     if (e.y > state.worldH - margin) { e.y = state.worldH - margin; e.vy = -Math.abs(e.vy); }
 
-    // Keep aquatic swimmers under the ocean waves and sky flyers above in Stage 4!
-    if (stage.biome === 'surface') {
+    // Keep aquatic swimmers under the ocean waves and sky flyers above in Sky Breach!
+    if (stage.biome === 'sky' && stage.hasWaterSurface) {
       const surfY = state.worldH * stage.surfaceYRatio;
       if (e.behavior === 'sky' || e.speciesId === 'storm_dragon') {
         if (e.y > surfY - 58) { e.y = surfY - 58; e.vy = -Math.abs(e.vy); }
@@ -1262,8 +1273,9 @@ function eatCreature(state, e, index, fromChain = false) {
     }
   }
 
+  // Fast, joyful 56-stage growth pacing (~5-6 chomps per wild transformation!)
   const stageSpan = stage.nextSize - stage.minSize;
-  const growthStep = stageSpan * (0.068 + Math.min(0.055, (e.size / Math.max(1, player.size)) * 0.055));
+  const growthStep = stageSpan * (0.145 + Math.min(0.085, (e.size / Math.max(1, player.size)) * 0.085));
   player.targetSize += growthStep;
 
   const comboMult = 1 + Math.min(5, Math.floor(state.combo / 3));
@@ -1483,39 +1495,57 @@ function stepSpecials(state, dt) {
 function checkEvolution(state) {
   const newStage = getStageForSize(state.player.size);
   if (newStage.index > state.stageIndex) {
+    const prevStage = STAGES[state.stageIndex];
+    const isRealmChange = newStage.realmIndex !== prevStage.realmIndex;
+
     state.prevStageIndex = state.stageIndex;
+    state.prevRealmIndex = prevStage.realmIndex;
     state.stageIndex = newStage.index;
     state.stageTransition = 1.0;
-    state.evolutionBannerTimer = 2.8;
+    if (isRealmChange) {
+      state.realmTransition = 1.0;
+    }
+    state.evolutionBannerTimer = isRealmChange ? 2.7 : 1.9;
+    state.evolutionBannerFrom = prevStage.index;
     state.evolutionBannerStage = newStage.index;
-    state.slowMoTimer = 0.24;
-    state.player.invulnTimer = 2.6;
+    state.slowMoTimer = isRealmChange ? 0.24 : 0.12;
+    state.player.invulnTimer = isRealmChange ? 2.6 : 1.7;
     state.player.hearts = state.player.maxHearts;
-    state.camera.zoomPulse = 0.24; // Dramatic world scale zoom-out flourish!
-    state.camera.shake = 18;
-    state.camera.flash = 0.68;
+    state.camera.zoomPulse = isRealmChange ? 0.25 : 0.13;
+    state.camera.shake = isRealmChange ? 18 : 11;
+    state.camera.flash = isRealmChange ? 0.65 : 0.36;
     state.camera.flashColor = newStage.accent;
 
     // Multi-ring prismatic shockwaves!
-    spawnShockwave(state, state.player.x, state.player.y, 440, newStage.accent, 10);
-    spawnShockwave(state, state.player.x, state.player.y, 290, '#ffe66d', 6);
-    spawnShockwave(state, state.player.x, state.player.y, 180, '#ffffff', 4);
-
-    emitParticles(state, state.player.x, state.player.y, 44, [newStage.accent, newStage.accentAlt, '#ffffff', '#ffe66d'], {
-      kind: 'star',
-      minSpeed: 130,
-      maxSpeed: 420,
-      minR: 5,
-      maxR: 14,
-      life: 1.15,
-    });
-
-    state.entities = state.entities.slice(0, 10);
-    for (let i = 0; i < 18; i++) {
-      spawnCreature(state, { edgeSpawn: true });
+    spawnShockwave(state, state.player.x, state.player.y, isRealmChange ? 450 : 290, newStage.accent, isRealmChange ? 10 : 7);
+    spawnShockwave(state, state.player.x, state.player.y, isRealmChange ? 290 : 185, '#ffe66d', 6);
+    if (isRealmChange) {
+      spawnShockwave(state, state.player.x, state.player.y, 180, '#ffffff', 4);
     }
 
-    state.tickEvents.push({ type: 'evolve', stageIndex: newStage.index, icon: newStage.icon });
+    emitParticles(state, state.player.x, state.player.y, isRealmChange ? 44 : 26, [newStage.accent, newStage.accentAlt, '#ffffff', '#ffe66d'], {
+      kind: 'star',
+      minSpeed: 120,
+      maxSpeed: isRealmChange ? 420 : 310,
+      minR: 5,
+      maxR: isRealmChange ? 14 : 11,
+      life: isRealmChange ? 1.15 : 0.85,
+    });
+
+    // Refresh ecosystem cleanly when crossing realms or advancing stages!
+    state.entities = isRealmChange ? [] : state.entities.slice(0, 8);
+    const spawnCount = isRealmChange ? 26 : 18;
+    for (let i = 0; i < spawnCount; i++) {
+      spawnCreature(state, { edgeSpawn: !isRealmChange });
+    }
+
+    state.tickEvents.push({
+      type: 'evolve',
+      stageIndex: newStage.index,
+      realmIndex: newStage.realmIndex,
+      isRealmChange,
+      icon: newStage.icon,
+    });
   }
 
   const finalStage = STAGES[STAGES.length - 1];
@@ -1549,6 +1579,20 @@ function stepAmbient(state, dt) {
     if (stage.isSpace) {
       b.x -= b.speed * 0.35 * dt;
       if (b.x < 0) b.x = state.worldW;
+    } else if (stage.ambientKind === 'snow' || stage.ambientKind === 'petals') {
+      b.y += b.speed * 0.85 * dt;
+      b.x += Math.sin(b.wobble) * 24 * dt;
+      if (b.y > state.worldH + 10) {
+        b.y = -10;
+        b.x = state.rng() * state.worldW;
+      }
+    } else if (stage.ambientKind === 'dust' || stage.ambientKind === 'sparks') {
+      b.x += Math.cos(b.wobble) * 18 * dt;
+      b.y -= b.speed * 0.32 * dt;
+      if (b.y < -10) {
+        b.y = state.worldH + 10;
+        b.x = state.rng() * state.worldW;
+      }
     } else {
       b.y -= b.speed * dt;
       b.x += Math.sin(b.wobble) * 14 * dt;

@@ -1,0 +1,1998 @@
+/**
+ * Chomp Cosmos v2 — Wild, Funny & Cosmic Bespoke Sprite Library
+ *
+ * Draws expressive, 3D-shaded, animated custom heroes and themed NPCs across
+ * all 56 growth stages — from Waterdrops, Tardigrades, Chomping Robot Vacuums,
+ * Turbo Hockey Pucks, Giggling Zambonis, Firetruck-Garbage-Truck Mashups,
+ * Spinning Pizzas, Crowned Vatican City, Kicking Italy Boot, Giant Russia,
+ * to Quasars, Universe Bubbles, and the Multiverse Chomp King!
+ */
+
+export function drawExtendedHero(ctx, shape, r, t, wag, mouth, isRainbow, eyeInfo, helpers) {
+  const { drawExpressiveEye, drawCuteMouth, drawStarShape } = helpers;
+  const rb = (offset = 0) => `hsl(${(t * 220 + offset) % 360}, 95%, 62%)`;
+  const bounce = Math.sin(t * 8) * r * 0.06;
+
+  switch (shape) {
+    case 'spark_crumb': {
+      const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.45);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.42, isRainbow ? rb() : '#5ef2ff');
+      g.addColorStop(0.75, '#fde047');
+      g.addColorStop(1, 'rgba(94,242,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.rotate(t * 1.6);
+      drawStarShape(ctx, 0, 0, r * 1.08, isRainbow ? rb(60) : '#fff9c4');
+      ctx.restore();
+      drawExpressiveEye(ctx, -r * 0.24, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.28, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.05, r * 0.34, r * 0.24, mouth, '#0369a1');
+      return true;
+    }
+
+    case 'waterdrop': {
+      // Glossy bouncy cartoon waterdrop!
+      const g = ctx.createRadialGradient(-r * 0.25, -r * 0.2, r * 0.1, 0, r * 0.1, r * 1.25);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.38, isRainbow ? rb() : '#7dd3fc');
+      g.addColorStop(0.82, '#0284c7');
+      g.addColorStop(1, '#075985');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.15);
+      ctx.bezierCurveTo(r * 0.95, -r * 0.1, r * 1.15, r * 0.92, 0, r * 0.98);
+      ctx.bezierCurveTo(-r * 1.15, r * 0.92, -r * 0.95, -r * 0.1, 0, -r * 1.15);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(224,249,255,0.85)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.34, -r * 0.05, r * 0.16, r * 0.32, 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.1, r * 0.12, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.54, r * 0.14, r * 0.2, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.4, r * 0.52, r * 0.24, mouth, '#082f49');
+      return true;
+    }
+
+    case 'water_bear': {
+      // Adorable chubby 8-legged Tardigrade!
+      ctx.fillStyle = isRainbow ? rb(40) : '#f9a8d4';
+      for (let i = 0; i < 4; i++) {
+        const lx = -r * 0.65 + i * r * 0.42;
+        const kick = Math.sin(t * 10 + i * 1.4) * r * 0.14;
+        ctx.beginPath();
+        ctx.ellipse(lx, r * 0.68 + kick, r * 0.18, r * 0.24, 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const g = ctx.createRadialGradient(-r * 0.2, -r * 0.3, r * 0.1, 0, 0, r * 1.25);
+      g.addColorStop(0, '#ffe4f2');
+      g.addColorStop(0.55, isRainbow ? rb() : '#f472b6');
+      g.addColorStop(1, '#be185d');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.05, -r * 0.68, r * 2.1, r * 1.32, r * 0.62);
+      ctx.fill();
+      // Cute chubby folds
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 2.4;
+      for (let s = -1; s <= 1; s++) {
+        ctx.beginPath();
+        ctx.arc(s * r * 0.32, 0, r * 0.55, -0.9, 0.9);
+        ctx.stroke();
+      }
+      // Snout O-mouth!
+      ctx.fillStyle = '#831843';
+      ctx.beginPath();
+      ctx.arc(r * 0.96, r * 0.12, r * (0.16 + mouth * 0.18), 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.52, -r * 0.2, r * 0.22, '#0f172a', eyeInfo);
+      return true;
+    }
+
+    case 'rain_puddle':
+    case 'living_ocean': {
+      const isOcean = shape === 'living_ocean';
+      const g = ctx.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, '#e0f7ff');
+      g.addColorStop(0.35, isRainbow ? rb() : isOcean ? '#0ea5e9' : '#38bdf8');
+      g.addColorStop(1, isOcean ? '#0c4a6e' : '#0284c7');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.15, r * 0.55);
+      ctx.bezierCurveTo(-r * 1.25, -r * 0.55, -r * 0.2, -r * 1.18 + bounce, r * 0.72, -r * 0.85);
+      ctx.bezierCurveTo(r * 1.28, -r * 0.58, r * 1.18, r * 0.58, r * 0.9, r * 0.68);
+      ctx.quadraticCurveTo(0, r * 0.85, -r * 1.15, r * 0.55);
+      ctx.closePath();
+      ctx.fill();
+      // Foamy curling wave crest!
+      ctx.fillStyle = '#ffffff';
+      for (let f = 0; f < 5; f++) {
+        ctx.beginPath();
+        ctx.arc(r * (0.35 + f * 0.16), -r * (0.72 - f * 0.14) + Math.sin(t * 9 + f) * 3, r * (0.22 - f * 0.025), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (isOcean) {
+        // Tiny miniature boat surfing on top of our living ocean!
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(-r * 0.45, -r * 1.05, r * 0.42, r * 0.16);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.24, -r * 1.38); ctx.lineTo(-r * 0.04, -r * 1.05); ctx.lineTo(-r * 0.24, -r * 1.05); ctx.closePath();
+        ctx.fill();
+      }
+      drawExpressiveEye(ctx, r * 0.22, -r * 0.06, r * 0.25, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.66, -r * 0.04, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.58, r * 0.34, r * 0.3, mouth, '#082f49');
+      return true;
+    }
+
+    case 'pond_goldfish': {
+      ctx.save();
+      ctx.translate(-r * 0.88, 0);
+      ctx.rotate(wag * 1.3);
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-r * 0.5, -r * 0.95, -r * 1.1, -r * 0.9, -r * 1.15, -r * 0.35);
+      ctx.quadraticCurveTo(-r * 0.6, 0, -r * 1.15, r * 0.35);
+      ctx.bezierCurveTo(-r * 1.1, r * 0.9, -r * 0.5, r * 0.95, 0, 0);
+      ctx.fill();
+      ctx.restore();
+      const g = ctx.createRadialGradient(r * 0.1, -r * 0.25, r * 0.1, 0, 0, r * 1.15);
+      g.addColorStop(0, '#fff7b0');
+      g.addColorStop(0.5, isRainbow ? rb() : '#fb923c');
+      g.addColorStop(1, '#ea580c');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.06, r * 0.78, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.5, -r * 0.14, r * 0.26, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.92, r * 0.18, r * 0.26, mouth, '#7c2d12');
+      return true;
+    }
+
+    case 'puffer_hero': {
+      ctx.fillStyle = '#f59e0b';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + t * 0.4;
+        const sp = r * (1.16 + mouth * 0.16);
+        ctx.beginPath();
+        ctx.moveTo(Math.cos(a - 0.15) * r * 0.85, Math.sin(a - 0.15) * r * 0.85);
+        ctx.lineTo(Math.cos(a) * sp, Math.sin(a) * sp);
+        ctx.lineTo(Math.cos(a + 0.15) * r * 0.85, Math.sin(a + 0.15) * r * 0.85);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r);
+      g.addColorStop(0, '#fffce0');
+      g.addColorStop(0.55, isRainbow ? rb() : '#facc15');
+      g.addColorStop(1, '#ea580c');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fef9c3';
+      ctx.beginPath();
+      ctx.arc(0, r * 0.26, r * 0.68, 0, Math.PI);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.38, -r * 0.16, r * 0.26, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.78, r * 0.18, r * 0.28, mouth, '#7c2d12');
+      return true;
+    }
+
+    case 'turtle_hero': {
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.ellipse(r * 0.34, r * 0.6, r * 0.46, r * 0.2, 0.45 + wag, 0, Math.PI * 2);
+      ctx.ellipse(-r * 0.48, r * 0.52, r * 0.36, r * 0.16, -0.4 - wag, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(r * 0.98, 0, r * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      const sG = ctx.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.1, 0, -r * 0.05, r * 0.95);
+      sG.addColorStop(0, '#86efac');
+      sG.addColorStop(0.6, isRainbow ? rb() : '#16a34a');
+      sG.addColorStop(1, '#14532d');
+      ctx.fillStyle = sG;
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.05, r * 0.92, r * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.05, r * 0.54, r * 0.38, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      drawExpressiveEye(ctx, r * 1.08, -r * 0.1, r * 0.19, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 1.18, r * 0.14, r * 0.22, mouth, '#14532d');
+      return true;
+    }
+
+    // --- REALM 2: LIVING ROOM CHAOS ---
+    case 'dust_bunny': {
+      // Fluffy fuzzy grey-lavender dust bunny with floppy ears & giant googly eyes!
+      ctx.fillStyle = isRainbow ? rb() : '#cbd5e1';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.32, -r * 0.92 + wag * r * 0.3, r * 0.22, r * 0.52, -0.25, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.26, -r * 0.94 - wag * r * 0.3, r * 0.22, r * 0.52, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f9a8d4';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.32, -r * 0.92, r * 0.1, r * 0.32, -0.25, 0, Math.PI * 2);
+      ctx.ellipse(r * 0.26, -r * 0.94, r * 0.1, r * 0.32, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      const puffs = [[-0.55, 0.1, 0.55], [0.55, 0.1, 0.55], [0, -0.35, 0.62], [0, 0.22, 0.66], [-0.35, -0.35, 0.48], [0.38, -0.32, 0.48]];
+      ctx.fillStyle = isRainbow ? rb(60) : '#e2e8f0';
+      for (const [px, py, pr] of puffs) {
+        ctx.beginPath();
+        ctx.arc(px * r, py * r, pr * r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawExpressiveEye(ctx, r * 0.02, -r * 0.1, r * 0.29, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.52, -r * 0.1, r * 0.26, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.36, r * 0.34, r * 0.28, mouth, '#be185d');
+      return true;
+    }
+
+    case 'toy_duck': {
+      // Glossy squeaky yellow rubber ducky!
+      const g = ctx.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.1, 0, 0, r * 1.25);
+      g.addColorStop(0, '#fef9c3');
+      g.addColorStop(0.55, isRainbow ? rb() : '#facc15');
+      g.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.1, r * 0.24, r * 1.05, r * 0.66, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Cute upturned tail
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.95, r * 0.15);
+      ctx.lineTo(-r * 1.32, -r * 0.35);
+      ctx.lineTo(-r * 0.65, -r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      // Round head
+      ctx.beginPath();
+      ctx.arc(r * 0.46, -r * 0.38, r * 0.58, 0, Math.PI * 2);
+      ctx.fill();
+      // Bright orange bill that opens to chomp!
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.ellipse(r * 1.05, -r * 0.28 - mouth * r * 0.14, r * 0.38, r * 0.16, -0.15 - mouth * 0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(r * 1.02, -r * 0.14 + mouth * r * 0.18, r * 0.34, r * 0.14, 0.15 + mouth * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      // Wing
+      ctx.fillStyle = '#fde047';
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.16, r * 0.22, r * 0.48, r * 0.26, -0.1 + wag * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      drawExpressiveEye(ctx, r * 0.56, -r * 0.5, r * 0.24, '#0f172a', eyeInfo);
+      return true;
+    }
+
+    case 'robo_vac':
+    case 'mega_vac_bot': {
+      // Hilarious Chomping Robot Vacuum (and armored Super Vacuum Mech)!
+      const isMech = shape === 'mega_vac_bot';
+      // Spinning yellow side sweeper brushes!
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(r * 0.72, side * r * 0.65);
+        ctx.rotate(t * 11 * side);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3.2;
+        for (let b = 0; b < 3; b++) {
+          const a = (b * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(a) * r * 0.44, Math.sin(a) * r * 0.44);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      if (isMech) {
+        // Armored mech vacuum cannon arms!
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.roundRect(-r * 0.6, -r * 1.18, r * 1.15, r * 0.36, 8);
+        ctx.roundRect(-r * 0.6, r * 0.82, r * 1.15, r * 0.36, 8);
+        ctx.fill();
+      }
+      // Glossy metallic disc chassis!
+      const discG = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 1.15);
+      discG.addColorStop(0, '#94a3b8');
+      discG.addColorStop(0.55, isRainbow ? rb() : isMech ? '#4f46e5' : '#334155');
+      discG.addColorStop(1, '#0f172a');
+      ctx.fillStyle = discG;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.12, r * 0.92, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Glowing neon cyan LED status ring!
+      ctx.strokeStyle = isMech ? '#ff52d9' : '#38f8ff';
+      ctx.lineWidth = Math.max(3.5, r * 0.12);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.82, r * 0.66, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      // Suction vortex mouth on front bumper!
+      drawCuteMouth(ctx, r * 0.94, r * 0.16, r * 0.34, mouth, '#0284c7', true);
+      drawExpressiveEye(ctx, r * 0.22, -r * 0.16, r * 0.24, '#38f8ff', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.62, -r * 0.14, r * 0.22, '#38f8ff', eyeInfo);
+      return true;
+    }
+
+    case 'turbo_toaster': {
+      // Bouncing chrome toaster popping golden toast slices!
+      const toastPop = r * (0.28 + mouth * 0.35 + Math.abs(Math.sin(t * 7)) * 0.16);
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.56, -r * 0.85 - toastPop, r * 1.12, r * 0.72, 10);
+      ctx.fill();
+      ctx.fillStyle = '#fde68a';
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.46, -r * 0.76 - toastPop, r * 0.92, r * 0.56, 8);
+      ctx.fill();
+      // Gleaming chrome toaster body
+      const g = ctx.createLinearGradient(-r, -r * 0.7, r, r * 0.7);
+      g.addColorStop(0, '#f8fafc');
+      g.addColorStop(0.5, isRainbow ? rb() : '#94a3b8');
+      g.addColorStop(1, '#334155');
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.96, -r * 0.68, r * 1.92, r * 1.38, r * 0.36);
+      ctx.fill();
+      ctx.stroke();
+      // Side lever
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.16, -r * 0.1 + toastPop * 0.3, r * 0.28, r * 0.22, 6);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.14, -r * 0.12, r * 0.25, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.58, -r * 0.12, r * 0.23, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.44, r * 0.34, r * 0.32, mouth, '#7c2d12');
+      return true;
+    }
+
+    case 'couch_monster': {
+      // Hilarious wide-mouthed purple sofa chomper!
+      const g = ctx.createLinearGradient(0, -r, 0, r);
+      g.addColorStop(0, isRainbow ? rb() : '#c084fc');
+      g.addColorStop(1, '#6b21a8');
+      ctx.fillStyle = g;
+      // Backrest
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.08, -r * 0.88, r * 2.16, r * 1.05, r * 0.32);
+      ctx.fill();
+      // Seat cushion + chomping jaw gap
+      ctx.fillStyle = '#3b0764';
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.92, -r * 0.08, r * 1.84, r * (0.42 + mouth * 0.42), 10);
+      ctx.fill();
+      // Cushion teeth!
+      ctx.fillStyle = '#fef08a';
+      for (let tIdx = -2; tIdx <= 2; tIdx++) {
+        ctx.beginPath();
+        ctx.arc(tIdx * r * 0.34, r * 0.04, r * 0.13, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Armrests
+      ctx.fillStyle = '#a855f7';
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.24, -r * 0.24, r * 0.36, r * 1.02, 14);
+      ctx.roundRect(r * 0.88, -r * 0.24, r * 0.36, r * 1.02, 14);
+      ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.24, -r * 0.42, r * 0.25, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.36, -r * 0.42, r * 0.25, '#0f172a', eyeInfo);
+      return true;
+    }
+
+    // --- REALM 3: ICE RINK HOCKEY & SNOW-TO-MOUNTAIN ---
+    case 'snowflake': {
+      ctx.save();
+      ctx.rotate(t * 1.2);
+      ctx.strokeStyle = isRainbow ? rb() : '#e0f7ff';
+      ctx.lineWidth = Math.max(4, r * 0.17);
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * r * 1.1, Math.sin(a) * r * 1.1);
+        ctx.stroke();
+        // Side crystal prongs
+        const mx = Math.cos(a) * r * 0.65;
+        const my = Math.sin(a) * r * 0.65;
+        ctx.lineWidth = Math.max(2.5, r * 0.1);
+        ctx.beginPath();
+        ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a + 0.7) * r * 0.35, my + Math.sin(a + 0.7) * r * 0.35);
+        ctx.moveTo(mx, my); ctx.lineTo(mx + Math.cos(a - 0.7) * r * 0.35, my + Math.sin(a - 0.7) * r * 0.35);
+        ctx.stroke();
+        ctx.lineWidth = Math.max(4, r * 0.17);
+      }
+      ctx.restore();
+      const cG = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 0.65);
+      cG.addColorStop(0, '#ffffff');
+      cG.addColorStop(1, '#38bdf8');
+      ctx.fillStyle = cG;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.18, -r * 0.08, r * 0.2, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.24, -r * 0.08, r * 0.2, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.06, r * 0.24, r * 0.2, mouth, '#0369a1');
+      return true;
+    }
+
+    case 'hockey_puck': {
+      // Glossy 3D vulcanized black Turbo Hockey Puck with ice-spray & googly eyes!
+      // Lower cylinder thickness
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.26, r * 1.15, r * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(-r * 1.15, -r * 0.16, r * 2.3, r * 0.44);
+      // Neon speed stripe around rubber rim!
+      ctx.strokeStyle = isRainbow ? rb() : '#38f8ff';
+      ctx.lineWidth = Math.max(3, r * 0.12);
+      ctx.beginPath();
+      ctx.ellipse(0, r * 0.12, r * 1.14, r * 0.54, 0, 0.1, Math.PI - 0.1);
+      ctx.stroke();
+      // Top glossy bevel disc!
+      const topG = ctx.createRadialGradient(-r * 0.3, -r * 0.32, r * 0.1, 0, -r * 0.16, r * 1.15);
+      topG.addColorStop(0, '#475569');
+      topG.addColorStop(0.55, '#1e293b');
+      topG.addColorStop(1, '#020617');
+      ctx.fillStyle = topG;
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.16, r * 1.15, r * 0.58, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      // Giant goofy googly eyes + hilarious wide chomping grin!
+      drawExpressiveEye(ctx, r * 0.02, -r * 0.38, r * 0.3, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.54, -r * 0.34, r * 0.28, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.65, r * 0.2, r * 0.36, mouth, '#ef4444', true);
+      return true;
+    }
+
+    case 'zamboni': {
+      // Iconic Giggling Blue & White Zamboni Ice Resurfacer!
+      // Flashing golden roof beacon
+      ctx.fillStyle = Math.floor(t * 10) % 2 === 0 ? '#fde047' : '#f97316';
+      ctx.beginPath();
+      ctx.arc(-r * 0.3, -r * 0.92, r * 0.18, 0, Math.PI * 2);
+      ctx.fill();
+      // Main boxy resurfacer body
+      const zG = ctx.createLinearGradient(0, -r * 0.8, 0, r * 0.7);
+      zG.addColorStop(0, '#f8fafc');
+      zG.addColorStop(0.5, isRainbow ? rb() : '#38bdf8');
+      zG.addColorStop(1, '#0369a1');
+      ctx.fillStyle = zG;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.15, -r * 0.72, r * 2.25, r * 1.24, 14);
+      ctx.fill();
+      ctx.stroke();
+      // Red racing stripe
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-r * 1.12, -r * 0.05, r * 2.2, r * 0.22);
+      // Wheels
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-r * 0.66, r * 0.62, r * 0.32, 0, Math.PI * 2);
+      ctx.arc(r * 0.62, r * 0.62, r * 0.32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(-r * 0.66, r * 0.62, r * 0.13, 0, Math.PI * 2);
+      ctx.arc(r * 0.62, r * 0.62, r * 0.13, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.34, -r * 0.34, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.76, -r * 0.34, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.86, r * 0.26, r * 0.3, mouth, '#7f1d1d', true);
+      return true;
+    }
+
+    case 'hockey_arena': {
+      // Walking Giant Hockey Stadium Dome with glowing scoreboard!
+      const dG = ctx.createLinearGradient(0, -r * 1.05, 0, r * 0.5);
+      dG.addColorStop(0, '#e2e8f0');
+      dG.addColorStop(0.55, isRainbow ? rb() : '#38bdf8');
+      dG.addColorStop(1, '#1e3a8a');
+      ctx.fillStyle = dG;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.25, r * 1.16, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Stadium walls + glowing windows
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.18, r * 0.15, r * 2.36, r * 0.62, 10);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      for (let w = -3; w <= 3; w++) {
+        ctx.fillRect(w * r * 0.3 - r * 0.08, r * 0.3, r * 0.16, r * 0.22);
+      }
+      // Roof pennants
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.9); ctx.lineTo(r * 0.36, -r * 1.18); ctx.lineTo(0, -r * 1.12); ctx.closePath();
+      ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.26, -r * 0.24, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.3, -r * 0.24, r * 0.24, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.05, r * 0.08, r * 0.3, mouth, '#ef4444');
+      return true;
+    }
+
+    case 'giant_snowball': {
+      const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r * 1.08);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.65, '#e0f2fe');
+      g.addColorStop(1, '#7dd3fc');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.02, 0, Math.PI * 2);
+      ctx.fill();
+      // Cozy red scarf fluttering!
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = Math.max(5, r * 0.22);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.72, r * 0.45);
+      ctx.quadraticCurveTo(0, r * 0.68, r * 0.72, r * 0.45);
+      ctx.stroke();
+      // Carrot nose!
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.44, -r * 0.02);
+      ctx.lineTo(r * 1.12, r * 0.08);
+      ctx.lineTo(r * 0.44, r * 0.2);
+      ctx.closePath();
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.1, -r * 0.24, r * 0.23, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.56, -r * 0.22, r * 0.21, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.38, r * 0.34, r * 0.26, mouth, '#0369a1');
+      return true;
+    }
+
+    case 'glacier_mountain': {
+      // Colossal Walking Snow-Capped Alpine Mountain!
+      const mG = ctx.createLinearGradient(0, -r * 1.25, 0, r * 0.9);
+      mG.addColorStop(0, '#ffffff');
+      mG.addColorStop(0.42, '#bae6fd');
+      mG.addColorStop(0.62, isRainbow ? rb() : '#475569');
+      mG.addColorStop(1, '#1e293b');
+      ctx.fillStyle = mG;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.26);
+      ctx.lineTo(r * 1.24, r * 0.88);
+      ctx.lineTo(-r * 1.24, r * 0.88);
+      ctx.closePath();
+      ctx.fill();
+      // Jagged white snowcap!
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 1.26);
+      ctx.lineTo(r * 0.54, -r * 0.32);
+      ctx.lineTo(r * 0.22, -r * 0.48);
+      ctx.lineTo(0, -r * 0.24);
+      ctx.lineTo(-r * 0.25, -r * 0.46);
+      ctx.lineTo(-r * 0.54, -r * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.22, r * 0.12, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.34, r * 0.12, r * 0.24, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.12, r * 0.52, r * 0.32, mouth, '#0c4a6e');
+      return true;
+    }
+
+    // --- REALM 4: TINY BIKE TO FIRETRUCK-GARBAGE-TRUCK MASHUP & SEMI ---
+    case 'tricycle':
+    case 'bmx_bike': {
+      const isTrike = shape === 'tricycle';
+      // Spinning spoked wheels!
+      const wheelR = isTrike ? r * 0.42 : r * 0.48;
+      for (const wx of [-r * 0.68, r * 0.68]) {
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = Math.max(4, r * 0.16);
+        ctx.beginPath();
+        ctx.arc(wx, r * 0.42, wheelR, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.save();
+        ctx.translate(wx, r * 0.42);
+        ctx.rotate(t * 10);
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 2;
+        for (let sp = 0; sp < 4; sp++) {
+          const a = (sp * Math.PI) / 2;
+          ctx.beginPath();
+          ctx.moveTo(-Math.cos(a) * wheelR * 0.85, -Math.sin(a) * wheelR * 0.85);
+          ctx.lineTo(Math.cos(a) * wheelR * 0.85, Math.sin(a) * wheelR * 0.85);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      // Vibrant bike frame!
+      ctx.strokeStyle = isRainbow ? rb() : isTrike ? '#ef4444' : '#06b6d4';
+      ctx.lineWidth = Math.max(5, r * 0.18);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.68, r * 0.42);
+      ctx.lineTo(-r * 0.08, -r * 0.34);
+      ctx.lineTo(r * 0.52, -r * 0.45);
+      ctx.lineTo(r * 0.68, r * 0.42);
+      ctx.moveTo(-r * 0.08, -r * 0.34);
+      ctx.lineTo(r * 0.08, r * 0.38);
+      ctx.stroke();
+      // Handlebars + cheerful front headlight face!
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(r * 0.56, -r * 0.52, r * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.62, -r * 0.56, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.72, -r * 0.24, r * 0.24, mouth, '#991b1b');
+      return true;
+    }
+
+    case 'race_kart': {
+      // Striped Turbo Go-Kart with exhaust flame!
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.15, r * 0.1);
+      ctx.lineTo(-r * (1.7 + Math.sin(t * 28) * 0.25), r * 0.24);
+      ctx.lineTo(-r * 1.15, r * 0.38);
+      ctx.closePath();
+      ctx.fill();
+      const kG = ctx.createLinearGradient(0, -r * 0.5, 0, r * 0.5);
+      kG.addColorStop(0, isRainbow ? rb() : '#ff595e');
+      kG.addColorStop(1, '#b91c1c');
+      ctx.fillStyle = kG;
+      ctx.beginPath();
+      ctx.moveTo(r * 1.28, r * 0.32);
+      ctx.lineTo(r * 0.85, -r * 0.24);
+      ctx.lineTo(-r * 0.95, -r * 0.42);
+      ctx.lineTo(-r * 1.18, r * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      // Racing stripe & spoiler
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(-r * 0.85, -r * 0.02, r * 1.85, r * 0.16);
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(-r * 0.68, r * 0.48, r * 0.36, 0, Math.PI * 2);
+      ctx.arc(r * 0.7, r * 0.48, r * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.26, -r * 0.38, r * 0.25, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.95, r * 0.14, r * 0.28, mouth, '#7f1d1d');
+      return true;
+    }
+
+    case 'garbage_truck':
+    case 'fire_garbage_mashup':
+    case 'mega_semi_trailer': {
+      // BOAZ'S FAVORITES: Garbage Truck, Firetruck-Garbage-Truck Mashup, and 18-Wheeler Mega Semi!!
+      const isMashup = shape === 'fire_garbage_mashup';
+      const isSemi = shape === 'mega_semi_trailer';
+
+      // Back compactor / trailer body!
+      const backG = ctx.createLinearGradient(-r * 1.3, -r * 0.8, 0, r * 0.5);
+      if (isSemi) {
+        backG.addColorStop(0, '#38f8ff');
+        backG.addColorStop(0.5, isRainbow ? rb() : '#a855f7');
+        backG.addColorStop(1, '#ec4899');
+      } else {
+        backG.addColorStop(0, '#4ade80');
+        backG.addColorStop(0.6, '#16a34a');
+        backG.addColorStop(1, '#14532d');
+      }
+      ctx.fillStyle = backG;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.38, -r * 0.78, r * 1.56, r * 1.24, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Rear chomping garbage jaws on garbage truck & mashup!
+      if (!isSemi) {
+        ctx.fillStyle = '#052e16';
+        ctx.beginPath();
+        ctx.roundRect(-r * 1.32, -r * 0.48, r * 0.44, r * (0.48 + mouth * 0.32), 6);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        for (let z = 0; z < 3; z++) {
+          ctx.beginPath();
+          ctx.arc(-r * 1.1, -r * 0.38 + z * r * 0.22, r * 0.08, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Rainbow star emblem on 18-wheeler trailer!
+        drawStarShape(ctx, -r * 0.62, -r * 0.16, r * 0.36, '#fde047');
+      }
+
+      // Firetruck Ladder + Flashing Siren on the Mashup!
+      if (isMashup) {
+        ctx.save();
+        ctx.translate(-r * 0.3, -r * 0.78);
+        ctx.rotate(-0.22 + Math.sin(t * 5) * 0.06);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(-r * 0.85, -r * 0.24, r * 1.5, r * 0.24);
+        for (let rung = -3; rung <= 2; rung++) {
+          ctx.beginPath();
+          ctx.moveTo(rung * r * 0.24, -r * 0.24);
+          ctx.lineTo(rung * r * 0.24, 0);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Front Truck Cab (Crimson Firetruck on Mashup, Gleaming Red-Gold on Semi, Lime on Garbage!)
+      const cabG = ctx.createLinearGradient(0, -r * 0.7, 0, r * 0.5);
+      if (isMashup) {
+        cabG.addColorStop(0, '#ff4d6d');
+        cabG.addColorStop(1, '#b91c1c');
+      } else if (isSemi) {
+        cabG.addColorStop(0, '#f59e0b');
+        cabG.addColorStop(1, '#b91c1c');
+      } else {
+        cabG.addColorStop(0, '#86efac');
+        cabG.addColorStop(1, '#15803d');
+      }
+      ctx.fillStyle = cabG;
+      ctx.beginPath();
+      ctx.roundRect(r * 0.16, -r * 0.64, r * 1.05, r * 1.1, [12, 22, 8, 8]);
+      ctx.fill();
+      ctx.stroke();
+
+      // Flashing red/blue siren beacon on Mashup or chrome stacks on Semi!
+      if (isMashup) {
+        ctx.fillStyle = Math.floor(t * 12) % 2 === 0 ? '#38f8ff' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(r * 0.62, -r * 0.78, r * 0.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (isSemi) {
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(r * 0.18, -r * 1.14, r * 0.16, r * 0.54);
+      }
+
+      // Windshield + Expressive Eyes + Grille Chomp Mouth!
+      ctx.fillStyle = '#bae6fd';
+      ctx.beginPath();
+      ctx.roundRect(r * 0.36, -r * 0.52, r * 0.74, r * 0.44, 8);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.54, -r * 0.3, r * 0.2, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.9, -r * 0.3, r * 0.19, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.94, r * 0.2, r * 0.32, mouth, '#450a0a', true);
+
+      // Big monster/truck wheels!
+      const wheels = isSemi ? [-r * 1.05, -r * 0.5, r * 0.76] : [-r * 0.85, r * 0.72];
+      for (const wx of wheels) {
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath();
+        ctx.arc(wx, r * 0.56, r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.arc(wx, r * 0.56, r * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return true;
+    }
+
+    // --- REALM 5: FOOD FRENZY & GIANT KITCHEN CARNIVAL ---
+    case 'popcorn_kernel': {
+      const puffs = [[-0.45, -0.35, 0.52], [0.45, -0.32, 0.52], [0, -0.52, 0.55], [-0.48, 0.28, 0.5], [0.48, 0.28, 0.5], [0, 0.34, 0.54]];
+      for (const [px, py, pr] of puffs) {
+        const g = ctx.createRadialGradient(px * r, py * r, 2, px * r, py * r, pr * r);
+        g.addColorStop(0, '#ffffff');
+        g.addColorStop(0.65, '#fef08a');
+        g.addColorStop(1, '#f59e0b');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(px * r, py * r, pr * r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawExpressiveEye(ctx, -r * 0.16, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.32, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.12, r * 0.32, r * 0.25, mouth, '#92400e');
+      return true;
+    }
+
+    case 'sushi_roll': {
+      // Cute Ninja Sushi Roll with headband!
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.96, -r * 0.82, r * 1.92, r * 1.64, r * 0.42);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.1, r * 0.78, r * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Salmon & avocado core!
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath();
+      ctx.arc(-r * 0.14, -r * 0.12, r * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.arc(r * 0.22, -r * 0.04, r * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+      // Ninja red headband ribbon!
+      ctx.strokeStyle = '#ef4444';
+      ctx.lineWidth = Math.max(5, r * 0.2);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.95, -r * 0.45);
+      ctx.lineTo(r * 0.95, -r * 0.45);
+      ctx.stroke();
+      drawExpressiveEye(ctx, -r * 0.22, r * 0.16, r * 0.23, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.32, r * 0.16, r * 0.23, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.1, r * 0.54, r * 0.24, mouth, '#ef4444');
+      return true;
+    }
+
+    case 'pizza_wheel': {
+      // Spinning Golden Pepperoni Pizza!
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.06, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+      ctx.fill();
+      // Pepperonis!
+      ctx.fillStyle = '#dc2626';
+      const peps = [[-0.45, -0.35], [0.46, -0.38], [-0.42, 0.42], [0.42, 0.42], [0, -0.58]];
+      for (const [px, py] of peps) {
+        ctx.beginPath();
+        ctx.arc(px * r, py * r, r * 0.16, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawExpressiveEye(ctx, -r * 0.2, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.28, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.08, r * 0.36, r * 0.3, mouth, '#991b1b');
+      return true;
+    }
+
+    case 'birthday_cake': {
+      // 3-Tier Frosted Party Cake with flickering glowing candles!
+      ctx.fillStyle = '#fb7185';
+      ctx.beginPath(); ctx.roundRect(-r * 1.08, r * 0.15, r * 2.16, r * 0.72, 12); ctx.fill();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath(); ctx.roundRect(-r * 0.82, -r * 0.42, r * 1.64, r * 0.62, 10); ctx.fill();
+      ctx.fillStyle = '#38f8ff';
+      ctx.beginPath(); ctx.roundRect(-r * 0.56, -r * 0.88, r * 1.12, r * 0.52, 10); ctx.fill();
+      // Candles & flickering flames!
+      for (const cx of [-r * 0.3, 0, r * 0.3]) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(cx - r * 0.06, -r * 1.24, r * 0.12, r * 0.38);
+        ctx.fillStyle = Math.sin(t * 20 + cx) > 0 ? '#fde047' : '#f97316';
+        ctx.beginPath();
+        ctx.ellipse(cx, -r * 1.36, r * 0.09, r * 0.16, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.12, r * 0.22, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.28, -r * 0.12, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.06, r * 0.42, r * 0.3, mouth, '#9d174d');
+      return true;
+    }
+
+    case 'banana_blimp': {
+      // Hilarious Giant Flying Banana Airship with spinning propeller!
+      // Gondola underneath
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.36, r * 0.56, r * 0.72, r * 0.34, 8);
+      ctx.fill();
+      // Giant curved bright yellow banana body!
+      const bG = ctx.createLinearGradient(-r, -r * 0.6, r, r * 0.6);
+      bG.addColorStop(0, '#fef08a');
+      bG.addColorStop(0.55, isRainbow ? rb() : '#facc15');
+      bG.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = bG;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.3, -r * 0.32);
+      ctx.bezierCurveTo(-r * 0.45, -r * 0.92, r * 0.65, -r * 0.85, r * 1.32, -r * 0.18);
+      ctx.bezierCurveTo(r * 0.65, r * 0.85, -r * 0.55, r * 0.82, -r * 1.3, -r * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      // Brown stem & spinning tail propeller
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-r * 1.42, -r * 0.44, r * 0.18, r * 0.22);
+      ctx.strokeStyle = '#38f8ff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.46, -r * 0.32 - Math.sin(t * 25) * r * 0.42);
+      ctx.lineTo(-r * 1.46, -r * 0.32 + Math.sin(t * 25) * r * 0.42);
+      ctx.stroke();
+      drawExpressiveEye(ctx, r * 0.36, -r * 0.18, r * 0.25, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.8, -r * 0.14, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.72, r * 0.26, r * 0.3, mouth, '#78350f');
+      return true;
+    }
+
+    // --- REALM 6: VATICAN TO RUSSIA WORLD MAP COUNTRIES ---
+    case 'vatican_city': {
+      // Adorable tiny Vatican City dome sitting on yellow-and-white country island!
+      // Yellow & white Vatican map base!
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.25, r * 0.32, r * 0.85, r * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(r * 0.3, r * 0.32, r * 0.78, r * 0.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Iconic St. Peter's Golden Dome!
+      const dG = ctx.createRadialGradient(-r * 0.15, -r * 0.45, 4, 0, -r * 0.2, r * 0.85);
+      dG.addColorStop(0, '#fffce0');
+      dG.addColorStop(0.55, '#fbbf24');
+      dG.addColorStop(1, '#b45309');
+      ctx.fillStyle = dG;
+      ctx.beginPath();
+      ctx.arc(0, r * 0.08, r * 0.76, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.78, r * 0.16, 0, Math.PI * 2);
+      ctx.fill();
+      // Colonnade facade
+      ctx.fillStyle = '#fef3c7';
+      ctx.fillRect(-r * 0.72, r * 0.05, r * 1.44, r * 0.38);
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.2, r * 0.22, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.26, -r * 0.2, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.04, r * 0.26, r * 0.26, mouth, '#92400e');
+      return true;
+    }
+
+    case 'italy_boot': {
+      // Hilarious Kicking Green-White-Red Italy Boot!
+      ctx.save();
+      ctx.rotate(Math.sin(t * 7) * 0.16);
+      const bG = ctx.createLinearGradient(-r, -r, r, r);
+      bG.addColorStop(0, '#22c55e');
+      bG.addColorStop(0.5, '#ffffff');
+      bG.addColorStop(1, '#ef4444');
+      ctx.fillStyle = bG;
+      ctx.strokeStyle = '#14532d';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.55, -r * 1.05);
+      ctx.lineTo(r * 0.18, -r * 1.05);
+      ctx.lineTo(r * 0.42, r * 0.28);
+      ctx.lineTo(r * 1.18, r * 0.52);
+      ctx.quadraticCurveTo(r * 1.25, r * 0.96, r * 0.65, r * 0.98);
+      ctx.lineTo(-r * 0.35, r * 0.84);
+      ctx.lineTo(-r * 0.55, -r * 1.05);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.42, r * 0.22, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.18, -r * 0.42, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.14, r * 0.08, r * 0.26, mouth, '#991b1b');
+      ctx.restore();
+      return true;
+    }
+
+    case 'mega_island_continent': {
+      // Sunny golden-emerald bouncing Continent Island!
+      const cG = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, r * 1.25);
+      cG.addColorStop(0, '#fde047');
+      cG.addColorStop(0.55, '#f97316');
+      cG.addColorStop(1, '#16a34a');
+      ctx.fillStyle = cG;
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.12, r * 0.18);
+      ctx.bezierCurveTo(-r * 1.05, -r * 0.78, -r * 0.15, -r * 0.96, r * 0.52, -r * 0.72);
+      ctx.bezierCurveTo(r * 1.24, -r * 0.45, r * 1.18, r * 0.55, r * 0.55, r * 0.85);
+      ctx.bezierCurveTo(-r * 0.15, r * 0.65, -r * 0.78, r * 0.95, -r * 1.12, r * 0.18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      drawExpressiveEye(ctx, r * 0.1, -r * 0.18, r * 0.25, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.56, -r * 0.16, r * 0.23, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.42, r * 0.28, r * 0.3, mouth, '#7c2d12');
+      return true;
+    }
+
+    case 'giant_russia': {
+      // Colossal Transcontinental Russia with colorful painted Onion Domes!!
+      const rG = ctx.createLinearGradient(0, -r * 0.5, 0, r * 0.85);
+      rG.addColorStop(0, '#ffffff');
+      rG.addColorStop(0.45, '#3b82f6');
+      rG.addColorStop(1, '#dc2626');
+      ctx.fillStyle = rG;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-r * 1.38, r * 0.32);
+      ctx.bezierCurveTo(-r * 1.25, -r * 0.48, -r * 0.4, -r * 0.55, r * 0.25, -r * 0.52);
+      ctx.bezierCurveTo(r * 0.95, -r * 0.48, r * 1.42, -r * 0.15, r * 1.32, r * 0.45);
+      ctx.bezierCurveTo(r * 0.6, r * 0.85, -r * 0.65, r * 0.85, -r * 1.38, r * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      // Colorful whimsical onion domes along the top!
+      const domes = [[-0.65, '#ef4444', 0.34], [0, '#fde047', 0.44], [0.65, '#22c55e', 0.34]];
+      for (const [dx, col, dh] of domes) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.moveTo(dx * r, -r * (0.48 + dh * 1.7));
+        ctx.bezierCurveTo((dx + 0.3) * r, -r * (0.48 + dh), (dx + 0.28) * r, -r * 0.42, dx * r, -r * 0.42);
+        ctx.bezierCurveTo((dx - 0.28) * r, -r * 0.42, (dx - 0.3) * r, -r * (0.48 + dh), dx * r, -r * (0.48 + dh * 1.7));
+        ctx.fill();
+      }
+      drawExpressiveEye(ctx, -r * 0.22, r * 0.04, r * 0.25, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.36, r * 0.04, r * 0.25, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.12, r * 0.46, r * 0.34, mouth, '#7f1d1d', true);
+      return true;
+    }
+
+    // --- REALM 7: SKY BREACH & CLOUD KINGDOM ---
+    case 'puff_cloud':
+    case 'rainbow_blimp': {
+      const isRain = shape === 'rainbow_blimp';
+      if (isRain) {
+        // Radiant rainbow halo arc behind cloud!
+        const cols = ['#ef4444', '#facc15', '#22c55e', '#38f8ff', '#a855f7'];
+        cols.forEach((col, i) => {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(3, r * 0.12);
+          ctx.beginPath();
+          ctx.arc(0, r * 0.1, r * (1.28 - i * 0.11), Math.PI, 0);
+          ctx.stroke();
+        });
+      }
+      ctx.fillStyle = isRain ? '#e0f2fe' : '#ffffff';
+      const puffs = [[-0.68, 0.14, 0.54], [0.68, 0.14, 0.54], [-0.28, -0.32, 0.62], [0.32, -0.28, 0.6], [0, 0.18, 0.64]];
+      for (const [px, py, pr] of puffs) {
+        ctx.beginPath();
+        ctx.arc(px * r, py * r, pr * r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawExpressiveEye(ctx, -r * 0.18, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.34, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.1, r * 0.32, r * 0.28, mouth, '#0284c7');
+      return true;
+    }
+
+    case 'sky_dragon': {
+      // Majestic Winged Golden Cloud Dragon!
+      const flap = Math.sin(t * 8) * r * 0.36;
+      const wingG = ctx.createLinearGradient(0, -r * 1.75, 0, -r * 0.2);
+      wingG.addColorStop(0, '#fff9c4');
+      wingG.addColorStop(0.55, '#fbbf24');
+      wingG.addColorStop(1, 'rgba(34, 197, 94, 0.85)');
+      ctx.fillStyle = wingG;
+      ctx.beginPath();
+      ctx.moveTo(r * 0.28, -r * 0.28);
+      ctx.bezierCurveTo(r * 0.05, -r * 1.85 + flap, -r * 1.18, -r * 1.6 + flap, -r * 0.86, -r * 0.25);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      for (let s = 4; s >= 1; s--) {
+        ctx.fillStyle = s % 2 === 0 ? '#f59e0b' : '#22c55e';
+        ctx.beginPath();
+        ctx.arc(-r * (0.48 + s * 0.36), Math.sin(t * 7 - s * 0.8) * r * 0.2, r * (0.62 - s * 0.08), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath();
+        ctx.moveTo(-r * (0.48 + s * 0.36) - r * 0.14, Math.sin(t * 7 - s * 0.8) * r * 0.2 - r * (0.55 - s * 0.07));
+        ctx.lineTo(-r * (0.48 + s * 0.36), Math.sin(t * 7 - s * 0.8) * r * 0.2 - r * (0.98 - s * 0.1));
+        ctx.lineTo(-r * (0.48 + s * 0.36) + r * 0.14, Math.sin(t * 7 - s * 0.8) * r * 0.2 - r * (0.55 - s * 0.07));
+        ctx.closePath();
+        ctx.fill();
+      }
+      const dG = ctx.createRadialGradient(r * 0.2, -r * 0.2, r * 0.1, 0, 0, r * 1.2);
+      dG.addColorStop(0, '#fef08a');
+      dG.addColorStop(0.55, '#f59e0b');
+      dG.addColorStop(1, '#16a34a');
+      ctx.fillStyle = dG;
+      ctx.beginPath();
+      ctx.ellipse(r * 0.08, 0, r * 1.18, r * 0.78, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Flowing golden horns
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = Math.max(3.5, r * 0.12);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.34, -r * 0.62);
+      ctx.quadraticCurveTo(r * 0.02, -r * 1.32, -r * 0.45, -r * 1.08);
+      ctx.stroke();
+      drawExpressiveEye(ctx, r * 0.6, -r * 0.18, r * 0.26, '#0f172a', { ...eyeInfo, blink: false });
+      drawCuteMouth(ctx, r * 0.96, r * 0.2, r * 0.34, mouth, '#991b1b', true);
+      return true;
+    }
+
+    case 'rocket_megaship': {
+      const fLen = 1.85 + Math.sin(t * 32) * 0.3;
+      const flG = ctx.createLinearGradient(-r * 0.95, 0, -r * fLen, 0);
+      flG.addColorStop(0, '#ffffff');
+      flG.addColorStop(0.4, '#fde047');
+      flG.addColorStop(0.75, '#f97316');
+      flG.addColorStop(1, 'rgba(255,60,0,0)');
+      ctx.fillStyle = flG;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.95, -r * 0.38); ctx.lineTo(-r * fLen, 0); ctx.lineTo(-r * 0.95, r * 0.38); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.45, -r * 0.48); ctx.lineTo(-r * 1.15, -r * 1.05); ctx.lineTo(-r * 0.96, -r * 0.24); ctx.closePath();
+      ctx.moveTo(-r * 0.45, r * 0.48); ctx.lineTo(-r * 1.15, r * 1.05); ctx.lineTo(-r * 0.96, r * 0.24); ctx.closePath();
+      ctx.fill();
+      const bG = ctx.createLinearGradient(0, -r * 0.6, 0, r * 0.6);
+      bG.addColorStop(0, '#ffffff');
+      bG.addColorStop(0.7, '#cbd5e1');
+      bG.addColorStop(1, '#64748b');
+      ctx.fillStyle = bG;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.24, r * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.72, -r * 0.48); ctx.lineTo(r * 1.48, 0); ctx.lineTo(r * 0.72, r * 0.48); ctx.closePath();
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.32, -r * 0.1, r * 0.26, '#0284c7', eyeInfo);
+      drawCuteMouth(ctx, r * 0.85, r * 0.22, r * 0.28, mouth, '#7f1d1d');
+      return true;
+    }
+
+    case 'orbital_ring': {
+      ctx.save();
+      ctx.rotate(t * 1.1);
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = Math.max(6, r * 0.22);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = '#38f8ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.92, 0); ctx.lineTo(r * 0.92, 0);
+      ctx.moveTo(0, -r * 0.92); ctx.lineTo(0, r * 0.92);
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#38f8ff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      drawExpressiveEye(ctx, -r * 0.18, -r * 0.08, r * 0.2, '#38f8ff', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.22, -r * 0.08, r * 0.2, '#38f8ff', eyeInfo);
+      drawCuteMouth(ctx, r * 0.04, r * 0.24, r * 0.22, mouth, '#38f8ff');
+      return true;
+    }
+
+    // --- REALM 8 & 9: STAR OCEAN TO MULTIVERSE ---
+    case 'comet_rider': {
+      const tail = ctx.createLinearGradient(0, 0, -r * 2.5, 0);
+      tail.addColorStop(0, '#38f8ff');
+      tail.addColorStop(0.5, '#a855f7');
+      tail.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = tail;
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.78); ctx.lineTo(-r * 2.5, 0); ctx.lineTo(0, r * 0.78); ctx.closePath();
+      ctx.fill();
+      const cG = ctx.createRadialGradient(-r * 0.15, -r * 0.15, r * 0.1, 0, 0, r * 0.98);
+      cG.addColorStop(0, '#ffffff');
+      cG.addColorStop(0.55, '#7dd3fc');
+      cG.addColorStop(1, '#0284c7');
+      ctx.fillStyle = cG;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.1, -r * 0.16, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.54, -r * 0.14, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.44, r * 0.28, r * 0.28, mouth, '#075985');
+      return true;
+    }
+
+    case 'cheese_moon': {
+      const g = ctx.createRadialGradient(-r * 0.28, -r * 0.28, r * 0.1, 0, 0, r * 1.05);
+      g.addColorStop(0, '#fffce0');
+      g.addColorStop(0.6, '#fde047');
+      g.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2);
+      ctx.fill();
+      for (const [cx, cy, cr] of [[-0.45, -0.35, 0.2], [-0.42, 0.38, 0.16], [0.42, 0.42, 0.15]]) {
+        ctx.fillStyle = 'rgba(161, 98, 7, 0.28)';
+        ctx.beginPath();
+        ctx.arc(cx * r, cy * r, cr * r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      drawExpressiveEye(ctx, -r * 0.14, -r * 0.14, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.36, -r * 0.14, r * 0.24, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.16, r * 0.34, r * 0.3, mouth, '#78350f');
+      return true;
+    }
+
+    case 'ringed_giant': {
+      ctx.save();
+      ctx.rotate(-0.28);
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.lineWidth = Math.max(5, r * 0.22);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.75, r * 0.45, 0, Math.PI, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r * 1.02);
+      g.addColorStop(0, '#fef08a');
+      g.addColorStop(0.5, isRainbow ? rb() : '#fb923c');
+      g.addColorStop(1, '#9a3412');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.18, -r * 0.16, r * 0.24, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.34, -r * 0.16, r * 0.24, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.12, r * 0.26, r * 0.28, mouth, '#7c2d12');
+      ctx.save();
+      ctx.rotate(-0.28);
+      ctx.strokeStyle = '#38f8ff';
+      ctx.lineWidth = Math.max(5, r * 0.22);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.75, r * 0.45, 0, 0, Math.PI);
+      ctx.stroke();
+      ctx.restore();
+      return true;
+    }
+
+    case 'golden_sun': {
+      const glow = ctx.createRadialGradient(0, 0, r * 0.45, 0, 0, r * 1.85);
+      glow.addColorStop(0, '#ffffff');
+      glow.addColorStop(0.45, '#fde047');
+      glow.addColorStop(0.75, '#f97316');
+      glow.addColorStop(1, 'rgba(249,115,22,0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff9c4';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.12, r * 0.24, '#9a3412', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.3, -r * 0.12, r * 0.24, '#9a3412', eyeInfo);
+      drawCuteMouth(ctx, r * 0.06, r * 0.32, r * 0.3, mouth, '#9a3412');
+      return true;
+    }
+
+    case 'quasar_pulsar': {
+      // Twin relativistic jets!
+      ctx.save();
+      ctx.rotate(-0.4 + Math.sin(t * 2) * 0.1);
+      const jG = ctx.createLinearGradient(0, -r * 2.2, 0, r * 2.2);
+      jG.addColorStop(0, 'rgba(56,248,255,0)');
+      jG.addColorStop(0.35, 'rgba(56,248,255,0.85)');
+      jG.addColorStop(0.5, '#ffffff');
+      jG.addColorStop(0.65, 'rgba(217,70,239,0.85)');
+      jG.addColorStop(1, 'rgba(217,70,239,0)');
+      ctx.fillStyle = jG;
+      ctx.fillRect(-r * 0.24, -r * 2.2, r * 0.48, r * 4.4);
+      ctx.restore();
+      const cG = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.05);
+      cG.addColorStop(0, '#ffffff');
+      cG.addColorStop(0.55, '#38f8ff');
+      cG.addColorStop(1, '#7c3aed');
+      ctx.fillStyle = cG;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.1, r * 0.22, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.28, -r * 0.1, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.05, r * 0.28, r * 0.26, mouth, '#3b0764');
+      return true;
+    }
+
+    case 'spiral_galaxy': {
+      ctx.save();
+      ctx.rotate(t * 1.1);
+      const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.65);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.35, '#fde047');
+      g.addColorStop(0.65, '#f472b6');
+      g.addColorStop(1, 'rgba(56,189,248,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2);
+      ctx.fill();
+      for (let arm = 0; arm < 4; arm++) {
+        ctx.save();
+        ctx.rotate((arm * Math.PI) / 2);
+        ctx.strokeStyle = arm % 2 === 0 ? '#f472b6' : '#38f8ff';
+        ctx.lineWidth = Math.max(4, r * 0.2);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(r * 0.35, 0, r * 0.68, 0, Math.PI * 1.2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.1, r * 0.22, '#0f172a', eyeInfo);
+      drawExpressiveEye(ctx, r * 0.26, -r * 0.1, r * 0.22, '#0f172a', eyeInfo);
+      drawCuteMouth(ctx, r * 0.04, r * 0.26, r * 0.26, mouth, '#701a75');
+      return true;
+    }
+
+    case 'galaxy_cluster':
+    case 'universe_bubble':
+    case 'multiverse_chomp': {
+      // Cosmic Web Titan -> Rainbow Universe Orb -> THE MULTIVERSE CHOMP KING!!
+      const isKing = shape === 'multiverse_chomp';
+      const isWeb = shape === 'galaxy_cluster';
+      const aura = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 2.4);
+      aura.addColorStop(0, isKing ? 'rgba(255,245,160,0.92)' : 'rgba(192,132,252,0.72)');
+      aura.addColorStop(0.45, isKing ? 'rgba(217,70,239,0.48)' : 'rgba(56,248,255,0.35)');
+      aura.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 2.4, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Orbiting mini-universes / cosmic web nodes!
+      const nodes = isKing ? 6 : 5;
+      for (let i = 0; i < nodes; i++) {
+        const a = t * 1.5 + (i * Math.PI * 2) / nodes;
+        const ox = Math.cos(a) * r * 1.52;
+        const oy = Math.sin(a) * r * 1.15;
+        ctx.strokeStyle = isWeb ? 'rgba(56,248,255,0.65)' : 'rgba(253,224,71,0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(ox, oy);
+        ctx.stroke();
+        ctx.fillStyle = `hsl(${(t * 120 + i * 60) % 360}, 95%, 68%)`;
+        ctx.beginPath();
+        ctx.arc(ox, oy, r * (isKing ? 0.26 : 0.2), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      // Main Iridescent Universe Core
+      const bG = ctx.createRadialGradient(-r * 0.28, -r * 0.28, r * 0.1, 0, 0, r * 1.05);
+      bG.addColorStop(0, '#ffffff');
+      bG.addColorStop(0.35, isKing ? '#fde047' : '#38f8ff');
+      bG.addColorStop(0.7, '#7c3aed');
+      bG.addColorStop(1, '#09021c');
+      ctx.fillStyle = bG;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.02, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fff9c4';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Glowing cosmic star eyes + joyful radiant smile!
+      drawStarShape(ctx, -r * 0.3, -r * 0.12, r * 0.24, '#fef08a');
+      drawStarShape(ctx, r * 0.3, -r * 0.12, r * 0.24, '#fef08a');
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = Math.max(3.5, r * 0.11);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, r * 0.16, r * (0.28 + mouth * 0.14), 0.12 * Math.PI, 0.88 * Math.PI);
+      ctx.stroke();
+      return true;
+    }
+
+    default:
+      return false;
+  }
+}
+
+/**
+ * Draws all the funny, wild, and cosmic NPC object shapes!
+ * Returns true if handled, false to fall back to core sprites.js shapes.
+ */
+export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
+  const { drawExpressiveEye, drawAngryBrow, drawStarShape } = helpers;
+  const [c1, c2, c3] = e.palette;
+
+  switch (e.shape) {
+    case 'dew_drop': {
+      const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.6, c1);
+      g.addColorStop(1, c2);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      return true;
+    }
+    case 'snail': {
+      ctx.fillStyle = c3;
+      ctx.beginPath();
+      ctx.ellipse(r * 0.1, r * 0.42, r * 0.92, r * 0.32, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.arc(-r * 0.12, -r * 0.05, r * 0.62, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = c2;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(-r * 0.12, -r * 0.05, r * 0.35, 0, Math.PI * 1.5);
+      ctx.stroke();
+      drawExpressiveEye(ctx, r * 0.72, r * 0.1, r * 0.18, '#0f172a', npcEye);
+      return true;
+    }
+    case 'tadpole': {
+      ctx.strokeStyle = c2;
+      ctx.lineWidth = Math.max(3, r * 0.22);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.5, 0);
+      ctx.quadraticCurveTo(-r * 1.1, wag * r * 1.4, -r * 1.65, -wag * r);
+      ctx.stroke();
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.ellipse(r * 0.15, 0, r * 0.78, r * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.48, -r * 0.16, r * 0.2, '#0f172a', npcEye);
+      return true;
+    }
+    case 'cookie_crumb': {
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = c3;
+      for (const [dx, dy] of [[-0.3, -0.2], [0.28, -0.15], [0, 0.32]]) {
+        ctx.beginPath();
+        ctx.arc(dx * r, dy * r, r * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      return true;
+    }
+    case 'paperclip': {
+      ctx.strokeStyle = c1;
+      ctx.lineWidth = Math.max(3, r * 0.18);
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.9, -r * 0.42, r * 1.8, r * 0.84, r * 0.42);
+      ctx.stroke();
+      ctx.strokeStyle = c3;
+      ctx.lineWidth = Math.max(2, r * 0.1);
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.55, -r * 0.22, r * 1.2, r * 0.44, r * 0.22);
+      ctx.stroke();
+      return true;
+    }
+    case 'lego_brick': {
+      ctx.fillStyle = c1;
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.95, -r * 0.35, r * 1.9, r * 0.92, 6);
+      ctx.fill();
+      ctx.stroke();
+      for (const sx of [-r * 0.52, 0, r * 0.52]) {
+        ctx.fillRect(sx - r * 0.18, -r * 0.62, r * 0.36, r * 0.3);
+      }
+      return true;
+    }
+    case 'sock': {
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.35, -r * 0.92, r * 0.65, r * 1.25, 10);
+      ctx.roundRect(-r * 0.35, r * 0.05, r * 1.2, r * 0.58, 12);
+      ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.fillRect(-r * 0.35, -r * 0.72, r * 0.65, r * 0.22);
+      return true;
+    }
+    case 'duck_toy': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.ellipse(-r * 0.1, r * 0.22, r * 0.88, r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.38, -r * 0.32, r * 0.48, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.ellipse(r * 0.86, -r * 0.24, r * 0.28, r * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+      drawExpressiveEye(ctx, r * 0.45, -r * 0.42, r * 0.18, '#0f172a', npcEye);
+      return true;
+    }
+    case 'slipper': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.ellipse(0, r * 0.18, r * 1.05, r * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.arc(r * 0.32, 0, r * 0.52, Math.PI, 0); ctx.fill();
+      drawExpressiveEye(ctx, r * 0.44, -r * 0.22, r * 0.18, '#0f172a', npcEye);
+      return true;
+    }
+    case 'cat_bowl': {
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.82, -r * 0.25); ctx.lineTo(r * 0.82, -r * 0.25);
+      ctx.lineTo(r * 1.05, r * 0.48); ctx.lineTo(-r * 1.05, r * 0.48); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.25, r * 0.82, r * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'toy_train': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 0.95, -r * 0.38, r * 1.85, r * 0.78, 8); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.fillRect(-r * 0.9, -r * 0.84, r * 0.72, r * 0.5);
+      ctx.fillStyle = c3;
+      ctx.fillRect(r * 0.42, -r * 0.8, r * 0.26, r * 0.44);
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(-r * 0.55, r * 0.48, r * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.5, r * 0.48, r * 0.28, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'robo_vac_obj': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.02, r * 0.82, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = c2; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 0.72, r * 0.56, 0, 0, Math.PI * 2); ctx.stroke();
+      drawExpressiveEye(ctx, r * 0.35, -r * 0.14, r * 0.2, c2, npcEye);
+      if (dangerous) drawAngryBrow(ctx, r * 0.35, -r * 0.4, r * 0.24);
+      return true;
+    }
+    case 'pillow': {
+      ctx.fillStyle = c1;
+      ctx.strokeStyle = c3; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.roundRect(-r * 0.92, -r * 0.65, r * 1.84, r * 1.3, r * 0.38); ctx.fill(); ctx.stroke();
+      return true;
+    }
+    case 'lamp': {
+      ctx.fillStyle = '#92400e';
+      ctx.fillRect(-r * 0.16, 0, r * 0.32, r * 0.78);
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.52, -r * 0.84); ctx.lineTo(r * 0.52, -r * 0.84);
+      ctx.lineTo(r * 0.92, r * 0.08); ctx.lineTo(-r * 0.92, r * 0.08); ctx.closePath();
+      ctx.fill();
+      return true;
+    }
+    case 'sofa_obj': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 1.02, -r * 0.68, r * 2.04, r * 1.24, 14); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.roundRect(-r * 1.15, -r * 0.12, r * 0.32, r * 0.74, 10); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(r * 0.83, -r * 0.12, r * 0.32, r * 0.74, 10); ctx.fill();
+      drawExpressiveEye(ctx, r * 0.3, -r * 0.28, r * 0.2, '#0f172a', npcEye);
+      if (dangerous) drawAngryBrow(ctx, r * 0.3, -r * 0.52, r * 0.24);
+      return true;
+    }
+    case 'tv_obj': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 1.05, -r * 0.72, r * 2.1, r * 1.32, 10); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.roundRect(-r * 0.88, -r * 0.56, r * 1.76, r * 1.0, 6); ctx.fill();
+      return true;
+    }
+    case 'bookshelf': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 0.78, -r * 1.02, r * 1.56, r * 2.04, 8); ctx.fill();
+      const bCols = [c2, c3, '#fde047', '#22c55e'];
+      for (let row = 0; row < 3; row++) {
+        for (let b = 0; b < 4; b++) {
+          ctx.fillStyle = bCols[(row + b) % 4];
+          ctx.fillRect(-r * 0.62 + b * r * 0.32, -r * 0.85 + row * r * 0.62, r * 0.24, r * 0.45);
+        }
+      }
+      return true;
+    }
+    case 'piano': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 1.02, -r * 0.72, r * 2.04, r * 1.36, 16); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-r * 0.84, r * 0.12, r * 1.68, r * 0.38);
+      ctx.fillStyle = '#0f172a';
+      for (let k = -3; k <= 3; k++) {
+        ctx.fillRect(k * r * 0.22 - r * 0.05, r * 0.12, r * 0.1, r * 0.22);
+      }
+      return true;
+    }
+    case 'snowflake_obj': {
+      ctx.rotate(t * 1.3);
+      ctx.strokeStyle = c1; ctx.lineWidth = Math.max(3, r * 0.16); ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke();
+      }
+      return true;
+    }
+    case 'icicle': {
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.45, -r * 0.85); ctx.lineTo(r * 0.45, -r * 0.85); ctx.lineTo(0, r * 1.05); ctx.closePath();
+      ctx.fill();
+      return true;
+    }
+    case 'puck_obj': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.ellipse(0, 0, r * 1.02, r * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = c2; ctx.lineWidth = 3; ctx.stroke();
+      return true;
+    }
+    case 'ice_skate': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 0.55, -r * 0.82, r * 0.85, r * 1.15, 10); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(-r * 0.55, -r * 0.05, r * 1.35, r * 0.55, 12); ctx.fill();
+      ctx.strokeStyle = c2; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-r * 0.65, r * 0.66); ctx.lineTo(r * 0.92, r * 0.66); ctx.stroke();
+      return true;
+    }
+    case 'hockey_stick': {
+      ctx.strokeStyle = c1; ctx.lineWidth = Math.max(5, r * 0.22); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-r * 0.72, -r * 0.92); ctx.lineTo(r * 0.2, r * 0.55); ctx.lineTo(r * 1.05, r * 0.55); ctx.stroke();
+      return true;
+    }
+    case 'hockey_player': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 0.62, -r * 0.25, r * 1.24, r * 1.05, 12); ctx.fill();
+      ctx.fillStyle = c3;
+      ctx.beginPath(); ctx.arc(0, -r * 0.56, r * 0.46, 0, Math.PI * 2); ctx.fill();
+      drawExpressiveEye(ctx, r * 0.16, -r * 0.56, r * 0.18, '#0f172a', npcEye);
+      if (dangerous) drawAngryBrow(ctx, r * 0.16, -r * 0.8, r * 0.24);
+      return true;
+    }
+    case 'goalie_net': {
+      ctx.strokeStyle = c1; ctx.lineWidth = Math.max(4, r * 0.16);
+      ctx.strokeRect(-r * 0.95, -r * 0.65, r * 1.9, r * 1.3);
+      ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 1.6;
+      for (let g = -2; g <= 2; g++) {
+        ctx.beginPath(); ctx.moveTo(g * r * 0.35, -r * 0.65); ctx.lineTo(g * r * 0.35, r * 0.65); ctx.stroke();
+      }
+      return true;
+    }
+    case 'zamboni_obj':
+    case 'bus_obj':
+    case 'truck_obj':
+    case 'car_obj': {
+      const isCar = e.shape === 'car_obj';
+      const isBus = e.shape === 'bus_obj';
+      const vG = ctx.createLinearGradient(0, -r * 0.75, 0, r * 0.55);
+      vG.addColorStop(0, c1);
+      vG.addColorStop(1, c2);
+      ctx.fillStyle = vG;
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-r * 1.14, -r * (isCar ? 0.35 : 0.68), r * 2.28, r * (isCar ? 0.82 : 1.16), 12);
+      ctx.fill();
+      ctx.stroke();
+      if (isCar) {
+        ctx.beginPath(); ctx.roundRect(-r * 0.55, -r * 0.78, r * 1.15, r * 0.52, 10); ctx.fill(); ctx.stroke();
+      }
+      // Side windows & headlight glow!
+      ctx.fillStyle = c3;
+      if (isBus) {
+        for (let w = -2; w <= 1; w++) {
+          ctx.beginPath(); ctx.roundRect(w * r * 0.42 - r * 0.1, -r * 0.5, r * 0.32, r * 0.36, 4); ctx.fill();
+        }
+      } else {
+        ctx.beginPath(); ctx.roundRect(r * 0.24, -r * 0.52, r * 0.7, r * 0.38, 6); ctx.fill();
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(r * 1.1, r * 0.16, r * 0.14, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(-r * 0.64, r * 0.54, r * 0.31, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.64, r * 0.54, r * 0.31, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.arc(-r * 0.64, r * 0.54, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.64, r * 0.54, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      drawExpressiveEye(ctx, r * 0.66, -r * 0.32, r * 0.19, '#0f172a', npcEye);
+      if (dangerous) drawAngryBrow(ctx, r * 0.66, -r * 0.56, r * 0.24);
+      return true;
+    }
+    case 'pine_tree': {
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-r * 0.18, r * 0.45, r * 0.36, r * 0.48);
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.88, r * 0.52); ctx.lineTo(-r * 0.88, r * 0.52); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c3;
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.38, -r * 0.35); ctx.lineTo(-r * 0.38, -r * 0.35); ctx.closePath(); ctx.fill();
+      return true;
+    }
+    case 'chalet': {
+      ctx.fillStyle = c1; ctx.fillRect(-r * 0.82, -r * 0.15, r * 1.64, r * 0.92);
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.98); ctx.lineTo(r * 1.08, -r * 0.08); ctx.lineTo(-r * 1.08, -r * 0.08); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c3; ctx.fillRect(-r * 0.32, r * 0.12, r * 0.26, r * 0.28); ctx.fillRect(r * 0.12, r * 0.12, r * 0.26, r * 0.28);
+      return true;
+    }
+    case 'yeti': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.ellipse(0, -r * 0.1, r * 0.58, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.16, r * 0.2, '#0f172a', npcEye);
+      drawExpressiveEye(ctx, r * 0.22, -r * 0.16, r * 0.2, '#0f172a', npcEye);
+      if (dangerous) drawAngryBrow(ctx, 0, -r * 0.42, r * 0.45);
+      return true;
+    }
+    case 'mountain_obj': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.08); ctx.lineTo(r * 1.1, r * 0.78); ctx.lineTo(-r * 1.1, r * 0.78); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c3;
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.08); ctx.lineTo(r * 0.46, -r * 0.28); ctx.lineTo(-r * 0.46, -r * 0.28); ctx.closePath(); ctx.fill();
+      return true;
+    }
+    case 'cone': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.96); ctx.lineTo(r * 0.72, r * 0.75); ctx.lineTo(-r * 0.72, r * 0.75); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c2; ctx.fillRect(-r * 0.36, -r * 0.1, r * 0.72, r * 0.24);
+      return true;
+    }
+    case 'skateboard':
+    case 'scooter':
+    case 'bike_obj': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 1.0, -r * 0.15, r * 2.0, r * 0.34, 12); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(-r * 0.58, r * 0.38, r * 0.26, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.58, r * 0.38, r * 0.26, 0, Math.PI * 2); ctx.fill();
+      if (e.shape !== 'skateboard') {
+        ctx.strokeStyle = c2; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(r * 0.58, r * 0.1); ctx.lineTo(r * 0.48, -r * 0.85); ctx.stroke();
+      }
+      return true;
+    }
+    case 'mailbox':
+    case 'hydrant':
+    case 'dumpster':
+    case 'hotdog_cart':
+    case 'picnic_table': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 0.84, -r * 0.65, r * 1.68, r * 1.15, 12); ctx.fill();
+      ctx.fillStyle = c2;
+      ctx.fillRect(-r * 0.84, -r * 0.65, r * 1.68, r * 0.32);
+      return true;
+    }
+    case 'skyscraper': {
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.roundRect(-r * 0.62, -r * 1.15, r * 1.24, r * 2.2, 6); ctx.fill();
+      ctx.fillStyle = c3;
+      for (let ry = 0; ry < 5; ry++) {
+        for (let cx = -1; cx <= 1; cx++) {
+          ctx.fillRect(cx * r * 0.34 - r * 0.1, -r * 0.95 + ry * r * 0.4, r * 0.2, r * 0.24);
+        }
+      }
+      return true;
+    }
+    case 'berry':
+    case 'dumpling': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c3;
+      ctx.beginPath(); ctx.ellipse(-r * 0.24, -r * 0.28, r * 0.28, r * 0.15, -0.4, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'donut': {
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.84, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'cupcake': {
+      ctx.fillStyle = c3;
+      ctx.beginPath(); ctx.moveTo(-r * 0.68, 0); ctx.lineTo(r * 0.68, 0); ctx.lineTo(r * 0.5, r * 0.82); ctx.lineTo(-r * 0.5, r * 0.82); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.arc(0, -r * 0.15, r * 0.72, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.arc(0, -r * 0.88, r * 0.2, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'taco': {
+      ctx.fillStyle = c2; ctx.beginPath(); ctx.arc(0, r * 0.15, r * 0.94, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = c1; ctx.beginPath(); ctx.arc(0, r * 0.28, r * 0.96, Math.PI, 0); ctx.fill();
+      return true;
+    }
+    case 'burger': {
+      ctx.fillStyle = c1; ctx.beginPath(); ctx.arc(0, -r * 0.15, r * 0.92, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = c2; ctx.fillRect(-r * 0.95, -r * 0.15, r * 1.9, r * 0.22);
+      ctx.fillStyle = '#78350f'; ctx.fillRect(-r * 0.92, r * 0.06, r * 1.84, r * 0.28);
+      ctx.fillStyle = c1; ctx.beginPath(); ctx.roundRect(-r * 0.9, r * 0.34, r * 1.8, r * 0.36, 10); ctx.fill();
+      drawExpressiveEye(ctx, r * 0.34, -r * 0.45, r * 0.18, '#0f172a', npcEye);
+      if (dangerous) drawAngryBrow(ctx, r * 0.34, -r * 0.68, r * 0.24);
+      return true;
+    }
+    case 'pizza_slice': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.moveTo(r * 1.05, 0); ctx.lineTo(-r * 0.88, -r * 0.72); ctx.lineTo(-r * 0.88, r * 0.72); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c3; ctx.fillRect(-r * 0.98, -r * 0.74, r * 0.24, r * 1.48);
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.arc(-r * 0.25, -r * 0.2, r * 0.18, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.2, r * 0.14, r * 0.16, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'ferris_wheel':
+    case 'rollercoaster': {
+      ctx.rotate(t * 0.7);
+      ctx.strokeStyle = c1; ctx.lineWidth = Math.max(4, r * 0.15);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        ctx.fillStyle = i % 2 === 0 ? c2 : c3;
+        ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92, r * 0.2, 0, Math.PI * 2); ctx.fill();
+      }
+      return true;
+    }
+    case 'lighthouse': {
+      ctx.fillStyle = c2;
+      ctx.beginPath(); ctx.moveTo(-r * 0.35, -r * 0.8); ctx.lineTo(r * 0.35, -r * 0.8); ctx.lineTo(r * 0.56, r * 0.95); ctx.lineTo(-r * 0.56, r * 0.95); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = c1; ctx.fillRect(-r * 0.44, -r * 0.2, r * 0.88, r * 0.35);
+      ctx.fillStyle = c3; ctx.beginPath(); ctx.arc(0, -r * 0.9, r * 0.3, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'flag_obj': {
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(-r * 0.55, -r * 0.95); ctx.lineTo(-r * 0.55, r * 0.95); ctx.stroke();
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.roundRect(-r * 0.52, -r * 0.92, r * 1.25, r * 0.78, 6); ctx.fill();
+      drawStarShape(ctx, r * 0.1, -r * 0.52, r * 0.24, c2);
+      return true;
+    }
+    case 'country_blob':
+    case 'vatican_obj':
+    case 'italy_obj':
+    case 'russia_obj': {
+      const g = ctx.createLinearGradient(-r, -r, r, r);
+      g.addColorStop(0, c1); g.addColorStop(0.5, c2); g.addColorStop(1, c3);
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      if (e.shape === 'italy_obj') {
+        ctx.moveTo(-r * 0.4, -r * 0.95); ctx.lineTo(r * 0.18, -r * 0.95); ctx.lineTo(r * 0.4, r * 0.25);
+        ctx.lineTo(r * 1.05, r * 0.55); ctx.lineTo(r * 0.4, r * 0.9); ctx.lineTo(-r * 0.4, r * 0.72); ctx.closePath();
+      } else {
+        ctx.ellipse(0, 0, r * 1.08, r * 0.72, 0, 0, Math.PI * 2);
+      }
+      ctx.fill(); ctx.stroke();
+      drawExpressiveEye(ctx, r * 0.25, -r * 0.14, r * 0.2, '#0f172a', npcEye);
+      if (dangerous) drawAngryBrow(ctx, r * 0.25, -r * 0.38, r * 0.24);
+      return true;
+    }
+    case 'seagull_obj': {
+      ctx.strokeStyle = c1; ctx.lineWidth = Math.max(4, r * 0.2); ctx.lineCap = 'round';
+      const fl = Math.sin(e.phase * 1.4) * r * 0.45;
+      ctx.beginPath(); ctx.moveTo(-r * 0.95, fl); ctx.quadraticCurveTo(-r * 0.45, -r * 0.45, 0, 0);
+      ctx.quadraticCurveTo(r * 0.45, -r * 0.45, r * 0.95, fl); ctx.stroke();
+      return true;
+    }
+    case 'kite_obj': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(r * 0.78, 0); ctx.lineTo(0, r); ctx.lineTo(-r * 0.78, 0); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = c2; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.moveTo(-r * 0.78, 0); ctx.lineTo(r * 0.78, 0); ctx.stroke();
+      return true;
+    }
+    case 'cloud_obj': {
+      ctx.fillStyle = c1;
+      ctx.beginPath(); ctx.arc(-r * 0.45, r * 0.1, r * 0.48, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -r * 0.18, r * 0.56, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.48, r * 0.1, r * 0.46, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'plane_obj': {
+      // Sculpted toy airplane with swept wings, tail fin & glowing cockpit!
+      ctx.fillStyle = c2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.15, -r * 0.15);
+      ctx.lineTo(-r * 0.58, -r * 0.96);
+      ctx.lineTo(r * 0.08, -r * 0.96);
+      ctx.lineTo(r * 0.32, -r * 0.15);
+      ctx.closePath();
+      ctx.fill();
+      // Tail stabilizer
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.92, -r * 0.1);
+      ctx.lineTo(-r * 1.24, -r * 0.62);
+      ctx.lineTo(-r * 0.72, -r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      // Fuselage
+      ctx.fillStyle = c1;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 1.22, r * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Cockpit window
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(r * 0.58, -r * 0.1, r * 0.32, r * 0.16, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Lower wing
+      ctx.fillStyle = c2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.1, r * 0.1);
+      ctx.lineTo(-r * 0.45, r * 0.78);
+      ctx.lineTo(r * 0.15, r * 0.78);
+      ctx.lineTo(r * 0.35, r * 0.1);
+      ctx.closePath();
+      ctx.fill();
+      return true;
+    }
+    case 'castle_obj': {
+      ctx.fillStyle = c1; ctx.fillRect(-r * 0.78, -r * 0.22, r * 1.56, r * 0.95);
+      ctx.fillStyle = c2;
+      for (const tx of [-r * 0.65, 0, r * 0.65]) {
+        ctx.beginPath(); ctx.moveTo(tx, -r * 1.05); ctx.lineTo(tx + r * 0.28, -r * 0.22); ctx.lineTo(tx - r * 0.28, -r * 0.22); ctx.closePath(); ctx.fill();
+      }
+      return true;
+    }
+    case 'nebula_obj':
+    case 'filament_obj': {
+      const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.35);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, c1); g.addColorStop(0.8, c2); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.35, 0, Math.PI * 2); ctx.fill();
+      drawStarShape(ctx, 0, 0, r * 0.52, c3);
+      return true;
+    }
+    case 'pulsar_obj': {
+      ctx.rotate(t * 2.2);
+      const jG = ctx.createLinearGradient(0, -r * 1.85, 0, r * 1.85);
+      jG.addColorStop(0, 'rgba(56,248,255,0)');
+      jG.addColorStop(0.35, 'rgba(56,248,255,0.82)');
+      jG.addColorStop(0.5, '#ffffff');
+      jG.addColorStop(0.65, 'rgba(192,132,252,0.82)');
+      jG.addColorStop(1, 'rgba(192,132,252,0)');
+      ctx.fillStyle = jG;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.22, -r * 1.85); ctx.lineTo(r * 0.22, -r * 1.85);
+      ctx.lineTo(r * 0.08, 0); ctx.lineTo(r * 0.22, r * 1.85);
+      ctx.lineTo(-r * 0.22, r * 1.85); ctx.lineTo(-r * 0.08, 0); ctx.closePath();
+      ctx.fill();
+      const cG = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 0.95);
+      cG.addColorStop(0, '#ffffff');
+      cG.addColorStop(0.5, c1);
+      cG.addColorStop(1, 'rgba(56,248,255,0)');
+      ctx.fillStyle = cG;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
+    case 'mini_bh_obj': {
+      const g = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.45);
+      g.addColorStop(0, c1); g.addColorStop(0.55, c2); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#04010d'; ctx.strokeStyle = c3; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      return true;
+    }
+    case 'universe_obj': {
+      const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 1.05);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, c3); g.addColorStop(0.8, c2); g.addColorStop(1, '#1e1b4b');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = c1; ctx.lineWidth = 3; ctx.stroke();
+      drawStarShape(ctx, 0, 0, r * 0.45, c1);
+      return true;
+    }
+    default:
+      return false;
+  }
+}

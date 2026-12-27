@@ -275,6 +275,26 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <circle cx="32" cy="40" r="4" fill="#fde047"/>
       `, cls);
 
+    case 'atlas':
+      return wrap(`
+        <rect x="10" y="12" width="44" height="40" rx="8" fill="#6366f1" stroke="#fff" stroke-width="3"/>
+        <path d="M32 12 V52" stroke="#fff" stroke-width="3"/>
+        <circle cx="21" cy="28" r="5.5" fill="#fde047"/>
+        <path d="M38 24 H48 M38 33 H48 M38 42 H45" stroke="#5ef2ff" stroke-width="3.5" stroke-linecap="round"/>
+      `, cls);
+
+    case 'key':
+      return wrap(`
+        <circle cx="22" cy="26" r="11" fill="#fde047" stroke="#fff" stroke-width="3"/>
+        <circle cx="22" cy="26" r="4" fill="#7c2d12"/>
+        <path d="M31 33 L52 52 M43 43 L49 37 M48 48 L54 42" stroke="#fde047" stroke-width="5.5" stroke-linecap="round"/>
+      `, cls);
+
+    case 'close':
+      return wrap(`
+        <path d="M18 18 L46 46 M46 18 L18 46" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
+      `, cls);
+
     default:
       return wrap(`<circle cx="32" cy="32" r="18" fill="#5ef2ff"/>`, cls);
   }

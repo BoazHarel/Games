@@ -8,14 +8,33 @@
  * relativistic Black Hole, Helper Buddy, Treasure Chests, and Giant Boss.
  */
 
+import { STAGES } from './stages.js';
+import { drawExtendedHero, drawExtendedNpc } from './sprites-funny.js';
+
 export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
   const player = state.player;
-  const stageIdx = state.stageIndex;
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  const heroShape = stage.heroShape || 'reef_fish';
   const t = state.time;
   const isRainbow = state.activeEvent?.type === 'rainbow_rush';
 
   ctx.save();
   ctx.translate(screenX, screenY);
+
+  // Soft 3D depth drop shadow + subtle hero spotlight rim so hero pops vividly over painted worlds!
+  if (!stage.isSpace) {
+    ctx.fillStyle = 'rgba(4, 16, 36, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(0, visR * 0.88, visR * 0.92, visR * 0.28, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const heroRim = ctx.createRadialGradient(0, 0, visR * 0.35, 0, 0, visR * 1.55);
+  heroRim.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+  heroRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = heroRim;
+  ctx.beginPath();
+  ctx.arc(0, 0, visR * 1.55, 0, Math.PI * 2);
+  ctx.fill();
 
   // Tactile squash-and-stretch on chomp + gentle swim breath!
   const chompPulse = player.chompTimer > 0 ? Math.sin((player.chompTimer / 0.26) * Math.PI) : 0;
@@ -52,8 +71,8 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
     ctx.fill();
   }
 
-  // Stage 6: SUPERMASSIVE BLACK HOLE (radial cosmic majesty + wearable cosmic crown/hat!)
-  if (stageIdx === 6) {
+  // Radial cosmic singularities (Black Hole, Multiverse King, Universe Orb, Galaxy Cluster, Spiral Galaxy, Quasar)
+  if (heroShape === 'black_hole') {
     ctx.scale(sx, sy);
     drawBlackHolePlayer(ctx, visR, t, player, chompPulse);
     if (state.selectedHat && state.selectedHat !== 'none') {
@@ -68,14 +87,20 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
   }
 
   // Smooth orientation without flipping upside-down!
-  const tilt = player.facing < 0
-    ? Math.atan2(player.vy, -player.vx) * 0.44
-    : Math.atan2(player.vy, player.vx) * 0.44;
-  ctx.rotate(clampAngle(tilt));
-  ctx.scale(player.facing * sx, sy);
+  const isRadialHero = [
+    'spark_crumb', 'snowflake', 'hockey_arena', 'glacier_mountain', 'pizza_wheel',
+    'birthday_cake', 'vatican_city', 'giant_russia', 'orbital_ring', 'cheese_moon',
+    'ringed_giant', 'golden_sun', 'quasar_pulsar', 'spiral_galaxy', 'galaxy_cluster',
+    'universe_bubble', 'multiverse_chomp',
+  ].includes(heroShape);
 
-  // Convert world look vector into local facing space for expressive eye tracking!
-  const localLookX = clamp(player.eyeLookX * player.facing, -1, 1);
+  const tilt = player.facing < 0
+    ? Math.atan2(player.vy, -player.vx) * 0.36
+    : Math.atan2(player.vy, player.vx) * 0.36;
+  ctx.rotate(isRadialHero ? clampAngle(tilt * 0.35) : clampAngle(tilt));
+  ctx.scale((isRadialHero ? 1 : player.facing) * sx, sy);
+
+  const localLookX = clamp(player.eyeLookX * (isRadialHero ? 1 : player.facing), -1, 1);
   const localLookY = clamp(player.eyeLookY, -1, 1);
   const eyeInfo = {
     lx: localLookX,
@@ -88,64 +113,22 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
   const wag = Math.sin(player.swimPhase) * 0.28;
   const mouth = Math.max(player.mouthOpen * 0.78, chompPulse);
 
-  let hatX = visR * 0.28;
-  let hatY = -visR * 0.78;
-  let hatScale = visR * 0.56;
-
-  switch (stageIdx) {
-    case 0:
-      drawHeroMicrobe(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
-      hatX = visR * 0.12;
-      hatY = -visR * 0.86;
-      hatScale = visR * 0.52;
-      break;
-    case 1:
-      drawHeroReefFish(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
-      hatX = visR * 0.25;
-      hatY = -visR * 0.78;
-      hatScale = visR * 0.54;
-      break;
-    case 2:
-      drawHeroOceanShark(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
-      hatX = visR * 0.36;
-      hatY = -visR * 0.66;
-      hatScale = visR * 0.5;
-      break;
-    case 3:
-      drawHeroAbyssDragon(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
-      hatX = visR * 0.32;
-      hatY = -visR * 0.76;
-      hatScale = visR * 0.54;
-      break;
-    case 4:
-      drawHeroMegaWhale(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
-      hatX = visR * 0.36;
-      hatY = -visR * 0.84;
-      hatScale = visR * 0.56;
-      break;
-    case 5:
-      drawHeroSpaceWhale(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
-      hatX = visR * 0.34;
-      hatY = -visR * 0.82;
-      hatScale = visR * 0.56;
-      break;
-    default:
-      drawHeroReefFish(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
-      break;
-  }
+  drawHeroByShape(ctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo);
 
   // Draw chosen unlockable hat/accessory!
   if (state.selectedHat && state.selectedHat !== 'none') {
+    const hatX = isRadialHero ? 0 : visR * 0.26;
+    const hatY = heroShape === 'glacier_mountain' || heroShape === 'birthday_cake' ? -visR * 1.18 : -visR * 0.84;
     ctx.save();
     ctx.translate(hatX, hatY);
-    ctx.rotate(-0.08 + wag * 0.14);
-    drawPlayerHat(ctx, state.selectedHat, hatScale, t);
+    ctx.rotate(-0.06 + wag * 0.12);
+    drawPlayerHat(ctx, state.selectedHat, visR * 0.54, t);
     ctx.restore();
   }
 
   // Cute spinning dizzy stars if bumped
   if (player.dizzyTimer > 0) {
-    ctx.scale(player.facing, 1);
+    ctx.scale(isRadialHero ? 1 : player.facing, 1);
     for (let k = 0; k < 3; k++) {
       const a = t * 7 + (k * Math.PI * 2) / 3;
       drawStarShape(ctx, Math.cos(a) * visR * 0.85, -visR * 0.95 + Math.sin(a) * 9, 7, '#ffe66d');
@@ -153,6 +136,66 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
   }
 
   ctx.restore();
+}
+
+export function drawHeroByShape(ctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo) {
+  switch (heroShape) {
+    case 'microbe':
+      drawHeroMicrobe(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
+      return;
+    case 'reef_fish':
+      drawHeroReefFish(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
+      return;
+    case 'ocean_shark':
+      drawHeroOceanShark(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
+      return;
+    case 'abyss_dragon':
+      drawHeroAbyssDragon(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
+      return;
+    case 'mega_whale':
+      drawHeroMegaWhale(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
+      return;
+    case 'space_whale':
+      drawHeroSpaceWhale(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
+      return;
+    case 'black_hole':
+      drawBlackHolePlayer(ctx, visR, t, { angle: 0, eyeLookX: 0.2, eyeLookY: 0 }, mouth);
+      return;
+    default: {
+      const handled = drawExtendedHero(ctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo, {
+        drawExpressiveEye,
+        drawCuteMouth,
+        drawStarShape,
+      });
+      if (!handled) {
+        drawHeroReefFish(ctx, visR, t, wag, mouth, isRainbow, eyeInfo);
+      }
+    }
+  }
+}
+
+const stickerCache = new Map();
+/**
+ * Renders a crisp, glossy 88x88 transparent PNG sticker of ANY of the 56 stages
+ * directly using the exact live sprite renderer (cached once per stage!).
+ */
+export function getStageStickerDataUrl(stageIndex) {
+  if (stickerCache.has(stageIndex)) return stickerCache.get(stageIndex);
+  if (typeof document === 'undefined') return '';
+  const stage = STAGES[stageIndex] || STAGES[0];
+  const c = document.createElement('canvas');
+  c.width = 88;
+  c.height = 88;
+  const g = c.getContext('2d');
+  if (!g) return '';
+  g.save();
+  g.translate(44, 46);
+  const rad = stage.heroShape === 'black_hole' || stage.heroShape === 'multiverse_chomp' ? 19 : 23;
+  drawHeroByShape(g, stage.heroShape, rad, 0.8, 0.12, 0.15, false, { lx: 0.65, ly: -0.1, widen: 0, happy: false, blink: false });
+  g.restore();
+  const url = c.toDataURL('image/png');
+  stickerCache.set(stageIndex, url);
+  return url;
 }
 
 function drawPlayerHat(ctx, hatId, s, t) {
@@ -980,7 +1023,20 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t) {
     ctx.stroke();
   }
 
-  const isRadial = ['diatom', 'planet', 'sun', 'moon', 'asteroid', 'galaxy', 'ufo', 'island', 'balloon', 'jelly', 'octopus'].includes(e.shape);
+  // Soft ambient ground/depth shadow so every NPC pops vividly against painted backdrops!
+  ctx.fillStyle = 'rgba(4, 14, 32, 0.22)';
+  ctx.beginPath();
+  ctx.ellipse(0, r * 0.78, r * 0.78, r * 0.22, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  const isRadial = [
+    'diatom', 'planet', 'sun', 'moon', 'asteroid', 'galaxy', 'ufo', 'island', 'balloon', 'jelly', 'octopus',
+    'dew_drop', 'cookie_crumb', 'lego_brick', 'cat_bowl', 'pillow', 'lamp', 'bookshelf', 'piano',
+    'snowflake_obj', 'icicle', 'puck_obj', 'goalie_net', 'pine_tree', 'chalet', 'yeti', 'mountain_obj',
+    'cone', 'mailbox', 'hydrant', 'skyscraper', 'berry', 'dumpling', 'donut', 'cupcake', 'taco', 'burger',
+    'ferris_wheel', 'rollercoaster', 'lighthouse', 'country_blob', 'vatican_obj', 'russia_obj',
+    'kite_obj', 'cloud_obj', 'castle_obj', 'nebula_obj', 'pulsar_obj', 'mini_bh_obj', 'filament_obj', 'universe_obj',
+  ].includes(e.shape);
   if (!isRadial) {
     ctx.scale(e.facing, 1);
   }
@@ -994,6 +1050,11 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t) {
     happy: false,
     blink: false,
   };
+
+  if (drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, { drawExpressiveEye, drawAngryBrow, drawStarShape })) {
+    ctx.restore();
+    return;
+  }
 
   switch (e.shape) {
     case 'diatom': {
@@ -1929,7 +1990,23 @@ export function drawHelperBuddy(ctx, helper, t) {
   ctx.scale(helper.facing, 1);
   const wag = Math.sin(helper.phase) * 0.25;
 
-  if (helper.kind === 'star_comet') {
+  if (helper.kind === 'turbo_drone') {
+    // Adorable Turbo Mini-Drone Helper with spinning top propeller!
+    ctx.strokeStyle = '#38f8ff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(-20 * Math.cos(t * 28), -19);
+    ctx.lineTo(20 * Math.cos(t * 28), -19);
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 20, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    drawCuteEye(ctx, 7, -2, 5.5);
+  } else if (helper.kind === 'star_comet') {
     // Adorable Baby Star-Comet helper!
     const tail = ctx.createLinearGradient(0, 0, -56, 0);
     tail.addColorStop(0, '#ffe66d');

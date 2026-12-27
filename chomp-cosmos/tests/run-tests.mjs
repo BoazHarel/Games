@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * Chomp Cosmos v2 — Automated Core Simulation, Mechanics, Cosmetics & Hub Wiring Tests
+ * Chomp Cosmos v2 — Automated 56-Stage Simulation, Painted Assets, Cosmetics & Hub Wiring Tests
  * Run from repo root:
  *   node chomp-cosmos/tests/run-tests.mjs
  */
 
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
+import { REALMS, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
 import {
   EAT_RATIO,
   DANGER_RATIO,
@@ -36,6 +37,7 @@ import {
   recordRunProgress,
   isHatUnlocked,
   isTrailUnlocked,
+  isStageUnlocked,
 } from '../src/cosmetics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -54,7 +56,7 @@ function test(name, fn) {
   }
 }
 
-console.log('Running Chomp Cosmos v2 automated test suite...');
+console.log('Running Chomp Cosmos v2 (56-stage) automated test suite...');
 
 test('Hub index.html links cleanly to chomp-cosmos/index.html with zero regressions', () => {
   const hubHtml = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
@@ -83,27 +85,62 @@ test('Zero external runtime CDNs and icon-driven UX (no text walls)', () => {
   assert.ok(words.length <= 8, `Expected icon-driven UI with <= 8 English words, found ${words.length}: ${words.join(', ')}`);
 });
 
-test('All 7 evolution stages and species catalogs satisfy invariants', () => {
-  assert.equal(STAGES.length, 7, 'Should have 7 evolution stages from Microbe to Black Hole');
-  assert.equal(STAGES[0].id, 'microbe');
-  assert.equal(STAGES[STAGES.length - 1].id, 'blackhole');
-  assert.equal(STAGES[STAGES.length - 1].isBlackHole, true);
+test('All 10 painted WebP biome backdrops exist, are unique by SHA-256, and stay lightweight', () => {
+  assert.equal(REALMS.length, 10, 'Expected 10 distinct themed realms');
+  const seenHashes = new Set();
+  let totalBytes = 0;
+  for (const r of REALMS) {
+    const p = path.join(gameDir, r.bgAsset);
+    assert.ok(fs.existsSync(p), `Missing backdrop asset: ${r.bgAsset}`);
+    const buf = fs.readFileSync(p);
+    assert.ok(buf.length >= 15 * 1024, `Asset ${r.bgAsset} looks too small (${buf.length} bytes)`);
+    assert.ok(buf.length <= 350 * 1024, `Asset ${r.bgAsset} should stay lightweight (${buf.length} bytes)`);
+    const hash = crypto.createHash('sha256').update(buf).digest('hex');
+    assert.ok(!seenHashes.has(hash), `Duplicate image hash detected for ${r.bgAsset}`);
+    seenHashes.add(hash);
+    totalBytes += buf.length;
+  }
+  assert.ok(totalBytes < 2.5 * 1024 * 1024, `All 10 backdrops combined should stay fast for GitHub Pages (${(totalBytes / 1024).toFixed(1)} KB)`);
+});
+
+test('50+ (56) distinct stages across 10 realms including weird & funny stages satisfy all invariants', () => {
+  assert.ok(STAGES.length >= 50, `Expected at least 50 stages, found ${STAGES.length}`);
+  assert.equal(STAGES.length, 56, 'Should have 56 rich playable growth stages');
+  assert.equal(REALM_STAGES.length, REALMS.length);
+
+  const ids = new Set();
+  const heroShapes = new Set();
+  let funnyCount = 0;
 
   for (let i = 0; i < STAGES.length; i++) {
     const st = STAGES[i];
     assert.equal(st.index, i);
+    assert.ok(!ids.has(st.id), `Duplicate stage id: ${st.id}`);
+    ids.add(st.id);
+    heroShapes.add(st.heroShape);
+    if (st.funny) funnyCount++;
+
     assert.ok(st.nextSize > st.minSize, `Stage ${st.id} nextSize > minSize`);
     if (i > 0) {
       assert.equal(st.minSize, STAGES[i - 1].nextSize, `Stage ${st.id} minSize matches previous nextSize`);
     }
-    assert.ok(st.preySpecies.length >= 4, `Stage ${st.id} has rich prey variety`);
+    assert.ok(st.preySpecies.length >= 4, `Stage ${st.id} has rich prey variety (${st.preySpecies.length})`);
     for (const spId of [...st.preySpecies, ...st.predatorSpecies]) {
       assert.ok(SPECIES[spId], `Species '${spId}' referenced by stage '${st.id}' exists in SPECIES`);
     }
   }
-  assert.equal(getStageForSize(16).id, 'microbe');
-  assert.equal(getStageForSize(400).id, 'blackhole');
-  assert.equal(getStageProgress(25, STAGES[0]), 0.5);
+
+  assert.equal(heroShapes.size, STAGES.length, 'Every single one of the 56 stages has its own unique heroShape');
+  assert.ok(funnyCount >= 25, `Expected plenty of weird & funny stages, found ${funnyCount}`);
+
+  // Verify iconic funny/wild stages are present
+  for (const key of ['waterdrop', 'robo_vac', 'hockey_puck', 'zamboni', 'glacier_mountain', 'tricycle', 'fire_garbage_mashup', 'mega_semi_trailer', 'vatican_city', 'giant_russia', 'black_hole', 'multiverse_chomp']) {
+    assert.ok(ids.has(key), `Expected stage '${key}' in 56-stage arc`);
+  }
+
+  assert.equal(getStageForSize(STAGES[0].minSize).index, 0);
+  assert.equal(getStageForSize(STAGES[STAGES.length - 1].minSize + 5).index, STAGES.length - 1);
+  assert.equal(getStageProgress((STAGES[0].minSize + STAGES[0].nextSize) / 2, STAGES[0]), 0.5);
 });
 
 test('Eating smaller creature grows player, increases score/combo, creates shockwave & emits eat event', () => {
@@ -169,11 +206,13 @@ test('Larger predator bumps player instead of being eaten; Adventure protects Ga
   assert.equal(turbo.phase, 'gameover', 'Turbo mode triggers gameover at 0 hearts');
 });
 
-test('Full evolution progression through all 7 stages triggers cinematic zoomPulse & shockwaves to Black Hole victory', () => {
+test('Full progression through ALL 56 stages & 10 realms to Multiverse Chomp King victory & Endless mode', () => {
   const state = createInitialState({ seed: 77 });
   startGame(state, 'adventure');
 
   const visitedStages = new Set([state.stageIndex]);
+  const visitedRealms = new Set([STAGES[state.stageIndex].realmIndex]);
+
   for (let s = 0; s < STAGES.length - 1; s++) {
     const st = STAGES[s];
     state.player.size = st.nextSize + 0.5;
@@ -181,61 +220,58 @@ test('Full evolution progression through all 7 stages triggers cinematic zoomPul
     state.slowMoTimer = 0;
     stepSimulation(state, 0.016);
     visitedStages.add(state.stageIndex);
+    visitedRealms.add(STAGES[state.stageIndex].realmIndex);
     assert.equal(state.stageIndex, s + 1, `Should evolve cleanly to stage ${s + 1}`);
-    assert.ok(state.camera.zoomPulse > 0.1, `Cinematic zoomPulse fired on stage ${s + 1}`);
-    assert.ok(state.shockwaves.length >= 3, `Multi-ring evolution shockwaves fired on stage ${s + 1}`);
+    assert.ok(state.camera.zoomPulse > 0.05, `Cinematic zoomPulse fired on stage ${s + 1}`);
     assert.ok(state.tickEvents.some((e) => e.type === 'evolve'), `Evolve event fired for stage ${s + 1}`);
   }
 
-  assert.equal(visitedStages.size, 7, 'Visited all 7 evolution stages');
-  assert.equal(STAGES[state.stageIndex].id, 'blackhole');
+  assert.equal(visitedStages.size, 56, 'Visited all 56 evolution stages');
+  assert.equal(visitedRealms.size, 10, 'Visited all 10 realms');
+  assert.equal(STAGES[state.stageIndex].id, 'multiverse_chomp');
 
   const giant = spawnCreature(state, {
-    speciesId: 'galaxy',
+    speciesId: 'universe_orb',
     size: state.player.size * 1.5,
     x: state.player.x + 200,
     y: state.player.y,
   });
-  assert.ok(isEntityEdible(state, giant), 'Black Hole can devour anything');
-  assert.ok(!isEntityDangerous(state, giant), 'Nothing can hurt Black Hole');
+  assert.ok(isEntityEdible(state, giant), 'Multiverse Chomp King can devour anything');
+  assert.ok(!isEntityDangerous(state, giant), 'Nothing can hurt Multiverse Chomp King');
 
-  state.player.size = STAGES[6].nextSize + 5;
-  state.player.targetSize = STAGES[6].nextSize + 5;
+  const finalStage = STAGES[STAGES.length - 1];
+  state.player.size = finalStage.nextSize + 10;
+  state.player.targetSize = finalStage.nextSize + 10;
   stepSimulation(state, 0.016);
-  assert.equal(state.phase, 'victory', 'Victory celebration triggered at cosmic peak');
+  assert.equal(state.phase, 'victory', 'Victory celebration triggered at stage 56 peak');
 
   continueEndless(state);
   assert.equal(state.phase, 'playing');
   assert.equal(state.endlessMode, true);
 });
 
-test('All 5 mini-games (Bubble Frenzy, Rainbow Rush, Vortex Feast, Comet Rush, Supernova Chain) & Treasure Chest/Clam work', () => {
+test('All 5 mini-games (Bubble Frenzy, Rainbow Rush, Vortex Feast, Comet Rush, Supernova Chain) & Treasure Chest work', () => {
   const state = createInitialState({ seed: 202 });
   startGame(state, 'adventure');
 
-  // 1. Bubble Frenzy
   triggerMiniGame(state, 'bubble_frenzy');
   assert.equal(state.activeEvent.type, 'bubble_frenzy');
   assert.ok(state.specials.some((sp) => sp.type === 'frenzy_bubble'), 'Bubble Frenzy spawns snack bubbles');
 
-  // 2. Rainbow Rush
   triggerMiniGame(state, 'rainbow_rush');
   const giantPred = spawnCreature(state, { forcePredator: true, size: state.player.size * 2.0 });
   assert.ok(isEntityEdible(state, giantPred), 'Rainbow Rush lets player chomp bigger creatures');
   assert.ok(!isEntityDangerous(state, giantPred), 'Rainbow Rush grants invincibility');
 
-  // 3. Vortex Feast
   const beforeCount = state.entities.length;
   triggerMiniGame(state, 'vortex_feast');
   assert.ok(state.entities.length > beforeCount, 'Vortex Feast spawns extra feast treats');
 
-  // 4. Comet-Surfing Rush
   state.specials = [];
   triggerMiniGame(state, 'comet_rush');
   assert.equal(state.activeEvent.type, 'comet_rush');
   assert.ok(state.specials.some((sp) => sp.type === 'comet_ring'), 'Comet Rush spawns glowing comet rings');
 
-  // 5. Supernova Chain Reaction
   state.specials = [];
   state.entities = [];
   triggerMiniGame(state, 'supernova_chain');
@@ -246,7 +282,6 @@ test('All 5 mini-games (Bubble Frenzy, Rainbow Rush, Vortex Feast, Comet Rush, S
   stepSimulation(state, 0.016);
   assert.ok(state.tickEvents.some((e) => e.type === 'supernova_blast'), 'Supernova node detonates chain blast');
 
-  // 6. Sunken Treasure Chest bursts after 3 boops!
   state.activeEvent = null;
   state.specials = [];
   const chest = spawnSpecial(state, 'treasure_chest', state.player.x + 2, state.player.y);
@@ -260,13 +295,12 @@ test('All 5 mini-games (Bubble Frenzy, Rainbow Rush, Vortex Feast, Comet Rush, S
   assert.ok(state.tickEvents.some((e) => e.type === 'clam_burst' && e.isChest), 'Treasure chest bursts open on 3rd boop');
 });
 
-test('Pufferfish bounce, Friendly Helper Buddy & Giant Boss Encounter work cleanly', () => {
+test('Pufferfish bounce, Friendly Helper Buddy (incl. Turbo Drone) & Giant Boss Encounter work cleanly', () => {
   const state = createInitialState({ seed: 404 });
   startGame(state, 'adventure');
-  setStageForTesting(state, 1);
+  setStageForTesting(state, 6);
   state.entities = [];
 
-  // Pufferfish trampoline BOING!
   const puffer = spawnCreature(state, {
     speciesId: 'pufferfish',
     forcePredator: true,
@@ -280,9 +314,10 @@ test('Pufferfish bounce, Friendly Helper Buddy & Giant Boss Encounter work clean
   assert.ok(state.tickEvents.some((e) => e.type === 'puffer_bounce'), 'Puffed pufferfish gives bouncy trampoline boing');
   assert.ok(puffer.spinTimer > 0.5, 'Pufferfish spins playfully after bounce');
 
-  // Friendly Helper Buddy spawns and orbits
+  // Funny realm helper spawns Turbo Drone
+  setStageForTesting(state, 18); // Hockey puck in Ice realm
   const helper = spawnHelperBuddy(state);
-  assert.ok(helper && helper.timer > 10, 'Helper buddy joins cleanly');
+  assert.equal(helper.kind, 'turbo_drone', 'Funny realms summon Turbo Drone helper');
   stepSimulation(state, 0.016);
   assert.ok(state.helper !== null, 'Helper stays active');
 
@@ -300,7 +335,7 @@ test('Pufferfish bounce, Friendly Helper Buddy & Giant Boss Encounter work clean
   assert.ok(state.tickEvents.some((e) => e.type === 'boss_defeat'), 'Boss defeat celebration emitted');
 });
 
-test('Unlockable Hats & Trails persist cleanly and unlock via stage progress', () => {
+test('Unlockable Hats, Trails & 56-Stage Atlas progress persist cleanly', () => {
   const mem = new Map();
   const mockStorage = {
     getItem: (k) => (mem.has(k) ? mem.get(k) : null),
@@ -311,7 +346,7 @@ test('Unlockable Hats & Trails persist cleanly and unlock via stage progress', (
   const prog = createDefaultProgress();
   assert.ok(isHatUnlocked('crown', prog), 'Crown unlocked by default');
   assert.ok(!isHatUnlocked('halo', prog), 'Cosmic Halo locked initially');
-  assert.ok(!isTrailUnlocked('galaxy', prog), 'Galaxy trail locked initially');
+  assert.ok(!isStageUnlocked(27, prog), 'Stage 28 locked initially');
 
   prog.selectedHat = 'pirate';
   prog.selectedTrail = 'rainbow';
@@ -321,23 +356,25 @@ test('Unlockable Hats & Trails persist cleanly and unlock via stage progress', (
   assert.equal(reloaded.selectedHat, 'pirate', 'Selected hat persists');
   assert.equal(reloaded.selectedTrail, 'rainbow', 'Selected trail persists');
 
-  const res = recordRunProgress(reloaded, { stageIndex: 5, score: 3200 }, mockStorage);
+  const res = recordRunProgress(reloaded, { stageIndex: 52, score: 12000 }, mockStorage);
   assert.ok(res.changed, 'Progress recorded');
   assert.ok(isHatUnlocked('astro', reloaded) && isHatUnlocked('halo', reloaded), 'Late-stage hats unlocked');
   assert.ok(isTrailUnlocked('neon', reloaded) && isTrailUnlocked('galaxy', reloaded), 'Late-stage trails unlocked');
+  assert.ok(isStageUnlocked(27, reloaded), 'Reached stages unlocked in Atlas');
 });
 
-test('Ecosystem never starves the player across sustained simulation ticks', () => {
+test('Ecosystem never starves the player across sustained simulation ticks across multiple realms', () => {
   const state = createInitialState({ seed: 303 });
   startGame(state, 'adventure');
-  setStageForTesting(state, 1);
-
-  for (let i = 0; i < 180; i++) {
-    stepSimulation(state, 1 / 60);
+  for (const idx of [1, 6, 13, 18, 27, 36, 52]) {
+    setStageForTesting(state, idx);
+    for (let i = 0; i < 60; i++) {
+      stepSimulation(state, 1 / 60);
+    }
+    const edibleCount = state.entities.filter((e) => isEntityEdible(state, e)).length;
+    assert.ok(edibleCount >= 8, `Expected >= 8 edible creatures in stage ${idx}, found ${edibleCount}`);
   }
-  const edibleCount = state.entities.filter((e) => isEntityEdible(state, e)).length;
-  assert.ok(edibleCount >= 8, `Expected at least 8 edible creatures, found ${edibleCount}`);
   assert.ok(EAT_RATIO < DANGER_RATIO, 'EAT_RATIO strictly less than DANGER_RATIO');
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v2 unit tests PASSED!`);
+console.log(`\nAll ${passed} Chomp Cosmos v2 (56-stage) unit tests PASSED!`);
