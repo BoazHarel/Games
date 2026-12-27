@@ -31,7 +31,7 @@ import {
   getHatSvg,
   getTrailSvg,
 } from './icons.js';
-import { getStageStickerDataUrl } from './sprites.js';
+import { getStageStickerDataUrl, clearStickerCache } from './sprites.js';
 import { createAudioEngine } from './audio.js';
 import { createRenderer } from './renderer.js';
 
@@ -140,27 +140,30 @@ evoToastArrow.innerHTML = getUiIconSvg('arrow_right');
 document.getElementById('mode-adventure').innerHTML = getUiIconSvg('mode_adventure');
 document.getElementById('mode-turbo').innerHTML = getUiIconSvg('mode_turbo');
 
-titleBadge.innerHTML = `
-  <span class="badge-svg-lg">${makeStickerImg(6)}</span>
-  <span class="badge-svg-sm">${getUiIconSvg('star')}</span>
-  <span class="badge-svg-lg">${makeStickerImg(52)}</span>
-`;
+function mountTitleStickers() {
+  titleBadge.innerHTML = `
+    <span class="badge-svg-lg">${makeStickerImg(6)}</span>
+    <span class="badge-svg-sm">${getUiIconSvg('star')}</span>
+    <span class="badge-svg-lg">${makeStickerImg(52)}</span>
+  `;
 
-// Show 8 iconic realm milestones + "56" pill on the title evolution strip!
-const highlightIndices = [1, 6, 13, 18, 27, 36, 47, 52];
-evoStrip.innerHTML =
-  highlightIndices.map((idx, pos) =>
-    `<span class="strip-stage">${makeStickerImg(idx)}</span>${pos < highlightIndices.length - 1 ? `<span class="strip-arrow">${getUiIconSvg('arrow_right')}</span>` : ''}`
-  ).join('') + `<span class="strip-count-pill">56</span>`;
+  // Show 8 iconic realm milestones + "56" pill on the title evolution strip!
+  const highlightIndices = [1, 6, 13, 18, 27, 36, 47, 52];
+  evoStrip.innerHTML =
+    highlightIndices.map((idx, pos) =>
+      `<span class="strip-stage">${makeStickerImg(idx)}</span>${pos < highlightIndices.length - 1 ? `<span class="strip-arrow">${getUiIconSvg('arrow_right')}</span>` : ''}`
+    ).join('') + `<span class="strip-count-pill">56</span>`;
 
-victoryIcons.innerHTML = `
-  <span class="end-icon-svg">${getUiIconSvg('trophy')}</span>
-  <span class="end-icon-svg">${makeStickerImg(STAGES.length - 1)}</span>
-  <span class="end-icon-svg">${getUiIconSvg('crown')}</span>
-`;
+  victoryIcons.innerHTML = `
+    <span class="end-icon-svg">${getUiIconSvg('trophy')}</span>
+    <span class="end-icon-svg">${makeStickerImg(STAGES.length - 1)}</span>
+    <span class="end-icon-svg">${getUiIconSvg('crown')}</span>
+  `;
+  btnEndless.innerHTML = `${makeStickerImg(52)}${getUiIconSvg('infinity')}`;
+}
+mountTitleStickers();
 victoryStar.innerHTML = getUiIconSvg('star');
 gameoverStar.innerHTML = getUiIconSvg('star');
-btnEndless.innerHTML = `${makeStickerImg(52)}${getUiIconSvg('infinity')}`;
 btnVictoryReplay.innerHTML = getUiIconSvg('restart');
 btnVictoryHome.innerHTML = getUiIconSvg('home');
 btnGameoverReplay.innerHTML = getUiIconSvg('restart');
@@ -257,18 +260,28 @@ function renderAtlas() {
   btnAtlasUnlock.classList.toggle('active', Boolean(progress.sandboxAllUnlocked));
   btnAtlasUnlock.setAttribute('aria-pressed', String(Boolean(progress.sandboxAllUnlocked)));
 
-  atlasRealmTabs.innerHTML = REALMS.map((realm) => `
-    <button
-      type="button"
-      class="realm-tab${realm.index === atlasRealmIdx ? ' active' : ''}"
-      data-realm="${realm.index}"
-      role="tab"
-      aria-selected="${String(realm.index === atlasRealmIdx)}"
-      aria-label="Realm ${realm.index + 1}"
-    >
-      ${makeStickerImg(realm.iconStageIndex)}
-    </button>
-  `).join('');
+  const activeRealm = REALMS[atlasRealmIdx] || REALMS[0];
+  atlasStageGrid.style.setProperty('--realm-accent', activeRealm.accent);
+
+  atlasRealmTabs.innerHTML = REALMS.map((realm) => {
+    const realmList = REALM_STAGES[realm.index] || [];
+    const realmUnlockedCount = realmList.filter((s) => isStageUnlocked(s.index, progress)).length;
+    const realmDone = realmUnlockedCount === realmList.length && realmList.length > 0;
+    return `
+      <button
+        type="button"
+        class="realm-tab${realm.index === atlasRealmIdx ? ' active' : ''}${realmDone ? ' completed' : ''}"
+        data-realm="${realm.index}"
+        style="--tab-bg: url('${realm.bgAsset}'); --tab-accent: ${realm.accent};"
+        role="tab"
+        aria-selected="${String(realm.index === atlasRealmIdx)}"
+        aria-label="Realm ${realm.index + 1}"
+      >
+        <span class="realm-tab-sticker">${makeStickerImg(realm.iconStageIndex)}</span>
+        <span class="realm-tab-pip">${realmDone ? '★' : `${realmUnlockedCount}/${realmList.length}`}</span>
+      </button>
+    `;
+  }).join('');
 
   const stagesInRealm = REALM_STAGES[atlasRealmIdx] || [];
   atlasStageGrid.innerHTML = stagesInRealm.map((st) => {
@@ -277,14 +290,18 @@ function renderAtlas() {
     return `
       <button
         type="button"
-        class="atlas-stage-card${unlocked ? '' : ' locked'}${isCur ? ' current' : ''}"
+        class="atlas-stage-card${unlocked ? ' unlocked' : ' locked'}${isCur ? ' current' : ''}"
         data-stage-jump="${st.index}"
+        style="--card-bg: url('${activeRealm.bgAsset}'); --card-accent: ${activeRealm.accent};"
         aria-disabled="${String(!unlocked)}"
         aria-label="Stage ${st.index + 1}"
       >
         <span class="atlas-stage-num">#${st.index + 1}</span>
-        <span class="atlas-stage-sticker">${makeStickerImg(st.index)}</span>
-        ${unlocked ? '' : `<span class="cosmetic-lock">${getUiIconSvg('lock')}</span>`}
+        <span class="atlas-stage-sticker${unlocked ? '' : ' mystery-silhouette'}">${makeStickerImg(st.index)}</span>
+        ${unlocked
+          ? `<span class="atlas-jump-badge">${getUiIconSvg('play')}</span>`
+          : `<span class="atlas-mystery-q">?</span><span class="cosmetic-lock">${getUiIconSvg('lock')}</span>`
+        }
       </button>
     `;
   }).join('');
@@ -604,6 +621,18 @@ window.__CHOMP__ = {
   STAGES,
   progress,
   areImagesLoaded: () => renderer.areImagesLoaded(),
+  areSpritesLoaded: () => renderer.areSpritesLoaded(),
+  refreshStickers: () => {
+    clearStickerCache();
+    mountTitleStickers();
+    lastHudStageIdx = -1;
+    if (atlasOpen) renderAtlas();
+    if (state.phase === 'playing') syncHud();
+  },
+  selectAtlasRealm: (realmIdx) => {
+    atlasRealmIdx = Math.max(0, Math.min(REALMS.length - 1, realmIdx));
+    if (atlasOpen) renderAtlas();
+  },
   start: beginPlay,
   openAtlas,
   closeAtlas,
@@ -657,10 +686,24 @@ if (params.get('autostart') === '1') {
 // Main 60fps Game Loop
 let lastTime = performance.now();
 let prevPhase = state.phase;
+let upgradedStickers = false;
 
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
+
+  // Automatically upgrade title/HUD/Atlas stickers to decoded Pixar illustrated WebPs once loaded!
+  if (!upgradedStickers) {
+    const spr = renderer.areSpritesLoaded();
+    if (spr.total > 0 && spr.loaded === spr.total) {
+      upgradedStickers = true;
+      clearStickerCache();
+      mountTitleStickers();
+      lastHudStageIdx = -1;
+      if (atlasOpen) renderAtlas();
+      if (state.phase === 'playing') syncHud();
+    }
+  }
 
   if (!atlasOpen) {
     stepSimulation(state, dt);

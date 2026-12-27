@@ -1502,52 +1502,66 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'sock': {
-      ctx.fillStyle = c1;
+      const g = ctx.createLinearGradient(-r * 0.5, -r * 0.9, r * 0.8, r * 0.6);
+      g.addColorStop(0, '#fda4af'); g.addColorStop(0.5, c1); g.addColorStop(1, '#be123c');
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#881337'; ctx.lineWidth = Math.max(2, r * 0.1);
       ctx.beginPath();
-      ctx.roundRect(-r * 0.35, -r * 0.92, r * 0.65, r * 1.25, 10);
-      ctx.roundRect(-r * 0.35, r * 0.05, r * 1.2, r * 0.58, 12);
-      ctx.fill();
+      ctx.roundRect(-r * 0.38, -r * 0.92, r * 0.68, r * 1.25, 10);
+      ctx.roundRect(-r * 0.38, r * 0.05, r * 1.22, r * 0.58, 12);
+      ctx.fill(); ctx.stroke();
       ctx.fillStyle = c2;
-      ctx.fillRect(-r * 0.35, -r * 0.72, r * 0.65, r * 0.22);
+      ctx.fillRect(-r * 0.34, -r * 0.72, r * 0.6, r * 0.22);
       return true;
     }
     case 'duck_toy': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.ellipse(-r * 0.1, r * 0.22, r * 0.88, r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(r * 0.38, -r * 0.32, r * 0.48, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, r * 0.1, r * 0.98);
+      g.addColorStop(0, '#fef9c3'); g.addColorStop(0.55, c1); g.addColorStop(1, '#ca8a04');
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#854d0e'; ctx.lineWidth = Math.max(2, r * 0.1);
+      ctx.beginPath(); ctx.ellipse(-r * 0.1, r * 0.22, r * 0.88, r * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.38, -r * 0.32, r * 0.48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = c2;
-      ctx.beginPath(); ctx.ellipse(r * 0.86, -r * 0.24, r * 0.28, r * 0.14, 0, 0, Math.PI * 2); ctx.fill();
-      drawExpressiveEye(ctx, r * 0.45, -r * 0.42, r * 0.18, '#0f172a', npcEye);
+      ctx.beginPath(); ctx.ellipse(r * 0.86, -r * 0.24, r * 0.28, r * 0.14, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      drawExpressiveEye(ctx, r * 0.45, -r * 0.42, r * 0.19, '#0f172a', npcEye);
       return true;
     }
     case 'slipper': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.ellipse(0, r * 0.18, r * 1.05, r * 0.52, 0, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(-r * 0.2, -r * 0.1, r * 0.1, 0, r * 0.1, r * 1.05);
+      g.addColorStop(0, '#e9d5ff'); g.addColorStop(0.55, c1); g.addColorStop(1, '#6b21a8');
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#581c87'; ctx.lineWidth = Math.max(2, r * 0.1);
+      ctx.beginPath(); ctx.ellipse(0, r * 0.18, r * 1.05, r * 0.54, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = c2;
-      ctx.beginPath(); ctx.arc(r * 0.32, 0, r * 0.52, Math.PI, 0); ctx.fill();
+      ctx.beginPath(); ctx.arc(r * 0.32, 0, r * 0.52, Math.PI, 0); ctx.fill(); ctx.stroke();
       drawExpressiveEye(ctx, r * 0.44, -r * 0.22, r * 0.18, '#0f172a', npcEye);
       return true;
     }
     case 'cat_bowl': {
-      ctx.fillStyle = c1;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.82, -r * 0.25); ctx.lineTo(r * 0.82, -r * 0.25);
-      ctx.lineTo(r * 1.05, r * 0.48); ctx.lineTo(-r * 1.05, r * 0.48); ctx.closePath();
-      ctx.fill();
+      const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 0.96);
+      g.addColorStop(0, '#bae6fd'); g.addColorStop(0.6, c1); g.addColorStop(1, '#0369a1');
+      ctx.fillStyle = g;
+      ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = Math.max(2.2, r * 0.1);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#92400e';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = c2;
-      ctx.beginPath(); ctx.ellipse(0, -r * 0.25, r * 0.82, r * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+      for (let k = 0; k < 7; k++) {
+        const a = (k / 7) * Math.PI * 2;
+        ctx.beginPath(); ctx.arc(Math.cos(a) * r * 0.32, Math.sin(a) * r * 0.32, r * 0.15, 0, Math.PI * 2); ctx.fill();
+      }
       return true;
     }
     case 'toy_train': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.roundRect(-r * 0.95, -r * 0.38, r * 1.85, r * 0.78, 8); ctx.fill();
-      ctx.fillStyle = c2;
-      ctx.fillRect(-r * 0.9, -r * 0.84, r * 0.72, r * 0.5);
-      ctx.fillStyle = c3;
-      ctx.fillRect(r * 0.42, -r * 0.8, r * 0.26, r * 0.44);
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(-r * 0.55, r * 0.48, r * 0.28, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(r * 0.5, r * 0.48, r * 0.28, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = Math.max(2.2, r * 0.1);
+      const g = ctx.createLinearGradient(-r, -r * 0.5, r, r * 0.5);
+      g.addColorStop(0, '#f87171'); g.addColorStop(0.5, c1); g.addColorStop(1, '#991b1b');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.roundRect(-r * 0.98, -r * 0.52, r * 1.96, r * 1.04, 12); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c2; ctx.strokeStyle = '#14532d';
+      ctx.beginPath(); ctx.roundRect(-r * 0.86, -r * 0.42, r * 0.78, r * 0.84, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c3; ctx.strokeStyle = '#854d0e';
+      ctx.beginPath(); ctx.arc(r * 0.55, 0, r * 0.26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       return true;
     }
     case 'robo_vac_obj': {
@@ -1616,18 +1630,39 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'snowflake_obj': {
-      ctx.rotate(t * 1.3);
-      ctx.strokeStyle = c1; ctx.lineWidth = Math.max(3, r * 0.16); ctx.lineCap = 'round';
+      ctx.rotate(t * 1.1);
+      const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.15);
+      glow.addColorStop(0, 'rgba(224, 249, 255, 0.75)');
+      glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, r * 1.15, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#0284c7'; ctx.lineWidth = Math.max(4.5, r * 0.26); ctx.lineCap = 'round';
       for (let i = 0; i < 6; i++) {
         const a = (i * Math.PI) / 3;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95); ctx.stroke();
+      }
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2.6, r * 0.14);
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const bx = Math.cos(a) * r * 0.58, by = Math.sin(a) * r * 0.58;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.92, Math.sin(a) * r * 0.92);
+        ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a + 0.65) * r * 0.28, by + Math.sin(a + 0.65) * r * 0.28);
+        ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a - 0.65) * r * 0.28, by + Math.sin(a - 0.65) * r * 0.28);
+        ctx.stroke();
       }
       return true;
     }
     case 'icicle': {
-      ctx.fillStyle = c1;
+      // Faceted glowing ice crystal diamond shard (looks gorgeous on top-down ice!)
+      const g = ctx.createLinearGradient(-r * 0.6, -r, r * 0.6, r);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(0.45, '#7dd3fc'); g.addColorStop(1, '#0284c7');
+      ctx.fillStyle = g; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = Math.max(2.2, r * 0.11);
       ctx.beginPath();
-      ctx.moveTo(-r * 0.45, -r * 0.85); ctx.lineTo(r * 0.45, -r * 0.85); ctx.lineTo(0, r * 1.05); ctx.closePath();
+      ctx.moveTo(0, -r * 1.02); ctx.lineTo(r * 0.56, -r * 0.12);
+      ctx.lineTo(0, r * 1.02); ctx.lineTo(-r * 0.56, -r * 0.12); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.9); ctx.lineTo(-r * 0.05, r * 0.82); ctx.lineTo(-r * 0.44, -r * 0.12); ctx.closePath();
       ctx.fill();
       return true;
     }
@@ -1646,8 +1681,13 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'hockey_stick': {
-      ctx.strokeStyle = c1; ctx.lineWidth = Math.max(5, r * 0.22); ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-r * 0.72, -r * 0.92); ctx.lineTo(r * 0.2, r * 0.55); ctx.lineTo(r * 1.05, r * 0.55); ctx.stroke();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = Math.max(8, r * 0.34);
+      ctx.beginPath(); ctx.moveTo(-r * 0.82, -r * 0.78); ctx.lineTo(r * 0.18, r * 0.52); ctx.lineTo(r * 1.02, r * 0.45); ctx.stroke();
+      ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = Math.max(5, r * 0.22);
+      ctx.beginPath(); ctx.moveTo(-r * 0.82, -r * 0.78); ctx.lineTo(r * 0.18, r * 0.52); ctx.stroke();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = Math.max(6, r * 0.24);
+      ctx.beginPath(); ctx.moveTo(r * 0.22, r * 0.52); ctx.lineTo(r * 1.02, r * 0.45); ctx.stroke();
       return true;
     }
     case 'hockey_player': {
@@ -1765,10 +1805,41 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
     case 'dumpster':
     case 'hotdog_cart':
     case 'picnic_table': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.roundRect(-r * 0.84, -r * 0.65, r * 1.68, r * 1.15, 12); ctx.fill();
-      ctx.fillStyle = c2;
-      ctx.fillRect(-r * 0.84, -r * 0.65, r * 1.68, r * 0.32);
+      if (e.shape === 'hydrant') {
+        const g = ctx.createRadialGradient(-r * 0.2, -r * 0.2, 2, 0, 0, r * 0.88);
+        g.addColorStop(0, '#fca5a5'); g.addColorStop(0.55, '#ef4444'); g.addColorStop(1, '#991b1b');
+        ctx.fillStyle = g; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = Math.max(2.2, r * 0.1);
+        ctx.beginPath(); ctx.roundRect(-r * 0.95, -r * 0.24, r * 1.9, r * 0.48, 6); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (e.shape === 'dumpster') {
+        const g = ctx.createLinearGradient(-r, -r * 0.7, r, r * 0.7);
+        g.addColorStop(0, '#4ade80'); g.addColorStop(0.5, '#16a34a'); g.addColorStop(1, '#14532d');
+        ctx.fillStyle = g; ctx.strokeStyle = '#052e16'; ctx.lineWidth = Math.max(2.2, r * 0.1);
+        ctx.beginPath(); ctx.roundRect(-r * 0.96, -r * 0.72, r * 1.92, r * 1.44, 10); ctx.fill(); ctx.stroke();
+        // Twin dark plastic dumpster lid flaps + yellow recycling stripe!
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath(); ctx.roundRect(-r * 0.82, -r * 0.56, r * 0.74, r * 1.12, 6); ctx.fill();
+        ctx.beginPath(); ctx.roundRect(r * 0.08, -r * 0.56, r * 0.74, r * 1.12, 6); ctx.fill();
+        ctx.fillStyle = '#fde047'; ctx.fillRect(-r * 0.88, r * 0.48, r * 1.76, r * 0.16);
+      } else if (e.shape === 'hotdog_cart') {
+        // Festive top-down red-and-yellow striped umbrella cart!
+        ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = Math.max(2, r * 0.09);
+        for (let i = 0; i < 8; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#ef4444' : '#fde047';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.arc(0, 0, r * 0.96, (i * Math.PI) / 4, ((i + 1) * Math.PI) / 4);
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, r * 0.22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else {
+        const g = ctx.createLinearGradient(-r, -r * 0.7, r, r * 0.7);
+        g.addColorStop(0, c1); g.addColorStop(1, c2);
+        ctx.fillStyle = g; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = Math.max(2, r * 0.1);
+        ctx.beginPath(); ctx.roundRect(-r * 0.88, -r * 0.65, r * 1.76, r * 1.24, 12); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = c3; ctx.fillRect(-r * 0.72, -r * 0.46, r * 1.44, r * 0.28);
+      }
       return true;
     }
     case 'skyscraper': {
@@ -1862,20 +1933,38 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
     case 'vatican_obj':
     case 'italy_obj':
     case 'russia_obj': {
-      const g = ctx.createLinearGradient(-r, -r, r, r);
-      g.addColorStop(0, c1); g.addColorStop(0.5, c2); g.addColorStop(1, c3);
-      ctx.fillStyle = g;
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      if (e.shape === 'italy_obj') {
-        ctx.moveTo(-r * 0.4, -r * 0.95); ctx.lineTo(r * 0.18, -r * 0.95); ctx.lineTo(r * 0.4, r * 0.25);
-        ctx.lineTo(r * 1.05, r * 0.55); ctx.lineTo(r * 0.4, r * 0.9); ctx.lineTo(-r * 0.4, r * 0.72); ctx.closePath();
-      } else {
-        ctx.ellipse(0, 0, r * 1.08, r * 0.72, 0, 0, Math.PI * 2);
+      // Richly painted geographic miniature relief country island (zero plain ovals!)
+      ctx.save();
+      function traceCountryShape() {
+        ctx.beginPath();
+        if (e.speciesId === 'brazil_npc') {
+          ctx.moveTo(-r * 0.7, -r * 0.75); ctx.lineTo(r * 0.35, -r * 0.85); ctx.lineTo(r * 1.05, -r * 0.2);
+          ctx.lineTo(r * 0.75, r * 0.65); ctx.lineTo(r * 0.05, r * 1.02); ctx.lineTo(-r * 0.55, r * 0.35);
+          ctx.lineTo(-r * 0.95, -r * 0.15); ctx.closePath();
+        } else if (e.speciesId === 'canada_npc') {
+          ctx.moveTo(-r * 1.08, -r * 0.3); ctx.lineTo(-r * 0.55, -r * 0.88); ctx.lineTo(r * 0.2, -r * 0.65);
+          ctx.lineTo(r * 0.95, -r * 0.78); ctx.lineTo(r * 1.08, r * 0.15); ctx.lineTo(r * 0.42, r * 0.72);
+          ctx.lineTo(-r * 0.65, r * 0.68); ctx.closePath();
+        } else {
+          // Charming coastal island principality (Monaco / Mediterranean islet!)
+          ctx.moveTo(-r * 0.95, -r * 0.18); ctx.lineTo(-r * 0.52, -r * 0.76); ctx.lineTo(r * 0.38, -r * 0.68);
+          ctx.lineTo(r * 0.98, -r * 0.08); ctx.lineTo(r * 0.62, r * 0.68); ctx.lineTo(-r * 0.42, r * 0.74); ctx.closePath();
+        }
       }
-      ctx.fill(); ctx.stroke();
-      drawExpressiveEye(ctx, r * 0.25, -r * 0.14, r * 0.2, '#0f172a', npcEye);
-      if (dangerous) drawAngryBrow(ctx, r * 0.25, -r * 0.38, r * 0.24);
+      // Turquoise shallow-water halo
+      traceCountryShape();
+      ctx.strokeStyle = 'rgba(103, 232, 249, 0.55)'; ctx.lineWidth = Math.max(7, r * 0.26); ctx.lineJoin = 'round'; ctx.stroke();
+      const g = ctx.createLinearGradient(-r, -r, r, r);
+      g.addColorStop(0, c1); g.addColorStop(0.55, c2); g.addColorStop(1, c3);
+      ctx.fillStyle = g; ctx.fill();
+      // Golden parchment coastline outline
+      ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = Math.max(3, r * 0.12); ctx.stroke();
+      ctx.strokeStyle = '#78350f'; ctx.lineWidth = 1.6; ctx.stroke();
+      // Tiny flag star badge + cute Pixar eyes
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.1, r * 0.22, '#0f172a', npcEye);
+      drawExpressiveEye(ctx, r * 0.3, -r * 0.1, r * 0.22, '#0f172a', npcEye);
+      if (dangerous) drawAngryBrow(ctx, r * 0.04, -r * 0.38, r * 0.48);
+      ctx.restore();
       return true;
     }
     case 'seagull_obj': {

@@ -164,25 +164,38 @@ async function main() {
     await card.scrollIntoViewIfNeeded();
     assert.ok(await card.isVisible(), 'Chomp Cosmos card visible on hub');
 
-    console.log('2. Opening Chomp Cosmos v2 (56-stage) title screen & verifying all 10 painted worlds load...');
+    console.log('2. Opening Chomp Cosmos v3 (56-stage) title screen & verifying all 10 painted worlds + 42 sprites load...');
     await card.click();
     await page.waitForSelector('#btn-play', { state: 'visible' });
     await page.waitForFunction(() => {
-      const st = window.__CHOMP__?.areImagesLoaded?.();
-      return st && st.loaded === st.total && st.total === 10;
-    }, { timeout: 8000 });
+      const bg = window.__CHOMP__?.areImagesLoaded?.();
+      const sp = window.__CHOMP__?.areSpritesLoaded?.();
+      return bg && bg.loaded === bg.total && bg.total === 10 && sp && sp.loaded === sp.total && sp.total === 42;
+    }, { timeout: 10000 });
+    await page.evaluate(() => window.__CHOMP__.refreshStickers());
     await page.waitForTimeout(300);
 
     const stageCount = await page.evaluate(() => window.__CHOMP__.STAGES.length);
     assert.ok(stageCount >= 50, `Browser sees ${stageCount} stages (>= 50)`);
 
-    // Test Cosmetics picker & Evolution Atlas modal from Title Screen!
+    // Test Cosmetics picker & Evolution Atlas Museum modal (with mixed unlocked + mystery silhouettes!)
     await page.click('[data-hat="crown"]');
     await page.click('[data-trail="rainbow"]');
+    await page.evaluate(() => {
+      // Simulate a player who reached stage 28 so Atlas showcases unlocked Pixar stickers + mystery silhouettes!
+      window.__CHOMP__.progress.maxStageReached = 27;
+      window.__CHOMP__.progress.sandboxAllUnlocked = false;
+    });
     await page.click('#btn-atlas-title');
     await page.waitForSelector('#overlay-atlas', { state: 'visible' });
     const tabCount = await page.locator('#atlas-realm-tabs .realm-tab').count();
     assert.equal(tabCount, 10, 'Atlas shows all 10 realm tabs');
+    // Jump to Wheels realm tab (#4) to show 5 unlocked + 1 mystery silhouette!
+    await page.evaluate(() => window.__CHOMP__.selectAtlasRealm(4));
+    await page.waitForTimeout(180);
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'atlas-1340x800.png') });
+    }
     await page.click('#btn-atlas-close');
     await page.waitForSelector('#overlay-atlas', { state: 'hidden' });
 
@@ -228,45 +241,59 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'reef-gameplay-1340x800.png') });
     }
 
-    console.log('4. Capturing mid-stage Sky Breach Cloud Kingdom scene (Stage 43/56)...');
+    console.log('4. Capturing World Map Countries stage (Vatican City -> Italy -> Russia for Daniel!)...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(42); // Golden Cloud Dragon in painted Sky Kingdom!
-      api.setHat('pirate');
-      api.setTrail('stardust');
+      api.setStage(37); // Stage 38/56: Italy Boot on top-down Cartographer's World Map!
+      api.setHat('crown');
+      api.setTrail('bubbles');
       api.state.score = 6420;
-      api.state.combo = 3;
+      api.state.combo = 6;
       api.state.comboTimer = 2.6;
       api.state.player.invulnTimer = 0;
       api.state.realmTransition = 0;
-      api.state.player.y = api.state.worldH * 0.44;
+      api.state.player.x = api.state.worldW * 0.5;
+      api.state.player.y = api.state.worldH * 0.52;
+      api.state.camera.x = api.state.player.x;
       api.state.camera.y = api.state.player.y;
-      for (let i = 0; i < 16; i++) api.step(1 / 60);
+      api.spawnSpecial('treasure_chest', api.state.player.x + 230, api.state.player.y - 75);
+      for (let i = 0; i < 18; i++) api.step(1 / 60);
     });
     await page.waitForTimeout(120);
+    await assertHudLayoutClean(page, '1340x800 worldmap countries');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'mid-stage-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'worldmap-countries-1340x800.png') });
     }
 
-    console.log('5. Capturing weird & funny stage (Stage 28/56: Firetruck-Garbage-Truck Mashup in Wheels Realm!)...');
+    console.log('5. Capturing top-down Wheels funny stage (Firetruck-Garbage-Truck Mashup on top-down city road!)...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.setStage(27); // Firetruck-Garbage-Truck Mashup!
       api.setHat('party');
-      api.setTrail('rainbow');
+      api.setTrail('bubbles');
       api.state.score = 3890;
       api.state.combo = 6;
       api.state.comboTimer = 2.8;
       api.state.player.invulnTimer = 0;
       api.state.realmTransition = 0;
+      api.state.camera.x = api.state.worldW * 0.5;
+      api.state.camera.y = api.state.worldH * 0.5;
+      api.state.player.x = api.state.worldW * 0.5 - 275;
+      api.state.player.y = api.state.worldH * 0.5 + 32;
+      api.state.player.vx = 210;
+      api.state.player.vy = -12;
       api.spawnHelper();
       api.state.shockwaves = [];
-      api.spawnSpecial('treasure_chest', api.state.player.x + 240, api.state.player.y + 40);
-      for (let i = 0; i < 16; i++) api.step(1 / 60);
+      api.spawnSpecial('treasure_chest', api.state.worldW * 0.5 + 270, api.state.worldH * 0.5 + 28);
+      for (let i = 0; i < 12; i++) api.step(1 / 60);
+      api.state.camera.x = api.state.worldW * 0.5;
+      api.state.camera.y = api.state.worldH * 0.5;
+      api.step(1 / 60);
     });
     await page.waitForTimeout(120);
+    await assertHudLayoutClean(page, '1340x800 wheels funny');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'funny-stage-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'wheels-funny-1340x800.png') });
     }
 
     console.log('6. Capturing cosmic Black Hole / Multiverse stage (Stage 53/56) & verifying single-banner rule...');
@@ -298,12 +325,12 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'cosmos-1340x800.png') });
     }
 
-    console.log('7. Capturing interactive Mini-Game / Boss Twist (Hockey Puck vs Giant Boss in Aurora Ice Rink!)...');
+    console.log('7. Capturing top-down Ice Rink Hockey Puck & Boss encounter...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(18); // Stage 19/56: Turbo Hockey Puck in painted Aurora Ice Arena!
+      api.setStage(18); // Stage 19/56: Turbo Hockey Puck on top-down painted Ice Rink!
       api.setHat('crown');
-      api.setTrail('rainbow');
+      api.setTrail('bubbles');
       api.state.score = 4720;
       api.state.combo = 6;
       api.state.comboTimer = 2.8;
@@ -311,9 +338,11 @@ async function main() {
       api.state.player.invulnTimer = 0;
       api.state.realmTransition = 0;
       api.state.player.x = api.state.worldW * 0.44;
-      api.state.player.y = api.state.worldH * 0.58;
+      api.state.player.y = api.state.worldH * 0.54;
+      api.state.player.vx = 210;
+      api.state.player.vy = -40;
       api.state.camera.x = api.state.worldW * 0.5;
-      api.state.camera.y = api.state.worldH * 0.54;
+      api.state.camera.y = api.state.worldH * 0.52;
       api.triggerMiniGame('boss_encounter');
       api.state.shockwaves = [];
       if (api.state.boss) {
@@ -321,15 +350,14 @@ async function main() {
         api.state.boss.y = api.state.player.y + 10;
       }
       api.spawnSpecial('treasure_chest', api.state.player.x - 240, api.state.player.y + 80);
-      api.spawnSpecial('supernova_node', api.state.player.x + 115, api.state.player.y + 135);
       api.spawnHelper();
       api.state.shockwaves = [];
-      for (let i = 0; i < 10; i++) api.step(1 / 60);
+      for (let i = 0; i < 14; i++) api.step(1 / 60);
     });
     await page.waitForTimeout(120);
-    await assertHudLayoutClean(page, '1340x800 minigame');
+    await assertHudLayoutClean(page, '1340x800 ice rink boss');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'minigame-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'rink-or-room-1340x800.png') });
     }
 
     // Measure live smooth frame pacing (rAF perf sanity check)
@@ -356,6 +384,12 @@ async function main() {
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => {
       const api = window.__CHOMP__;
+      api.state.viewportWidth = 844;
+      api.state.viewportHeight = 390;
+      api.state.worldW = Math.round(Math.max(1220, 844 * 1.48));
+      api.state.worldH = Math.round(Math.max(600, 390 * 1.55));
+      api.state.player.x = api.state.worldW * 0.5;
+      api.state.player.y = api.state.worldH * 0.52;
       api.setStage(13); // Stage 14/56: Chomping Robot Vacuum in Cozy Living Room!
       api.setHat('crown');
       api.setTrail('bubbles');
@@ -365,13 +399,12 @@ async function main() {
       api.state.combo = 0;
       api.state.player.invulnTimer = 0;
       api.state.realmTransition = 0;
-      api.state.player.x = api.state.worldW * 0.5;
-      api.state.player.y = api.state.worldH * 0.54;
       api.state.camera.x = api.state.player.x;
-      api.state.camera.y = api.state.player.y - 8;
+      api.state.camera.y = api.state.player.y;
+      api.spawnSpecial('treasure_chest', api.state.player.x + 230, api.state.player.y + 52);
       api.triggerMiniGame('bubble_frenzy');
       api.state.shockwaves = [];
-      for (let i = 0; i < 12; i++) api.step(1 / 60);
+      for (let i = 0; i < 14; i++) api.step(1 / 60);
     });
     await page.waitForTimeout(160);
     await assertHudLayoutClean(page, '844x390 phone-landscape');
