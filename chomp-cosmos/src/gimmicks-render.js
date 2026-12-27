@@ -62,74 +62,56 @@ export function drawRealmGimmicks(ctx, state, t) {
 
 function drawWheelsSpeedStrip(ctx, g, t, pulse) {
   ctx.rotate(g.angle);
-  const L = g.length;
-  const W = g.width;
-  const hw = W * 0.5;
-  const hl = L * 0.5;
+  const hl = g.length * 0.5;
+  const hw = g.width * 0.5;
 
-  // Radiant neon under-glow so kids spot boost pads instantly!
-  const glow = ctx.createRadialGradient(0, 0, hw * 0.4, 0, 0, hl * 1.25);
-  glow.addColorStop(0, `rgba(253, 224, 71, ${0.42 + pulse * 0.4})`);
-  glow.addColorStop(0.6, `rgba(249, 115, 22, ${0.24 + pulse * 0.28})`);
-  glow.addColorStop(1, 'rgba(249, 115, 22, 0)');
-  ctx.fillStyle = glow;
+  // Flat painted road-marking underglow directly on the asphalt lane (zero opaque billboard!)
+  ctx.fillStyle = pulse > 0.08
+    ? `rgba(253, 224, 71, ${0.32 + pulse * 0.28})`
+    : 'rgba(251, 191, 36, 0.16)';
   ctx.beginPath();
-  ctx.ellipse(0, 0, hl * 1.25, hw * 1.65, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, hl * 1.15, hw * 1.38, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Heavy asphalt-metallic turbo pad base with rounded chamfered track edges
-  const padGrad = ctx.createLinearGradient(-hl, -hw, hl, hw);
-  padGrad.addColorStop(0, '#1e293b');
-  padGrad.addColorStop(0.5, '#334155');
-  padGrad.addColorStop(1, '#0f172a');
-  ctx.fillStyle = padGrad;
-  ctx.strokeStyle = pulse > 0.1 ? '#ffffff' : '#fde047';
-  ctx.lineWidth = 4 + pulse * 2.5;
+  // Subtle painted lane side-rails (thin translucent amber road-paint ticks)
+  ctx.strokeStyle = `rgba(254, 240, 138, ${0.55 + pulse * 0.4})`;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
   ctx.beginPath();
-  ctx.roundRect(-hl, -hw, L, W, 16);
-  ctx.fill();
+  ctx.moveTo(-hl + 6, -hw); ctx.lineTo(hl - 6, -hw);
+  ctx.moveTo(-hl + 6, hw);  ctx.lineTo(hl - 6, hw);
   ctx.stroke();
 
-  // Hazard racing stripes along top & bottom rails
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(-hl + 3, -hw + 3, L - 6, W - 6, 13);
-  ctx.clip();
+  // 3 flat glowing chevrons painted directly on the road, sequentially pulsing forward >>>
+  const wavePhase = (t * 6.5) % 3;
+  const chevronXs = [-hl * 0.58, 0, hl * 0.58];
+  const chevH = hw * 0.78;
+  for (let i = 0; i < 3; i++) {
+    const cx = chevronXs[i];
+    const distWave = Math.abs(((wavePhase - i + 3) % 3) - 0.5);
+    const lit = Math.max(0, 1 - distWave * 1.15);
+    const alpha = Math.min(1, 0.52 + lit * 0.46 + pulse * 0.35);
 
-  ctx.fillStyle = '#f97316';
-  ctx.fillRect(-hl, -hw, L, 9);
-  ctx.fillRect(-hl, hw - 9, L, 9);
-
-  // Scrolling glowing neon chevrons >>>
-  const scroll = ((t * 145) % 44);
-  for (let x = -hl - 44 + scroll; x < hl + 44; x += 44) {
-    const bright = 0.72 + Math.sin(t * 10 - x * 0.05) * 0.25;
-    const chevGrad = ctx.createLinearGradient(x - 16, 0, x + 22, 0);
-    chevGrad.addColorStop(0, `rgba(255, 89, 94, ${bright})`);
-    chevGrad.addColorStop(0.55, `rgba(253, 224, 71, ${Math.min(1, bright + 0.2)})`);
-    chevGrad.addColorStop(1, '#ffffff');
-    ctx.fillStyle = chevGrad;
+    // Outer warm orange-gold painted glow stroke
+    ctx.strokeStyle = `rgba(249, 115, 22, ${alpha * 0.72})`;
+    ctx.lineWidth = 9.5;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
-    ctx.moveTo(x - 14, -hw + 12);
-    ctx.lineTo(x + 6, -hw + 12);
-    ctx.lineTo(x + 24, 0);
-    ctx.lineTo(x + 6, hw - 12);
-    ctx.lineTo(x - 14, hw - 12);
-    ctx.lineTo(x + 4, 0);
-    ctx.closePath();
-    ctx.fill();
-  }
-  ctx.restore();
+    ctx.moveTo(cx - 10, -chevH);
+    ctx.lineTo(cx + 8, 0);
+    ctx.lineTo(cx - 10, chevH);
+    ctx.stroke();
 
-  // Glowing reflector studs on all 4 corners
-  const blink = 0.65 + Math.sin(t * 12 + g.phase) * 0.35;
-  for (const sx of [-hl + 14, hl - 14]) {
-    for (const sy of [-hw + 5, hw - 5]) {
-      ctx.fillStyle = `rgba(255, 250, 180, ${blink})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // Inner bright neon-gold road paint chevron
+    ctx.strokeStyle = lit > 0.55 || pulse > 0.15
+      ? `rgba(255, 252, 210, ${alpha})`
+      : `rgba(253, 224, 71, ${alpha})`;
+    ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, -chevH);
+    ctx.lineTo(cx + 8, 0);
+    ctx.lineTo(cx - 10, chevH);
+    ctx.stroke();
   }
 }
 
@@ -285,85 +267,73 @@ function drawIceGlideZone(ctx, g, t, pulse) {
   const hl = g.length * 0.5;
   const hw = g.width * 0.5;
 
-  // Glossy translucent crystalline ice-slick oval
-  const grad = ctx.createRadialGradient(-hl * 0.2, -hw * 0.2, 8, 0, 0, hl * 1.08);
-  grad.addColorStop(0, `rgba(255, 255, 255, ${0.65 + pulse * 0.28})`);
-  grad.addColorStop(0.5, `rgba(125, 211, 252, ${0.42 + pulse * 0.25})`);
-  grad.addColorStop(1, 'rgba(56, 189, 248, 0.16)');
-  ctx.fillStyle = grad;
-  ctx.strokeStyle = `rgba(224, 249, 255, ${0.85 + pulse * 0.15})`;
-  ctx.lineWidth = 3.5;
+  // Lightweight translucent crystalline ice-slick oval (zero ctx.clip(), zero per-frame gradient!)
+  ctx.fillStyle = `rgba(186, 230, 253, ${0.26 + pulse * 0.24})`;
+  ctx.strokeStyle = `rgba(224, 249, 255, ${0.72 + pulse * 0.25})`;
+  ctx.lineWidth = 2.8;
   ctx.beginPath();
   ctx.ellipse(0, 0, hl, hw, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
-  // Animated frosty speed chevrons inside the slick patch
-  const shift = (t * 110) % 48;
-  ctx.save();
+  // Crisp inner glossy sheen
+  ctx.fillStyle = `rgba(255, 255, 255, ${0.22 + pulse * 0.2})`;
   ctx.beginPath();
-  ctx.ellipse(0, 0, hl - 4, hw - 4, 0, 0, Math.PI * 2);
-  ctx.clip();
-  for (let x = -hl - 32 + shift; x < hl + 32; x += 48) {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
-    ctx.lineWidth = 4;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(x - 10, -18);
-    ctx.lineTo(x + 10, 0);
-    ctx.lineTo(x - 10, 18);
-    ctx.stroke();
-  }
-  ctx.restore();
+  ctx.ellipse(-hl * 0.12, -hw * 0.16, hl * 0.66, hw * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
 
-  // Rotating crystalline snowflake crest at center
-  ctx.save();
-  ctx.rotate(t * 1.4);
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.4;
-  for (let i = 0; i < 6; i++) {
-    const a = (i * Math.PI) / 3;
+  // 3 pulsing frosty speed chevrons inside the slick patch (zero clipping!)
+  const wave = (t * 5.2) % 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) {
+    const cx = (i - 1) * (hl * 0.48);
+    const lit = Math.max(0, 1 - Math.abs(((wave - i + 3) % 3) - 0.5) * 1.1);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.45 + lit * 0.52})`;
+    ctx.lineWidth = 3.4;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a) * 16, Math.sin(a) * 16);
+    ctx.moveTo(cx - 8, -12);
+    ctx.lineTo(cx + 8, 0);
+    ctx.lineTo(cx - 8, 12);
     ctx.stroke();
   }
-  ctx.restore();
 }
 
 function drawRinkBumper(ctx, g, t, pulse, bounceScale) {
   ctx.rotate(g.angle);
   ctx.scale(bounceScale, 2 - bounceScale);
-  const hl = (g.length || 104) * 0.5;
-  const hw = (g.width || 28) * 0.5;
+  const hl = (g.length || 80) * 0.5;
+  const hw = (g.width || 22) * 0.5;
 
-  // Classic red-yellow-white hockey dasher-board bouncy bumper!
-  ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+  // Classic red-yellow-white hockey dasher-board bouncy bumper (fast flat fills!)
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
   ctx.beginPath();
-  ctx.roundRect(-hl + 3, -hw + 5, hl * 2, hw * 2, hw);
+  ctx.roundRect(-hl + 2, -hw + 4, hl * 2, hw * 2, hw);
   ctx.fill();
 
-  const bGrad = ctx.createLinearGradient(0, -hw, 0, hw);
-  bGrad.addColorStop(0, '#fef08a');
-  bGrad.addColorStop(0.45, '#facc15');
-  bGrad.addColorStop(0.55, '#ef4444');
-  bGrad.addColorStop(1, '#b91c1c');
-  ctx.fillStyle = bGrad;
+  ctx.fillStyle = '#ef4444';
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 3.2;
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
   ctx.roundRect(-hl, -hw, hl * 2, hw * 2, hw);
   ctx.fill();
   ctx.stroke();
 
+  // Top yellow kick-plate stripe
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.roundRect(-hl + 4, -hw + 2.5, hl * 2 - 8, hw * 0.72, hw * 0.4);
+  ctx.fill();
+
   // Flashing bumper indicator dots
   const glow = 0.7 + Math.sin(t * 8 + g.phase) * 0.3;
+  ctx.fillStyle = `rgba(255, 255, 255, ${glow})`;
+  ctx.beginPath();
   for (const bx of [-hl * 0.55, 0, hl * 0.55]) {
-    ctx.fillStyle = `rgba(255, 255, 255, ${glow})`;
-    ctx.beginPath();
-    ctx.arc(bx, 0, 5 + pulse * 2.5, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(bx + 4 + pulse * 2, 0);
+    ctx.arc(bx, 0, 4 + pulse * 2, 0, Math.PI * 2);
   }
+  ctx.fill();
 }
 
 function drawKitchenLazySusan(ctx, g, t, pulse) {
@@ -670,33 +640,36 @@ export function drawMiniGameSpectacle(ctx, state, w, h, t) {
     ctx.translate(cx, cy);
     ctx.scale(scale, scale);
 
-    // Radiant rotating starburst behind the entrance medallion
+    // Radiant rotating starburst behind the entrance medallion (batched into 2 draw calls!)
     ctx.save();
     ctx.rotate(t * 2.2);
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2;
-      ctx.fillStyle = i % 2 === 0 ? `${accent}66` : 'rgba(255, 240, 130, 0.35)';
+    for (let parity = 0; parity < 2; parity++) {
+      ctx.fillStyle = parity === 0 ? `${accent}66` : 'rgba(255, 240, 130, 0.35)';
       ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(Math.cos(a - 0.1) * 145, Math.sin(a - 0.1) * 145);
-      ctx.lineTo(Math.cos(a + 0.1) * 145, Math.sin(a + 0.1) * 145);
-      ctx.closePath();
+      for (let i = parity; i < 16; i += 2) {
+        const a = (i / 16) * Math.PI * 2;
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a - 0.1) * 145, Math.sin(a - 0.1) * 145);
+        ctx.lineTo(Math.cos(a + 0.1) * 145, Math.sin(a + 0.1) * 145);
+        ctx.closePath();
+      }
       ctx.fill();
     }
     ctx.restore();
 
-    // Glossy storybook circular medallion
-    const medGrad = ctx.createRadialGradient(-18, -22, 8, 0, 0, 74);
-    medGrad.addColorStop(0, '#312e81');
-    medGrad.addColorStop(0.65, '#1e1b4b');
-    medGrad.addColorStop(1, '#090d26');
-    ctx.fillStyle = medGrad;
+    // Glossy storybook circular medallion (fast crisp concentric fills)
+    ctx.fillStyle = '#1e1b4b';
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(0, 0, 72, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+
+    ctx.fillStyle = 'rgba(79, 70, 229, 0.38)';
+    ctx.beginPath();
+    ctx.arc(-12, -14, 48, 0, Math.PI * 2);
+    ctx.fill();
 
     // Secondary accent ring
     ctx.strokeStyle = accent;

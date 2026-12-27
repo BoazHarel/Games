@@ -32,6 +32,12 @@ export function createRenderer(canvas) {
   let height = 800;
   let dpr = 1;
 
+  // Pre-scaled offscreen backdrop cache (avoids per-frame WebP resampling + redundant full-screen fills!)
+  const bgCache = new Map();
+  let bgCacheKey = '';
+  let cachedVignetteGrad = null;
+  let cachedVignetteKey = '';
+
   // Preload all 10 painted WebP biome backdrops cleanly (non-blocking, instant gradient fallback)
   const bgImages = new Map();
   if (typeof Image !== 'undefined') {
@@ -77,6 +83,61 @@ export function createRenderer(canvas) {
     canvas.height = Math.round(height * dpr);
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
+    const nextKey = `${width}x${height}@${dpr}`;
+    if (nextKey !== bgCacheKey) {
+      bgCache.clear();
+      bgCacheKey = nextKey;
+    }
+    cachedVignetteGrad = null;
+    cachedVignetteKey = '';
+  }
+
+  function getCachedBackdrop(realmId, img, scrimAlpha) {
+    if (!img || !img.complete || img.naturalWidth === 0 || typeof document === 'undefined') return null;
+    const cached = bgCache.get(realmId);
+    if (cached) return cached;
+
+    const overscan = 1.1;
+    const targetW = width * overscan;
+    const targetH = height * overscan;
+    const imgAspect = img.naturalWidth / img.naturalHeight;
+    const viewAspect = targetW / targetH;
+    let drawW, drawH;
+    if (imgAspect > viewAspect) {
+      drawH = targetH;
+      drawW = drawH * imgAspect;
+    } else {
+      drawW = targetW;
+      drawH = drawW / imgAspect;
+    }
+    const cw = Math.max(1, Math.round(drawW));
+    const ch = Math.max(1, Math.round(drawH));
+    const off = document.createElement('canvas');
+    off.width = Math.round(cw * dpr);
+    off.height = Math.round(ch * dpr);
+    const octx = off.getContext('2d', { alpha: false });
+    octx.drawImage(img, 0, 0, off.width, off.height);
+    if (scrimAlpha > 0) {
+      octx.fillStyle = `rgba(4, 14, 34, ${scrimAlpha})`;
+      octx.fillRect(0, 0, off.width, off.height);
+    }
+    const entry = { canvas: off, drawW: cw, drawH: ch };
+    bgCache.set(realmId, entry);
+    return entry;
+  }
+
+  function getCachedVignette() {
+    const key = `${width}x${height}`;
+    if (cachedVignetteGrad && cachedVignetteKey === key) return cachedVignetteGrad;
+    const vig = ctx.createRadialGradient(
+      width * 0.5, height * 0.5, Math.min(width, height) * 0.38,
+      width * 0.5, height * 0.5, Math.max(width, height) * 0.74
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(2, 8, 24, 0.32)');
+    cachedVignetteGrad = vig;
+    cachedVignetteKey = key;
+    return vig;
   }
 
   function areImagesLoaded() {
@@ -102,7 +163,7 @@ export function createRenderer(canvas) {
     }
 
     // 1. Lush Painted Biome Backdrop + Smooth Cross-Fade Realm Transitions + Live Parallax FX
-    drawHybridBackdrop(ctx, state, stage, width, height, t, bgImages, stars, seagulls, kelpStalks);
+    drawHybridBackdrop(ctx, state, stage, width, height, t, bgImages, stars, seagulls, kelpStalks, getCachedBackdrop, dpr);
 
     // 2. Camera Transform (smooth scale + impact shake)
     const shakeX = state.camera.shake > 0 ? Math.sin(t * 60) * state.camera.shake * 0.6 : 0;
@@ -188,7 +249,7 @@ export function createRenderer(canvas) {
     ctx.restore();
 
     // 14. Screen-Space Foreground Polish: Vignette, Evolution Chromatic Flash & Mini-Game Shimmer
-    drawScreenPolish(ctx, state, stage, width, height, t);
+    drawScreenPolish(ctx, state, stage, width, height, t, getCachedVignette);
 
     // 15. Mini-Game Entrance Spectacle & Celebratory Reward Shower (Icon-Only, Non-Blocking)
     drawMiniGameSpectacle(ctx, state, width, height, t);
@@ -240,32 +301,63 @@ function drawCoverImageParallax(ctx, img, w, h, camX, camY, worldW, worldH, alph
   return true;
 }
 
-function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagulls, kelpStalks) {
-  // Base atmospheric gradient fallback (instant before image decode)
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, stage.bgTop);
-  grad.addColorStop(0.5, stage.bgMid);
-  grad.addColorStop(1, stage.bgBot);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
+function drawCoverCachedParallax(ctx, entry, w, h, camX, camY, worldW, worldH, dpr, alpha = 1) {
+  if (!entry) return false;
+  const maxOffX = Math.max(0, (entry.drawW - w) * 0.5);
+  const maxOffY = Math.max(0, (entry.drawH - h) * 0.5);
+  const normX = worldW > 0 ? (camX / worldW) * 2 - 1 : 0;
+  const normY = worldH > 0 ? (camY / worldH) * 2 - 1 : 0;
+  const sx = Math.max(0, Math.min(entry.canvas.width - Math.round(w * dpr), Math.round((maxOffX + normX * maxOffX * 0.65) * dpr)));
+  const sy = Math.max(0, Math.min(entry.canvas.height - Math.round(h * dpr), Math.round((maxOffY + normY * maxOffY * 0.65) * dpr)));
+  const sw = Math.round(w * dpr);
+  const sh = Math.round(h * dpr);
 
-  // Draw the current realm's Pixar/Ghibli painted WebP backdrop with gentle camera parallax!
+  if (alpha < 0.999) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(entry.canvas, sx, sy, sw, sh, 0, 0, w, h);
+    ctx.restore();
+  } else {
+    ctx.drawImage(entry.canvas, sx, sy, sw, sh, 0, 0, w, h);
+  }
+  return true;
+}
+
+function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagulls, kelpStalks, getCachedBackdrop, dpr = 1) {
+  const scrimAlpha = stage.isSpace ? 0.12 : stage.isTopDown ? 0.06 : 0.08;
   const curImg = bgImages.get(stage.realmId);
-  drawCoverImageParallax(ctx, curImg, w, h, state.camera.x, state.camera.y, state.worldW, state.worldH, 1);
+  const cachedCur = getCachedBackdrop ? getCachedBackdrop(stage.realmId, curImg, scrimAlpha) : null;
+
+  if (cachedCur) {
+    // Fast 1:1 pre-scaled pixel-aligned blit (with readability scrim already baked in!)
+    drawCoverCachedParallax(ctx, cachedCur, w, h, state.camera.x, state.camera.y, state.worldW, state.worldH, dpr, 1);
+  } else {
+    // Fallback gradient before image decode completes
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, stage.bgTop);
+    grad.addColorStop(0.5, stage.bgMid);
+    grad.addColorStop(1, stage.bgBot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+    drawCoverImageParallax(ctx, curImg, w, h, state.camera.x, state.camera.y, state.worldW, state.worldH, 1);
+    ctx.fillStyle = `rgba(4, 14, 34, ${scrimAlpha})`;
+    ctx.fillRect(0, 0, w, h);
+  }
 
   // Smooth cross-fade from previous realm's painted world when evolving across realms!
   if (state.realmTransition > 0.02 && state.prevRealmIndex !== stage.realmIndex) {
     const prevRealm = REALMS[state.prevRealmIndex];
     if (prevRealm) {
       const prevImg = bgImages.get(prevRealm.id);
-      drawCoverImageParallax(ctx, prevImg, w, h, state.camera.x, state.camera.y, state.worldW, state.worldH, state.realmTransition);
+      const prevScrim = prevRealm.isSpace ? 0.12 : prevRealm.isTopDown ? 0.06 : 0.08;
+      const cachedPrev = getCachedBackdrop ? getCachedBackdrop(prevRealm.id, prevImg, prevScrim) : null;
+      if (cachedPrev) {
+        drawCoverCachedParallax(ctx, cachedPrev, w, h, state.camera.x, state.camera.y, state.worldW, state.worldH, dpr, state.realmTransition);
+      } else {
+        drawCoverImageParallax(ctx, prevImg, w, h, state.camera.x, state.camera.y, state.worldW, state.worldH, state.realmTransition);
+      }
     }
   }
-
-  // Subtle readability scrim so brightly colored animated game sprites ALWAYS pop sharply!
-  const scrimAlpha = stage.isSpace ? 0.12 : stage.isTopDown ? 0.06 : 0.08;
-  ctx.fillStyle = `rgba(4, 14, 34, ${scrimAlpha})`;
-  ctx.fillRect(0, 0, w, h);
 
   // LIVE ANIMATED ATMOSPHERIC FX OVERLAY PER REALM!
   if (stage.isSpace) {
@@ -771,11 +863,8 @@ function drawPopups(ctx, state) {
   }
 }
 
-function drawScreenPolish(ctx, state, stage, w, h, t) {
-  const vig = ctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.38, w * 0.5, h * 0.5, Math.max(w, h) * 0.74);
-  vig.addColorStop(0, 'rgba(0,0,0,0)');
-  vig.addColorStop(1, 'rgba(2, 8, 24, 0.32)');
-  ctx.fillStyle = vig;
+function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette) {
+  ctx.fillStyle = getCachedVignette ? getCachedVignette() : 'rgba(0,0,0,0)';
   ctx.fillRect(0, 0, w, h);
 
   if (state.stageTransition > 0.02) {

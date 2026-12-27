@@ -54,6 +54,24 @@ export function populateRealmGimmicks(state) {
   const cx = clamp(state.player.x, W * 0.28, W * 0.72);
   const cy = clamp(state.player.y, topSafe + 60, skyMaxY - 50);
 
+  if (realmId === 'wheels') {
+    // Align flat glowing road-paint chevron strips strictly inside the straight
+    // East/West horizontal asphalt lanes, clear of the roundabout and crosswalks!
+    const roadYOff = isCompact ? 42 : 56;
+    const horizDist = isCompact ? 340 : 495;
+    const wheelStrips = [
+      { x: clamp(cx - horizDist, 140, W - 140), y: clamp(cy + roadYOff, topSafe, botSafe), dir: 0 },
+      { x: clamp(cx + horizDist, 140, W - 140), y: clamp(cy - roadYOff, topSafe, botSafe), dir: Math.PI },
+      { x: clamp(cx - horizDist, 140, W - 140), y: clamp(cy - roadYOff, topSafe, botSafe), dir: Math.PI },
+      { x: clamp(cx + horizDist, 140, W - 140), y: clamp(cy + roadYOff, topSafe, botSafe), dir: 0 },
+    ];
+    for (let i = 0; i < wheelStrips.length; i++) {
+      gimmicks.push(createGimmickObject(state, 'speed_strip', wheelStrips[i].x, wheelStrips[i].y, i, wheelStrips[i].dir));
+    }
+    state.gimmicks = gimmicks;
+    return gimmicks;
+  }
+
   // Hand-crafted spacious layout offsets relative to arena center so players
   // immediately spot toys on screen without visual crowding!
   const offsets = [
@@ -77,10 +95,10 @@ export function populateRealmGimmicks(state) {
     const padX = Math.min(260, W * 0.14);
     const padY = Math.min(180, H * 0.18);
     const corners = [
-      { x: clamp(cx - 390, padX, W - padX), y: clamp(cy - 175, topSafe, botSafe), angle: Math.PI * 0.25 },
-      { x: clamp(cx + 390, padX, W - padX), y: clamp(cy - 175, topSafe, botSafe), angle: Math.PI * 0.75 },
-      { x: clamp(cx - 390, padX, W - padX), y: clamp(cy + 185, topSafe, botSafe), angle: -Math.PI * 0.25 },
-      { x: clamp(cx + 390, padX, W - padX), y: clamp(cy + 185, topSafe, botSafe), angle: -Math.PI * 0.75 },
+      { x: clamp(cx - 410, padX, W - padX), y: clamp(cy - 185, topSafe, botSafe), angle: Math.PI * 0.25 },
+      { x: clamp(cx + 410, padX, W - padX), y: clamp(cy - 185, topSafe, botSafe), angle: Math.PI * 0.75 },
+      { x: clamp(cx - 410, padX, W - padX), y: clamp(cy + 195, topSafe, botSafe), angle: -Math.PI * 0.25 },
+      { x: clamp(cx + 410, padX, W - padX), y: clamp(cy + 195, topSafe, botSafe), angle: -Math.PI * 0.75 },
     ];
     for (let i = 0; i < corners.length; i++) {
       gimmicks.push(createGimmickObject(state, 'rink_bumper', corners[i].x, corners[i].y, i, corners[i].angle));
@@ -98,9 +116,9 @@ function createGimmickObject(state, kind, x, y, index, dirAngle = 0) {
     x,
     y,
     angle: dirAngle,
-    radius: 56,
-    length: 150,
-    width: 68,
+    radius: 44,
+    length: 120,
+    width: 48,
     phase: index * 1.45,
     cooldown: 0,
     triggerAnim: 0, // 0..1 flash/squash recoil when triggered
@@ -111,53 +129,55 @@ function createGimmickObject(state, kind, x, y, index, dirAngle = 0) {
 
   switch (kind) {
     case 'speed_strip':
-      base.angle = index === 0 ? -0.18 : index === 1 ? Math.PI + 0.16 : index === 2 ? -0.5 : 0.45;
-      base.length = 186;
-      base.width = 66;
-      base.radius = 68;
+      // Lane-sized flat road-marking chevron strip (clearly smaller than a truck!)
+      base.angle = dirAngle;
+      base.length = 88;
+      base.width = 34;
+      base.radius = 44;
       break;
     case 'reef_current':
-      base.angle = -Math.PI * 0.5 + (index % 2 === 0 ? 0.22 : -0.22);
-      base.length = 215;
-      base.width = 76;
-      base.radius = 74;
-      break;
-    case 'ocean_current':
-      base.angle = index === 0 ? -0.25 : index === 1 ? Math.PI - 0.22 : index === 2 ? 0.32 : Math.PI + 0.3;
-      base.length = 220;
-      base.width = 78;
-      base.radius = 76;
-      break;
-    case 'bouncy_cushion':
-      base.angle = (index % 2 === 0 ? 0.14 : -0.14);
+      base.angle = -Math.PI * 0.5 + (index % 2 === 0 ? 0.18 : -0.18);
+      base.length = 168;
+      base.width = 54;
       base.radius = 58;
       break;
+    case 'ocean_current':
+      base.angle = index === 0 ? -0.2 : index === 1 ? Math.PI - 0.18 : index === 2 ? 0.25 : Math.PI + 0.22;
+      base.length = 165;
+      base.width = 52;
+      base.radius = 58;
+      break;
+    case 'bouncy_cushion':
+      base.angle = (index % 2 === 0 ? 0.1 : -0.1);
+      base.radius = 40;
+      break;
     case 'dew_trampoline':
-      base.radius = 52;
+      base.radius = 38;
       break;
     case 'cloud_trampoline':
-      base.radius = 64;
+      base.radius = 46;
       break;
     case 'ice_glide':
-      base.angle = index === 0 ? 0.15 : index === 1 ? -0.22 : 0.05;
-      base.length = 190;
-      base.width = 84;
-      base.radius = 76;
+      // Aligned cleanly horizontally with the hockey rink surface!
+      base.angle = index % 2 === 0 ? 0 : Math.PI;
+      base.length = 132;
+      base.width = 52;
+      base.radius = 56;
       break;
     case 'rink_bumper':
-      base.radius = 44;
-      base.length = 112;
-      base.width = 30;
+      base.radius = 34;
+      base.length = 80;
+      base.width = 22;
       break;
     case 'lazy_susan':
-      base.radius = 84;
+      base.radius = 56;
       break;
     case 'warp_ring':
       base.angle = index === 0 ? -0.22 : index === 1 ? Math.PI + 0.2 : 0.35;
-      base.radius = 56;
+      base.radius = 42;
       break;
     case 'gravity_well':
-      base.radius = 96;
+      base.radius = 66;
       break;
     default:
       break;

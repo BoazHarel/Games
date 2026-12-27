@@ -237,23 +237,42 @@ async function main() {
       api.state.realmTransition = 0;
       api.state.evoCinema = null;
       api.state.evolutionBannerTimer = 0;
-      api.state.player.x = api.state.worldW * 0.5;
-      api.state.player.y = api.state.worldH * 0.54;
-      api.state.camera.x = api.state.player.x;
-      api.state.camera.y = api.state.player.y;
-      // Position glowing chevron boost strips cleanly in view & trigger one right under the hero!
-      if (api.state.gimmicks.length >= 2) {
-        api.state.gimmicks[0].x = api.state.player.x - 40;
-        api.state.gimmicks[0].y = api.state.player.y + 8;
-        api.state.gimmicks[0].angle = -0.14;
-        api.state.gimmicks[0].cooldown = 0;
-        api.state.gimmicks[1].x = api.state.player.x + 265;
-        api.state.gimmicks[1].y = api.state.player.y - 68;
-        api.state.gimmicks[1].angle = 0.22;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.5;
+      // Align all 4 flat road-marking chevron strips squarely in the straight horizontal asphalt lanes!
+      const strip0 = api.state.gimmicks[0];
+      if (strip0) {
+        strip0.x = cx - 495;
+        strip0.y = cy + 56;
+        strip0.angle = 0;
+        strip0.cooldown = 0;
+        api.state.player.x = strip0.x + 6;
+        api.state.player.y = strip0.y;
+        api.state.player.vx = 280;
+        api.state.player.vy = 0;
+        api.state.player.angle = 0;
+      }
+      if (api.state.gimmicks[1]) {
+        api.state.gimmicks[1].x = cx + 495;
+        api.state.gimmicks[1].y = cy - 56;
+        api.state.gimmicks[1].angle = Math.PI;
+      }
+      if (api.state.gimmicks[2]) {
+        api.state.gimmicks[2].x = cx - 495;
+        api.state.gimmicks[2].y = cy - 56;
+        api.state.gimmicks[2].angle = Math.PI;
+      }
+      if (api.state.gimmicks[3]) {
+        api.state.gimmicks[3].x = cx + 495;
+        api.state.gimmicks[3].y = cy + 56;
+        api.state.gimmicks[3].angle = 0;
       }
       for (let i = 0; i < 6; i++) api.step(1 / 60);
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
     });
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(20);
     await assertHudLayoutClean(page, '1340x800 wheels gimmick');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'gimmick-wheels-1340x800.png') });
@@ -325,8 +344,10 @@ async function main() {
       api.state.realmTransition = 0;
       api.state.camera.x = api.state.worldW * 0.5;
       api.state.camera.y = api.state.worldH * 0.54;
-      api.state.player.x = api.state.camera.x - 195;
-      api.state.player.y = api.state.camera.y + 95;
+      api.state.player.x = api.state.camera.x - 245;
+      api.state.player.y = api.state.camera.y + 85;
+      api.state.player.vx = 40;
+      api.state.player.vy = 0;
       // Keep cushions nicely framed away from the top banner!
       if (api.state.gimmicks.length >= 4) {
         api.state.gimmicks[0].x = api.state.camera.x + 310;
@@ -335,15 +356,18 @@ async function main() {
         api.state.gimmicks[1].y = api.state.camera.y - 45;
         api.state.gimmicks[2].x = api.state.camera.x + 225;
         api.state.gimmicks[2].y = api.state.camera.y + 150;
-        api.state.gimmicks[3].x = api.state.camera.x - 270;
-        api.state.gimmicks[3].y = api.state.camera.y + 165;
+        api.state.gimmicks[3].x = api.state.camera.x - 165;
+        api.state.gimmicks[3].y = api.state.camera.y + 175;
       }
       api.triggerMiniGame('pinata_dash');
       api.state.activeEvent.collected = 7;
       api.state.activeEvent.introTimer = 0.72; // Peak spectacle medallion visibility!
       for (let i = 0; i < 6; i++) api.step(1 / 60);
+      api.state.camera.x = api.state.worldW * 0.5;
+      api.state.camera.y = api.state.worldH * 0.54;
+      api.step(0.001);
     });
-    await page.waitForTimeout(120);
+    await page.waitForTimeout(20);
     await assertHudLayoutClean(page, '1340x800 minigame spectacle');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'minigame-1340x800.png') });

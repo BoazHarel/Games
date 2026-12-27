@@ -203,6 +203,12 @@ let lastHudStageIdx = -1;
 let lastHudHearts = -1;
 let lastEventType = null;
 let lastEvoToastStage = -1;
+let lastHudScore = -1;
+let lastEvoPct = -1;
+let lastEventPct = -1;
+let lastEventCount = -1;
+let lastComboKey = '';
+let lastDashRecharging = null;
 
 function renderCosmeticPickers() {
   hatPicker.innerHTML = HATS.map((hat) => {
@@ -594,18 +600,31 @@ function syncHud() {
       }).join('');
   }
 
-  hudEvoFill.style.width = `${Math.max(5, Math.round(progressFrac * 100))}%`;
-  hudScore.textContent = String(state.score);
+  const evoPct = Math.max(5, Math.round(progressFrac * 100));
+  if (evoPct !== lastEvoPct) {
+    lastEvoPct = evoPct;
+    hudEvoFill.style.width = `${evoPct}%`;
+  }
+  if (state.score !== lastHudScore) {
+    lastHudScore = state.score;
+    hudScore.textContent = String(state.score);
+  }
 
   const inFever = (state.feverTimer || 0) > 0;
-  if (state.combo >= 3 || inFever) {
-    const mult = (1 + Math.min(5, Math.floor(state.combo / 3))) * (inFever ? 2 : 1);
-    hudCombo.classList.remove('hidden');
-    hudCombo.classList.toggle('fever', inFever);
-    hudComboVal.textContent = `×${mult}`;
-  } else {
-    hudCombo.classList.add('hidden');
-    hudCombo.classList.remove('fever');
+  const comboKey = (state.combo >= 3 || inFever)
+    ? `${(1 + Math.min(5, Math.floor(state.combo / 3))) * (inFever ? 2 : 1)}:${inFever ? 1 : 0}`
+    : 'off';
+  if (comboKey !== lastComboKey) {
+    lastComboKey = comboKey;
+    if (comboKey !== 'off') {
+      const mult = (1 + Math.min(5, Math.floor(state.combo / 3))) * (inFever ? 2 : 1);
+      hudCombo.classList.remove('hidden');
+      hudCombo.classList.toggle('fever', inFever);
+      hudComboVal.textContent = `×${mult}`;
+    } else {
+      hudCombo.classList.add('hidden');
+      hudCombo.classList.remove('fever');
+    }
   }
 
   if (lastHudHearts !== state.player.hearts) {
@@ -617,7 +636,11 @@ function syncHud() {
     });
   }
 
-  dashBtn.classList.toggle('recharging', state.player.dashEnergy < 0.35 || state.player.dashCooldown > 0);
+  const recharging = state.player.dashEnergy < 0.35 || state.player.dashCooldown > 0;
+  if (recharging !== lastDashRecharging) {
+    lastDashRecharging = recharging;
+    dashBtn.classList.toggle('recharging', recharging);
+  }
 
   // Strict Single-Banner Rule: NEVER stack #evo-toast and #event-banner at the same time!
   if (state.evolutionBannerTimer > 0) {
@@ -646,19 +669,29 @@ function syncHud() {
           eventIconEl.innerHTML = eventSvgCache[state.activeEvent.type] || getUiIconSvg('star');
         }
       }
-      const pct = Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100));
-      eventBarFill.style.width = `${pct}%`;
+      const pct = Math.round(Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100)));
+      if (pct !== lastEventPct) {
+        lastEventPct = pct;
+        eventBarFill.style.width = `${pct}%`;
+      }
       const col = state.activeEvent.collected || 0;
-      if (col > 0 || state.activeEvent.type === 'bubble_frenzy' || state.activeEvent.type === 'pinata_dash' || state.activeEvent.type === 'comet_rush') {
-        eventCountEl.classList.remove('hidden');
-        eventCountVal.textContent = String(col);
-      } else {
+      const showCount = col > 0 || state.activeEvent.type === 'bubble_frenzy' || state.activeEvent.type === 'pinata_dash' || state.activeEvent.type === 'comet_rush';
+      if (showCount) {
+        if (lastEventCount !== col) {
+          lastEventCount = col;
+          eventCountEl.classList.remove('hidden');
+          eventCountVal.textContent = String(col);
+        }
+      } else if (lastEventCount !== -2) {
+        lastEventCount = -2;
         eventCountEl.classList.add('hidden');
       }
     } else {
       eventBanner.classList.add('hidden');
       eventCountEl.classList.add('hidden');
       lastEventType = null;
+      lastEventPct = -1;
+      lastEventCount = -1;
     }
   }
 }
