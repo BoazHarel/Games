@@ -149,7 +149,7 @@ function mountTitleStickers() {
   `;
 
   // Show 8 iconic realm milestones + "56" pill on the title evolution strip!
-  const highlightIndices = [1, 6, 13, 18, 27, 36, 47, 52];
+  const highlightIndices = [1, 6, 13, 18, 27, 35, 47, 52];
   evoStrip.innerHTML =
     highlightIndices.map((idx, pos) =>
       `<span class="strip-stage">${makeStickerImg(idx)}</span>${pos < highlightIndices.length - 1 ? `<span class="strip-arrow">${getUiIconSvg('arrow_right')}</span>` : ''}`

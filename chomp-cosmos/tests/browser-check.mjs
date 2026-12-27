@@ -314,7 +314,7 @@ async function main() {
     console.log('4. Capturing World Map Geography Countries stage (Italy, France, Brazil, Japan, UK, Canada, Australia, Russia, Vatican)...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(37); // Stage 38/56: Italy Boot on top-down Cartographer's World Map!
+      api.setStage(35); // Stage 36/56: Italy Boot on top-down Cartographer's World Map!
       api.setHat('crown');
       api.setTrail('bubbles');
       api.state.score = 6840;
@@ -330,14 +330,14 @@ async function main() {
       api.state.camera.y = api.state.player.y;
       api.state.entities = [];
       const countries = [
-        ['france_npc', -330, -110, 0.72],
-        ['brazil_npc', 330, -120, 0.85],
-        ['japan_npc', -220, 145, 0.72],
-        ['uk_npc', -430, 85, 0.68],
-        ['canada_npc', 395, 115, 0.92],
-        ['australia_npc', 165, 165, 0.78],
-        ['vatican_npc', 185, -135, 0.56],
-        ['russia_npc', -85, -195, 1.24],
+        ['france_npc', -340, -130, 0.9],
+        ['brazil_npc', 330, -140, 1.0],
+        ['japan_npc', -240, 195, 0.9],
+        ['uk_npc', -485, 85, 0.9],
+        ['canada_npc', 430, 145, 1.15],
+        ['australia_npc', 155, 200, 0.96],
+        ['vatican_npc', 165, -95, 0.55],
+        ['russia_npc', -45, -215, 1.38],
       ];
       for (const [spId, dx, dy, sz] of countries) {
         api.state.entities.push({
@@ -348,14 +348,14 @@ async function main() {
           behavior: 'cruise',
           x: api.state.player.x + dx,
           y: api.state.player.y + dy,
-          vx: 18,
-          vy: 6,
+          vx: 10,
+          vy: 2,
           angle: 0,
           facing: 1,
           size: api.state.player.size * sz,
-          radius: 34 * sz,
-          baseSpeed: 65,
-          wiggle: 2.5,
+          radius: 40 * sz,
+          baseSpeed: 55,
+          wiggle: 2.0,
           phase: dx * 0.01,
           value: 35,
           score: 390,
@@ -368,7 +368,7 @@ async function main() {
           eyeLookY: 0,
         });
       }
-      for (let i = 0; i < 6; i++) api.step(1 / 60);
+      for (let i = 0; i < 4; i++) api.step(1 / 60);
     });
     await page.waitForTimeout(120);
     await assertHudLayoutClean(page, '1340x800 worldmap geography');
