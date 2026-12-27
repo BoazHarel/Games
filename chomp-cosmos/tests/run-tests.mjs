@@ -13,11 +13,12 @@ import { fileURLToPath } from 'node:url';
 
 import { REALMS, REALM_BOSSES, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
 import { SPRITE_KEYS, HERO_SPRITE_MAP, NPC_SPECIES_SPRITE_MAP } from '../src/sprite-art.js';
-import { createAudioEngine, REALM_SFX_PROFILES } from '../src/audio.js';
+import { createAudioEngine, REALM_SFX_PROFILES, REALM_MUSIC_THEMES } from '../src/audio.js';
 import {
   EAT_RATIO,
   DANGER_RATIO,
   MODE_GROWTH_MULT,
+  TOYBOX_PARTY_GAMES,
   getModeGrowthMult,
   computeChompGrowth,
   getActivePlayers,
@@ -29,6 +30,8 @@ import {
   spawnSpecial,
   spawnHelperBuddy,
   spawnBossEncounter,
+  launchBossRush,
+  launchPartyGame,
   triggerMiniGame,
   triggerFever,
   triggerMegaChomp,
@@ -970,4 +973,148 @@ test('Chomp Cosmos v8: Longer stage pacing tuned across all 56 stages (Adventure
   }
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v8 (56-stage + Trophy Room + Mega-Chomp + Encounters + Pacing) unit tests PASSED!`);
+test('Chomp Cosmos v9: Toybox Boss Rush & Party Mini-Games quick-jump work in 1P and 2P Co-op and award boss trophies', () => {
+  // 1. All 10 Realm Bosses launch directly from Toybox Boss Rush in both 1P and 2P Co-op!
+  for (const mode of ['adventure', 'coop']) {
+    const state = createInitialState({ mode, seed: 991 });
+    startGame(state, mode);
+    const seenBosses = new Set();
+    for (let r = 0; r < REALM_BOSSES.length; r++) {
+      const boss = launchBossRush(state, r);
+      assert.ok(boss, `Mode '${mode}' Boss Rush realm ${r} spawns boss`);
+      assert.equal(boss.bossId, REALM_BOSSES[r].id, `Boss Rush realm ${r} spawns exact boss ${REALM_BOSSES[r].id}`);
+      assert.equal(state.activeEvent?.type, 'boss_encounter', 'Boss Rush activates boss_encounter banner');
+      assert.equal(STAGES[state.stageIndex].realmIndex, r, `Boss Rush jumps into realm ${r}`);
+      assert.equal(state.isCoop, mode === 'coop', `Boss Rush preserves ${mode} mode`);
+      if (mode === 'coop') {
+        assert.ok(state.player2, 'Co-op Boss Rush keeps Player 2 active');
+      }
+      seenBosses.add(boss.bossId);
+    }
+    assert.equal(seenBosses.size, 10, `All 10 realm bosses launched via Boss Rush in ${mode} mode`);
+
+    // Beating a Toybox-launched boss emits boss_defeat with bossId & bossSpriteKey and awards its Trophy Room trophy!
+    const zamboni = launchBossRush(state, 3); // Giant Zamboni!
+    assert.equal(zamboni.bossId, 'boss_ice_zamboni');
+    let defeatEv = null;
+    for (let i = 0; i < 3; i++) {
+      const orb = state.boss.orbs[i];
+      const a = orb.angle + state.boss.phase * 0.9;
+      state.player.x = state.boss.x + Math.cos(a) * (state.boss.radius * 1.48);
+      state.player.y = state.boss.y + Math.sin(a) * (state.boss.radius * 1.48);
+      stepSimulation(state, 0.016);
+      const found = state.tickEvents.find((e) => e.type === 'boss_defeat');
+      if (found) defeatEv = found;
+    }
+    assert.ok(defeatEv, `Defeating Toybox-launched boss in ${mode} emits boss_defeat`);
+    assert.equal(defeatEv.bossId, 'boss_ice_zamboni');
+    assert.equal(defeatEv.bossSpriteKey, 'boss_ice_zamboni');
+    const prog = createDefaultProgress();
+    assert.equal(awardBossTrophy(prog, defeatEv.bossId), true, 'Toybox boss victory awards Trophy Room trophy');
+    assert.ok(hasBossTrophy(prog, 'boss_ice_zamboni'), 'Zamboni trophy recorded in Trophy Room');
+  }
+
+  // 2. Party Mini-Games / Bonus Spectacles launch cleanly on demand in both 1P and 2P Co-op!
+  assert.ok(TOYBOX_PARTY_GAMES.length >= 6, 'Rich catalog of Party Mini-Games / Bonus Spectacles');
+  for (const requiredId of ['duck_parade', 'disco_party', 'ice_cream_truck', 'pinata_candy_rain']) {
+    assert.ok(TOYBOX_PARTY_GAMES.some((p) => p.id === requiredId), `Party catalog includes '${requiredId}'`);
+  }
+
+  for (const mode of ['adventure', 'coop']) {
+    const state = createInitialState({ mode, seed: 992 });
+    startGame(state, mode);
+
+    launchPartyGame(state, 'duck_parade');
+    assert.ok(state.specials.some((sp) => sp.type === 'parade_duck'), `[${mode}] Duck Parade spawns rubber ducks`);
+
+    launchPartyGame(state, 'disco_party');
+    assert.ok(state.discoTimer >= 7, `[${mode}] Disco Party activates spotlights & shades`);
+
+    launchPartyGame(state, 'ice_cream_truck');
+    assert.equal(state.encounter?.kind, 'ice_cream_truck', `[${mode}] Ice Cream Truck encounter launches`);
+    assert.equal(STAGES[state.stageIndex].realmId, 'wheels', `[${mode}] Ice Cream Truck jumps to Wheels roundabout`);
+
+    launchPartyGame(state, 'pinata_candy_rain');
+    assert.equal(state.encounter?.kind, 'meteor_pinata', `[${mode}] Piñata Candy Rain spawns Meteor Piñata`);
+    assert.equal(state.activeEvent?.type, 'pinata_dash', `[${mode}] Piñata Candy Rain starts candy star rain`);
+
+    launchPartyGame(state, 'mega_chomp');
+    assert.ok(state.megaChompTimer >= 5, `[${mode}] Giant Mega-Chomp launches on demand`);
+
+    launchPartyGame(state, 'bubble_frenzy');
+    assert.equal(state.activeEvent?.type, 'bubble_frenzy', `[${mode}] Bubble Frenzy launches on demand`);
+
+    launchPartyGame(state, 'rainbow_rush');
+    assert.equal(state.activeEvent?.type, 'rainbow_rush', `[${mode}] Rainbow Rush launches on demand`);
+
+    launchPartyGame(state, 'sneezy_pepper');
+    assert.equal(state.encounter?.kind, 'sneezy_pepper', `[${mode}] Sneezy Pepper Cloud launches in Kitchen`);
+  }
+});
+
+test('Chomp Cosmos v9: 10 distinct per-realm procedural Web Audio music themes, cross-fading, fanfare ducking & music toggle', () => {
+  assert.equal(Object.keys(REALM_MUSIC_THEMES).length, 10, 'All 10 realms have dedicated procedural music themes');
+  const melodies = new Set();
+  for (const r of REALMS) {
+    assert.equal(r.musicTheme, r.id, `Realm '${r.id}' uses its own bespoke musicTheme '${r.musicTheme}'`);
+    const theme = REALM_MUSIC_THEMES[r.id];
+    assert.ok(theme, `REALM_MUSIC_THEMES contains '${r.id}'`);
+    assert.equal(theme.melody.length, 16, `Theme '${r.id}' has 16-step catchy melody loop`);
+    assert.equal(theme.bass.length, 16, `Theme '${r.id}' has 16-step bass loop`);
+    assert.ok(theme.stepSec >= 0.16 && theme.stepSec <= 0.30, `Theme '${r.id}' has cheerful tempo (${theme.stepSec}s)`);
+    assert.ok(theme.padFreqs.length >= 3, `Theme '${r.id}' has harmonic pad chord`);
+    const sig = theme.melody.join(',');
+    assert.ok(!melodies.has(sig), `Realm '${r.id}' melody must be distinct from all other realms`);
+    melodies.add(sig);
+  }
+  assert.equal(melodies.size, 10, 'All 10 realms have 10 unique melody loops');
+
+  // Verify smooth cross-fading on realm transitions & gentle volume ducking on fanfares
+  const state = createInitialState({ seed: 993 });
+  startGame(state, 'adventure');
+  const audio = createAudioEngine();
+  setStageForTesting(state, 6); // Reef
+  audio.updateMusic(state, 0.05);
+  assert.equal(audio.getMusicState().activeRealmId, 'reef');
+
+  // Transition to Wheels -> starts smooth cross-fade from reef -> wheels!
+  setStageForTesting(state, 27); // Wheels
+  audio.updateMusic(state, 0.2);
+  const midFade = audio.getMusicState();
+  assert.equal(midFade.activeRealmId, 'wheels', 'Switched active realm music theme to wheels');
+  assert.equal(midFade.prevRealmId, 'reef', 'Cross-fading smoothly from previous realm reef');
+  assert.ok(midFade.crossfade > 0 && midFade.crossfade < 1, `Cross-fade smoothly in progress (${midFade.crossfade})`);
+
+  // Finish cross-fade cleanly
+  audio.updateMusic(state, 1.2);
+  const doneFade = audio.getMusicState();
+  assert.equal(doneFade.crossfade, 1, 'Cross-fade completes cleanly to 1.0');
+  assert.equal(doneFade.prevRealmId, null, 'Previous realm cleared after cross-fade');
+
+  // Gentle volume ducking on big SFX / fanfares (boss_defeat, evolve, victory)
+  audio.handleEvents([{ type: 'boss_defeat', bossId: 'boss_wheels_monster', realmId: 'wheels' }]);
+  const ducked = audio.getMusicState();
+  assert.ok(ducked.duckLevel < 0.4, `Music gently ducks during boss fanfare (duckLevel=${ducked.duckLevel})`);
+  for (let i = 0; i < 40; i++) audio.updateMusic(state, 0.08);
+  assert.equal(audio.getMusicState().duckLevel, 1, 'Music volume smoothly restores after fanfare finishes');
+
+  // Independent music-note toggle & master mute + persistence
+  assert.equal(audio.isMusicMuted(), false);
+  audio.toggleMusicMuted();
+  assert.equal(audio.isMusicMuted(), true, 'Music-note toggle mutes background music');
+  assert.equal(audio.isMuted(), false, 'Music-note toggle keeps SFX unmuted');
+  audio.toggleMusicMuted();
+  assert.equal(audio.isMusicMuted(), false, 'Music-note toggle unmutes background music');
+
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+  const prog = createDefaultProgress();
+  prog.musicMuted = true;
+  saveProgress(prog, mockStorage);
+  assert.equal(loadProgress(mockStorage).musicMuted, true, 'musicMuted preference persists in storage');
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v9 (56-stage + Toybox Boss Rush/Party + 10-Realm Music + Polaroid Snapshot) unit tests PASSED!`);

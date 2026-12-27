@@ -634,6 +634,349 @@ function drawPlayerAccessoryFront(ctx, accId, visR, t, facing = 1, isRadial = fa
   ctx.restore();
 }
 
+export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) {
+  if (!ctx || !state) return;
+  ctx.clearRect(0, 0, w, h);
+
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  const isCoop = Boolean(state.isCoop && state.player2);
+  const hatId = state.selectedHat || 'crown';
+  const accId = state.selectedAccessory || 'none';
+  const isBoss = snapshotInfo.kind === 'boss';
+  const isFinale = snapshotInfo.kind === 'finale';
+
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.5);
+
+  // Subtle playful Polaroid tilt
+  const tilt = Math.sin(t * 1.4) * 0.012 - 0.028;
+  ctx.rotate(tilt);
+
+  const cardW = Math.min(w * 0.86, 410);
+  const cardH = Math.min(h * 0.9, 315);
+  const pad = Math.round(cardW * 0.048);
+  const bottomMargin = Math.round(cardH * 0.21);
+  const photoW = cardW - pad * 2;
+  const photoH = cardH - pad - bottomMargin;
+  const cardX = -cardW * 0.5;
+  const cardY = -cardH * 0.5;
+  const photoX = cardX + pad;
+  const photoY = cardY + pad;
+
+  // Soft realistic drop shadow under the Polaroid instant-photo card
+  ctx.save();
+  ctx.fillStyle = 'rgba(4, 10, 28, 0.48)';
+  ctx.beginPath();
+  ctx.roundRect(cardX + 7, cardY + 12, cardW, cardH, 16);
+  ctx.fill();
+  ctx.restore();
+
+  // Glossy cream-white Polaroid instant-photo paper frame
+  const paperG = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
+  paperG.addColorStop(0, '#ffffff');
+  paperG.addColorStop(0.55, '#fffdf5');
+  paperG.addColorStop(1, '#f8f1dc');
+  ctx.fillStyle = paperG;
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, 15);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner photo window (clipped cleanly!)
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(photoX, photoY, photoW, photoH, 10);
+  ctx.clip();
+
+  // Festive celebratory background gradient themed to realm / finale
+  const bgG = ctx.createLinearGradient(photoX, photoY, photoX, photoY + photoH);
+  if (isFinale) {
+    bgG.addColorStop(0, '#1e0b4b');
+    bgG.addColorStop(0.5, '#6d28d9');
+    bgG.addColorStop(1, '#0e7490');
+  } else {
+    bgG.addColorStop(0, stage.bgTop || '#0ea5e9');
+    bgG.addColorStop(0.55, stage.bgMid || '#1d4ed8');
+    bgG.addColorStop(1, stage.bgBot || '#1e1b4b');
+  }
+  ctx.fillStyle = bgG;
+  ctx.fillRect(photoX, photoY, photoW, photoH);
+
+  // Rotating celebratory radial starburst rays inside the photo!
+  const pcx = photoX + photoW * 0.5;
+  const pcy = photoY + photoH * 0.54;
+  ctx.save();
+  ctx.translate(pcx, pcy);
+  ctx.rotate(t * 0.45);
+  const rayR = Math.max(photoW, photoH) * 0.9;
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(253, 224, 71, 0.16)' : 'rgba(56, 248, 255, 0.1)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a - 0.1) * rayR, Math.sin(a - 0.1) * rayR);
+    ctx.lineTo(Math.cos(a + 0.1) * rayR, Math.sin(a + 0.1) * rayR);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+
+  // Miniature sparkling fireworks inside the upper corners of the photo!
+  const fwSpots = [
+    { x: photoX + photoW * 0.16, y: photoY + photoH * 0.24, col: '#fde047', r: 34 },
+    { x: photoX + photoW * 0.84, y: photoY + photoH * 0.22, col: '#ff52d9', r: 36 },
+    { x: photoX + photoW * 0.5, y: photoY + photoH * 0.14, col: '#38f8ff', r: 28 },
+  ];
+  for (let f = 0; f < fwSpots.length; f++) {
+    const fw = fwSpots[f];
+    const pulse = 0.72 + Math.sin(t * 4.5 + f * 2.1) * 0.28;
+    ctx.save();
+    ctx.globalAlpha = 0.85;
+    for (let s = 0; s < 10; s++) {
+      const a = (s / 10) * Math.PI * 2 + t * 0.4 + f;
+      const len = fw.r * pulse * (s % 2 === 0 ? 1 : 0.68);
+      ctx.strokeStyle = s % 2 === 0 ? fw.col : '#ffffff';
+      ctx.lineWidth = 2.2;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(fw.x + Math.cos(a) * 6, fw.y + Math.sin(a) * 6);
+      ctx.lineTo(fw.x + Math.cos(a) * len, fw.y + Math.sin(a) * len);
+      ctx.stroke();
+    }
+    drawStarShape(ctx, fw.x, fw.y, 7 * pulse, '#ffffff');
+    ctx.restore();
+  }
+
+  // Animated celebratory confetti drifting inside the photo window!
+  const confettiCols = ['#fde047', '#ff52d9', '#38f8ff', '#7bf1a8', '#ff9e3d', '#ffffff'];
+  for (let i = 0; i < 24; i++) {
+    const cx = photoX + ((i * 57.3 + Math.sin(t * 2 + i) * 14) % photoW + photoW) % photoW;
+    const cy = photoY + (((t * (28 + (i % 4) * 9) + i * 31) % (photoH + 16)) - 8);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(t * 3.4 + i * 0.8);
+    ctx.fillStyle = confettiCols[i % confettiCols.length];
+    ctx.fillRect(-4.5, -2.5, 9, 5);
+    ctx.restore();
+  }
+
+  // Render Dressed-Up Hero(es) inside the Polaroid Snapshot!
+  const heroShape = stage.heroShape || 'reef_fish';
+  const heroArt = HERO_SPRITE_MAP[heroShape];
+  const hasSprite = heroArt && getLoadedSprite(heroArt.key);
+  const isRadialHero = [
+    'spark_crumb', 'snowflake', 'hockey_arena', 'glacier_mountain', 'pizza_wheel',
+    'birthday_cake', 'vatican_city', 'italy_boot', 'france_hex', 'brazil_map',
+    'mega_island_continent', 'giant_russia', 'orbital_ring', 'cheese_moon',
+    'ringed_giant', 'golden_sun', 'quasar_pulsar', 'spiral_galaxy', 'galaxy_cluster',
+    'universe_bubble', 'multiverse_chomp', 'black_hole',
+    'couch_monster', 'dust_bunny', 'sushi_roll', 'giant_snowball',
+  ].includes(heroShape);
+
+  const heroR = isCoop
+    ? Math.min(photoW * 0.134, photoH * 0.232)
+    : Math.min(photoW * 0.178, photoH * 0.285);
+
+  const poses = isCoop
+    ? [
+      { x: pcx - photoW * 0.20, y: pcy - photoH * 0.01 + Math.sin(t * 3.5) * 3.5, facing: 1, isP2: false, halo: '#38f8ff', haloAlt: '#fde047' },
+      { x: pcx + photoW * 0.20, y: pcy - photoH * 0.01 + Math.cos(t * 3.5) * 3.5, facing: -1, isP2: true, halo: '#ff52d9', haloAlt: '#ff7b54' },
+    ]
+    : [
+      { x: pcx, y: pcy + photoH * 0.02 + Math.sin(t * 3.2) * 3.5, facing: 1, isP2: false, halo: '#fde047', haloAlt: '#38f8ff' },
+    ];
+
+  for (const pose of poses) {
+    ctx.save();
+    ctx.translate(pose.x, pose.y);
+
+    // Radiant golden/co-op spotlight glow behind hero
+    const rim = ctx.createRadialGradient(0, 0, heroR * 0.25, 0, 0, heroR * 1.85);
+    rim.addColorStop(0, 'rgba(255, 255, 255, 0.38)');
+    rim.addColorStop(0.6, pose.isP2 ? 'rgba(255, 82, 217, 0.24)' : 'rgba(56, 248, 255, 0.24)');
+    rim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = rim;
+    ctx.beginPath();
+    ctx.arc(0, 0, heroR * 1.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Co-op sibling halo ring
+    if (isCoop) {
+      ctx.strokeStyle = pose.halo;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, heroR * 1.44, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Fluttering Superhero Cape BEHIND hero!
+    if (accId === 'cape') {
+      drawPlayerCapeBehind(ctx, heroR, t, { facing: pose.facing, vx: pose.facing * 240, vy: 0, angle: pose.facing > 0 ? 0 : Math.PI }, false, pose.isP2);
+    }
+
+    // Hero body (illustrated Pixar WebP or procedural!)
+    ctx.save();
+    if (hasSprite) {
+      ctx.scale(isRadialHero ? 1 : pose.facing, 1);
+      drawIllustratedSprite(ctx, heroArt.key, heroR * Math.min(2.35, heroArt.scale || 2.1), t, {
+        wobble: 0.04,
+        phase: pose.isP2 ? 1.8 : 0.2,
+        isRadial: isRadialHero,
+      });
+    } else {
+      ctx.scale(isRadialHero ? 1 : pose.facing, 1);
+      const wag = Math.sin(t * 7 + (pose.isP2 ? 2 : 0)) * 0.18;
+      drawHeroByShape(ctx, heroShape, heroR, t, wag, 0.16, false, { lx: 0.4, ly: -0.1, widen: 0, happy: true, blink: false });
+    }
+    ctx.restore();
+
+    // Front silly accessories (Cool Shades / Rainbow Bowtie)!
+    if (accId === 'shades' || accId === 'bowtie') {
+      drawPlayerAccessoryFront(ctx, accId, heroR, t, isRadialHero ? 1 : pose.facing, isRadialHero);
+    }
+
+    // Equipped Silly Hat on TOP of hero!
+    if (hatId && hatId !== 'none') {
+      ctx.save();
+      ctx.translate(0, -heroR * 0.94);
+      ctx.rotate(Math.sin(t * 3 + (pose.isP2 ? 1.5 : 0)) * 0.07);
+      drawPlayerHat(ctx, hatId, heroR * 0.64, t + (pose.isP2 ? 0.7 : 0));
+      ctx.restore();
+    }
+
+    // Co-op P1/P2 pill badge underneath each brother!
+    if (isCoop) {
+      const by = heroR * 1.46;
+      const bg = ctx.createLinearGradient(-22, by - 10, 22, by + 10);
+      if (pose.isP2) { bg.addColorStop(0, '#ff52d9'); bg.addColorStop(1, '#ff7b54'); }
+      else { bg.addColorStop(0, '#0ea5e9'); bg.addColorStop(1, '#f59e0b'); }
+      ctx.fillStyle = bg;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.roundRect(-22, by - 10, 44, 20, 10);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 12px "Trebuchet MS", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(pose.isP2 ? '♥2' : '★1', 0, by + 0.5);
+    }
+
+    ctx.restore();
+  }
+
+  // Sparkling pink high-five heart floating between both brothers in Co-op!
+  if (isCoop) {
+    const hx = pcx;
+    const hy = pcy - heroR * 0.72 + Math.sin(t * 5) * 4;
+    const hs = 13 + Math.sin(t * 6) * 2;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.fillStyle = '#ff4d79';
+    ctx.strokeStyle = '#fff7c2';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(0, hs * 0.72);
+    ctx.bezierCurveTo(-hs * 1.15, hs * 0.08, -hs * 1.1, -hs * 0.85, 0, -hs * 0.22);
+    ctx.bezierCurveTo(hs * 1.1, -hs * 0.85, hs * 1.15, hs * 0.08, 0, hs * 0.72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Crisp photo border inner line
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(photoX, photoY, photoW, photoH);
+  ctx.restore(); // end photo window clip
+
+  // Cute decorative striped pastel washi-tape strips holding top corners of the Polaroid!
+  const tapes = [
+    { x: cardX + 22, y: cardY + 6, rot: -0.58, col: 'rgba(56, 248, 255, 0.76)' },
+    { x: cardX + cardW - 22, y: cardY + 6, rot: 0.58, col: 'rgba(255, 82, 217, 0.76)' },
+  ];
+  for (const tp of tapes) {
+    ctx.save();
+    ctx.translate(tp.x, tp.y);
+    ctx.rotate(tp.rot);
+    ctx.fillStyle = tp.col;
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(-26, -8, 52, 16);
+    ctx.strokeRect(-26, -8, 52, 16);
+    ctx.restore();
+  }
+
+  // Bottom Polaroid wide white margin: 100% ICON-ONLY celebratory stickers + score!
+  const botCenterY = photoY + photoH + bottomMargin * 0.52;
+  // Left shiny sticker cluster (3 golden stars)
+  drawStarShape(ctx, photoX + 22, botCenterY, 13, '#f59e0b');
+  drawStarShape(ctx, photoX + 22, botCenterY, 8.5, '#fde047');
+  drawStarShape(ctx, photoX + 46, botCenterY - 4, 9.5, '#ff52d9');
+  drawStarShape(ctx, photoX + 44, botCenterY + 11, 7.5, '#38bdf8');
+
+  // Center numeric score pill (icon star + digits only — zero English words!)
+  const scoreStr = String(Math.round(state.score || 0));
+  ctx.save();
+  ctx.fillStyle = '#1e1b4b';
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 2.6;
+  const pillW = Math.max(106, scoreStr.length * 14 + 46);
+  ctx.beginPath();
+  ctx.roundRect(-pillW * 0.5, botCenterY - 17, pillW, 34, 17);
+  ctx.fill();
+  ctx.stroke();
+  drawStarShape(ctx, -pillW * 0.5 + 20, botCenterY, 10, '#fde047');
+  ctx.fillStyle = '#fffbeb';
+  ctx.font = '900 20px "Trebuchet MS", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(scoreStr, 10, botCenterY + 1);
+  ctx.restore();
+
+  // Bottom-Right Shiny Collector Foil Sticker Stamp (Boss Trophy Medallion OR 56 Crown!)
+  const stampX = photoX + photoW - 30;
+  const stampY = botCenterY - 6;
+  const stampR = isBoss ? 29 : 25;
+  ctx.save();
+  ctx.translate(stampX, stampY);
+  ctx.rotate(0.14);
+  const stG = ctx.createRadialGradient(-6, -6, 3, 0, 0, stampR);
+  stG.addColorStop(0, '#fffbeb');
+  stG.addColorStop(0.55, '#fde047');
+  stG.addColorStop(1, '#d97706');
+  ctx.fillStyle = stG;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, stampR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  if (isBoss && snapshotInfo.bossSpriteKey) {
+    const bImg = getLoadedSprite(snapshotInfo.bossSpriteKey);
+    if (bImg) {
+      ctx.drawImage(bImg, -stampR * 0.76, -stampR * 0.76, stampR * 1.52, stampR * 1.52);
+    } else {
+      drawStarShape(ctx, 0, 0, 15, '#ffffff');
+    }
+  } else {
+    drawPlayerHat(ctx, 'crown', stampR * 0.78, t);
+  }
+  drawStarShape(ctx, stampR * 0.75, -stampR * 0.75, 9, '#ff52d9');
+  ctx.restore();
+
+  // Extra playful puffy sparkle stickers stuck on outer Polaroid edges!
+  drawStarShape(ctx, cardX + 10, cardY + cardH * 0.55, 11, '#fde047');
+  drawStarShape(ctx, cardX + cardW - 8, cardY + cardH * 0.42, 10, '#38f8ff');
+
+  ctx.restore();
+}
+
 export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t = 0) {
   if (!ctx) return;
   ctx.clearRect(0, 0, w, h);
@@ -3301,123 +3644,298 @@ export function drawRealmEncounter(ctx, enc, t) {
   ctx.translate(enc.x, enc.y);
 
   if (enc.kind === 'ice_cream_truck') {
-    const dir = enc.vx >= 0 ? 1 : -1;
-    const bounce = Math.sin(t * 16) * 2.6;
+    // ADORABLE BIRD'S-EYE TOP-DOWN RUNAWAY ICE CREAM TRUCK (blends seamlessly with top-down roundabout & trucks!)
+    const driveAngle = Math.atan2(enc.vy || 0, enc.vx || 1);
+    const bounce = Math.sin(t * 18) * 1.8;
     const r = enc.radius;
-    // Soft road shadow
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(0, r * 0.56, r * 1.38, r * 0.44, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const bodyL = r * 2.28; // length along forward +x axis
+    const bodyW = r * 1.24; // width along y axis
 
-    // Cheerful pastel rainbow halo
-    const aura = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.85);
-    aura.addColorStop(0, 'rgba(255, 168, 226, 0.42)');
+    // Cheerful pastel rainbow underglow aura
+    const aura = ctx.createRadialGradient(0, 0, r * 0.35, 0, 0, r * 1.85);
+    aura.addColorStop(0, 'rgba(255, 168, 226, 0.38)');
+    aura.addColorStop(0.6, 'rgba(94, 234, 212, 0.18)');
     aura.addColorStop(1, 'rgba(56, 248, 255, 0)');
     ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2);
+    ctx.fill();
 
     ctx.save();
+    ctx.rotate(driveAngle);
     ctx.translate(0, bounce);
-    ctx.scale(dir, 1);
 
-    // Main pastel cream & strawberry-pink truck body
-    const bodyG = ctx.createLinearGradient(0, -r * 0.72, 0, r * 0.55);
-    bodyG.addColorStop(0, '#fff5f8');
-    bodyG.addColorStop(0.52, '#fbcfe8');
-    bodyG.addColorStop(0.55, '#5eead4');
-    bodyG.addColorStop(1, '#14b8a6');
-    ctx.fillStyle = bodyG;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3.5;
+    // 1. Soft grounded directional cast shadow beneath the top-down truck
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
     ctx.beginPath();
-    ctx.roundRect(-r * 1.24, -r * 0.52, r * 2.42, r * 0.96, [18, 26, 14, 14]);
+    ctx.roundRect(-bodyL * 0.5 + 7, -bodyW * 0.5 + 10, bodyL, bodyW + 6, 20);
     ctx.fill();
-    ctx.stroke();
 
-    // Glossy cyan cab windshield
-    const winG = ctx.createLinearGradient(r * 0.4, -r * 0.4, r * 1.05, r * 0.1);
-    winG.addColorStop(0, '#e0f2fe'); winG.addColorStop(1, '#38bdf8');
-    ctx.fillStyle = winG;
-    ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.roundRect(r * 0.52, -r * 0.38, r * 0.54, r * 0.42, 8);
-    ctx.fill(); ctx.stroke();
-
-    // Cute striped serving window awning!
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.roundRect(-r * 0.92, -r * 0.3, r * 1.18, r * 0.38, 6); ctx.fill();
-    for (let s = 0; s < 5; s++) {
-      ctx.fillStyle = s % 2 === 0 ? '#ff4d6d' : '#ffffff';
+    // 2. Glowing warm golden headlight cones shining ahead onto the roundabout asphalt!
+    for (const side of [-1, 1]) {
+      const hy = side * bodyW * 0.31;
+      const beamG = ctx.createLinearGradient(bodyL * 0.48, hy, bodyL * 0.48 + r * 1.65, hy);
+      beamG.addColorStop(0, 'rgba(255, 252, 210, 0.92)');
+      beamG.addColorStop(0.5, 'rgba(253, 224, 71, 0.42)');
+      beamG.addColorStop(1, 'rgba(253, 224, 71, 0)');
+      ctx.fillStyle = beamG;
       ctx.beginPath();
-      ctx.arc(-r * 0.8 + s * r * 0.24, -r * 0.28, r * 0.14, 0, Math.PI);
+      ctx.moveTo(bodyL * 0.48, hy - 6);
+      ctx.lineTo(bodyL * 0.48 + r * 1.65, hy - 28);
+      ctx.lineTo(bodyL * 0.48 + r * 1.65, hy + 28);
+      ctx.lineTo(bodyL * 0.48, hy + 6);
+      ctx.closePath();
       ctx.fill();
     }
 
-    // Smiling cartoon headlights & bumper!
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath(); ctx.arc(r * 1.16, r * 0.16, r * 0.14, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.arc(r * 1.04, r * 0.28, r * 0.16, 0.1 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    // 3. Cute red-and-white scalloped striped serving awning peeking out the side (+y)!
+    const awnX = -bodyL * 0.36;
+    const awnW = bodyL * 0.56;
+    const awnH = r * 0.34;
+    const awnY = bodyW * 0.46;
+    // Awning shadow on road
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
+    ctx.beginPath();
+    ctx.roundRect(awnX + 4, awnY + 5, awnW, awnH + 4, [2, 2, 10, 10]);
+    ctx.fill();
+    // Striped awning panels
+    const stripes = 6;
+    const sw = awnW / stripes;
+    for (let s = 0; s < stripes; s++) {
+      ctx.fillStyle = s % 2 === 0 ? '#ff4d6d' : '#fffdf5';
+      ctx.strokeStyle = 'rgba(190, 18, 60, 0.35)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(awnX + s * sw, awnY, sw + 0.5, awnH, [0, 0, 7, 7]);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(awnX, awnY, awnW, awnH, [2, 2, 8, 8]);
+    ctx.stroke();
 
-    // Spinning chunky wheels!
-    for (const wx of [-r * 0.68, r * 0.68]) {
-      ctx.save();
-      ctx.translate(wx, r * 0.44);
-      ctx.rotate(t * 14);
-      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.12, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
+    // 4. Tiny dark rubber tire edges peeking gently from under the wheel wells
+    ctx.fillStyle = '#1e293b';
+    for (const wx of [-bodyL * 0.31, bodyL * 0.28]) {
+      for (const wy of [-bodyW * 0.5 - 3.5, bodyW * 0.5 - 2.5]) {
+        ctx.beginPath();
+        ctx.roundRect(wx - 11, wy, 22, 6, 3);
+        ctx.fill();
+      }
     }
 
-    // GIANT SWIRLING SOFT-SERVE ICE CREAM CONE ON THE ROOF!!
-    ctx.save();
-    ctx.translate(-r * 0.12, -r * 0.56);
-    ctx.rotate(Math.sin(t * 8) * 0.08);
-    // Waffle cone
-    ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2.2;
+    // 5. Adorable Pastel Mint & Strawberry-Cream Top-Down Truck Body & Roof!
+    const chassisG = ctx.createLinearGradient(-bodyL * 0.5, -bodyW * 0.5, bodyL * 0.5, bodyW * 0.5);
+    chassisG.addColorStop(0, '#5eead4');
+    chassisG.addColorStop(0.45, '#99f6e4');
+    chassisG.addColorStop(0.75, '#fbcfe8');
+    chassisG.addColorStop(1, '#f9a8d4');
+    ctx.fillStyle = chassisG;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.4;
     ctx.beginPath();
-    ctx.moveTo(-r * 0.26, -r * 0.22);
-    ctx.lineTo(r * 0.26, -r * 0.22);
-    ctx.lineTo(0, r * 0.1);
-    ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    // Swirling strawberry + vanilla + mint scoops!
-    ctx.fillStyle = '#ff79c6'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
-    ctx.beginPath(); ctx.arc(0, -r * 0.34, r * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fffbeb';
-    ctx.beginPath(); ctx.arc(0, -r * 0.58, r * 0.24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#ef4444';
-    ctx.beginPath(); ctx.arc(0, -r * 0.82, r * 0.11, 0, Math.PI * 2); ctx.fill();
-    ctx.restore();
+    ctx.roundRect(-bodyL * 0.5, -bodyW * 0.5, bodyL, bodyW, [14, 24, 24, 14]);
+    ctx.fill();
+    ctx.stroke();
 
-    // Flashing cheerful roof beacon
+    // Inner recessed creamy-white roof panel with strawberry-pink pastel stripe!
+    const roofG = ctx.createLinearGradient(-bodyL * 0.44, -bodyW * 0.4, bodyL * 0.18, bodyW * 0.4);
+    roofG.addColorStop(0, '#fff5f8');
+    roofG.addColorStop(0.5, '#ffffff');
+    roofG.addColorStop(1, '#fce7f3');
+    ctx.fillStyle = roofG;
+    ctx.strokeStyle = '#f472b6';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-bodyL * 0.43, -bodyW * 0.38, bodyL * 0.64, bodyW * 0.76, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // Cute pastel racing stripe down the center of the roof
+    ctx.fillStyle = 'rgba(94, 234, 212, 0.55)';
+    ctx.fillRect(-bodyL * 0.42, -5, bodyL * 0.62, 10);
+
+    // 6. Glossy curved sky-blue top-down cab windshield near the front (+x)!
+    const winG = ctx.createLinearGradient(bodyL * 0.18, -bodyW * 0.36, bodyL * 0.42, bodyW * 0.36);
+    winG.addColorStop(0, '#e0f2fe');
+    winG.addColorStop(0.5, '#38bdf8');
+    winG.addColorStop(1, '#0284c7');
+    ctx.fillStyle = winG;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(bodyL * 0.22, -bodyW * 0.36, bodyL * 0.17, bodyW * 0.72, [6, 12, 12, 6]);
+    ctx.fill();
+    ctx.stroke();
+    // Crisp specular reflection glint across the windshield
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.lineWidth = 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(bodyL * 0.28, -bodyW * 0.24);
+    ctx.lineTo(bodyL * 0.33, -bodyW * 0.05);
+    ctx.stroke();
+
+    // Glowing round golden headlights on the front bumper + ruby taillights on the rear!
+    ctx.fillStyle = '#fef08a';
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 1.8;
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(bodyL * 0.47, side * bodyW * 0.31, 4.5, 6.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ef4444';
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.roundRect(-bodyL * 0.51, side * bodyW * 0.3 - 5, 4.5, 10, 2);
+      ctx.fill();
+    }
+
+    // Flashing cheerful roof beacon right behind the windshield
     const blinkCol = Math.sin(t * 18) > 0 ? '#38f8ff' : '#fde047';
     ctx.fillStyle = blinkCol;
-    ctx.beginPath(); ctx.arc(r * 0.62, -r * 0.56, r * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(bodyL * 0.15, 0, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // 7. GIANT COLORFUL SWIRL ICE CREAM CONE ON THE ROOF (adorable bird's-eye top-down 3D swirl!)
+    ctx.save();
+    ctx.translate(-bodyL * 0.11, 0);
+    ctx.rotate(Math.sin(t * 7) * 0.08);
+    // Soft shadow of the giant roof cone on the pastel roof
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.24)';
+    ctx.beginPath();
+    ctx.ellipse(4, 5, r * 0.48, r * 0.43, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Crisp golden waffle cone peeking out diagonally behind the giant scoop so it reads immediately as an ice cream cone!
+    ctx.fillStyle = '#f59e0b';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.62, 0);
+    ctx.lineTo(-r * 0.14, -r * 0.34);
+    ctx.lineTo(-r * 0.14, r * 0.34);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Crisp waffle criss-cross lines on cone
+    ctx.strokeStyle = 'rgba(146, 64, 14, 0.5)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.44, -r * 0.11); ctx.lineTo(-r * 0.22, r * 0.18);
+    ctx.moveTo(-r * 0.44, r * 0.11); ctx.lineTo(-r * 0.22, -r * 0.18);
+    ctx.stroke();
+    // Crisp golden waffle-cone rim peeking out underneath the scoop
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Outer scalloped strawberry-pink swirl tier!
+    ctx.fillStyle = '#ff79c6';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + t * 0.6;
+      const sx = Math.cos(a) * r * 0.24;
+      const sy = Math.sin(a) * r * 0.24;
+      ctx.moveTo(sx + r * 0.2, sy);
+      ctx.arc(sx, sy, r * 0.2, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Middle mint-teal swirl ring
+    ctx.fillStyle = '#5eead4';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.27, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Upper creamy-vanilla swirl peak
+    ctx.fillStyle = '#fffbeb';
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Colorful rainbow sprinkles dotted around the swirl!
+    const sprCols = ['#fde047', '#38bdf8', '#ff4d6d', '#a855f7', '#4ade80'];
+    for (let k = 0; k < 5; k++) {
+      const a = k * 1.26 + 0.4;
+      ctx.save();
+      ctx.translate(Math.cos(a) * r * 0.25, Math.sin(a) * r * 0.25);
+      ctx.rotate(a + 0.6);
+      ctx.fillStyle = sprCols[k];
+      ctx.beginPath();
+      ctx.roundRect(-3.6, -1.6, 7.2, 3.2, 1.6);
+      ctx.fill();
+      ctx.restore();
+    }
+    // Bright glossy red cherry right on top of the swirl!
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-2, -2, 2, 0, Math.PI * 2);
+    ctx.fill();
     ctx.restore();
 
-    // Floating bobbing musical notes above the runaway truck (bright glow halo so notes pop over any road/grass!)
+    ctx.restore(); // end driveAngle transform
+
+    // 8. Crisp bright vector musical notes trailing joyfully near the top-down truck!
+    const dir = enc.vx >= 0 ? 1 : -1;
+    const noteCols = ['#fde047', '#ff52d9', '#38f8ff'];
     for (let m = 0; m < 3; m++) {
       const mp = (t * 1.15 + m * 0.34) % 1;
-      const mx = -dir * (24 + m * 30) + Math.sin(t * 6 + m) * 8;
-      const my = -r * 1.18 - mp * 38;
+      const mx = -dir * (26 + m * 28) + Math.sin(t * 6 + m) * 8;
+      const my = -r * 0.9 - mp * 34;
+      const col = noteCols[m % noteCols.length];
       ctx.save();
-      ctx.globalAlpha = Math.max(0.55, 1 - mp * 0.45);
-      const ng = ctx.createRadialGradient(mx, my - 4, 2, mx, my - 4, 20);
-      ng.addColorStop(0, m % 2 === 0 ? 'rgba(253, 224, 71, 0.72)' : 'rgba(255, 121, 198, 0.72)');
+      ctx.translate(mx, my);
+      ctx.rotate(Math.sin(t * 5 + m * 1.4) * 0.18);
+      ctx.globalAlpha = Math.max(0.65, 1 - mp * 0.35);
+      // Luminous halo behind vector note
+      const ng = ctx.createRadialGradient(0, 0, 2, 0, 0, 17);
+      ng.addColorStop(0, `${col}aa`);
       ng.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = ng;
-      ctx.beginPath(); ctx.arc(mx, my - 4, 20, 0, Math.PI * 2); ctx.fill();
-      ctx.font = '900 26px "Trebuchet MS", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
-      ctx.strokeText(m % 2 === 0 ? '🎵' : '🎶', mx, my);
-      ctx.fillStyle = m % 2 === 0 ? '#fde047' : '#ff52d9';
-      ctx.fillText(m % 2 === 0 ? '🎵' : '🎶', mx, my);
+      ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+      // Glossy vector beamed eighth-note!
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4, 5); ctx.lineTo(-4, -9); ctx.lineTo(8, -12); ctx.lineTo(8, 2);
+      ctx.stroke();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      for (const [nx, ny] of [[-6, 6], [6, 3]]) {
+        ctx.fillStyle = col;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(nx, ny, 4.5, 3.2, -0.35, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
       ctx.restore();
     }
   } else if (enc.kind === 'sneezy_pepper') {

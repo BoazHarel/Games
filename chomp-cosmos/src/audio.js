@@ -1,13 +1,10 @@
 /**
- * Chomp Cosmos v2 — Adaptive Procedural Web Audio Music & SFX Engine
+ * Chomp Cosmos v9 — Adaptive 10-Realm Procedural Web Audio Music & SFX Engine
  *
  * Pure Web Audio API (zero external files, zero CDNs).
- * Audio unlocks strictly after a user gesture and respects mute cleanly.
- * Features a joyful adaptive soundtrack that morphs seamlessly across:
- *   - Tidepool / Coral Reef / Kelp (playful bubbly marimba & harp)
- *   - Neon Abyss (mysterious bioluminescent crystal bells & deep pulse)
- *   - Sky Breach (breezy sunlit adventure synth)
- *   - Star Ocean & Black Hole (heroic soaring cosmic synth & celestial pads)
+ * Audio unlocks strictly after a user gesture, respects master mute and music-note toggle cleanly,
+ * smoothly cross-fades across all 10 unique realm melody loops, and gently ducks background music
+ * during big SFX, boss fanfares, and celebrations.
  */
 
 import { STAGES } from './stages.js';
@@ -27,95 +24,200 @@ export const REALM_SFX_PROFILES = {
 
 const PENTATONIC = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
-// Realm musical themes (frequencies in Hz)
-const THEMES = {
+// 10 distinct, gentle, cheerful, catchy procedural Web Audio realm themes!
+export const REALM_MUSIC_THEMES = {
+  micro: {
+    id: 'micro',
+    label: 'Bouncy Dewdrop Toybox Chime',
+    groove: 'toybox',
+    stepSec: 0.22,
+    melody: [659.25, 0, 783.99, 1046.5, 880.0, 783.99, 659.25, 0, 587.33, 659.25, 783.99, 0, 1046.5, 880.0, 783.99, 0],
+    bass:   [261.63, 0, 196.0, 0, 220.0, 0, 196.0, 0, 174.61, 0, 196.0, 0, 261.63, 0, 196.0, 0],
+    arp:    [523.25, 659.25, 783.99, 1046.5],
+    leadType: 'sine',
+    bassType: 'sine',
+    leadGain: 0.046,
+    overtoneRatio: 2.0,
+    overtoneGain: 0.014,
+    filterFreq: 3000,
+    padFreqs: [261.63, 329.63, 392.0],
+  },
   reef: {
-    stepSec: 0.25,
+    id: 'reef',
+    label: 'Bubbly Coral Marimba',
+    groove: 'marimba',
+    stepSec: 0.24,
     melody: [523.25, 0, 659.25, 587.33, 783.99, 0, 659.25, 523.25, 587.33, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 0],
-    bass:   [130.81, 0, 0, 0, 196.0, 0, 0, 0, 146.83, 0, 0, 0, 196.0, 0, 164.81, 0],
+    bass:   [130.81, 0, 0, 196.0, 174.61, 0, 0, 196.0, 146.83, 0, 0, 196.0, 130.81, 0, 164.81, 0],
     arp:    [261.63, 329.63, 392.0, 523.25],
     leadType: 'triangle',
     bassType: 'sine',
-    leadGain: 0.045,
+    leadGain: 0.05,
+    overtoneRatio: 3.0,
+    overtoneGain: 0.008,
+    filterFreq: 2100,
     padFreqs: [261.63, 329.63, 392.0],
   },
-  playful: {
-    stepSec: 0.21,
-    melody: [523.25, 659.25, 783.99, 659.25, 880.0, 0, 783.99, 659.25, 587.33, 659.25, 523.25, 0, 783.99, 880.0, 1046.5, 0],
+  livingroom: {
+    id: 'livingroom',
+    label: 'Bouncy Living Room Toybox Chime',
+    groove: 'toybox',
+    stepSec: 0.20,
+    melody: [523.25, 659.25, 783.99, 659.25, 880.0, 0, 783.99, 659.25, 587.33, 698.46, 587.33, 523.25, 783.99, 880.0, 1046.5, 0],
     bass:   [130.81, 0, 196.0, 0, 174.61, 0, 196.0, 0, 146.83, 0, 196.0, 0, 130.81, 0, 196.0, 0],
     arp:    [329.63, 392.0, 523.25, 659.25],
     leadType: 'triangle',
     bassType: 'triangle',
     leadGain: 0.044,
+    overtoneRatio: 2.0,
+    overtoneGain: 0.012,
+    filterFreq: 2600,
     padFreqs: [261.63, 329.63, 440.0],
   },
   ice: {
-    stepSec: 0.26,
-    melody: [659.25, 0, 783.99, 987.77, 1046.5, 0, 987.77, 783.99, 880.0, 0, 783.99, 659.25, 587.33, 0, 659.25, 0],
-    bass:   [164.81, 0, 0, 0, 196.0, 0, 0, 0, 146.83, 0, 0, 0, 130.81, 0, 0, 0],
+    id: 'ice',
+    label: 'Upbeat Hockey Rink Organ',
+    groove: 'organ',
+    stepSec: 0.21,
+    melody: [523.25, 659.25, 783.99, 1046.5, 0, 783.99, 1046.5, 0, 880.0, 783.99, 659.25, 587.33, 659.25, 783.99, 1046.5, 0],
+    bass:   [130.81, 0, 196.0, 0, 164.81, 0, 196.0, 0, 174.61, 0, 196.0, 0, 130.81, 0, 196.0, 0],
     arp:    [392.0, 523.25, 659.25, 783.99],
-    leadType: 'sine',
-    bassType: 'sine',
-    leadGain: 0.042,
-    padFreqs: [329.63, 392.0, 523.25],
-  },
-  wheels: {
-    stepSec: 0.20,
-    melody: [392.0, 392.0, 523.25, 0, 587.33, 659.25, 783.99, 0, 659.25, 587.33, 523.25, 392.0, 523.25, 659.25, 783.99, 0],
-    bass:   [130.81, 0, 130.81, 0, 146.83, 0, 196.0, 0, 174.61, 0, 196.0, 0, 130.81, 0, 196.0, 0],
-    arp:    [261.63, 329.63, 392.0, 523.25],
     leadType: 'sawtooth',
     bassType: 'triangle',
-    leadGain: 0.024,
-    padFreqs: [261.63, 329.63, 392.0],
+    leadGain: 0.025,
+    overtoneRatio: 2.0,
+    overtoneGain: 0.012,
+    filterFreq: 1650,
+    padFreqs: [261.63, 329.63, 392.0, 523.25],
   },
-  abyss: {
-    stepSec: 0.30,
-    melody: [440.0, 0, 523.25, 0, 659.25, 587.33, 0, 440.0, 392.0, 0, 523.25, 0, 587.33, 0, 440.0, 0],
-    bass:   [110.0, 0, 0, 0, 130.81, 0, 0, 0, 98.0, 0, 0, 0, 110.0, 0, 0, 0],
-    arp:    [220.0, 329.63, 440.0, 523.25],
+  wheels: {
+    id: 'wheels',
+    label: 'Groovy Monster-Truck Bass & Funk',
+    groove: 'funk',
+    stepSec: 0.19,
+    melody: [392.0, 0, 440.0, 523.25, 0, 587.33, 659.25, 587.33, 523.25, 0, 440.0, 392.0, 523.25, 659.25, 783.99, 0],
+    bass:   [98.0, 0, 98.0, 110.0, 130.81, 0, 146.83, 0, 130.81, 0, 110.0, 98.0, 130.81, 0, 146.83, 196.0],
+    arp:    [261.63, 329.63, 392.0, 466.16],
+    leadType: 'sawtooth',
+    bassType: 'sawtooth',
+    leadGain: 0.024,
+    overtoneRatio: 1.5,
+    overtoneGain: 0.008,
+    filterFreq: 1500,
+    padFreqs: [196.0, 246.94, 293.66],
+  },
+  kitchen: {
+    id: 'kitchen',
+    label: 'Playful Kitchen Xylophone',
+    groove: 'xylophone',
+    stepSec: 0.195,
+    melody: [659.25, 783.99, 659.25, 523.25, 698.46, 880.0, 783.99, 0, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 523.25, 0],
+    bass:   [174.61, 0, 261.63, 0, 196.0, 0, 261.63, 0, 146.83, 0, 220.0, 0, 196.0, 0, 130.81, 0],
+    arp:    [523.25, 659.25, 783.99, 880.0],
     leadType: 'sine',
     bassType: 'triangle',
-    leadGain: 0.042,
-    padFreqs: [220.0, 261.63, 329.63],
+    leadGain: 0.048,
+    overtoneRatio: 3.0,
+    overtoneGain: 0.015,
+    filterFreq: 3400,
+    padFreqs: [261.63, 349.23, 440.0],
   },
-  surface: {
-    stepSec: 0.23,
-    melody: [587.33, 659.25, 783.99, 0, 880.0, 783.99, 659.25, 587.33, 659.25, 783.99, 987.77, 0, 880.0, 783.99, 659.25, 0],
-    bass:   [146.83, 0, 196.0, 0, 164.81, 0, 196.0, 0, 146.83, 0, 220.0, 0, 196.0, 0, 146.83, 0],
-    arp:    [293.66, 392.0, 493.88, 587.33],
+  world: {
+    id: 'world',
+    label: 'Globetrotting Marimba & Travel Chimes',
+    groove: 'travel',
+    stepSec: 0.22,
+    melody: [587.33, 0, 739.99, 880.0, 987.77, 880.0, 739.99, 587.33, 659.25, 739.99, 880.0, 0, 1174.66, 987.77, 880.0, 0],
+    bass:   [146.83, 0, 220.0, 0, 196.0, 0, 220.0, 0, 164.81, 0, 220.0, 0, 146.83, 0, 220.0, 0],
+    arp:    [293.66, 369.99, 440.0, 587.33],
     leadType: 'triangle',
     bassType: 'sine',
     leadGain: 0.048,
+    overtoneRatio: 2.0,
+    overtoneGain: 0.011,
+    filterFreq: 2500,
     padFreqs: [293.66, 369.99, 440.0],
   },
+  sky: {
+    id: 'sky',
+    label: 'Breezy Cloud-Kingdom Flute-Synth',
+    groove: 'flute',
+    stepSec: 0.25,
+    melody: [659.25, 739.99, 880.0, 0, 987.77, 0, 880.0, 739.99, 659.25, 0, 783.99, 880.0, 1174.66, 0, 987.77, 880.0],
+    bass:   [164.81, 0, 0, 246.94, 196.0, 0, 0, 246.94, 146.83, 0, 0, 220.0, 164.81, 0, 246.94, 0],
+    arp:    [329.63, 440.0, 493.88, 659.25],
+    leadType: 'sine',
+    bassType: 'sine',
+    leadGain: 0.046,
+    overtoneRatio: 2.0,
+    overtoneGain: 0.007,
+    filterFreq: 2200,
+    padFreqs: [329.63, 415.3, 493.88],
+  },
   cosmos: {
-    stepSec: 0.24,
+    id: 'cosmos',
+    label: 'Dreamy Star-Ocean Cosmic Bells',
+    groove: 'bells',
+    stepSec: 0.26,
     melody: [523.25, 0, 659.25, 783.99, 987.77, 0, 880.0, 783.99, 698.46, 0, 783.99, 987.77, 1046.5, 0, 880.0, 783.99],
     bass:   [130.81, 0, 0, 196.0, 174.61, 0, 0, 196.0, 146.83, 0, 0, 220.0, 130.81, 0, 196.0, 0],
     arp:    [261.63, 392.0, 493.88, 659.25],
-    leadType: 'sawtooth',
+    leadType: 'sine',
     bassType: 'sine',
-    leadGain: 0.026,
+    leadGain: 0.044,
+    overtoneRatio: 1.5,
+    overtoneGain: 0.015,
+    filterFreq: 2400,
     padFreqs: [261.63, 392.0, 493.88],
+  },
+  multiverse: {
+    id: 'multiverse',
+    label: 'Radiant Multiverse Celestial Bells',
+    groove: 'prismatic',
+    stepSec: 0.23,
+    melody: [587.33, 0, 880.0, 987.77, 1174.66, 0, 1318.51, 1174.66, 987.77, 0, 880.0, 1174.66, 1318.51, 0, 1567.98, 1174.66],
+    bass:   [146.83, 0, 220.0, 0, 174.61, 0, 261.63, 0, 196.0, 0, 293.66, 0, 146.83, 0, 220.0, 0],
+    arp:    [293.66, 440.0, 587.33, 880.0],
+    leadType: 'triangle',
+    bassType: 'sine',
+    leadGain: 0.042,
+    overtoneRatio: 2.0,
+    overtoneGain: 0.016,
+    filterFreq: 2800,
+    padFreqs: [293.66, 440.0, 554.37, 659.25],
   },
 };
 
 function getThemeKey(stageIndex) {
   const st = STAGES[stageIndex];
-  return st?.musicTheme || 'reef';
+  const key = st?.musicTheme || st?.realmId || 'reef';
+  return REALM_MUSIC_THEMES[key] ? key : 'reef';
 }
 
-export function createAudioEngine() {
+export function createAudioEngine({ initialMusicMuted = false } = {}) {
   let ctx = null;
   let masterGain = null;
   let musicGain = null;
+  let musicDuckGain = null;
+  let musicMuteGain = null;
   let sfxGain = null;
   let noiseBuffer = null;
   let muted = false;
+  let musicMuted = Boolean(initialMusicMuted);
   let unlocked = false;
   let musicAccum = 0;
   let stepIndex = 0;
+
+  // Smooth cross-fade state across all 10 realm themes
+  let activeRealmId = 'reef';
+  let prevRealmId = null;
+  let crossfade = 1.0; // 0 -> 1 over CROSSFADE_SEC
+  const CROSSFADE_SEC = 1.1;
+
+  // Gentle music volume ducking during big SFX / fanfares / celebrations
+  let duckLevel = 1.0;
+  let duckTarget = 1.0;
+  let duckHoldTimer = 0;
 
   function ensureNoiseBuffer(ac) {
     if (noiseBuffer) return noiseBuffer;
@@ -140,6 +242,7 @@ export function createAudioEngine() {
     bus = 'sfx',
   } = {}) {
     if (muted) return;
+    if (bus === 'music' && musicMuted) return;
     const ac = ensureContext();
     if (!ac || !masterGain) return;
     const now = ac.currentTime + delay;
@@ -184,9 +287,17 @@ export function createAudioEngine() {
           masterGain.gain.value = muted ? 0.0001 : 0.9;
           masterGain.connect(ctx.destination);
 
+          musicMuteGain = ctx.createGain();
+          musicMuteGain.gain.value = musicMuted ? 0.0001 : 1.0;
+          musicMuteGain.connect(masterGain);
+
+          musicDuckGain = ctx.createGain();
+          musicDuckGain.gain.value = duckLevel;
+          musicDuckGain.connect(musicMuteGain);
+
           musicGain = ctx.createGain();
-          musicGain.gain.value = 0.65;
-          musicGain.connect(masterGain);
+          musicGain.gain.value = 0.62;
+          musicGain.connect(musicDuckGain);
 
           sfxGain = ctx.createGain();
           sfxGain.gain.value = 1.0;
@@ -207,6 +318,15 @@ export function createAudioEngine() {
     return ensureContext();
   }
 
+  function triggerMusicDuck(target = 0.36, holdSec = 0.7) {
+    duckTarget = Math.min(duckTarget, target);
+    duckHoldTimer = Math.max(duckHoldTimer, holdSec);
+    duckLevel = Math.min(duckLevel, Math.max(0.2, target));
+    if (musicDuckGain && ctx) {
+      musicDuckGain.gain.setTargetAtTime(duckLevel, ctx.currentTime, 0.04);
+    }
+  }
+
   function playTone(freq, {
     type = 'sine',
     duration = 0.14,
@@ -217,6 +337,7 @@ export function createAudioEngine() {
     filterFreq = null,
   } = {}) {
     if (muted) return;
+    if (bus === 'music' && musicMuted) return;
     const ac = ensureContext();
     if (!ac || !masterGain) return;
     const now = ac.currentTime + delay;
@@ -246,87 +367,149 @@ export function createAudioEngine() {
     osc.stop(now + duration + 0.03);
   }
 
+  function playThemeStep(theme, idx, stepDur, volScale, state) {
+    if (!theme || volScale <= 0.015) return;
+    const inMiniGame = Boolean(state.activeEvent) || (state.feverTimer || 0) > 0;
+    const isVictory = state.phase === 'victory';
+    const melNote = theme.melody[idx];
+    const bassNote = theme.bass[idx];
+    const pitchMult = isVictory ? 1.25 : inMiniGame ? 1.122 : 1.0;
+
+    // Gentle cheerful melodic lead with realm-specific harmonic overtone color
+    if (melNote > 0) {
+      const leadFreq = melNote * pitchMult;
+      const leadVol = (inMiniGame ? Math.max(0.044, theme.leadGain * 1.15) : theme.leadGain) * volScale;
+      playTone(leadFreq, {
+        type: inMiniGame ? 'triangle' : theme.leadType,
+        duration: theme.groove === 'xylophone' || theme.groove === 'marimba' ? stepDur * 0.86 : stepDur * 1.16,
+        gain: leadVol,
+        bus: 'music',
+        filterFreq: inMiniGame ? 3200 : (theme.filterFreq || 2400),
+      });
+      if (theme.overtoneRatio && theme.overtoneGain) {
+        playTone(leadFreq * theme.overtoneRatio, {
+          type: 'sine',
+          duration: stepDur * 0.72,
+          gain: theme.overtoneGain * volScale,
+          bus: 'music',
+          filterFreq: 3600,
+        });
+      }
+    }
+
+    // Realm-flavored rhythmic pulse (funk groove in Wheels, rink chime in Ice, party pulse in Mini-Games!)
+    if ((inMiniGame || theme.groove === 'funk') && (idx % 2 === 0)) {
+      playTone(idx % 4 === 0 ? 112 : 520, {
+        type: idx % 4 === 0 ? 'sine' : 'triangle',
+        duration: 0.055,
+        gain: (idx % 4 === 0 ? 0.052 : 0.02) * volScale,
+        endFreq: idx % 4 === 0 ? 48 : 820,
+        bus: 'music',
+      });
+    } else if (theme.groove === 'organ' && (idx % 4 === 2)) {
+      // Classic upbeat hockey rink offbeat organ chord stab
+      for (const f of theme.padFreqs.slice(0, 3)) {
+        playTone(f * 1.0, {
+          type: 'triangle',
+          duration: stepDur * 0.7,
+          gain: 0.016 * volScale,
+          bus: 'music',
+          filterFreq: 1800,
+        });
+      }
+    }
+
+    // Warm foundational bass
+    if (bassNote > 0) {
+      playTone(bassNote, {
+        type: theme.bassType,
+        duration: theme.groove === 'funk' ? stepDur * 0.95 : stepDur * 1.75,
+        gain: (theme.groove === 'funk' ? 0.042 : 0.05) * volScale,
+        bus: 'music',
+        filterFreq: theme.groove === 'funk' ? 680 : 520,
+      });
+    }
+
+    // Sparkling background arpeggio shimmer
+    if (idx % 2 === 0 || inMiniGame) {
+      const arpFreq = theme.arp[stepIndex % theme.arp.length] * (inMiniGame ? 2.0 : 1.0);
+      playTone(arpFreq, {
+        type: 'sine',
+        duration: stepDur * 0.72,
+        gain: (inMiniGame ? 0.025 : 0.018) * volScale,
+        bus: 'music',
+      });
+    }
+
+    // Lush atmospheric pad swell every 8 beats
+    if (idx === 0 || idx === 8) {
+      const padVol = (theme.groove === 'bells' || theme.groove === 'prismatic' || theme.groove === 'flute' ? 0.02 : 0.013) * volScale;
+      for (const f of theme.padFreqs) {
+        playTone(f, {
+          type: 'sine',
+          duration: stepDur * 6.4,
+          gain: padVol,
+          bus: 'music',
+          filterFreq: 1050,
+        });
+      }
+    }
+  }
+
   function updateMusic(state, dt) {
-    if (muted || !unlocked || !state || state.phase === 'gameover') return;
+    if (!state) return;
+
+    // 1. Track realm theme transitions & smooth cross-fade progress (works cleanly even in Node tests!)
+    const targetRealmId = getThemeKey(state.stageIndex);
+    if (targetRealmId !== activeRealmId) {
+      prevRealmId = activeRealmId;
+      activeRealmId = targetRealmId;
+      crossfade = 0;
+    }
+    if (crossfade < 1) {
+      crossfade = Math.min(1, crossfade + dt / CROSSFADE_SEC);
+      if (crossfade >= 1) prevRealmId = null;
+    }
+
+    // 2. Smoothly recover gentle SFX/fanfare volume ducking
+    if (duckHoldTimer > 0) {
+      duckHoldTimer = Math.max(0, duckHoldTimer - dt);
+    } else if (duckLevel < 1.0) {
+      duckTarget = 1.0;
+      duckLevel = Math.min(1.0, duckLevel + dt * 1.15);
+      if (musicDuckGain && ctx) {
+        musicDuckGain.gain.setTargetAtTime(duckLevel, ctx.currentTime, 0.08);
+      }
+    }
+
+    if (muted || musicMuted || !unlocked || state.phase === 'gameover') return;
     const ac = ensureContext();
     if (!ac || ac.state !== 'running') return;
 
-    const themeKey = getThemeKey(state.stageIndex);
-    const theme = THEMES[themeKey];
+    const theme = REALM_MUSIC_THEMES[activeRealmId] || REALM_MUSIC_THEMES.reef;
+    const prevTheme = prevRealmId ? REALM_MUSIC_THEMES[prevRealmId] : null;
     const inMiniGame = Boolean(state.activeEvent) || (state.feverTimer || 0) > 0;
     const isVictory = state.phase === 'victory';
     const stepDur = theme.stepSec * (
       isVictory ? 0.88 :
-      state.feverTimer > 0 ? 0.74 :
-      inMiniGame ? 0.78 :
+      state.feverTimer > 0 ? 0.76 :
+      inMiniGame ? 0.8 :
       state.phase === 'title' ? 1.15 : 1.0
     );
-    const volScale = state.phase === 'title' ? 0.52 : 1.0;
+    const baseVol = state.phase === 'title' ? 0.5 : 1.0;
 
     musicAccum += dt;
     if (musicAccum < stepDur) return;
     musicAccum -= stepDur;
 
     const idx = stepIndex % 16;
-    const melNote = theme.melody[idx];
-    const bassNote = theme.bass[idx];
+    // Equal-power smooth cross-fade between previous realm theme and newly entered realm theme!
+    const inWeight = Math.sin(crossfade * Math.PI * 0.5);
+    const outWeight = Math.cos(crossfade * Math.PI * 0.5);
 
-    // Gentle melodic voice (shifts up & brighter during Mini-Games and Victory!)
-    if (melNote > 0) {
-      playTone(melNote * (isVictory ? 1.25 : inMiniGame ? 1.189 : 1.0), {
-        type: inMiniGame ? 'triangle' : theme.leadType,
-        duration: stepDur * 1.12,
-        gain: (inMiniGame ? Math.max(0.048, theme.leadGain * 1.18) : theme.leadGain) * volScale,
-        bus: 'music',
-        filterFreq: inMiniGame ? 3200 : themeKey === 'cosmos' ? 1450 : 2400,
-      });
-    }
-
-    // Energetic bouncy party-percussion pulse during Mini-Games & Fever!
-    if (inMiniGame && (idx % 2 === 0)) {
-      playTone(idx % 4 === 0 ? 115 : 540, {
-        type: idx % 4 === 0 ? 'sine' : 'triangle',
-        duration: 0.055,
-        gain: (idx % 4 === 0 ? 0.06 : 0.025) * volScale,
-        endFreq: idx % 4 === 0 ? 48 : 860,
-        bus: 'music',
-      });
-    }
-
-    // Warm aquatic / cosmic bass foundation
-    if (bassNote > 0) {
-      playTone(bassNote, {
-        type: theme.bassType,
-        duration: stepDur * 1.9,
-        gain: 0.055 * volScale,
-        bus: 'music',
-        filterFreq: 520,
-      });
-    }
-
-    // Sparkling background arpeggio pulse
-    if (idx % 2 === 0 || inMiniGame) {
-      const arpFreq = theme.arp[stepIndex % theme.arp.length] * (inMiniGame ? 2.0 : 1.0);
-      playTone(arpFreq, {
-        type: 'sine',
-        duration: stepDur * 0.72,
-        gain: (inMiniGame ? 0.028 : 0.02) * volScale,
-        bus: 'music',
-      });
-    }
-
-    // Lush atmospheric pad swell every 8 beats (extra magical in Abyss & Cosmos!)
-    if (idx === 0 || idx === 8) {
-      const padVol = (themeKey === 'abyss' || themeKey === 'cosmos' ? 0.022 : 0.014) * volScale;
-      for (const f of theme.padFreqs) {
-        playTone(f, {
-          type: 'sine',
-          duration: stepDur * 6.5,
-          gain: padVol,
-          bus: 'music',
-          filterFreq: 950,
-        });
-      }
+    playThemeStep(theme, idx, stepDur, baseVol * inWeight, state);
+    if (prevTheme && outWeight > 0.05) {
+      playThemeStep(prevTheme, idx, stepDur, baseVol * outWeight * 0.85, state);
     }
 
     stepIndex = (stepIndex + 1) % 64;
@@ -496,7 +679,28 @@ export function createAudioEngine() {
   }
 
   function handleEvents(events) {
-    if (muted || !events || events.length === 0) return;
+    if (!events || events.length === 0) return;
+    // Gently duck background music on big SFX, fanfares & celebrations (even if audio context is headless)
+    for (const ev of events) {
+      if (ev.type === 'victory' || ev.type === 'boss_defeat' || ev.type === 'evolve') {
+        triggerMusicDuck(0.26, 1.15);
+      } else if (
+        ev.type === 'boss_appear' ||
+        ev.type === 'minigame_start' ||
+        ev.type === 'minigame_end' ||
+        ev.type === 'mega_chomp_start' ||
+        ev.type === 'pinata_burst' ||
+        ev.type === 'high_five' ||
+        ev.type === 'disco_party' ||
+        ev.type === 'mystery_pop' ||
+        ev.type === 'pepper_sneeze' ||
+        ev.type === 'clam_burst' ||
+        ev.type === 'fever_start'
+      ) {
+        triggerMusicDuck(0.42, 0.72);
+      }
+    }
+    if (muted) return;
     for (const ev of events) {
       const realmId = resolveRealmId(ev);
       switch (ev.type) {
@@ -796,6 +1000,9 @@ export function createAudioEngine() {
     if (masterGain && ctx) {
       masterGain.gain.setTargetAtTime(muted ? 0.0001 : 0.9, ctx.currentTime, 0.02);
     }
+    if (musicMuteGain && ctx) {
+      musicMuteGain.gain.setTargetAtTime(musicMuted ? 0.0001 : 1.0, ctx.currentTime, 0.03);
+    }
   }
 
   return {
@@ -813,5 +1020,25 @@ export function createAudioEngine() {
       applyMuteGain();
       return muted;
     },
+    isMusicMuted: () => musicMuted,
+    setMusicMuted: (val) => {
+      musicMuted = Boolean(val);
+      applyMuteGain();
+    },
+    toggleMusicMuted: () => {
+      musicMuted = !musicMuted;
+      if (!musicMuted && !muted) unlock();
+      applyMuteGain();
+      return musicMuted;
+    },
+    getMusicState: () => ({
+      activeRealmId,
+      prevRealmId,
+      crossfade,
+      duckLevel,
+      musicMuted,
+      muted,
+      themeCount: Object.keys(REALM_MUSIC_THEMES).length,
+    }),
   };
 }

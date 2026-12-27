@@ -3,8 +3,9 @@
  * Visual Evolution Atlas, Cosmetics & 60fps Game Loop
  */
 
-import { REALMS, STAGES, REALM_STAGES, getStageProgress } from './stages.js';
+import { REALMS, REALM_BOSSES, STAGES, REALM_STAGES, getStageProgress } from './stages.js';
 import {
+  TOYBOX_PARTY_GAMES,
   createInitialState,
   startGame,
   continueEndless,
@@ -17,6 +18,8 @@ import {
   triggerDiscoParty,
   triggerMysteryBoxSurprise,
   triggerVictoryFinale,
+  launchBossRush,
+  launchPartyGame,
   spawnSpecial,
   spawnHelperBuddy,
   spawnBossEncounter,
@@ -48,7 +51,7 @@ import {
   getTrailSvg,
   getStickerSvg,
 } from './icons.js';
-import { getStageStickerDataUrl, clearStickerCache, drawDressUpPreview } from './sprites.js';
+import { getStageStickerDataUrl, clearStickerCache, drawDressUpPreview, drawVictorySnapshot } from './sprites.js';
 import { createAudioEngine } from './audio.js';
 import { createRenderer } from './renderer.js';
 
@@ -57,6 +60,7 @@ const hudEl = document.getElementById('hud');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayAtlas = document.getElementById('overlay-atlas');
 const overlayTrophy = document.getElementById('overlay-trophy');
+const overlaySnapshot = document.getElementById('overlay-snapshot');
 const overlayVictory = document.getElementById('overlay-victory');
 const overlayGameOver = document.getElementById('overlay-gameover');
 const dashBtn = document.getElementById('btn-dash');
@@ -89,7 +93,18 @@ const victoryIcons = document.getElementById('victory-icons');
 const victoryCrownTop = document.getElementById('victory-crown-top');
 const victoryStar = document.getElementById('victory-star');
 const victoryScore = document.getElementById('victory-score');
+const victorySnapshotCanvas = document.getElementById('victory-snapshot-canvas');
+const victorySnapshotCtx = victorySnapshotCanvas ? victorySnapshotCanvas.getContext('2d') : null;
 const btnVictoryToybox = document.getElementById('btn-victory-toybox');
+
+const snapshotCanvas = document.getElementById('snapshot-canvas');
+const snapshotCtx = snapshotCanvas ? snapshotCanvas.getContext('2d') : null;
+const snapshotCameraIcon = document.getElementById('snapshot-camera-icon');
+const snapshotTrophyIcon = document.getElementById('snapshot-trophy-icon');
+const snapshotBossPill = document.getElementById('snapshot-boss-pill');
+const btnSnapshotContinue = document.getElementById('btn-snapshot-continue');
+const btnSnapshotTrophy = document.getElementById('btn-snapshot-trophy');
+const btnSnapshotToybox = document.getElementById('btn-snapshot-toybox');
 const gameoverStageIcon = document.getElementById('gameover-stage-icon');
 const gameoverStar = document.getElementById('gameover-star');
 const gameoverScore = document.getElementById('gameover-score');
@@ -121,6 +136,12 @@ const atlasCountEl = document.getElementById('atlas-count');
 const atlasStarIcon = document.getElementById('atlas-star-icon');
 const atlasRealmTabs = document.getElementById('atlas-realm-tabs');
 const atlasStageGrid = document.getElementById('atlas-stage-grid');
+const atlasBossGrid = document.getElementById('atlas-boss-grid');
+const atlasPartyGrid = document.getElementById('atlas-party-grid');
+const toyboxTabButtons = Array.from(document.querySelectorAll('[data-toybox-tab]'));
+const toyboxTabIconRealms = document.getElementById('toybox-tab-icon-realms');
+const toyboxTabIconBosses = document.getElementById('toybox-tab-icon-bosses');
+const toyboxTabIconParty = document.getElementById('toybox-tab-icon-party');
 const btnAtlas = document.getElementById('btn-atlas');
 const btnAtlasTitle = document.getElementById('btn-atlas-title');
 const btnToyboxTitle = document.getElementById('btn-toybox-title');
@@ -133,6 +154,8 @@ const btnHomeTitle = document.getElementById('btn-home-title');
 const btnRestart = document.getElementById('btn-restart');
 const btnMute = document.getElementById('btn-mute');
 const btnMuteTitle = document.getElementById('btn-mute-title');
+const btnMusic = document.getElementById('btn-music');
+const btnMusicTitle = document.getElementById('btn-music-title');
 const btnPlay = document.getElementById('btn-play');
 const btnEndless = document.getElementById('btn-endless');
 const btnVictoryReplay = document.getElementById('btn-victory-replay');
@@ -143,13 +166,16 @@ const dashIconEl = document.getElementById('dash-icon');
 const dashIconP2El = document.getElementById('dash-icon-p2');
 const modeButtons = Array.from(document.querySelectorAll('.mode-pill'));
 
-const audio = createAudioEngine();
-const renderer = createRenderer(canvas);
 const progress = loadProgress();
+const audio = createAudioEngine({ initialMusicMuted: Boolean(progress.musicMuted) });
+const renderer = createRenderer(canvas);
 
 let selectedMode = 'adventure';
 let atlasOpen = false;
 let trophyOpen = false;
+let snapshotOpen = false;
+let activeSnapshotInfo = null;
+let atlasTab = 'realms'; // 'realms' | 'bosses' | 'party'
 let atlasRealmIdx = 0;
 
 const state = createInitialState({
@@ -184,6 +210,14 @@ trophyShelfIconBoss.innerHTML = getUiIconSvg('trophy');
 trophyShelfIconSticker.innerHTML = getUiIconSvg('star');
 atlasKeyIcon.innerHTML = getUiIconSvg('key');
 atlasStarIcon.innerHTML = getUiIconSvg('star');
+toyboxTabIconRealms.innerHTML = getUiIconSvg('atlas');
+toyboxTabIconBosses.innerHTML = getUiIconSvg('boss_tab');
+toyboxTabIconParty.innerHTML = getUiIconSvg('party_tab');
+snapshotCameraIcon.innerHTML = getUiIconSvg('camera');
+snapshotTrophyIcon.innerHTML = getUiIconSvg('trophy');
+btnSnapshotContinue.innerHTML = getUiIconSvg('play');
+btnSnapshotTrophy.innerHTML = getUiIconSvg('trophy');
+btnSnapshotToybox.innerHTML = getUiIconSvg('toybox');
 btnRestart.innerHTML = getUiIconSvg('restart');
 hudScoreStar.innerHTML = getUiIconSvg('star');
 hudComboIcon.innerHTML = getUiIconSvg('star');
@@ -451,9 +485,112 @@ function closeTrophyRoom() {
 
 function renderAtlas() {
   const unlockedTotal = progress.sandboxAllUnlocked ? STAGES.length : (progress.maxStageReached + 1);
-  atlasCountEl.textContent = `${unlockedTotal} / ${STAGES.length}`;
+  if (atlasTab === 'bosses') {
+    atlasCountEl.textContent = `${progress.bossesDefeated?.length || 0} / ${REALM_BOSSES.length}`;
+  } else if (atlasTab === 'party') {
+    atlasCountEl.textContent = `${TOYBOX_PARTY_GAMES.length} / ${TOYBOX_PARTY_GAMES.length}`;
+  } else {
+    atlasCountEl.textContent = `${unlockedTotal} / ${STAGES.length}`;
+  }
+
   btnAtlasUnlock.classList.toggle('active', Boolean(progress.sandboxAllUnlocked));
   btnAtlasUnlock.setAttribute('aria-pressed', String(Boolean(progress.sandboxAllUnlocked)));
+  btnAtlasUnlock.classList.toggle('hidden', atlasTab !== 'realms');
+
+  toyboxTabButtons.forEach((b) => {
+    const active = b.dataset.toyboxTab === atlasTab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+
+  atlasRealmTabs.classList.toggle('hidden', atlasTab !== 'realms');
+  atlasStageGrid.classList.toggle('hidden', atlasTab !== 'realms');
+  atlasBossGrid.classList.toggle('hidden', atlasTab !== 'bosses');
+  atlasPartyGrid.classList.toggle('hidden', atlasTab !== 'party');
+
+  if (atlasTab === 'bosses') {
+    atlasBossGrid.innerHTML = REALM_BOSSES.map((b, idx) => {
+      const realm = REALMS[b.realmIndex] || REALMS[0];
+      const earned = hasBossTrophy(progress, b.id);
+      return `
+        <button
+          type="button"
+          class="atlas-boss-card${earned ? ' defeated' : ''}"
+          data-boss-rush="${b.realmIndex}"
+          style="--boss-bg: url('${realm.bgAsset}'); --boss-accent: ${b.accentColor};"
+          aria-label="Boss Fight ${idx + 1}"
+        >
+          <span class="atlas-stage-num">#${idx + 1}</span>
+          ${earned ? `<span class="boss-card-trophy">${getUiIconSvg('trophy')}</span>` : ''}
+          <span class="boss-card-art">
+            <img src="assets/sprites/${b.spriteKey}.webp" alt="" draggable="false">
+          </span>
+          <span class="atlas-jump-badge">${getUiIconSvg('play')}</span>
+        </button>
+      `;
+    }).join('');
+
+    atlasBossGrid.querySelectorAll('[data-boss-rush]').forEach((card) => {
+      card.addEventListener('click', () => {
+        audio.unlock();
+        const rIdx = Number(card.dataset.bossRush) || 0;
+        atlasOpen = false;
+        snapshotOpen = false;
+        overlayAtlas.classList.add('hidden');
+        overlaySnapshot.classList.add('hidden');
+        if (state.phase !== 'playing') {
+          startGame(state, selectedMode);
+        }
+        launchBossRush(state, rIdx);
+        lastHudStageIdx = -1;
+        syncOverlays();
+        syncHud();
+        audio.handleEvents(state.tickEvents);
+      });
+    });
+    return;
+  }
+
+  if (atlasTab === 'party') {
+    atlasPartyGrid.innerHTML = TOYBOX_PARTY_GAMES.map((pg, idx) => {
+      const iconHtml = pg.iconKind === 'sticker'
+        ? getStickerSvg(pg.iconId)
+        : getEventSvg(pg.iconId);
+      return `
+        <button
+          type="button"
+          class="atlas-party-card"
+          data-party-launch="${pg.id}"
+          style="--party-bg: ${pg.bg}; --party-accent: ${pg.accent};"
+          aria-label="Party Mini-Game ${idx + 1}"
+        >
+          <span class="atlas-stage-num">#${idx + 1}</span>
+          <span class="party-card-art">${iconHtml}</span>
+          <span class="atlas-jump-badge">${getUiIconSvg('play')}</span>
+        </button>
+      `;
+    }).join('');
+
+    atlasPartyGrid.querySelectorAll('[data-party-launch]').forEach((card) => {
+      card.addEventListener('click', () => {
+        audio.unlock();
+        const pId = card.dataset.partyLaunch;
+        atlasOpen = false;
+        snapshotOpen = false;
+        overlayAtlas.classList.add('hidden');
+        overlaySnapshot.classList.add('hidden');
+        if (state.phase !== 'playing') {
+          startGame(state, selectedMode);
+        }
+        launchPartyGame(state, pId);
+        lastHudStageIdx = -1;
+        syncOverlays();
+        syncHud();
+        audio.handleEvents(state.tickEvents);
+      });
+    });
+    return;
+  }
 
   const activeRealm = REALMS[atlasRealmIdx] || REALMS[0];
   atlasStageGrid.style.setProperty('--realm-accent', activeRealm.accent);
@@ -528,7 +665,9 @@ function renderAtlas() {
         return;
       }
       atlasOpen = false;
+      snapshotOpen = false;
       overlayAtlas.classList.add('hidden');
+      overlaySnapshot.classList.add('hidden');
       if (state.phase !== 'playing') {
         startGame(state, selectedMode);
       }
@@ -541,8 +680,52 @@ function renderAtlas() {
   });
 }
 
-function openAtlas() {
+function openVictorySnapshot(info = {}) {
+  activeSnapshotInfo = {
+    kind: info.kind || 'boss',
+    bossId: info.bossId || null,
+    bossSpriteKey: info.bossSpriteKey || null,
+    realmIndex: info.realmIndex ?? STAGES[state.stageIndex]?.realmIndex ?? 0,
+  };
+  snapshotOpen = true;
+  state.snapshotActive = true;
+  atlasOpen = false;
+  trophyOpen = false;
+  overlayAtlas.classList.add('hidden');
+  overlayTrophy.classList.add('hidden');
+  // Seed joyful cosmic fireworks framing the Polaroid celebration card!
+  state.finaleFireworks = [
+    { xFrac: 0.13, yFrac: 0.22, color: '#fde047', radius: 150, spokes: 16, spin: 0.2, life: 1.32, maxLife: 1.75 },
+    { xFrac: 0.87, yFrac: 0.22, color: '#38f8ff', radius: 155, spokes: 18, spin: 0.6, life: 1.18, maxLife: 1.75 },
+    { xFrac: 0.14, yFrac: 0.74, color: '#ff52d9', radius: 140, spokes: 16, spin: 1.0, life: 1.24, maxLife: 1.75 },
+    { xFrac: 0.86, yFrac: 0.74, color: '#7bf1a8', radius: 145, spokes: 18, spin: 1.4, life: 1.12, maxLife: 1.75 },
+    { xFrac: 0.5, yFrac: 0.1, color: '#ff9e3d', radius: 125, spokes: 16, spin: 1.8, life: 1.28, maxLife: 1.75 },
+  ];
+  snapshotBossPill.textContent = activeSnapshotInfo.kind === 'finale'
+    ? '56 / 56'
+    : `#${(activeSnapshotInfo.realmIndex ?? 0) + 1}`;
+  overlaySnapshot.classList.remove('hidden');
+  if (snapshotCtx) {
+    drawVictorySnapshot(snapshotCtx, snapshotCanvas.width, snapshotCanvas.height, state, activeSnapshotInfo, state.time);
+  }
+}
+
+function closeVictorySnapshot() {
+  snapshotOpen = false;
+  state.snapshotActive = false;
+  activeSnapshotInfo = null;
+  overlaySnapshot.classList.add('hidden');
+}
+
+function openAtlas(tabOverride = null) {
   audio.unlock();
+  if (tabOverride === 'realms' || tabOverride === 'bosses' || tabOverride === 'party') {
+    atlasTab = tabOverride;
+  }
+  snapshotOpen = false;
+  trophyOpen = false;
+  overlaySnapshot.classList.add('hidden');
+  overlayTrophy.classList.add('hidden');
   atlasOpen = true;
   atlasRealmIdx = state.phase === 'playing' ? STAGES[state.stageIndex].realmIndex : 0;
   renderAtlas();
@@ -555,6 +738,28 @@ function closeAtlas() {
   overlayAtlas.classList.add('hidden');
   overlayTrophy.classList.add('hidden');
 }
+
+toyboxTabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.unlock();
+    atlasTab = btn.dataset.toyboxTab || 'realms';
+    renderAtlas();
+    audio.handleEvents([{ type: 'bubble_pop', combo: 3 }]);
+  });
+});
+
+btnSnapshotContinue.addEventListener('click', () => {
+  audio.unlock();
+  closeVictorySnapshot();
+});
+btnSnapshotTrophy.addEventListener('click', () => {
+  closeVictorySnapshot();
+  openTrophyRoom();
+});
+btnSnapshotToybox.addEventListener('click', () => {
+  closeVictorySnapshot();
+  openAtlas('bosses');
+});
 
 btnAtlas.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
 btnAtlasTitle.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
@@ -593,6 +798,15 @@ function syncMuteIcons() {
   btnMuteTitle.setAttribute('aria-pressed', String(muted));
   btnMute.dataset.muted = String(muted);
   btnMuteTitle.dataset.muted = String(muted);
+
+  const musicMuted = audio.isMusicMuted();
+  const mSvg = getUiIconSvg(musicMuted || muted ? 'music_off' : 'music_on');
+  btnMusic.innerHTML = mSvg;
+  btnMusicTitle.innerHTML = mSvg;
+  btnMusic.setAttribute('aria-pressed', String(musicMuted));
+  btnMusicTitle.setAttribute('aria-pressed', String(musicMuted));
+  btnMusic.dataset.musicMuted = String(musicMuted);
+  btnMusicTitle.dataset.musicMuted = String(musicMuted);
 }
 syncMuteIcons();
 
@@ -601,8 +815,17 @@ function toggleMute() {
   syncMuteIcons();
 }
 
+function toggleMusic() {
+  const nextMuted = audio.toggleMusicMuted();
+  progress.musicMuted = nextMuted;
+  saveProgress(progress);
+  syncMuteIcons();
+}
+
 btnMute.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); });
 btnMuteTitle.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); });
+btnMusic.addEventListener('click', (e) => { e.stopPropagation(); toggleMusic(); });
+btnMusicTitle.addEventListener('click', (e) => { e.stopPropagation(); toggleMusic(); });
 
 function setSelectedMode(mode) {
   selectedMode = mode || 'adventure';
@@ -628,8 +851,12 @@ function beginPlay(modeOverride) {
   }
   atlasOpen = false;
   trophyOpen = false;
+  snapshotOpen = false;
+  state.snapshotActive = false;
+  activeSnapshotInfo = null;
   overlayAtlas.classList.add('hidden');
   overlayTrophy.classList.add('hidden');
+  overlaySnapshot.classList.add('hidden');
   progress.gamesPlayed = (progress.gamesPlayed || 0) + 1;
   saveProgress(progress);
   p1PointerId = null;
@@ -687,7 +914,7 @@ function screenToWorld(clientX, clientY) {
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (state.phase !== 'playing' || atlasOpen || trophyOpen) return;
+  if (state.phase !== 'playing' || atlasOpen || trophyOpen || snapshotOpen) return;
 
   if (state.isCoop && state.player2) {
     if (e.pointerType === 'mouse') {
@@ -744,7 +971,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
-  if (state.phase !== 'playing' || atlasOpen || trophyOpen) return;
+  if (state.phase !== 'playing' || atlasOpen || trophyOpen || snapshotOpen) return;
   if (state.isCoop && state.player2) {
     if (e.pointerId === p2PointerId) {
       state.input2.pointerActive = true;
@@ -838,6 +1065,10 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
   audio.unlock();
+  if (e.code === 'Escape' && snapshotOpen) {
+    closeVictorySnapshot();
+    return;
+  }
   if (e.code === 'Escape' && trophyOpen) {
     closeTrophyRoom();
     return;
@@ -846,7 +1077,7 @@ window.addEventListener('keydown', (e) => {
     closeAtlas();
     return;
   }
-  if (state.phase === 'title' && !atlasOpen && !trophyOpen && (e.code === 'Space' || e.code === 'Enter')) {
+  if (state.phase === 'title' && !atlasOpen && !trophyOpen && !snapshotOpen && (e.code === 'Space' || e.code === 'Enter')) {
     beginPlay();
     return;
   }
@@ -889,6 +1120,9 @@ function syncOverlays() {
     recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
     renderCosmeticPickers();
     victoryScore.textContent = String(state.score);
+    if (victorySnapshotCtx) {
+      drawVictorySnapshot(victorySnapshotCtx, victorySnapshotCanvas.width, victorySnapshotCanvas.height, state, { kind: 'finale' }, state.time);
+    }
   } else if (state.phase === 'gameover') {
     recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
     renderCosmeticPickers();
@@ -1055,8 +1289,11 @@ function syncHud() {
 window.__CHOMP__ = {
   state,
   REALMS,
+  REALM_BOSSES,
+  TOYBOX_PARTY_GAMES,
   STAGES,
   progress,
+  audio,
   areImagesLoaded: () => renderer.areImagesLoaded(),
   areSpritesLoaded: () => renderer.areSpritesLoaded(),
   refreshStickers: () => {
@@ -1065,6 +1302,12 @@ window.__CHOMP__ = {
     lastHudStageIdx = -1;
     if (atlasOpen) renderAtlas();
     if (state.phase === 'playing') syncHud();
+  },
+  selectAtlasTab: (tab) => {
+    if (tab === 'realms' || tab === 'bosses' || tab === 'party') {
+      atlasTab = tab;
+      if (atlasOpen) renderAtlas();
+    }
   },
   selectAtlasRealm: (realmIdx) => {
     atlasRealmIdx = Math.max(0, Math.min(REALMS.length - 1, realmIdx));
@@ -1076,6 +1319,26 @@ window.__CHOMP__ = {
   closeAtlas,
   openTrophyRoom,
   closeTrophyRoom,
+  openVictorySnapshot,
+  closeVictorySnapshot,
+  launchBossRush: (realmIdx) => {
+    if (state.phase !== 'playing') startGame(state, selectedMode);
+    const boss = launchBossRush(state, realmIdx);
+    lastHudStageIdx = -1;
+    syncOverlays();
+    syncHud();
+    return boss;
+  },
+  launchPartyGame: (partyId) => {
+    if (state.phase !== 'playing') startGame(state, selectedMode);
+    const res = launchPartyGame(state, partyId);
+    lastHudStageIdx = -1;
+    syncOverlays();
+    syncHud();
+    return res;
+  },
+  toggleMusic,
+  toggleMute,
   setStage: (idx) => {
     setStageForTesting(state, idx);
     lastHudStageIdx = -1;
@@ -1169,6 +1432,7 @@ window.__CHOMP__ = {
   spawnBoss: () => spawnBossEncounter(state),
   step: (dt) => {
     stepSimulation(state, dt);
+    processTickEvents();
     syncOverlays();
     syncHud();
     renderer.render(state);
@@ -1199,6 +1463,49 @@ let lastTime = performance.now();
 let prevPhase = state.phase;
 let upgradedStickers = false;
 
+function processTickEvents() {
+  let trophyChanged = false;
+  let defeatedBossEv = null;
+  for (const ev of state.tickEvents) {
+    if (ev.type === 'evolve') {
+      recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
+      renderCosmeticPickers();
+    } else if (ev.type === 'boss_defeat' && ev.bossId) {
+      if (awardBossTrophy(progress, ev.bossId)) trophyChanged = true;
+      defeatedBossEv = ev;
+    } else if (ev.type === 'mystery_pop') {
+      if (awardMilestoneSticker(progress, 'duck_parade')) trophyChanged = true;
+    } else if (ev.type === 'disco_party') {
+      if (awardMilestoneSticker(progress, 'disco_party')) trophyChanged = true;
+    } else if (ev.type === 'high_five') {
+      if (awardMilestoneSticker(progress, 'coop_high_five')) trophyChanged = true;
+    } else if (ev.type === 'mega_chomp_start') {
+      if (awardMilestoneSticker(progress, 'mega_chomp')) trophyChanged = true;
+    } else if (ev.type === 'pepper_sneeze') {
+      if (awardMilestoneSticker(progress, 'pepper_sneeze')) trophyChanged = true;
+    } else if (ev.type === 'pinata_burst') {
+      if (awardMilestoneSticker(progress, 'meteor_pinata')) trophyChanged = true;
+    } else if (ev.type === 'encounter_treat') {
+      if (ev.encounterKind === 'ice_cream_truck' && awardMilestoneSticker(progress, 'icecream_truck')) trophyChanged = true;
+      else if (ev.encounterKind === 'sneezy_pepper' && awardMilestoneSticker(progress, 'pepper_sneeze')) trophyChanged = true;
+      else if (ev.encounterKind === 'meteor_pinata' && awardMilestoneSticker(progress, 'meteor_pinata')) trophyChanged = true;
+    } else if (ev.type === 'victory') {
+      if (awardMilestoneSticker(progress, 'stage_56_finale')) trophyChanged = true;
+    }
+  }
+  if (trophyChanged) {
+    syncTrophyTitleBadge();
+  }
+  if (defeatedBossEv) {
+    openVictorySnapshot({
+      kind: 'boss',
+      bossId: defeatedBossEv.bossId,
+      bossSpriteKey: defeatedBossEv.bossSpriteKey,
+      realmIndex: defeatedBossEv.realmIndex,
+    });
+  }
+}
+
 function frame(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
   lastTime = now;
@@ -1216,44 +1523,28 @@ function frame(now) {
     }
   }
 
-  if (!atlasOpen && !trophyOpen) {
+  if (!atlasOpen && !trophyOpen && !snapshotOpen) {
     stepSimulation(state, dt);
     audio.handleEvents(state.tickEvents);
     audio.updateMusic(state, dt);
-
-    let trophyChanged = false;
-    for (const ev of state.tickEvents) {
-      if (ev.type === 'evolve') {
-        recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
-        renderCosmeticPickers();
-      } else if (ev.type === 'boss_defeat' && ev.bossId) {
-        if (awardBossTrophy(progress, ev.bossId)) trophyChanged = true;
-      } else if (ev.type === 'mystery_pop') {
-        if (awardMilestoneSticker(progress, 'duck_parade')) trophyChanged = true;
-      } else if (ev.type === 'disco_party') {
-        if (awardMilestoneSticker(progress, 'disco_party')) trophyChanged = true;
-      } else if (ev.type === 'high_five') {
-        if (awardMilestoneSticker(progress, 'coop_high_five')) trophyChanged = true;
-      } else if (ev.type === 'mega_chomp_start') {
-        if (awardMilestoneSticker(progress, 'mega_chomp')) trophyChanged = true;
-      } else if (ev.type === 'pepper_sneeze') {
-        if (awardMilestoneSticker(progress, 'pepper_sneeze')) trophyChanged = true;
-      } else if (ev.type === 'pinata_burst') {
-        if (awardMilestoneSticker(progress, 'meteor_pinata')) trophyChanged = true;
-      } else if (ev.type === 'encounter_treat') {
-        if (ev.encounterKind === 'ice_cream_truck' && awardMilestoneSticker(progress, 'icecream_truck')) trophyChanged = true;
-        else if (ev.encounterKind === 'sneezy_pepper' && awardMilestoneSticker(progress, 'pepper_sneeze')) trophyChanged = true;
-        else if (ev.encounterKind === 'meteor_pinata' && awardMilestoneSticker(progress, 'meteor_pinata')) trophyChanged = true;
-      } else if (ev.type === 'victory') {
-        if (awardMilestoneSticker(progress, 'stage_56_finale')) trophyChanged = true;
-      }
-    }
-    if (trophyChanged) {
-      syncTrophyTitleBadge();
-    }
+    processTickEvents();
   } else if (trophyOpen && trophyPreviewCtx) {
     state.time += dt;
     drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time);
+  } else if (snapshotOpen && snapshotCtx) {
+    state.time += dt;
+    audio.updateMusic(state, dt);
+    if (Array.isArray(state.finaleFireworks)) {
+      for (const fw of state.finaleFireworks) {
+        fw.life -= dt;
+        if (fw.life <= 0) fw.life = fw.maxLife;
+      }
+    }
+    drawVictorySnapshot(snapshotCtx, snapshotCanvas.width, snapshotCanvas.height, state, activeSnapshotInfo || { kind: 'boss' }, state.time);
+  }
+
+  if (state.phase === 'victory' && victorySnapshotCtx) {
+    drawVictorySnapshot(victorySnapshotCtx, victorySnapshotCanvas.width, victorySnapshotCanvas.height, state, { kind: 'finale' }, state.time);
   }
 
   if (state.phase !== prevPhase) {

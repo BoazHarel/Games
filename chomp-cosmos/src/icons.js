@@ -171,6 +171,51 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <path d="M44 24 L56 40 M56 24 L44 40" stroke="#ff6b6b" stroke-width="4.5" stroke-linecap="round"/>
       `, cls);
 
+    case 'music_on':
+      return wrap(`
+        <path d="M25 44 V18 L51 12 V38" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M25 25 L51 19" stroke="#fde047" stroke-width="4" stroke-linecap="round"/>
+        <ellipse cx="19" cy="45" rx="8.5" ry="6.5" transform="rotate(-18 19 45)" fill="#ff79c6" stroke="#fff" stroke-width="2.6"/>
+        <ellipse cx="45" cy="39" rx="8.5" ry="6.5" transform="rotate(-18 45 39)" fill="#38f8ff" stroke="#fff" stroke-width="2.6"/>
+      `, cls);
+
+    case 'music_off':
+      return wrap(`
+        <path d="M25 44 V18 L51 12 V38" stroke="#94a3b8" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <ellipse cx="19" cy="45" rx="8.5" ry="6.5" transform="rotate(-18 19 45)" fill="#64748b" stroke="#cbd5e1" stroke-width="2.4"/>
+        <ellipse cx="45" cy="39" rx="8.5" ry="6.5" transform="rotate(-18 45 39)" fill="#64748b" stroke="#cbd5e1" stroke-width="2.4"/>
+        <path d="M12 12 L52 52" stroke="#ff6b6b" stroke-width="5.2" stroke-linecap="round"/>
+      `, cls);
+
+    case 'boss_tab':
+      return wrap(`
+        <circle cx="32" cy="37" r="18" fill="#c026d3" stroke="#fff" stroke-width="2.8"/>
+        <path d="M18 22 L15 11 L25 17 L32 8 L39 17 L49 11 L46 22 Z" fill="#fde047" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M21 34 L28 38 M43 34 L36 38" stroke="#1e1b4b" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="25" cy="39" r="3.8" fill="#fff"/><circle cx="25.5" cy="39" r="2" fill="#0f172a"/>
+        <circle cx="39" cy="39" r="3.8" fill="#fff"/><circle cx="38.5" cy="39" r="2" fill="#0f172a"/>
+        <path d="M25 47 Q32 52 39 47" stroke="#fde047" stroke-width="2.8" stroke-linecap="round"/>
+      `, cls);
+
+    case 'party_tab':
+      return wrap(`
+        <path d="M12 52 L24 22 L42 40 Z" fill="#ff52d9" stroke="#fff" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M18 37 L30 49 M22 29 L35 42" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M36 10 L38.5 17 L46 18.5 L40.5 23 L42 30 L36 26.5 L30 30 L31.5 23 L26 18.5 L33.5 17 Z" fill="#fde047" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="52" cy="14" r="4" fill="#38f8ff"/>
+        <circle cx="54" cy="30" r="3.5" fill="#7bf1a8"/>
+        <circle cx="21" cy="12" r="3.5" fill="#ff9e3d"/>
+      `, cls);
+
+    case 'camera':
+      return wrap(`
+        <rect x="8" y="18" width="48" height="34" rx="9" fill="#38bdf8" stroke="#fff" stroke-width="3"/>
+        <path d="M21 18 L25 11 H39 L43 18 Z" fill="#fde047" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>
+        <circle cx="32" cy="35" r="11" fill="#1e1b4b" stroke="#fff" stroke-width="3"/>
+        <circle cx="32" cy="35" r="5" fill="#5ef2ff"/>
+        <circle cx="48" cy="25" r="3" fill="#ff52d9"/>
+      `, cls);
+
     case 'restart':
       return wrap(`
         <path d="M49 26 A18 18 0 1 0 50 39" stroke="#5ef2ff" stroke-width="6" stroke-linecap="round"/>

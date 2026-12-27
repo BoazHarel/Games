@@ -15,6 +15,7 @@
     <div class="hud-left">
       <a id="btn-home" class="icon-btn" href="../index.html" aria-label="Games Hub" title="Games Hub"></a>
       <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false" data-muted="false"></button>
+      <button id="btn-music" class="icon-btn" type="button" aria-label="Toggle background music" aria-pressed="false" data-music-muted="false"></button>
       <button id="btn-atlas" class="icon-btn" type="button" aria-label="Evolution Atlas"></button>
       <button id="btn-restart" class="icon-btn" type="button" aria-label="Restart"></button>
     </div>
@@ -87,6 +88,7 @@
           <span id="trophy-title-badge" class="trophy-btn-badge">0</span>
         </button>
         <button id="btn-atlas-title" class="icon-btn" type="button" aria-label="Evolution Atlas"></button>
+        <button id="btn-music-title" class="icon-btn" type="button" aria-label="Toggle background music" aria-pressed="false" data-music-muted="false"></button>
         <button id="btn-mute-title" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false" data-muted="false"></button>
       </div>
     </div>
@@ -121,13 +123,27 @@
     </div>
   </section>
 
-  <!-- Visual 56-Stage Evolution Atlas & Toybox Realm Jump Modal (Icon-Driven!) -->
-  <section id="overlay-atlas" class="overlay hidden" aria-label="Evolution Atlas and Toybox Realm Jump">
+  <!-- Visual 56-Stage Evolution Atlas, Boss Rush & Party Mini-Games Toybox Modal (Icon-Driven!) -->
+  <section id="overlay-atlas" class="overlay hidden" aria-label="Toybox Realms, Boss Rush and Party Mini-Games">
     <div class="atlas-card">
       <div class="atlas-header">
         <div class="atlas-counter">
           <span id="atlas-star-icon" class="atlas-star"></span>
           <span id="atlas-count">1 / 56</span>
+        </div>
+        <div id="toybox-mode-tabs" class="toybox-mode-tabs" role="tablist" aria-label="Toybox Sections">
+          <button id="toybox-tab-realms" class="toybox-mode-tab active" type="button" role="tab" data-toybox-tab="realms" aria-selected="true" aria-label="Realms and 56 Stages">
+            <span id="toybox-tab-icon-realms" class="toybox-tab-svg"></span>
+            <span class="toybox-tab-num">56</span>
+          </button>
+          <button id="toybox-tab-bosses" class="toybox-mode-tab" type="button" role="tab" data-toybox-tab="bosses" aria-selected="false" aria-label="Boss Rush">
+            <span id="toybox-tab-icon-bosses" class="toybox-tab-svg"></span>
+            <span class="toybox-tab-num">10</span>
+          </button>
+          <button id="toybox-tab-party" class="toybox-mode-tab" type="button" role="tab" data-toybox-tab="party" aria-selected="false" aria-label="Party Mini-Games">
+            <span id="toybox-tab-icon-party" class="toybox-tab-svg"></span>
+            <span class="toybox-tab-num">8</span>
+          </button>
         </div>
         <div class="atlas-header-actions">
           <button id="btn-atlas-unlock" class="atlas-key-pill" type="button" aria-label="Unlock all 56 stages Toybox" aria-pressed="false">
@@ -139,6 +155,8 @@
       </div>
       <div id="atlas-realm-tabs" class="atlas-realm-tabs" role="tablist" aria-label="Realms"></div>
       <div id="atlas-stage-grid" class="atlas-stage-grid"></div>
+      <div id="atlas-boss-grid" class="atlas-boss-grid hidden"></div>
+      <div id="atlas-party-grid" class="atlas-party-grid hidden"></div>
     </div>
   </section>
 
@@ -181,7 +199,25 @@
     </div>
   </section>
 
-  <!-- Stage 56/56 Grand Finale Victory Overlay (Multiverse Chomp King Celebration!) -->
+  <!-- Boss Victory Polaroid / Sticker Snapshot Celebration Overlay (100% Icon-Only!) -->
+  <section id="overlay-snapshot" class="overlay hidden" aria-label="Victory Polaroid Snapshot Celebration">
+    <div class="end-card snapshot-card">
+      <div class="victory-rays" aria-hidden="true"></div>
+      <div class="snapshot-badge-row">
+        <span id="snapshot-camera-icon" class="snapshot-badge-icon"></span>
+        <span id="snapshot-trophy-icon" class="snapshot-badge-icon"></span>
+        <span id="snapshot-boss-pill" class="snapshot-boss-pill">#1</span>
+      </div>
+      <canvas id="snapshot-canvas" class="snapshot-canvas" width="460" height="340" aria-hidden="true"></canvas>
+      <div class="end-actions">
+        <button id="btn-snapshot-continue" class="action-btn action-play" type="button" aria-label="Keep playing"></button>
+        <button id="btn-snapshot-trophy" class="action-btn action-toybox" type="button" aria-label="Trophy Room"></button>
+        <button id="btn-snapshot-toybox" class="action-btn action-cosmic" type="button" aria-label="Toybox"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stage 56/56 Grand Finale Victory Overlay (Multiverse Chomp King Polaroid Celebration!) -->
   <section id="overlay-victory" class="overlay hidden" aria-label="Stage 56 Grand Finale Victory">
     <div class="end-card victory-card">
       <div class="victory-rays" aria-hidden="true"></div>
@@ -189,8 +225,9 @@
         <span id="victory-crown-top" class="victory-crown-top"></span>
         <span class="victory-stage-pill">56 / 56</span>
       </div>
-      <div id="victory-icons" class="end-icons victory-icons-hero"></div>
-      <div class="end-score victory-score-pill">
+      <canvas id="victory-snapshot-canvas" class="snapshot-canvas victory-snapshot-canvas" width="440" height="310" aria-hidden="true"></canvas>
+      <div id="victory-icons" class="end-icons victory-icons-hero hidden"></div>
+      <div class="end-score victory-score-pill hidden">
         <span id="victory-star" class="end-star"></span>
         <span id="victory-score">0</span>
       </div>

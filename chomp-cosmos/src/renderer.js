@@ -310,8 +310,8 @@ export function createRenderer(canvas) {
     // 15. Mini-Game Entrance Spectacle & Celebratory Reward Shower (Icon-Only, Non-Blocking)
     drawMiniGameSpectacle(ctx, state, width, height, t);
 
-    // 16. Stage 56/56 Grand Finale Cosmic Fireworks & Confetti Rain!
-    if (state.phase === 'victory') {
+    // 16. Stage 56/56 Grand Finale & Boss Victory Snapshot Cosmic Fireworks & Confetti Rain!
+    if (state.phase === 'victory' || state.snapshotActive) {
       drawVictoryFinaleCanvas(ctx, state, width, height, t);
     }
 
