@@ -1,0 +1,1086 @@
+/**
+ * Chomp Cosmos v5 — Interactive Realm Toys, Mini-Game Spectacle,
+ * Animated Live-Diorama Title Screen & Stage 56 Grand Finale Renderer
+ *
+ * Crisp painterly/storybook vector + illustrated WebP sprite compositing at 60fps.
+ * Zero text walls — 100% visual & icon-driven for Daniel (6) & Gal (3).
+ */
+
+import { drawIllustratedSprite } from './sprite-art.js';
+import { drawStarShape } from './sprites.js';
+
+export function drawRealmGimmicks(ctx, state, t) {
+  if (!state.gimmicks || state.gimmicks.length === 0) return;
+
+  for (const g of state.gimmicks) {
+    ctx.save();
+    ctx.translate(g.x, g.y);
+
+    const pulse = g.triggerAnim || 0;
+    const bounceScale = 1 + Math.sin(pulse * Math.PI) * 0.24;
+
+    switch (g.kind) {
+      case 'speed_strip':
+        drawWheelsSpeedStrip(ctx, g, t, pulse);
+        break;
+      case 'reef_current':
+        drawReefUpdraftCurrent(ctx, g, t, pulse);
+        break;
+      case 'bouncy_cushion':
+        drawLivingRoomCushion(ctx, g, t, pulse, bounceScale);
+        break;
+      case 'ice_glide':
+        drawIceGlideZone(ctx, g, t, pulse);
+        break;
+      case 'rink_bumper':
+        drawRinkBumper(ctx, g, t, pulse, bounceScale);
+        break;
+      case 'lazy_susan':
+        drawKitchenLazySusan(ctx, g, t, pulse);
+        break;
+      case 'ocean_current':
+        drawWorldOceanCurrent(ctx, g, t, pulse);
+        break;
+      case 'dew_trampoline':
+        drawDewTrampoline(ctx, g, t, pulse, bounceScale);
+        break;
+      case 'cloud_trampoline':
+        drawCloudTrampoline(ctx, g, t, pulse, bounceScale);
+        break;
+      case 'warp_ring':
+        drawCosmosWarpRing(ctx, g, t, pulse);
+        break;
+      case 'gravity_well':
+        drawMultiverseGravityWell(ctx, g, t, pulse);
+        break;
+      default:
+        break;
+    }
+    ctx.restore();
+  }
+}
+
+function drawWheelsSpeedStrip(ctx, g, t, pulse) {
+  ctx.rotate(g.angle);
+  const hl = g.length * 0.5;
+  const hw = g.width * 0.5;
+
+  // Flat painted road-marking underglow directly on the asphalt lane (zero opaque billboard!)
+  ctx.fillStyle = pulse > 0.08
+    ? `rgba(253, 224, 71, ${0.32 + pulse * 0.28})`
+    : 'rgba(251, 191, 36, 0.16)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0, hl * 1.15, hw * 1.38, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle painted lane side-rails (thin translucent amber road-paint ticks)
+  ctx.strokeStyle = `rgba(254, 240, 138, ${0.55 + pulse * 0.4})`;
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-hl + 6, -hw); ctx.lineTo(hl - 6, -hw);
+  ctx.moveTo(-hl + 6, hw);  ctx.lineTo(hl - 6, hw);
+  ctx.stroke();
+
+  // 3 flat glowing chevrons painted directly on the road, sequentially pulsing forward >>>
+  const wavePhase = (t * 6.5) % 3;
+  const chevronXs = [-hl * 0.58, 0, hl * 0.58];
+  const chevH = hw * 0.78;
+  for (let i = 0; i < 3; i++) {
+    const cx = chevronXs[i];
+    const distWave = Math.abs(((wavePhase - i + 3) % 3) - 0.5);
+    const lit = Math.max(0, 1 - distWave * 1.15);
+    const alpha = Math.min(1, 0.52 + lit * 0.46 + pulse * 0.35);
+
+    // Outer warm orange-gold painted glow stroke
+    ctx.strokeStyle = `rgba(249, 115, 22, ${alpha * 0.72})`;
+    ctx.lineWidth = 9.5;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, -chevH);
+    ctx.lineTo(cx + 8, 0);
+    ctx.lineTo(cx - 10, chevH);
+    ctx.stroke();
+
+    // Inner bright neon-gold road paint chevron
+    ctx.strokeStyle = lit > 0.55 || pulse > 0.15
+      ? `rgba(255, 252, 210, ${alpha})`
+      : `rgba(253, 224, 71, ${alpha})`;
+    ctx.lineWidth = 4.6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 10, -chevH);
+    ctx.lineTo(cx + 8, 0);
+    ctx.lineTo(cx - 10, chevH);
+    ctx.stroke();
+  }
+}
+
+function drawReefUpdraftCurrent(ctx, g, t, pulse) {
+  ctx.rotate(g.angle);
+  const L = g.length;
+  const W = g.width;
+  const hl = L * 0.5;
+  const hw = W * 0.5;
+
+  // Shimmering aqua stream ribbon aura
+  const grad = ctx.createLinearGradient(-hl, 0, hl, 0);
+  grad.addColorStop(0, `rgba(56, 248, 255, ${0.14 + pulse * 0.24})`);
+  grad.addColorStop(0.5, `rgba(94, 242, 255, ${0.34 + pulse * 0.3})`);
+  grad.addColorStop(1, 'rgba(123, 241, 168, 0.06)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, hl * 1.05, hw * 1.02, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Coral vent ring at the base of the updraft
+  ctx.fillStyle = '#0e7490';
+  ctx.strokeStyle = '#67e8f9';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(-hl + 14, 0, 12, hw * 0.56, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // 3 silky undulating translucent current flow ribbons
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let r = -1; r <= 1; r++) {
+    const oy = r * (hw * 0.42);
+    ctx.strokeStyle = r === 0
+      ? `rgba(255, 255, 255, ${0.76 + pulse * 0.22})`
+      : `rgba(125, 249, 255, ${0.56 + pulse * 0.25})`;
+    ctx.lineWidth = r === 0 ? 4.2 : 2.8;
+    ctx.beginPath();
+    for (let x = -hl + 14; x <= hl - 10; x += 6) {
+      const wave = Math.sin(x * 0.032 - t * 6.5 + r * 1.4 + g.phase) * 5.2;
+      if (x === -hl + 14) ctx.moveTo(x, oy + wave);
+      else ctx.lineTo(x, oy + wave);
+    }
+    ctx.stroke();
+  }
+
+  // Flowing directional arrow chevrons + rising luminous bubbles
+  const shift = (t * 115) % 54;
+  for (let x = -hl + 16 + shift; x < hl - 12; x += 54) {
+    const fade = 1 - Math.abs(x) / hl;
+    ctx.strokeStyle = `rgba(255, 252, 220, ${0.45 + fade * 0.5})`;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, -14);
+    ctx.lineTo(x + 6, 0);
+    ctx.lineTo(x - 10, 14);
+    ctx.stroke();
+  }
+
+  // Animated pearl bubbles riding the stream
+  for (let i = 0; i < 6; i++) {
+    const frac = ((t * 0.8 + i * 0.17 + g.phase * 0.1) % 1);
+    const bx = -hl + 15 + frac * (L - 25);
+    const by = Math.sin(frac * 9 + i * 2) * (hw * 0.5);
+    const br = 4.5 + (i % 3) * 2.5;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 244, 175, 0.78)' : 'rgba(220, 252, 255, 0.65)';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawLivingRoomCushion(ctx, g, t, pulse, bounceScale) {
+  ctx.rotate(g.angle);
+  const squishX = bounceScale * (1 + Math.sin(t * 3.5 + g.phase) * 0.03);
+  const squishY = (2 - bounceScale) * (1 - Math.sin(t * 3.5 + g.phase) * 0.03);
+  ctx.scale(squishX, squishY);
+
+  const r = g.radius;
+  const [cMain, cLight, cTrim] = g.palette;
+
+  // Soft floor contact shadow
+  ctx.fillStyle = 'rgba(25, 16, 40, 0.34)';
+  ctx.beginPath();
+  ctx.roundRect(-r + 6, -r * 0.84 + 10, r * 2, r * 1.68, 26);
+  ctx.fill();
+
+  // Pulsing bounce halo ring underneath cushion
+  const ringR = r * (1.16 + Math.sin(t * 5 + g.phase) * 0.07 + pulse * 0.25);
+  ctx.strokeStyle = `rgba(255, 230, 109, ${0.48 + pulse * 0.45})`;
+  ctx.lineWidth = 3.2;
+  ctx.setLineDash([10, 8]);
+  ctx.beginPath();
+  ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Plump quilted pillow silhouette with pinched plush corners
+  const bodyGrad = ctx.createRadialGradient(-r * 0.28, -r * 0.25, r * 0.12, 0, 0, r * 1.15);
+  bodyGrad.addColorStop(0, '#ffffff');
+  bodyGrad.addColorStop(0.22, cLight);
+  bodyGrad.addColorStop(0.75, cMain);
+  bodyGrad.addColorStop(1, '#581c87');
+  ctx.fillStyle = bodyGrad;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(-r, -r * 0.72);
+  ctx.quadraticCurveTo(0, -r * 0.96, r, -r * 0.72);
+  ctx.quadraticCurveTo(r * 1.06, 0, r, r * 0.72);
+  ctx.quadraticCurveTo(0, r * 0.96, -r, r * 0.72);
+  ctx.quadraticCurveTo(-r * 1.06, 0, -r, -r * 0.72);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Quilted diamond stitching lines
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.65, -r * 0.55); ctx.lineTo(r * 0.65, r * 0.55);
+  ctx.moveTo(r * 0.65, -r * 0.55); ctx.lineTo(-r * 0.65, r * 0.55);
+  ctx.stroke();
+
+  // Golden piping corner tassels
+  for (const [cx, cy] of [[-r * 0.92, -r * 0.68], [r * 0.92, -r * 0.68], [-r * 0.92, r * 0.68], [r * 0.92, r * 0.68]]) {
+    ctx.fillStyle = cTrim;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Glossy tufted golden center button + bouncy spring star!
+  ctx.fillStyle = cTrim;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.arc(0, 0, 14, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  drawStarShape(ctx, 0, 0, 8.5, '#ffffff');
+}
+
+function drawIceGlideZone(ctx, g, t, pulse) {
+  ctx.rotate(g.angle);
+  const hl = g.length * 0.5;
+  const hw = g.width * 0.5;
+
+  // Lightweight translucent crystalline ice-slick oval (zero ctx.clip(), zero per-frame gradient!)
+  ctx.fillStyle = `rgba(186, 230, 253, ${0.26 + pulse * 0.24})`;
+  ctx.strokeStyle = `rgba(224, 249, 255, ${0.72 + pulse * 0.25})`;
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, hl, hw, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Crisp inner glossy sheen
+  ctx.fillStyle = `rgba(255, 255, 255, ${0.22 + pulse * 0.2})`;
+  ctx.beginPath();
+  ctx.ellipse(-hl * 0.12, -hw * 0.16, hl * 0.66, hw * 0.42, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3 pulsing frosty speed chevrons inside the slick patch (zero clipping!)
+  const wave = (t * 5.2) % 3;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < 3; i++) {
+    const cx = (i - 1) * (hl * 0.48);
+    const lit = Math.max(0, 1 - Math.abs(((wave - i + 3) % 3) - 0.5) * 1.1);
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.45 + lit * 0.52})`;
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, -12);
+    ctx.lineTo(cx + 8, 0);
+    ctx.lineTo(cx - 8, 12);
+    ctx.stroke();
+  }
+}
+
+function drawRinkBumper(ctx, g, t, pulse, bounceScale) {
+  ctx.rotate(g.angle);
+  ctx.scale(bounceScale, 2 - bounceScale);
+  const hl = (g.length || 80) * 0.5;
+  const hw = (g.width || 22) * 0.5;
+
+  // Classic red-yellow-white hockey dasher-board bouncy bumper (fast flat fills!)
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+  ctx.beginPath();
+  ctx.roundRect(-hl + 2, -hw + 4, hl * 2, hw * 2, hw);
+  ctx.fill();
+
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.roundRect(-hl, -hw, hl * 2, hw * 2, hw);
+  ctx.fill();
+  ctx.stroke();
+
+  // Top yellow kick-plate stripe
+  ctx.fillStyle = '#facc15';
+  ctx.beginPath();
+  ctx.roundRect(-hl + 4, -hw + 2.5, hl * 2 - 8, hw * 0.72, hw * 0.4);
+  ctx.fill();
+
+  // Flashing bumper indicator dots
+  const glow = 0.7 + Math.sin(t * 8 + g.phase) * 0.3;
+  ctx.fillStyle = `rgba(255, 255, 255, ${glow})`;
+  ctx.beginPath();
+  for (const bx of [-hl * 0.55, 0, hl * 0.55]) {
+    ctx.moveTo(bx + 4 + pulse * 2, 0);
+    ctx.arc(bx, 0, 4 + pulse * 2, 0, Math.PI * 2);
+  }
+  ctx.fill();
+}
+
+function drawKitchenLazySusan(ctx, g, t, pulse) {
+  const r = g.radius;
+  const spin = t * 1.8 * g.spinDir;
+
+  // Warm sizzling stove-top outer halo
+  const aura = ctx.createRadialGradient(0, 0, r * 0.35, 0, 0, r * (1.28 + pulse * 0.25));
+  aura.addColorStop(0, `rgba(253, 224, 71, ${0.42 + pulse * 0.3})`);
+  aura.addColorStop(0.65, `rgba(244, 114, 182, ${0.26 + pulse * 0.25})`);
+  aura.addColorStop(1, 'rgba(244, 114, 182, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * (1.28 + pulse * 0.25), 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rotating pastel-gold wooden/candy lazy-susan turntable
+  ctx.save();
+  ctx.rotate(spin);
+
+  const disc = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.1, 0, 0, r);
+  disc.addColorStop(0, '#fff7ed');
+  disc.addColorStop(0.55, '#fde68a');
+  disc.addColorStop(1, '#fb7185');
+  ctx.fillStyle = disc;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Concentric glowing stove-sizzle spiral arcs
+  for (let ring = 0; ring < 3; ring++) {
+    const rr = r * (0.34 + ring * 0.23);
+    ctx.strokeStyle = ring % 2 === 0 ? 'rgba(255, 82, 217, 0.78)' : 'rgba(249, 115, 22, 0.85)';
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 0, rr, ring * 1.1, ring * 1.1 + Math.PI * 1.35);
+    ctx.stroke();
+  }
+
+  // 4 curved swirl arrows + colorful sprinkle studs
+  const sprinkleCols = ['#ff595e', '#38bdf8', '#4ade80', '#a855f7'];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2;
+    const sx = Math.cos(a) * (r * 0.74);
+    const sy = Math.sin(a) * (r * 0.74);
+    ctx.fillStyle = sprinkleCols[i];
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  drawStarShape(ctx, 0, 0, 14 + pulse * 4, '#ffffff');
+  ctx.restore();
+}
+
+function drawWorldOceanCurrent(ctx, g, t, pulse) {
+  ctx.rotate(g.angle);
+  const L = g.length;
+  const W = g.width;
+  const hl = L * 0.5;
+  const hw = W * 0.5;
+
+  // Cartographer's glowing cerulean jet-stream ribbon
+  const grad = ctx.createLinearGradient(-hl, 0, hl, 0);
+  grad.addColorStop(0, 'rgba(56, 189, 248, 0.12)');
+  grad.addColorStop(0.5, `rgba(103, 232, 249, ${0.38 + pulse * 0.32})`);
+  grad.addColorStop(1, 'rgba(253, 224, 71, 0.16)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, hl * 1.05, hw * 0.95, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Animated dashed nautical current streamlines
+  ctx.save();
+  ctx.setLineDash([18, 12]);
+  ctx.lineDashOffset = -t * 95;
+  for (let r = -1; r <= 1; r++) {
+    const oy = r * (hw * 0.44);
+    ctx.strokeStyle = r === 0 ? '#fef08a' : 'rgba(224, 249, 255, 0.85)';
+    ctx.lineWidth = r === 0 ? 4.2 : 2.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let x = -hl + 14; x <= hl - 14; x += 16) {
+      const wave = Math.sin(x * 0.04 - t * 6 + r) * 6.5;
+      if (x === -hl + 14) ctx.moveTo(x, oy + wave);
+      else ctx.lineTo(x, oy + wave);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Ornate golden compass rose medallion at stream entry
+  ctx.save();
+  ctx.translate(-hl * 0.48, 0);
+  ctx.rotate(t * 1.2);
+  ctx.fillStyle = 'rgba(15, 23, 42, 0.65)';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, 20, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  drawStarShape(ctx, 0, 0, 14, '#fde047');
+  ctx.restore();
+
+  // Directional jet-stream arrowheads
+  const shift = (t * 105) % 58;
+  for (let x = -hl * 0.2 + shift; x < hl - 12; x += 58) {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.moveTo(x + 12, 0);
+    ctx.lineTo(x - 6, -11);
+    ctx.lineTo(x - 2, 0);
+    ctx.lineTo(x - 6, 11);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawDewTrampoline(ctx, g, t, pulse, bounceScale) {
+  ctx.scale(bounceScale, 2 - bounceScale);
+  const r = g.radius;
+  const g1 = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+  g1.addColorStop(0, 'rgba(255, 255, 255, 0.92)');
+  g1.addColorStop(0.42, 'rgba(94, 242, 255, 0.58)');
+  g1.addColorStop(0.82, 'rgba(183, 255, 112, 0.52)');
+  g1.addColorStop(1, 'rgba(14, 165, 233, 0.72)');
+  ctx.fillStyle = g1;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Glossy dome highlight + springy concentric ripple
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.28, -r * 0.3, r * 0.28, r * 0.14, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const rip = ((t * 1.2 + g.phase) % 1);
+  ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - rip) * 0.65})`;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * (0.4 + rip * 0.75), 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function drawCloudTrampoline(ctx, g, t, pulse, bounceScale) {
+  ctx.scale(bounceScale, 2 - bounceScale);
+  const r = g.radius;
+
+  // Rainbow arc beneath cloud
+  const cols = ['#ff595e', '#ffca3a', '#38f8ff'];
+  for (let i = 0; i < 3; i++) {
+    ctx.strokeStyle = cols[i];
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(0, 8, r * (0.94 - i * 0.12), Math.PI, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Fluffy sunlit golden-rimmed cloud puffs
+  const puffs = [[-r * 0.52, 6, r * 0.44], [0, -8, r * 0.54], [r * 0.52, 6, r * 0.44]];
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  for (const [px, py, pr] of puffs) {
+    ctx.moveTo(px + pr, py);
+    ctx.arc(px, py, pr, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  // Bouncy upward chevron glint
+  const bob = Math.sin(t * 7 + g.phase) * 5;
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-12, -2 + bob);
+  ctx.lineTo(0, -14 + bob);
+  ctx.lineTo(12, -2 + bob);
+  ctx.stroke();
+}
+
+function drawCosmosWarpRing(ctx, g, t, pulse) {
+  ctx.rotate(g.angle);
+  const r = g.radius;
+  const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.4);
+  glow.addColorStop(0, `rgba(56, 248, 255, ${0.42 + pulse * 0.4})`);
+  glow.addColorStop(0.6, 'rgba(192, 132, 252, 0.25)');
+  glow.addColorStop(1, 'rgba(192, 132, 252, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Tilted glowing sci-fi portal ring
+  ctx.strokeStyle = '#38f8ff';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.52, r * 1.02, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 10]);
+  ctx.lineDashOffset = -t * 55;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 0.68, r * 1.15, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Forward boost chevron
+  const shift = Math.sin(t * 8 + g.phase) * 6;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-6 + shift, -14);
+  ctx.lineTo(12 + shift, 0);
+  ctx.lineTo(-6 + shift, 14);
+  ctx.stroke();
+}
+
+function drawMultiverseGravityWell(ctx, g, t, pulse) {
+  const r = g.radius;
+  const spin = t * 2.2 * g.spinDir;
+
+  const aura = ctx.createRadialGradient(0, 0, 10, 0, 0, r * (1.28 + pulse * 0.25));
+  aura.addColorStop(0, 'rgba(255, 244, 175, 0.72)');
+  aura.addColorStop(0.32, 'rgba(255, 158, 61, 0.44)');
+  aura.addColorStop(0.68, 'rgba(217, 70, 239, 0.28)');
+  aura.addColorStop(1, 'rgba(217, 70, 239, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * (1.28 + pulse * 0.25), 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.rotate(spin);
+  for (let arm = 0; arm < 3; arm++) {
+    ctx.save();
+    ctx.rotate((arm * Math.PI * 2) / 3);
+    ctx.strokeStyle = arm === 0 ? '#fde047' : arm === 1 ? '#38f8ff' : '#d946ef';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let s = 0; s <= 18; s++) {
+      const f = s / 18;
+      const a = f * Math.PI * 1.65;
+      const rad = 14 + f * (r * 0.85);
+      const px = Math.cos(a) * rad;
+      const py = Math.sin(a) * rad;
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // Luminous violet-black core with golden ring
+  ctx.fillStyle = '#140328';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 16 + pulse * 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+/**
+ * Draw crisp non-blocking Mini-Game Spectacle Entrance Medallion & End Reward Shower!
+ * Zero English text — purely vivid icons, starbursts, and glowing counters!
+ */
+export function drawMiniGameSpectacle(ctx, state, w, h, t) {
+  // 1. Mini-Game Entrance Curtain Burst (first ~1.35s of any mini-game)
+  const ev = state.activeEvent;
+  if (ev && ev.introTimer > 0) {
+    const dur = ev.introMax || 1.35;
+    const prog = 1 - ev.introTimer / dur; // 0 -> 1
+    const alpha = prog < 0.2 ? prog / 0.2 : prog > 0.72 ? (1 - prog) / 0.28 : 1;
+    const scale = prog < 0.25
+      ? 0.45 + (prog / 0.25) * 0.72
+      : 1.17 - Math.min(0.17, (prog - 0.25) * 0.3);
+
+    const cx = w * 0.5;
+    const cy = Math.min(h * 0.46, Math.max(180, h * 0.44));
+    const accent = getMiniGameColor(ev.type);
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+
+    // Radiant rotating starburst behind the entrance medallion (batched into 2 draw calls!)
+    ctx.save();
+    ctx.rotate(t * 2.2);
+    for (let parity = 0; parity < 2; parity++) {
+      ctx.fillStyle = parity === 0 ? `${accent}66` : 'rgba(255, 240, 130, 0.35)';
+      ctx.beginPath();
+      for (let i = parity; i < 16; i += 2) {
+        const a = (i / 16) * Math.PI * 2;
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a - 0.1) * 145, Math.sin(a - 0.1) * 145);
+        ctx.lineTo(Math.cos(a + 0.1) * 145, Math.sin(a + 0.1) * 145);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Glossy storybook circular medallion (fast crisp concentric fills)
+    ctx.fillStyle = '#1e1b4b';
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(0, 0, 72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(79, 70, 229, 0.38)';
+    ctx.beginPath();
+    ctx.arc(-12, -14, 48, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Secondary accent ring
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 82, t * 3, t * 3 + Math.PI * 1.5);
+    ctx.stroke();
+
+    // Bold, unmistakable mini-game emblem (zero words!)
+    drawMiniGameEmblem(ctx, ev.type, state.boss?.spriteKey, 46, t);
+
+    // Orbiting celebratory stars
+    for (let k = 0; k < 6; k++) {
+      const a = t * 4.5 + (k * Math.PI * 2) / 6;
+      drawStarShape(ctx, Math.cos(a) * 94, Math.sin(a) * 94, 10, k % 2 === 0 ? '#fde047' : accent);
+    }
+    ctx.restore();
+  }
+
+  // 2. Mini-Game End Celebratory Reward Shower Medallion!
+  const cel = state.eventCelebration;
+  if (cel && cel.timer > 0) {
+    const frac = Math.max(0, Math.min(1, cel.timer / cel.maxTimer));
+    const alpha = frac > 0.8 ? (1 - frac) / 0.2 : frac < 0.25 ? frac / 0.25 : 1;
+    const cx = w * 0.5;
+    const cy = Math.min(h * 0.36, 250);
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    ctx.translate(cx, cy - (1 - frac) * 18);
+
+    // Golden reward aura
+    const rg = ctx.createRadialGradient(0, 0, 12, 0, 0, 118);
+    rg.addColorStop(0, 'rgba(255, 240, 130, 0.72)');
+    rg.addColorStop(0.55, 'rgba(255, 165, 40, 0.32)');
+    rg.addColorStop(1, 'rgba(255, 165, 40, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.arc(0, 0, 118, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Giant sparkling star + bonus numeric score badge (icon + number only!)
+    drawStarShape(ctx, 0, -10, 44, '#fde047');
+    drawStarShape(ctx, -56, 6, 18, '#38f8ff');
+    drawStarShape(ctx, 56, 6, 18, '#ff52d9');
+
+    ctx.font = '900 32px "Trebuchet MS", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+    const label = `+${cel.bonusScore}`;
+    ctx.strokeText(label, 0, 44);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillText(label, 0, 44);
+
+    ctx.restore();
+  }
+}
+
+function getMiniGameColor(type) {
+  switch (type) {
+    case 'bubble_frenzy': return '#5ef2ff';
+    case 'rainbow_rush': return '#ffca3a';
+    case 'vortex_feast': return '#d946ef';
+    case 'comet_rush': return '#38f8ff';
+    case 'supernova_chain': return '#ff9e00';
+    case 'pinata_dash': return '#ff52d9';
+    case 'boss_encounter': return '#ff52d9';
+    default: return '#fde047';
+  }
+}
+
+function drawMiniGameEmblem(ctx, type, bossSpriteKey, r, t) {
+  if (type === 'boss_encounter' && bossSpriteKey) {
+    if (drawIllustratedSprite(ctx, bossSpriteKey, r * 2.35, t, { wobble: 0.05 })) {
+      return;
+    }
+  }
+  if (type === 'bubble_frenzy') {
+    for (const [bx, by, br, col] of [[-14, 10, 22, '#5ef2ff'], [18, -14, 16, '#ff8fab'], [18, 18, 12, '#fde047']]) {
+      ctx.fillStyle = `${col}88`;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    return;
+  }
+  if (type === 'rainbow_rush') {
+    const cols = ['#ff595e', '#ffca3a', '#38f8ff'];
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = cols[i];
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 14, 38 - i * 9, Math.PI, Math.PI * 2);
+      ctx.stroke();
+    }
+    drawStarShape(ctx, 0, 8, 18, '#ffffff');
+    return;
+  }
+  if (type === 'pinata_dash') {
+    if (!drawIllustratedSprite(ctx, 'treasure_chest', r * 2.1, t, { wobble: 0.06 })) {
+      drawStarShape(ctx, 0, 0, 34, '#ff52d9');
+    }
+    return;
+  }
+  if (type === 'comet_rush') {
+    ctx.strokeStyle = '#38f8ff';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-30, 26);
+    ctx.lineTo(14, -14);
+    ctx.stroke();
+    drawStarShape(ctx, 18, -18, 22, '#fde047');
+    return;
+  }
+  if (type === 'supernova_chain') {
+    drawStarShape(ctx, 0, 0, 38, '#ff9e00');
+    drawStarShape(ctx, 0, 0, 18, '#ffffff');
+    return;
+  }
+  // Vortex Feast default swirl
+  ctx.strokeStyle = '#d946ef';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 0, 30, t * 4, t * 4 + Math.PI * 1.45);
+  ctx.stroke();
+  ctx.strokeStyle = '#38f8ff';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(0, 0, 17, -t * 5, -t * 5 + Math.PI * 1.4);
+  ctx.stroke();
+  drawStarShape(ctx, 0, 0, 11, '#fde047');
+}
+
+/**
+ * Draw the vibrant Animated Live-Diorama Title Screen across the full viewport!
+ * Shows a living multi-realm storybook panorama with creatures, monster trucks,
+ * robot vacuums, hockey pucks, world countries, and cosmic planets gliding live!
+ */
+export function drawTitleDiorama(ctx, state, w, h, t, bgImages) {
+  // 1. Panoramic Storybook Gradient: Cosmic Nebula Top -> Sunlit Sky Horizon -> Coral Reef Ocean Bottom
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+  skyGrad.addColorStop(0, '#0f0836');
+  skyGrad.addColorStop(0.28, '#1e3a8a');
+  skyGrad.addColorStop(0.54, '#0ea5e9');
+  skyGrad.addColorStop(0.76, '#0284c7');
+  skyGrad.addColorStop(1, '#064e6b');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Softly composite our painted Cosmos sky at top & painted Coral Reef at bottom with silky horizon blend!
+  const cosmosImg = bgImages.get('cosmos');
+  const reefImg = bgImages.get('reef');
+  if (cosmosImg && cosmosImg.complete && cosmosImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.68;
+    ctx.drawImage(cosmosImg, 0, 0, w, h * 0.58);
+    ctx.restore();
+  }
+  if (reefImg && reefImg.complete && reefImg.naturalWidth > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.72;
+    ctx.drawImage(reefImg, 0, h * 0.42, w, h * 0.58);
+    ctx.restore();
+  }
+
+  // Deep silky atmospheric horizon mist that melts Cosmos seamlessly into Sunlit Coral Reef!
+  const seam = ctx.createLinearGradient(0, h * 0.28, 0, h * 0.66);
+  seam.addColorStop(0, 'rgba(15, 23, 66, 0)');
+  seam.addColorStop(0.36, 'rgba(22, 78, 148, 0.72)');
+  seam.addColorStop(0.52, 'rgba(14, 140, 198, 0.82)');
+  seam.addColorStop(0.7, 'rgba(12, 118, 165, 0.48)');
+  seam.addColorStop(1, 'rgba(6, 78, 107, 0)');
+  ctx.fillStyle = seam;
+  ctx.fillRect(0, h * 0.28, w, h * 0.38);
+
+  // 2. Twinkling Cosmic Starfield & Shooting Comets in Upper Sky
+  for (let i = 0; i < 65; i++) {
+    const sx = ((i * 197.3 + t * (6 + (i % 3) * 4)) % w + w) % w;
+    const sy = ((i * 89.7) % (h * 0.42));
+    const tw = 0.4 + Math.sin(t * 3.2 + i * 1.3) * 0.5;
+    ctx.fillStyle = i % 4 === 0 ? `rgba(253, 224, 71, ${tw})` : i % 3 === 0 ? `rgba(103, 232, 249, ${tw})` : `rgba(255, 255, 255, ${tw})`;
+    ctx.beginPath();
+    ctx.arc(sx, sy, 1.3 + (i % 3) * 0.9, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Sunlit underwater caustic shafts across the lower ocean band
+  for (let i = 0; i < 6; i++) {
+    const rx = ((i + 0.15) / 6) * w + Math.sin(t * 0.6 + i) * 35;
+    const rg = ctx.createLinearGradient(rx, h * 0.45, rx + 70, h);
+    rg.addColorStop(0, 'rgba(210, 255, 250, 0.16)');
+    rg.addColorStop(1, 'rgba(210, 255, 250, 0)');
+    ctx.fillStyle = rg;
+    ctx.beginPath();
+    ctx.moveTo(rx - 28, h * 0.45);
+    ctx.lineTo(rx + 28, h * 0.45);
+    ctx.lineTo(rx + 105, h);
+    ctx.lineTo(rx + 10, h);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // 3. Sweeping Translucent Rainbow Highway Ribbon Across Mid-Horizon (for Wheels & Countries!)
+  ctx.save();
+  const ribbonCols = ['rgba(255,89,94,0.22)', 'rgba(255,202,58,0.24)', 'rgba(56,248,255,0.24)'];
+  for (let b = 0; b < 3; b++) {
+    ctx.strokeStyle = ribbonCols[b];
+    ctx.lineWidth = 11;
+    ctx.beginPath();
+    for (let x = -40; x <= w + 40; x += 36) {
+      const y = h * 0.5 + b * 10 + Math.sin(x * 0.0045 + t * 0.9) * 28;
+      if (x === -40) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4. Live Parading Cast from ALL Favorite Realms (Positioned around edges & drifting across!)
+  const compact = h <= 460;
+  const sc = compact ? 0.62 : 1.0;
+
+  // Actor helper: lively scenic lanes positioned cleanly around the Title card so every hero pops!
+  const parade = [
+    // Upper Cosmos Ring: Ringed Planet, Cosmic Dragon, Cute Black Hole & Donut!
+    { kind: 'planet', x: ((w * 0.11 + t * 18) % (w + 180)) - 90, y: h * 0.17 + Math.sin(t * 1.1) * 14, size: 78 * sc },
+    { kind: 'sprite', key: 'donut', x: ((w * 0.24 + t * 20) % (w + 180)) - 90, y: h * 0.12 + Math.sin(t * 2.1 + 3) * 10, size: 70 * sc, flip: 1 },
+    { kind: 'sprite', key: 'boss_cosmos_dragon', x: ((w * 0.86 - t * 22) % (w + 220) + w + 220) % (w + 220) - 110, y: h * 0.15 + Math.cos(t * 1.3) * 12, size: 108 * sc, flip: -1 },
+    { kind: 'blackhole', x: ((w * 0.89 + t * 12) % (w + 180)) - 90, y: h * 0.31 + Math.sin(t * 1.5 + 1) * 12, size: 56 * sc },
+
+    // Mid-Left & Mid-Right Fun Realms: World Map Countries, Firetruck-Garbage-Truck, Race Kart, Robot Vac, Zamboni!
+    { kind: 'sprite', key: 'italy_boot', x: ((w * 0.08 + t * 22) % (w + 180)) - 90, y: h * 0.36 + Math.sin(t * 1.4 + 2) * 14, size: 96 * sc, flip: 1 },
+    { kind: 'sprite', key: 'brazil_map', x: ((w * 0.91 - t * 20) % (w + 180) + w + 180) % (w + 180) - 90, y: h * 0.45 + Math.cos(t * 1.2) * 14, size: 96 * sc, flip: 1 },
+    { kind: 'sprite', key: 'fire_garbage_mashup', x: ((w * 0.11 + t * 52) % (w + 220)) - 110, y: h * 0.56 + Math.sin(t * 2.2) * 10, size: 122 * sc, flip: 1, roadSpark: true },
+    { kind: 'sprite', key: 'race_kart', x: ((w * 0.88 + t * 60) % (w + 220)) - 110, y: h * 0.64 + Math.cos(t * 2.6) * 10, size: 98 * sc, flip: 1, roadSpark: true },
+    { kind: 'sprite', key: 'robo_vac', x: ((w * 0.12 - t * 28) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.72 + Math.sin(t * 2.1 + 1) * 10, size: 86 * sc, flip: -1 },
+    { kind: 'sprite', key: 'zamboni', x: ((w * 0.86 - t * 34) % (w + 220) + w + 220) % (w + 220) - 110, y: h * 0.86 + Math.sin(t * 1.8) * 8, size: 102 * sc, flip: -1 },
+
+    // Lower Coral Reef Ocean: Clownfish, Baby Dolphin, Pufferfish, Sea Turtle!
+    { kind: 'sprite', key: 'reef_fish', x: ((w * 0.25 + t * 40) % (w + 180)) - 90, y: h * 0.88 + Math.sin(t * 2.5) * 10, size: 96 * sc, flip: 1 },
+    { kind: 'sprite', key: 'helper_dolphin', x: ((w * 0.64 - t * 44) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.89 + Math.cos(t * 2.3) * 10, size: 104 * sc, flip: -1 },
+    { kind: 'sprite', key: 'puffer_hero', x: ((w * 0.06 + t * 28) % (w + 180)) - 90, y: h * 0.89 + Math.sin(t * 2.0 + 2) * 10, size: 84 * sc, flip: 1 },
+    { kind: 'sprite', key: 'turtle_hero', x: ((w * 0.94 - t * 30) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.77 + Math.cos(t * 1.9 + 1) * 10, size: 96 * sc, flip: -1 },
+  ];
+
+  for (let i = 0; i < parade.length; i++) {
+    const a = parade[i];
+    ctx.save();
+    ctx.translate(a.x, a.y);
+
+    if (a.kind === 'planet') {
+      // Painterly Saturn-style ringed planet
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.82)';
+      ctx.lineWidth = 6 * sc;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, a.size * 0.82, a.size * 0.24, -0.26, 0, Math.PI * 2);
+      ctx.stroke();
+
+      const pg = ctx.createRadialGradient(-a.size * 0.18, -a.size * 0.18, 4, 0, 0, a.size * 0.48);
+      pg.addColorStop(0, '#fef08a');
+      pg.addColorStop(0.55, '#fb923c');
+      pg.addColorStop(1, '#c2410c');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.arc(0, 0, a.size * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (a.kind === 'blackhole') {
+      const bhG = ctx.createRadialGradient(0, 0, a.size * 0.25, 0, 0, a.size * 1.15);
+      bhG.addColorStop(0, 'rgba(255, 200, 95, 0.85)');
+      bhG.addColorStop(0.55, 'rgba(217, 70, 239, 0.42)');
+      bhG.addColorStop(1, 'rgba(217, 70, 239, 0)');
+      ctx.fillStyle = bhG;
+      ctx.beginPath();
+      ctx.arc(0, 0, a.size * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 4 * sc;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, a.size * 0.92, a.size * 0.28, -0.24 + Math.sin(t * 2) * 0.05, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = '#070215';
+      ctx.strokeStyle = '#fff3b0';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, a.size * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cute smiling eyes!
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(-a.size * 0.14, -a.size * 0.05, a.size * 0.075, 0, Math.PI * 2);
+      ctx.arc(a.size * 0.14, -a.size * 0.05, a.size * 0.075, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Soft radiant backlight rim so illustrated cast pops crisply!
+      const rim = ctx.createRadialGradient(0, 0, a.size * 0.15, 0, 0, a.size * 0.65);
+      rim.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+      rim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = rim;
+      ctx.beginPath();
+      ctx.arc(0, 0, a.size * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (a.roadSpark) {
+        // Playful turbo sparks trailing behind trucks & karts!
+        for (let k = 0; k < 3; k++) {
+          const ox = -(a.size * 0.45 + ((t * 95 + k * 24) % 48));
+          const oy = Math.sin(t * 14 + k * 2) * 8;
+          drawStarShape(ctx, ox * (a.flip || 1), oy, 6 * sc, k % 2 === 0 ? '#fde047' : '#fb923c');
+        }
+      }
+
+      ctx.scale(a.flip || 1, 1);
+      drawIllustratedSprite(ctx, a.key, a.size, t, { wobble: 0.04, phase: i * 1.2 });
+    }
+    ctx.restore();
+  }
+
+  // 5. Rising Iridescent Diorama Bubbles along left & right frame borders
+  for (let i = 0; i < 24; i++) {
+    const side = i % 2 === 0 ? 0.05 + (i % 5) * 0.035 : 0.95 - (i % 5) * 0.035;
+    const bx = w * side + Math.sin(t * 1.8 + i * 1.3) * 18;
+    const by = h - (((t * (38 + (i % 4) * 14) + i * 73) % (h + 60)) - 30);
+    const br = (5 + (i % 4) * 3.5) * sc;
+    ctx.strokeStyle = 'rgba(220, 252, 255, 0.65)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+    ctx.beginPath();
+    ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Draw real-time Stage 56/56 Grand Finale Cosmic Fireworks & Golden Star Shower on canvas!
+ */
+export function drawVictoryFinaleCanvas(ctx, state, w, h, t) {
+  const rockets = state.finaleFireworks || [];
+  for (const fw of rockets) {
+    const age = fw.maxLife - fw.life;
+    const prog = Math.max(0, Math.min(1, age / fw.maxLife));
+    const alpha = 1 - Math.pow(prog, 1.5);
+    const cx = fw.xFrac * w;
+    const cy = fw.yFrac * h;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, alpha);
+
+    // Expanding glowing halo ring
+    const ringR = 14 + prog * fw.radius;
+    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, ringR * 1.35);
+    glow.addColorStop(0, `${fw.color}aa`);
+    glow.addColorStop(0.55, `${fw.color}33`);
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, ringR * 1.35, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Radial sparkling firework rays & star tips
+    const spokes = fw.spokes || 14;
+    for (let i = 0; i < spokes; i++) {
+      const a = (i / spokes) * Math.PI * 2 + fw.spin;
+      const d1 = ringR * 0.25;
+      const d2 = ringR * (0.88 + (i % 2) * 0.24);
+      const drop = prog * prog * 36;
+      const x1 = cx + Math.cos(a) * d1;
+      const y1 = cy + Math.sin(a) * d1 + drop * 0.3;
+      const x2 = cx + Math.cos(a) * d2;
+      const y2 = cy + Math.sin(a) * d2 + drop;
+
+      ctx.strokeStyle = i % 2 === 0 ? fw.color : '#ffffff';
+      ctx.lineWidth = Math.max(2.2, 5.2 * (1 - prog * 0.7));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      drawStarShape(ctx, x2, y2, Math.max(4.5, 11 * (1 - prog * 0.45)), i % 2 === 0 ? '#fde047' : fw.color);
+    }
+
+    // Bright starburst core flash
+    drawStarShape(ctx, cx, cy, Math.max(6, 18 * (1 - prog * 0.7)), '#ffffff');
+    ctx.restore();
+  }
+
+  // Gentle falling golden cosmic confetti rain across the whole screen
+  for (let i = 0; i < 36; i++) {
+    const cx = ((i * 173.7 + Math.sin(t * 2 + i) * 32) % w + w) % w;
+    const cy = ((t * (58 + (i % 5) * 16) + i * 97) % (h + 40)) - 20;
+    const cols = ['#fde047', '#ff52d9', '#38f8ff', '#7bf1a8', '#ff9e3d'];
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(t * 3.5 + i);
+    ctx.fillStyle = cols[i % cols.length];
+    ctx.fillRect(-5, -3, 10, 6);
+    ctx.restore();
+  }
+}

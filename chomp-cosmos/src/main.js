@@ -12,6 +12,7 @@ import {
   setStageForTesting,
   triggerMiniGame,
   triggerFever,
+  triggerVictoryFinale,
   spawnSpecial,
   spawnHelperBuddy,
   spawnBossEncounter,
@@ -46,6 +47,9 @@ const dashBtn = document.getElementById('btn-dash');
 const eventBanner = document.getElementById('event-banner');
 const eventIconEl = document.getElementById('event-icon');
 const eventBarFill = document.getElementById('event-bar-fill');
+const eventCountEl = document.getElementById('event-count');
+const eventCountStar = document.getElementById('event-count-star');
+const eventCountVal = document.getElementById('event-count-val');
 const evoToast = document.getElementById('evo-toast');
 const evoToastFrom = document.getElementById('evo-toast-from');
 const evoToastTo = document.getElementById('evo-toast-to');
@@ -65,8 +69,10 @@ const hudComboIcon = document.getElementById('hud-combo-icon');
 const hudComboVal = document.getElementById('hud-combo-val');
 
 const victoryIcons = document.getElementById('victory-icons');
+const victoryCrownTop = document.getElementById('victory-crown-top');
 const victoryStar = document.getElementById('victory-star');
 const victoryScore = document.getElementById('victory-score');
+const btnVictoryToybox = document.getElementById('btn-victory-toybox');
 const gameoverStageIcon = document.getElementById('gameover-stage-icon');
 const gameoverStar = document.getElementById('gameover-star');
 const gameoverScore = document.getElementById('gameover-score');
@@ -82,8 +88,10 @@ const atlasRealmTabs = document.getElementById('atlas-realm-tabs');
 const atlasStageGrid = document.getElementById('atlas-stage-grid');
 const btnAtlas = document.getElementById('btn-atlas');
 const btnAtlasTitle = document.getElementById('btn-atlas-title');
+const btnToyboxTitle = document.getElementById('btn-toybox-title');
 const btnAtlasClose = document.getElementById('btn-atlas-close');
 const btnAtlasUnlock = document.getElementById('btn-atlas-unlock');
+const atlasKeyIcon = document.getElementById('atlas-key-icon');
 
 const btnHome = document.getElementById('btn-home');
 const btnHomeTitle = document.getElementById('btn-home-title');
@@ -126,17 +134,21 @@ function makeStickerImg(stageIndex) {
 // Mount all static crisp custom SVG icons once!
 btnHome.innerHTML = getUiIconSvg('home');
 btnHomeTitle.innerHTML = getUiIconSvg('home');
-btnAtlas.innerHTML = getUiIconSvg('atlas');
-btnAtlasTitle.innerHTML = getUiIconSvg('atlas');
+btnAtlas.innerHTML = getUiIconSvg('toybox');
+btnAtlasTitle.innerHTML = getUiIconSvg('toybox');
+btnToyboxTitle.innerHTML = getUiIconSvg('toybox');
 btnAtlasClose.innerHTML = getUiIconSvg('close');
-btnAtlasUnlock.innerHTML = getUiIconSvg('key');
+atlasKeyIcon.innerHTML = getUiIconSvg('key');
 atlasStarIcon.innerHTML = getUiIconSvg('star');
 btnRestart.innerHTML = getUiIconSvg('restart');
 hudScoreStar.innerHTML = getUiIconSvg('star');
 hudComboIcon.innerHTML = getUiIconSvg('star');
+eventCountStar.innerHTML = getUiIconSvg('star');
 dashIconEl.innerHTML = getUiIconSvg('dash');
 btnPlay.innerHTML = getUiIconSvg('play');
 evoToastArrow.innerHTML = getUiIconSvg('arrow_right');
+victoryCrownTop.innerHTML = getUiIconSvg('crown');
+btnVictoryToybox.innerHTML = getUiIconSvg('toybox');
 
 document.getElementById('mode-adventure').innerHTML = getUiIconSvg('mode_adventure');
 document.getElementById('mode-turbo').innerHTML = getUiIconSvg('mode_turbo');
@@ -157,10 +169,10 @@ function mountTitleStickers() {
 
   victoryIcons.innerHTML = `
     <span class="end-icon-svg">${getUiIconSvg('trophy')}</span>
-    <span class="end-icon-svg">${makeStickerImg(STAGES.length - 1)}</span>
-    <span class="end-icon-svg">${getUiIconSvg('crown')}</span>
+    <span class="end-icon-svg end-icon-hero-center">${makeStickerImg(STAGES.length - 1)}</span>
+    <span class="end-icon-svg">${getUiIconSvg('trophy')}</span>
   `;
-  btnEndless.innerHTML = `${makeStickerImg(52)}${getUiIconSvg('infinity')}`;
+  btnEndless.innerHTML = `${makeStickerImg(STAGES.length - 1)}${getUiIconSvg('infinity')}`;
 }
 mountTitleStickers();
 victoryStar.innerHTML = getUiIconSvg('star');
@@ -183,6 +195,7 @@ const eventSvgCache = {
   vortex_feast: getEventSvg('vortex_feast'),
   comet_rush: getEventSvg('comet_rush'),
   supernova_chain: getEventSvg('supernova_chain'),
+  pinata_dash: getEventSvg('pinata_dash'),
   boss_encounter: getEventSvg('boss_encounter'),
 };
 
@@ -190,6 +203,12 @@ let lastHudStageIdx = -1;
 let lastHudHearts = -1;
 let lastEventType = null;
 let lastEvoToastStage = -1;
+let lastHudScore = -1;
+let lastEvoPct = -1;
+let lastEventPct = -1;
+let lastEventCount = -1;
+let lastComboKey = '';
+let lastDashRecharging = null;
 
 function renderCosmeticPickers() {
   hatPicker.innerHTML = HATS.map((hat) => {
@@ -323,7 +342,14 @@ function renderAtlas() {
     card.addEventListener('click', () => {
       audio.unlock();
       const idx = Number(card.dataset.stageJump);
-      if (!isStageUnlocked(idx, progress)) return;
+      if (!isStageUnlocked(idx, progress)) {
+        // Playfully spotlight the Golden Toybox Key so a 3-year-old or parent immediately sees how to unlock all!
+        btnAtlasUnlock.classList.remove('nudge');
+        void btnAtlasUnlock.offsetWidth;
+        btnAtlasUnlock.classList.add('nudge');
+        audio.handleEvents([{ type: 'clam_boop', remaining: 1 }]);
+        return;
+      }
       atlasOpen = false;
       overlayAtlas.classList.add('hidden');
       if (state.phase !== 'playing') {
@@ -353,6 +379,8 @@ function closeAtlas() {
 
 btnAtlas.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
 btnAtlasTitle.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
+btnToyboxTitle.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
+btnVictoryToybox.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
 btnAtlasClose.addEventListener('click', closeAtlas);
 btnAtlasUnlock.addEventListener('click', () => {
   audio.unlock();
@@ -431,6 +459,7 @@ btnEndless.addEventListener('click', () => {
   audio.unlock();
   continueEndless(state);
   syncOverlays();
+  syncHud();
 });
 
 dashBtn.addEventListener('pointerdown', (e) => {
@@ -531,6 +560,10 @@ function syncOverlays() {
   const isPlaying = state.phase === 'playing';
   hudEl.classList.toggle('hidden', !isPlaying);
   dashBtn.classList.toggle('hidden', !isPlaying);
+  if (!isPlaying) {
+    eventBanner.classList.add('hidden');
+    evoToast.classList.add('hidden');
+  }
   overlayTitle.classList.toggle('hidden', state.phase !== 'title');
   overlayVictory.classList.toggle('hidden', state.phase !== 'victory');
   overlayGameOver.classList.toggle('hidden', state.phase !== 'gameover');
@@ -567,18 +600,31 @@ function syncHud() {
       }).join('');
   }
 
-  hudEvoFill.style.width = `${Math.max(5, Math.round(progressFrac * 100))}%`;
-  hudScore.textContent = String(state.score);
+  const evoPct = Math.max(5, Math.round(progressFrac * 100));
+  if (evoPct !== lastEvoPct) {
+    lastEvoPct = evoPct;
+    hudEvoFill.style.width = `${evoPct}%`;
+  }
+  if (state.score !== lastHudScore) {
+    lastHudScore = state.score;
+    hudScore.textContent = String(state.score);
+  }
 
   const inFever = (state.feverTimer || 0) > 0;
-  if (state.combo >= 3 || inFever) {
-    const mult = (1 + Math.min(5, Math.floor(state.combo / 3))) * (inFever ? 2 : 1);
-    hudCombo.classList.remove('hidden');
-    hudCombo.classList.toggle('fever', inFever);
-    hudComboVal.textContent = `×${mult}`;
-  } else {
-    hudCombo.classList.add('hidden');
-    hudCombo.classList.remove('fever');
+  const comboKey = (state.combo >= 3 || inFever)
+    ? `${(1 + Math.min(5, Math.floor(state.combo / 3))) * (inFever ? 2 : 1)}:${inFever ? 1 : 0}`
+    : 'off';
+  if (comboKey !== lastComboKey) {
+    lastComboKey = comboKey;
+    if (comboKey !== 'off') {
+      const mult = (1 + Math.min(5, Math.floor(state.combo / 3))) * (inFever ? 2 : 1);
+      hudCombo.classList.remove('hidden');
+      hudCombo.classList.toggle('fever', inFever);
+      hudComboVal.textContent = `×${mult}`;
+    } else {
+      hudCombo.classList.add('hidden');
+      hudCombo.classList.remove('fever');
+    }
   }
 
   if (lastHudHearts !== state.player.hearts) {
@@ -590,7 +636,11 @@ function syncHud() {
     });
   }
 
-  dashBtn.classList.toggle('recharging', state.player.dashEnergy < 0.35 || state.player.dashCooldown > 0);
+  const recharging = state.player.dashEnergy < 0.35 || state.player.dashCooldown > 0;
+  if (recharging !== lastDashRecharging) {
+    lastDashRecharging = recharging;
+    dashBtn.classList.toggle('recharging', recharging);
+  }
 
   // Strict Single-Banner Rule: NEVER stack #evo-toast and #event-banner at the same time!
   if (state.evolutionBannerTimer > 0) {
@@ -619,11 +669,29 @@ function syncHud() {
           eventIconEl.innerHTML = eventSvgCache[state.activeEvent.type] || getUiIconSvg('star');
         }
       }
-      const pct = Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100));
-      eventBarFill.style.width = `${pct}%`;
+      const pct = Math.round(Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100)));
+      if (pct !== lastEventPct) {
+        lastEventPct = pct;
+        eventBarFill.style.width = `${pct}%`;
+      }
+      const col = state.activeEvent.collected || 0;
+      const showCount = col > 0 || state.activeEvent.type === 'bubble_frenzy' || state.activeEvent.type === 'pinata_dash' || state.activeEvent.type === 'comet_rush';
+      if (showCount) {
+        if (lastEventCount !== col) {
+          lastEventCount = col;
+          eventCountEl.classList.remove('hidden');
+          eventCountVal.textContent = String(col);
+        }
+      } else if (lastEventCount !== -2) {
+        lastEventCount = -2;
+        eventCountEl.classList.add('hidden');
+      }
     } else {
       eventBanner.classList.add('hidden');
+      eventCountEl.classList.add('hidden');
       lastEventType = null;
+      lastEventPct = -1;
+      lastEventCount = -1;
     }
   }
 }
@@ -673,6 +741,11 @@ window.__CHOMP__ = {
   triggerFever: (duration = 6.5) => {
     triggerFever(state, duration);
     syncHud();
+  },
+  triggerVictory: () => {
+    triggerVictoryFinale(state);
+    syncOverlays();
+    renderer.render(state);
   },
   triggerEvolutionCinema: (fromStage, toStage) => {
     const prevSt = STAGES[Math.max(0, Math.min(STAGES.length - 1, fromStage))];
