@@ -422,6 +422,29 @@ export function createAudioEngine() {
           });
           break;
         }
+        case 'disco_party': {
+          // Funky upbeat synth-boogie disco chord stinger!
+          [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.2, gain: 0.13, delay: idx * 0.045 });
+          });
+          playTone(196, { type: 'sine', duration: 0.28, gain: 0.15, endFreq: 392 });
+          break;
+        }
+        case 'mystery_pop': {
+          // Comical Jack-in-the-Box BOING + TA-DA!
+          playTone(170, { type: 'sine', duration: 0.22, gain: 0.17, endFreq: 560 });
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.18, gain: 0.13, delay: 0.12 + idx * 0.05 });
+          });
+          break;
+        }
+        case 'duck_squeak': {
+          // Hilarious squeaky rubber-ducky pop!
+          const lift = 1 + Math.min(0.4, (ev.combo || 1) * 0.04);
+          playTone(720 * lift, { type: 'sine', duration: 0.09, gain: 0.14, endFreq: 1180 * lift });
+          playTone(980 * lift, { type: 'triangle', duration: 0.07, gain: 0.09, endFreq: 640 * lift, delay: 0.06 });
+          break;
+        }
         case 'evolve': {
           // Cinematic orchestral bass swell + shimmering cosmic chord cascade!
           playTone(130.81, { type: 'sine', duration: 0.85, gain: 0.2, endFreq: 196 });

@@ -2024,12 +2024,41 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       }
       return true;
     }
-    case 'berry':
+    case 'berry': {
+      // Glossy plump blueberry with leafy star calyx & specular shine!
+      const bg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r * 0.95);
+      bg.addColorStop(0, '#93c5fd'); bg.addColorStop(0.45, '#2563eb'); bg.addColorStop(1, '#1e3a8a');
+      ctx.fillStyle = bg; ctx.strokeStyle = '#172554'; ctx.lineWidth = Math.max(2, r * 0.09);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      // Cute 5-point green berry crown
+      ctx.fillStyle = '#22c55e';
+      drawStarShape(ctx, 0, -r * 0.78, r * 0.34, '#22c55e');
+      ctx.fillStyle = 'rgba(255,255,255,0.62)';
+      ctx.beginPath(); ctx.ellipse(-r * 0.3, -r * 0.25, r * 0.26, r * 0.14, -0.5, 0, Math.PI * 2); ctx.fill();
+      return true;
+    }
     case 'dumpling': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = c3;
-      ctx.beginPath(); ctx.ellipse(-r * 0.24, -r * 0.28, r * 0.28, r * 0.15, -0.4, 0, Math.PI * 2); ctx.fill();
+      // Adorable pleated steamed dim-sum dumpling with rosy cheeks & smiling eyes!
+      const dg = ctx.createRadialGradient(-r * 0.2, -r * 0.25, r * 0.1, 0, r * 0.1, r * 1.05);
+      dg.addColorStop(0, '#fffbeb'); dg.addColorStop(0.65, '#fef3c7'); dg.addColorStop(1, '#d97706');
+      ctx.fillStyle = dg; ctx.strokeStyle = '#92400e'; ctx.lineWidth = Math.max(2.2, r * 0.09);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.95, r * 0.22);
+      ctx.quadraticCurveTo(-r * 0.88, -r * 0.72, 0, -r * 0.88);
+      ctx.quadraticCurveTo(r * 0.88, -r * 0.72, r * 0.95, r * 0.22);
+      ctx.quadraticCurveTo(0, r * 0.78, -r * 0.95, r * 0.22);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      // Crimped top dumpling pleats
+      ctx.strokeStyle = 'rgba(180, 83, 9, 0.55)'; ctx.lineWidth = Math.max(2, r * 0.08); ctx.lineCap = 'round';
+      for (const px of [-0.45, -0.18, 0.18, 0.45]) {
+        ctx.beginPath(); ctx.moveTo(px * r, -r * 0.72); ctx.lineTo(px * r * 0.7, -r * 0.38); ctx.stroke();
+      }
+      // Rosy blush cheeks & cute eyes
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+      ctx.beginPath(); ctx.arc(-r * 0.46, r * 0.22, r * 0.14, 0, Math.PI * 2); ctx.arc(r * 0.46, r * 0.22, r * 0.14, 0, Math.PI * 2); ctx.fill();
+      drawExpressiveEye(ctx, -r * 0.26, r * 0.02, r * 0.18, '#0f172a', npcEye);
+      drawExpressiveEye(ctx, r * 0.26, r * 0.02, r * 0.18, '#0f172a', npcEye);
       return true;
     }
     case 'donut': {
@@ -2198,11 +2227,29 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'castle_obj': {
-      ctx.fillStyle = c1; ctx.fillRect(-r * 0.78, -r * 0.22, r * 1.56, r * 0.95);
-      ctx.fillStyle = c2;
-      for (const tx of [-r * 0.65, 0, r * 0.65]) {
-        ctx.beginPath(); ctx.moveTo(tx, -r * 1.05); ctx.lineTo(tx + r * 0.28, -r * 0.22); ctx.lineTo(tx - r * 0.28, -r * 0.22); ctx.closePath(); ctx.fill();
+      // Storybook Floating Cloud-Castle perched on a fluffy sunlit puff with golden spires & waving flags!
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#bae6fd'; ctx.lineWidth = 2;
+      for (const [cx, cy, cr] of [[-0.58, 0.58, 0.36], [0, 0.66, 0.44], [0.58, 0.58, 0.36]]) {
+        ctx.beginPath(); ctx.arc(cx * r, cy * r, cr * r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
+      const wallG = ctx.createLinearGradient(-r * 0.7, -r * 0.3, r * 0.7, r * 0.6);
+      wallG.addColorStop(0, '#fffbeb'); wallG.addColorStop(0.55, c1); wallG.addColorStop(1, '#f59e0b');
+      ctx.fillStyle = wallG; ctx.strokeStyle = '#92400e'; ctx.lineWidth = Math.max(2, r * 0.08);
+      ctx.beginPath(); ctx.roundRect(-r * 0.74, -r * 0.22, r * 1.48, r * 0.82, 8); ctx.fill(); ctx.stroke();
+      // Central tall keep & side turrets
+      ctx.fillRect(-r * 0.24, -r * 0.68, r * 0.48, r * 0.52);
+      ctx.strokeRect(-r * 0.24, -r * 0.68, r * 0.48, r * 0.52);
+      // Conical violet-rose fairytale spires + waving golden flags!
+      for (const [tx, ty, tw, th] of [[-r * 0.58, -r * 0.22, r * 0.48, r * 0.58], [0, -r * 0.68, r * 0.58, r * 0.62], [r * 0.58, -r * 0.22, r * 0.48, r * 0.58]]) {
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.moveTo(tx, ty - th); ctx.lineTo(tx + tw * 0.5, ty); ctx.lineTo(tx - tw * 0.5, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
+        // Tiny fluttering pennant flag!
+        ctx.fillStyle = '#fde047';
+        ctx.beginPath(); ctx.moveTo(tx, ty - th); ctx.lineTo(tx + r * 0.26, ty - th + r * 0.1); ctx.lineTo(tx, ty - th + r * 0.2); ctx.closePath(); ctx.fill();
+      }
+      // Arched glowing royal portal door
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath(); ctx.arc(0, r * 0.24, r * 0.2, Math.PI, 0); ctx.lineTo(r * 0.2, r * 0.58); ctx.lineTo(-r * 0.2, r * 0.58); ctx.closePath(); ctx.fill();
       return true;
     }
     case 'nebula_obj':

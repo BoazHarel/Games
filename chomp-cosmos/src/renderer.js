@@ -25,6 +25,10 @@ import {
   drawTitleDiorama,
   drawVictoryFinaleCanvas,
 } from './gimmicks-render.js';
+import {
+  drawStageMidground,
+  drawStageForegroundFrame,
+} from './stage-themes.js';
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -165,6 +169,9 @@ export function createRenderer(canvas) {
     // 1. Lush Painted Biome Backdrop + Smooth Cross-Fade Realm Transitions + Live Parallax FX
     drawHybridBackdrop(ctx, state, stage, width, height, t, bgImages, stars, seagulls, kelpStalks, getCachedBackdrop, dpr);
 
+    // 1b. Bespoke Per-Stage Lighting Mood & Parallax Midground Landmarks (all 56 stages!)
+    drawStageMidground(ctx, state, stage, width, height, t);
+
     // 2. Camera Transform (smooth scale + impact shake)
     const shakeX = state.camera.shake > 0 ? Math.sin(t * 60) * state.camera.shake * 0.6 : 0;
     const shakeY = state.camera.shake > 0 ? Math.cos(t * 53) * state.camera.shake * 0.6 : 0;
@@ -215,10 +222,23 @@ export function createRenderer(canvas) {
     }
 
     // 10. Creatures & Funny Theme Objects
+    const discoActive = (state.discoTimer || 0) > 0;
     for (const e of state.entities) {
       const edible = isEntityEdible(state, e);
       const dangerous = isEntityDangerous(state, e);
-      drawNpcCreature(ctx, e, edible, dangerous, t, stage.isTopDown);
+      if (discoActive) {
+        // Funky Disco Party bounce & silly neon party sunglasses on EVERY creature!
+        ctx.save();
+        const groovy = Math.sin(t * 14 + e.id * 1.3) * 0.14;
+        ctx.translate(e.x, e.y + Math.sin(t * 12 + e.id) * 4);
+        ctx.rotate(groovy);
+        ctx.translate(-e.x, -e.y);
+        drawNpcCreature(ctx, e, edible, dangerous, t, stage.isTopDown);
+        drawDiscoShades(ctx, e.x, e.y - e.radius * 0.15, Math.max(12, e.radius * 0.72), t, e.id);
+        ctx.restore();
+      } else {
+        drawNpcCreature(ctx, e, edible, dangerous, t, stage.isTopDown);
+      }
     }
 
     // 11. Hero Player Character (56 Bespoke Forms + Wearable Hats!)
@@ -247,6 +267,12 @@ export function createRenderer(canvas) {
     }
 
     ctx.restore();
+
+    // 13b. Per-Stage Subtle Foreground Framing Accents & Disco Party Spotlights!
+    drawStageForegroundFrame(ctx, state, stage, width, height, t);
+    if ((state.discoTimer || 0) > 0) {
+      drawDiscoPartyOverlay(ctx, state, width, height, t);
+    }
 
     // 14. Screen-Space Foreground Polish: Vignette, Evolution Chromatic Flash & Mini-Game Shimmer
     drawScreenPolish(ctx, state, stage, width, height, t, getCachedVignette);
@@ -498,9 +524,10 @@ function drawSkyBreachWaterline(ctx, state, stage, t) {
 
   ctx.save();
   const waterGrad = ctx.createLinearGradient(0, sy, 0, H + 300);
-  waterGrad.addColorStop(0, 'rgba(18, 188, 220, 0.76)');
-  waterGrad.addColorStop(0.35, 'rgba(9, 108, 162, 0.88)');
-  waterGrad.addColorStop(1, 'rgba(4, 38, 76, 0.95)');
+  waterGrad.addColorStop(0, 'rgba(34, 211, 238, 0.74)');
+  waterGrad.addColorStop(0.28, 'rgba(14, 134, 188, 0.86)');
+  waterGrad.addColorStop(0.7, 'rgba(7, 74, 128, 0.94)');
+  waterGrad.addColorStop(1, 'rgba(4, 34, 72, 0.98)');
   ctx.fillStyle = waterGrad;
   ctx.beginPath();
   ctx.moveTo(-400, H + 500);
@@ -511,7 +538,21 @@ function drawSkyBreachWaterline(ctx, state, stage, t) {
   ctx.closePath();
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(255, 252, 232, 0.9)';
+  // Warm sunset-gold reflection shimmer ribbons dancing across the sea surface!
+  for (let r = 0; r < 5; r++) {
+    const ry = sy + 28 + r * 34;
+    const alpha = 0.28 - r * 0.04;
+    ctx.strokeStyle = r % 2 === 0 ? `rgba(255, 240, 175, ${alpha})` : `rgba(186, 230, 253, ${alpha})`;
+    ctx.lineWidth = 4 - r * 0.5;
+    ctx.lineCap = 'round';
+    for (let x = -240; x <= W + 240; x += 220) {
+      const sx = x + ((r * 83) % 140) + Math.sin(t * 2 + r + x * 0.01) * 18;
+      ctx.beginPath(); ctx.moveTo(sx, ry); ctx.lineTo(sx + 74 - r * 8, ry); ctx.stroke();
+    }
+  }
+
+  // Sunlit fluffy cloud-crest mist foam along the wave top!
+  ctx.strokeStyle = 'rgba(255, 252, 236, 0.92)';
   ctx.lineWidth = 6;
   ctx.beginPath();
   for (let x = -400; x <= W + 400; x += 32) {
@@ -520,6 +561,64 @@ function drawSkyBreachWaterline(ctx, state, stage, t) {
     else ctx.lineTo(x, wy);
   }
   ctx.stroke();
+  ctx.restore();
+}
+
+function drawDiscoShades(ctx, x, y, w, t, seed) {
+  ctx.save();
+  ctx.translate(x, y);
+  const hue = (t * 220 + seed * 53) % 360;
+  ctx.fillStyle = '#0f172a';
+  ctx.strokeStyle = `hsl(${hue}, 100%, 66%)`;
+  ctx.lineWidth = 2.4;
+  // Twin groovy star-shades lenses
+  ctx.beginPath();
+  ctx.roundRect(-w * 0.56, -w * 0.2, w * 0.48, w * 0.34, 4);
+  ctx.roundRect(w * 0.08, -w * 0.2, w * 0.48, w * 0.34, 4);
+  ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-w * 0.08, -w * 0.05); ctx.lineTo(w * 0.08, -w * 0.05); ctx.stroke();
+  // Specular neon glint
+  ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-w * 0.44, -w * 0.12); ctx.lineTo(-w * 0.24, w * 0.06);
+  ctx.moveTo(w * 0.2, -w * 0.12); ctx.lineTo(w * 0.4, w * 0.06); ctx.stroke();
+  ctx.restore();
+}
+
+function drawDiscoPartyOverlay(ctx, state, w, h, t) {
+  const frac = Math.min(1, state.discoTimer / 1.0);
+  ctx.save();
+  ctx.globalAlpha = frac;
+  // Sweeping colorful disco spotlight beams fanning from top corners!
+  const beams = [
+    { ox: w * 0.12, ang: 0.38 + Math.sin(t * 2.4) * 0.32, col: 'rgba(255, 82, 217, 0.18)' },
+    { ox: w * 0.88, ang: -0.38 + Math.cos(t * 2.1) * 0.32, col: 'rgba(56, 248, 255, 0.18)' },
+    { ox: w * 0.5, ang: Math.sin(t * 3.0) * 0.52, col: 'rgba(253, 224, 71, 0.15)' },
+  ];
+  for (const b of beams) {
+    ctx.save();
+    ctx.translate(b.ox, 0);
+    ctx.rotate(b.ang);
+    const bg = ctx.createLinearGradient(0, 0, 0, h * 1.15);
+    bg.addColorStop(0, b.col); bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(-18, 0); ctx.lineTo(-145, h * 1.15); ctx.lineTo(145, h * 1.15); ctx.lineTo(18, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+  // Sparkling floating mirror disco-ball badge dangling neatly in upper-right clear of HUD!
+  const bx = w - 135;
+  const by = Math.min(148, h * 0.22) + Math.sin(t * 5) * 6;
+  ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx, by - 26); ctx.stroke();
+  const dg = ctx.createRadialGradient(bx - 8, by - 8, 3, bx, by, 28);
+  dg.addColorStop(0, '#ffffff'); dg.addColorStop(0.55, '#cbd5e1'); dg.addColorStop(1, '#475569');
+  ctx.fillStyle = dg; ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(bx, by, 26, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  for (let k = 0; k < 6; k++) {
+    const a = t * 4 + (k * Math.PI) / 3;
+    drawStarShape(ctx, bx + Math.cos(a) * 38, by + Math.sin(a) * 38, 6.5, k % 2 === 0 ? '#fde047' : '#ff52d9');
+  }
   ctx.restore();
 }
 

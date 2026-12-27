@@ -12,11 +12,14 @@ import {
   setStageForTesting,
   triggerMiniGame,
   triggerFever,
+  triggerDiscoParty,
+  triggerMysteryBoxSurprise,
   triggerVictoryFinale,
   spawnSpecial,
   spawnHelperBuddy,
   spawnBossEncounter,
 } from './sim.js';
+import { getStageTheme } from './stage-themes.js';
 import {
   HATS,
   TRAILS,
@@ -307,16 +310,18 @@ function renderAtlas() {
   atlasStageGrid.innerHTML = stagesInRealm.map((st) => {
     const unlocked = isStageUnlocked(st.index, progress);
     const isCur = state.phase === 'playing' && state.stageIndex === st.index;
+    const theme = getStageTheme(st.index);
     return `
       <button
         type="button"
         class="atlas-stage-card${unlocked ? ' unlocked' : ' locked'}${isCur ? ' current' : ''}"
         data-stage-jump="${st.index}"
-        style="--card-bg: url('${activeRealm.bgAsset}'); --card-accent: ${activeRealm.accent};"
+        style="--card-bg: url('${activeRealm.bgAsset}'); --card-grad: ${theme.cardGrad}; --card-glow: ${theme.glow}; --card-accent: ${theme.accent};"
         aria-disabled="${String(!unlocked)}"
         aria-label="Stage ${st.index + 1}"
       >
         <span class="atlas-stage-num">#${st.index + 1}</span>
+        ${unlocked ? `<span class="atlas-stage-emblem" aria-hidden="true">${st.icon}</span>` : ''}
         ${unlocked
           ? `<span class="atlas-pedestal"><span class="atlas-stage-sticker">${makeStickerImg(st.index)}</span></span>
              <span class="atlas-jump-badge">${getUiIconSvg('play')}</span>`
@@ -740,6 +745,14 @@ window.__CHOMP__ = {
   },
   triggerFever: (duration = 6.5) => {
     triggerFever(state, duration);
+    syncHud();
+  },
+  triggerDiscoParty: (duration = 8.0) => {
+    triggerDiscoParty(state, duration);
+    syncHud();
+  },
+  triggerMysteryBox: () => {
+    triggerMysteryBoxSurprise(state);
     syncHud();
   },
   triggerVictory: () => {
