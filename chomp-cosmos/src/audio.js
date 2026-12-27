@@ -183,8 +183,8 @@ export function createAudioEngine() {
 
     const themeKey = getThemeKey(state.stageIndex);
     const theme = THEMES[themeKey];
-    const inMiniGame = Boolean(state.activeEvent);
-    const stepDur = theme.stepSec * (inMiniGame ? 0.84 : state.phase === 'title' ? 1.18 : 1.0);
+    const inMiniGame = Boolean(state.activeEvent) || (state.feverTimer || 0) > 0;
+    const stepDur = theme.stepSec * (state.feverTimer > 0 ? 0.78 : inMiniGame ? 0.84 : state.phase === 'title' ? 1.18 : 1.0);
     const volScale = state.phase === 'title' ? 0.55 : 1.0;
 
     musicAccum += dt;
@@ -339,13 +339,28 @@ export function createAudioEngine() {
           });
           break;
         }
+        case 'burp': {
+          // Hilarious bubbly cartoon gulp-burp bloop!
+          playTone(135, { type: 'sine', duration: 0.14, gain: 0.15, endFreq: 310 });
+          playTone(260, { type: 'triangle', duration: 0.1, gain: 0.09, endFreq: 540, delay: 0.07 });
+          break;
+        }
+        case 'fever_start': {
+          // Dazzling upbeat rainbow-magnet Fever stinger!
+          [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.22, gain: 0.13, delay: idx * 0.042 });
+          });
+          break;
+        }
         case 'evolve': {
           // Cinematic orchestral bass swell + shimmering cosmic chord cascade!
           playTone(130.81, { type: 'sine', duration: 0.85, gain: 0.2, endFreq: 196 });
           playTone(196.0, { type: 'triangle', duration: 0.75, gain: 0.12, endFreq: 261.63, delay: 0.08, filterFreq: 1200 });
-          const chord = [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5];
+          const chord = ev.isRealmChange
+            ? [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98]
+            : [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
           chord.forEach((f, idx) => {
-            playTone(f, { type: 'triangle', duration: 0.38, gain: 0.12, delay: idx * 0.055 });
+            playTone(f, { type: 'triangle', duration: 0.36, gain: 0.12, delay: idx * 0.048 });
           });
           break;
         }

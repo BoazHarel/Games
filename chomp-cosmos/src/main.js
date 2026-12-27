@@ -11,6 +11,7 @@ import {
   stepSimulation,
   setStageForTesting,
   triggerMiniGame,
+  triggerFever,
   spawnSpecial,
   spawnHelperBuddy,
   spawnBossEncounter,
@@ -569,12 +570,15 @@ function syncHud() {
   hudEvoFill.style.width = `${Math.max(5, Math.round(progressFrac * 100))}%`;
   hudScore.textContent = String(state.score);
 
-  if (state.combo >= 3) {
-    const mult = 1 + Math.min(5, Math.floor(state.combo / 3));
+  const inFever = (state.feverTimer || 0) > 0;
+  if (state.combo >= 3 || inFever) {
+    const mult = (1 + Math.min(5, Math.floor(state.combo / 3))) * (inFever ? 2 : 1);
     hudCombo.classList.remove('hidden');
+    hudCombo.classList.toggle('fever', inFever);
     hudComboVal.textContent = `×${mult}`;
   } else {
     hudCombo.classList.add('hidden');
+    hudCombo.classList.remove('fever');
   }
 
   if (lastHudHearts !== state.player.hearts) {
@@ -604,9 +608,16 @@ function syncHud() {
     lastEvoToastStage = -1;
     if (state.activeEvent) {
       eventBanner.classList.remove('hidden');
-      if (lastEventType !== state.activeEvent.type) {
-        lastEventType = state.activeEvent.type;
-        eventIconEl.innerHTML = eventSvgCache[state.activeEvent.type] || getUiIconSvg('star');
+      const eventKey = state.activeEvent.type === 'boss_encounter' && state.boss?.spriteKey
+        ? `boss:${state.boss.spriteKey}`
+        : state.activeEvent.type;
+      if (lastEventType !== eventKey) {
+        lastEventType = eventKey;
+        if (state.activeEvent.type === 'boss_encounter' && state.boss?.spriteKey) {
+          eventIconEl.innerHTML = `<img class="stage-sticker-img" src="assets/sprites/${state.boss.spriteKey}.webp" alt="" draggable="false">`;
+        } else {
+          eventIconEl.innerHTML = eventSvgCache[state.activeEvent.type] || getUiIconSvg('star');
+        }
       }
       const pct = Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100));
       eventBarFill.style.width = `${pct}%`;
@@ -657,6 +668,30 @@ window.__CHOMP__ = {
   },
   triggerMiniGame: (type) => {
     triggerMiniGame(state, type);
+    syncHud();
+  },
+  triggerFever: (duration = 6.5) => {
+    triggerFever(state, duration);
+    syncHud();
+  },
+  triggerEvolutionCinema: (fromStage, toStage) => {
+    const prevSt = STAGES[Math.max(0, Math.min(STAGES.length - 1, fromStage))];
+    const nextSt = STAGES[Math.max(0, Math.min(STAGES.length - 1, toStage))];
+    const isRealmChange = prevSt.realmIndex !== nextSt.realmIndex;
+    state.evolutionBannerTimer = 2.0;
+    state.evolutionBannerFrom = prevSt.index;
+    state.evolutionBannerStage = nextSt.index;
+    state.evoCinema = {
+      timer: isRealmChange ? 1.05 : 0.85,
+      maxTimer: isRealmChange ? 1.2 : 1.0,
+      fromStage: prevSt.index,
+      toStage: nextSt.index,
+      fromRealm: prevSt.realmIndex,
+      toRealm: nextSt.realmIndex,
+      isRealmChange,
+      accent: nextSt.accent,
+      accentAlt: nextSt.accentAlt,
+    };
     syncHud();
   },
   spawnSpecial: (type, x, y) => spawnSpecial(state, type, x, y),

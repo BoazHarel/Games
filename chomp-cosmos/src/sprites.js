@@ -25,7 +25,8 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
   const stage = STAGES[state.stageIndex] || STAGES[0];
   const heroShape = stage.heroShape || 'reef_fish';
   const t = state.time;
-  const isRainbow = state.activeEvent?.type === 'rainbow_rush';
+  const isFever = (state.feverTimer || 0) > 0;
+  const isRainbow = state.activeEvent?.type === 'rainbow_rush' || isFever;
 
   ctx.save();
   ctx.translate(screenX, screenY);
@@ -51,11 +52,13 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
   ctx.arc(0, 0, visR * 1.55, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tactile squash-and-stretch on chomp + gentle swim breath!
+  // Tactile multi-phase squash-and-stretch gulp + gentle swim breath!
   const chompPulse = player.chompTimer > 0 ? Math.sin((player.chompTimer / 0.26) * Math.PI) : 0;
+  const gulpPhase = player.gulpTimer > 0 ? (1 - player.gulpTimer / 0.34) : 0;
+  const gulpBulge = player.gulpTimer > 0 ? Math.sin(gulpPhase * Math.PI * 2) * (1 - gulpPhase) * 0.16 : 0;
   const dashStretch = player.dashTimer > 0 ? 0.1 : 0;
-  const sx = 1 + chompPulse * 0.18 + dashStretch;
-  const sy = 1 - chompPulse * 0.11 - dashStretch * 0.5;
+  const sx = 1 + chompPulse * 0.22 - gulpBulge * 0.7 + dashStretch;
+  const sy = 1 - chompPulse * 0.12 + gulpBulge * 1.15 - dashStretch * 0.5;
 
   // Invulnerability shimmering protective soap-bubble halo
   if (player.invulnTimer > 0) {
@@ -73,17 +76,23 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
     ctx.stroke();
   }
 
-  // Rainbow Rush prismatic radiant aura!
+  // Rainbow Rush / Super Chomp Fever prismatic radiant aura & orbiting fever stars!
   if (isRainbow) {
     const hue = (t * 260) % 360;
-    const aura = ctx.createRadialGradient(0, 0, visR * 0.45, 0, 0, visR * 2.05);
-    aura.addColorStop(0, `hsla(${hue}, 100%, 72%, 0.6)`);
-    aura.addColorStop(0.52, `hsla(${(hue + 95) % 360}, 100%, 62%, 0.28)`);
+    const aura = ctx.createRadialGradient(0, 0, visR * 0.45, 0, 0, visR * (isFever ? 2.3 : 2.05));
+    aura.addColorStop(0, `hsla(${hue}, 100%, 72%, 0.65)`);
+    aura.addColorStop(0.52, `hsla(${(hue + 95) % 360}, 100%, 62%, 0.32)`);
     aura.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, visR * 2.05, 0, Math.PI * 2);
+    ctx.arc(0, 0, visR * (isFever ? 2.3 : 2.05), 0, Math.PI * 2);
     ctx.fill();
+    if (isFever) {
+      for (let k = 0; k < 5; k++) {
+        const a = t * 5.2 + (k * Math.PI * 2) / 5;
+        drawStarShape(ctx, Math.cos(a) * visR * 1.38, Math.sin(a) * visR * 1.38, 7.5, `hsl(${(hue + k * 72) % 360}, 100%, 70%)`);
+      }
+    }
   }
 
   // Radial cosmic singularities (Black Hole, Multiverse King, Universe Orb, Galaxy Cluster, Spiral Galaxy, Quasar)
@@ -152,6 +161,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
         drawStarShape(ctx, Math.cos(a) * visR * 0.85, -visR * 0.95 + Math.sin(a) * 9, 7, '#ffe66d');
       }
     }
+    drawHeroChompReactions(ctx, player, visR, t, isFever);
     ctx.restore();
     return;
   }
@@ -193,8 +203,61 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
       drawStarShape(ctx, Math.cos(a) * visR * 0.85, -visR * 0.95 + Math.sin(a) * 9, 7, '#ffe66d');
     }
   }
+  drawHeroChompReactions(ctx, player, visR, t, isFever);
 
   ctx.restore();
+}
+
+function drawHeroChompReactions(ctx, player, visR, t, isFever) {
+  // 1. Hilarious wobbling Burp Bubbles popping out near the hero!
+  if (player.burpTimer > 0) {
+    const p = 1 - player.burpTimer / 0.56;
+    const bx = player.facing * visR * (0.85 + p * 0.65);
+    const by = -visR * (0.25 + p * 0.85);
+    const br = (7 + Math.sin(p * Math.PI) * 9) * (1 - p * 0.25);
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - p * 0.85);
+    const bg = ctx.createRadialGradient(bx - br * 0.3, by - br * 0.3, 1, bx, by, br);
+    bg.addColorStop(0, 'rgba(255,255,255,0.95)');
+    bg.addColorStop(0.55, 'rgba(103, 232, 249, 0.45)');
+    bg.addColorStop(1, 'rgba(244, 114, 182, 0.72)');
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(bx, by, Math.max(3, br), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2. Joyful chomp sparkle pop!
+  if (player.joyTimer > 0.08) {
+    const alpha = Math.min(1, player.joyTimer / 0.35);
+    ctx.save();
+    ctx.globalAlpha = alpha * 0.9;
+    drawStarShape(ctx, player.facing * visR * 0.92, -visR * 0.78, 8.5, isFever ? '#ff52d9' : '#ffe66d');
+    drawStarShape(ctx, -player.facing * visR * 0.75, -visR * 0.64, 6, '#38f8ff');
+    ctx.restore();
+  }
+
+  // 3. Goofy cartoon startled sweat-drop when a huge predator looms close!
+  if ((player.eyeWiden || 0) > 0.55 && !isFever) {
+    const sx = -player.facing * visR * 0.82;
+    const sy = -visR * 0.72 + Math.sin(t * 14) * 3;
+    ctx.save();
+    ctx.fillStyle = '#7dd3fc';
+    ctx.strokeStyle = '#0284c7';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 9);
+    ctx.quadraticCurveTo(sx + 7, sy + 2, sx, sy + 8);
+    ctx.quadraticCurveTo(sx - 7, sy + 2, sx, sy - 9);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 export function drawHeroByShape(ctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo) {
@@ -1155,7 +1218,12 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t, isTopDown = false)
   // Use Pixar illustrated RGBA sprite when mapped & loaded!
   const npcArt = NPC_SPECIES_SPRITE_MAP[e.speciesId];
   if (npcArt && getLoadedSprite(npcArt.key)) {
-    const isRadialNpc = ['jelly', 'crab', 'cookie_crumb', 'lego_brick', 'couch_monster', 'goalie_net', 'skyscraper', 'donut', 'burger', 'vatican_city', 'italy_boot', 'giant_russia'].includes(npcArt.key);
+    const isRadialNpc = [
+      'jelly', 'crab', 'cookie_crumb', 'lego_brick', 'couch_monster', 'plush_pillow',
+      'goalie_net', 'skyscraper', 'donut', 'burger', 'cupcake', 'taco',
+      'vatican_city', 'italy_boot', 'france_hex', 'brazil_map', 'japan_map',
+      'uk_map', 'canada_map', 'mega_island_continent', 'giant_russia',
+    ].includes(npcArt.key);
     if (npcArt.topDownRotate) {
       ctx.rotate(e.angle);
     } else if (!isRadialNpc) {
@@ -2120,132 +2188,166 @@ export function drawHelperBuddy(ctx, helper, t) {
   ctx.translate(helper.x, helper.y);
 
   // Joyful aqua/gold helper aura!
-  const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, 48);
-  aura.addColorStop(0, 'rgba(94, 242, 255, 0.5)');
+  const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, 52);
+  aura.addColorStop(0, 'rgba(94, 242, 255, 0.55)');
   aura.addColorStop(1, 'rgba(94, 242, 255, 0)');
   ctx.fillStyle = aura;
   ctx.beginPath();
-  ctx.arc(0, 0, 48, 0, Math.PI * 2);
+  ctx.arc(0, 0, 52, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.scale(helper.facing, 1);
   const wag = Math.sin(helper.phase) * 0.25;
 
   if (helper.kind === 'turbo_drone') {
-    // Rich Pixar-shaded Turbo Quad-Drone Helper with spinning glowing rotors & visor!
+    if (getLoadedSprite('helper_drone')) {
+      drawIllustratedSprite(ctx, 'helper_drone', 78, t, { wobble: 0.04, phase: helper.phase, isRadial: true });
+      ctx.restore();
+      return;
+    }
+    ctx.scale(helper.facing, 1);
     ctx.strokeStyle = '#334155'; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.moveTo(-22, -16); ctx.lineTo(22, 16); ctx.moveTo(22, -16); ctx.lineTo(-22, 16); ctx.stroke();
     for (const [rx, ry] of [[-22,-16],[22,-16],[-22,16],[22,16]]) {
       ctx.fillStyle = 'rgba(56, 248, 255, 0.32)';
       ctx.strokeStyle = '#38f8ff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(rx, ry, 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
-      const a = t * 24 + rx;
-      ctx.beginPath(); ctx.moveTo(rx - Math.cos(a) * 9, ry - Math.sin(a) * 9); ctx.lineTo(rx + Math.cos(a) * 9, ry + Math.sin(a) * 9); ctx.stroke();
     }
-    const dg = ctx.createRadialGradient(-6, -6, 3, 0, 0, 22);
-    dg.addColorStop(0, '#fffbeb'); dg.addColorStop(0.55, '#fbbf24'); dg.addColorStop(1, '#d97706');
-    ctx.fillStyle = dg; ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2.8;
-    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath(); ctx.roundRect(-10, -8, 22, 15, 7); ctx.fill();
-    drawCuteEye(ctx, 2, -1, 5.2, '#38f8ff');
-    drawCuteEye(ctx, 9, -1, 4.4, '#38f8ff');
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
   } else if (helper.kind === 'star_comet') {
-    // Adorable Baby Star-Comet helper!
-    const tail = ctx.createLinearGradient(0, 0, -56, 0);
+    ctx.scale(helper.facing, 1);
+    const tail = ctx.createLinearGradient(0, 0, -58, 0);
     tail.addColorStop(0, '#ffe66d');
     tail.addColorStop(0.5, '#38f8ff');
     tail.addColorStop(1, 'rgba(56,248,255,0)');
     ctx.fillStyle = tail;
     ctx.beginPath();
     ctx.moveTo(0, -14);
-    ctx.lineTo(-56, wag * 24);
+    ctx.lineTo(-58, wag * 24);
     ctx.lineTo(0, 14);
     ctx.closePath();
     ctx.fill();
-    drawStarShape(ctx, 0, 0, 22, '#ffe66d');
+    drawStarShape(ctx, 0, 0, 23, '#ffe66d');
     drawCuteEye(ctx, 5, -3, 5.5);
   } else {
-    // Glossy Pixar-shaded smiling Baby Dolphin helper with crisp colored outline!
-    ctx.save();
-    ctx.translate(-22, 0);
-    ctx.rotate(wag);
-    ctx.fillStyle = '#0284c7'; ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(-17, -14); ctx.lineTo(-10, 0); ctx.lineTo(-17, 14); ctx.closePath();
-    ctx.fill(); ctx.stroke();
-    ctx.restore();
-
+    // Glossy Pixar Baby Dolphin helper sprite!
+    ctx.scale(helper.facing, 1);
+    if (getLoadedSprite('helper_dolphin')) {
+      drawIllustratedSprite(ctx, 'helper_dolphin', 84, t, { wobble: 0.055, phase: helper.phase });
+      ctx.restore();
+      return;
+    }
     const g = ctx.createLinearGradient(0, -16, 0, 16);
     g.addColorStop(0, '#38bdf8');
     g.addColorStop(0.6, '#7dd3fc');
     g.addColorStop(1, '#ffffff');
     ctx.fillStyle = g; ctx.strokeStyle = '#0c4a6e'; ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.ellipse(0, 0, 26, 15, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(22, 3, 9, 4.8, 0.1, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#0284c7';
-    ctx.beginPath(); ctx.moveTo(-4, -12); ctx.quadraticCurveTo(2, -25, 10, -12); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    ctx.beginPath(); ctx.ellipse(-4, -7, 11, 3.5, -0.15, 0, Math.PI * 2); ctx.fill();
     drawCuteEye(ctx, 11, -3, 5.6, '#0369a1');
   }
-  void t;
   ctx.restore();
 }
 
 export function drawBossEncounter(ctx, boss, t) {
   if (!boss) return;
   const r = boss.radius;
-  const bounce = boss.giggleTimer > 0 ? 1 + Math.sin(t * 36) * 0.08 : 1;
+  const bounce = boss.giggleTimer > 0 ? 1 + Math.sin(t * 36) * 0.09 : 1;
+  const accent = boss.accentColor || '#ff52d9';
+  const orbCol = boss.orbColor || '#ffe66d';
 
   ctx.save();
   ctx.translate(boss.x, boss.y);
 
-  // Orbiting 3 radiant golden weak-spot bubbles!
+  // Subtle boss spectacle halo ring underneath!
+  const halo = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.85);
+  halo.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
+  halo.addColorStop(0.55, `${accent}33`);
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Orbiting 3 kid-friendly glowing weak-point target stars with pulsing bullseye rings!
   for (const orb of boss.orbs) {
     if (!orb.active) continue;
     const a = orb.angle + boss.phase * 0.9;
     const ox = Math.cos(a) * r * 1.48;
     const oy = Math.sin(a) * r * 1.48;
-    // Dotted tether line
-    ctx.strokeStyle = 'rgba(255, 230, 109, 0.45)';
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([5, 5]);
+    const pulse = Math.sin(t * 8 + orb.angle);
+
+    // Glowing dashed energy tether
+    ctx.strokeStyle = 'rgba(255, 238, 128, 0.62)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 6]);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(ox, oy);
     ctx.stroke();
     ctx.setLineDash([]);
 
+    // Outer expanding target telegraph ring!
+    const ringR = 30 + pulse * 5;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(ox, oy, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+
     const og = ctx.createRadialGradient(ox - 6, oy - 6, 4, ox, oy, 26);
     og.addColorStop(0, '#ffffff');
-    og.addColorStop(0.45, '#ffe66d');
-    og.addColorStop(1, 'rgba(255, 158, 0, 0.82)');
+    og.addColorStop(0.45, orbCol);
+    og.addColorStop(1, 'rgba(255, 130, 0, 0.88)');
     ctx.fillStyle = og;
     ctx.beginPath();
-    ctx.arc(ox, oy, 24 + Math.sin(t * 8 + orb.angle) * 3, 0, Math.PI * 2);
+    ctx.arc(ox, oy, 24 + pulse * 2.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.2;
     ctx.stroke();
-    drawStarShape(ctx, ox, oy, 11, '#ffffff');
+
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(t * 2.4 + orb.angle);
+    drawStarShape(ctx, 0, 0, 13, '#ffffff');
+    ctx.restore();
   }
 
-  ctx.scale(bounce, 2 - bounce);
-
-  // Soft grounded boss shadow + Pixar illustrated Boss sprite!
-  ctx.fillStyle = 'rgba(10, 14, 34, 0.34)';
+  // Soft grounded boss shadow
+  ctx.fillStyle = 'rgba(10, 14, 34, 0.36)';
   ctx.beginPath();
-  ctx.ellipse(r * 0.14, r * 0.36, r * 1.15, r * 0.85, 0, 0, Math.PI * 2);
+  ctx.ellipse(r * 0.14, r * 0.32, r * 1.18, r * 0.88, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  const bossKey = boss.isSpace ? 'boss_cosmic_kraken' : 'boss_octopus';
+  const bossKey = boss.spriteKey || (boss.isSpace ? 'boss_cosmic_kraken' : 'boss_octopus');
   if (getLoadedSprite(bossKey)) {
-    drawIllustratedSprite(ctx, bossKey, r * 2.55, t, { wobble: 0.045, phase: boss.phase, isRadial: true });
+    ctx.save();
+    if (boss.isTopDown) {
+      ctx.rotate(boss.angle || 0);
+      ctx.scale(bounce, 2 - bounce);
+    } else {
+      const flip = (bossKey === 'boss_sky_zeppelin' || bossKey === 'boss_cosmos_dragon') ? (boss.facing || 1) : 1;
+      ctx.scale(flip * bounce, 2 - bounce);
+    }
+    drawIllustratedSprite(ctx, bossKey, r * 2.75, t, {
+      wobble: boss.isTopDown ? 0.025 : 0.045,
+      phase: boss.phase,
+      isRadial: !boss.isTopDown,
+    });
+    ctx.restore();
+
+    // Joyful hit-giggle star burst around boss when a target star is popped!
+    if (boss.giggleTimer > 0) {
+      for (let k = 0; k < 4; k++) {
+        const sa = t * 8 + (k * Math.PI) / 2;
+        drawStarShape(ctx, Math.cos(sa) * r * 1.05, Math.sin(sa) * r * 0.9, 9, '#ffe66d');
+      }
+    }
     ctx.restore();
     return;
   }
+
+  ctx.scale(bounce, 2 - bounce);
 
   // 7 gracefully tapered curving tentacles with glowing suction dots!
   for (let k = -3; k <= 3; k++) {

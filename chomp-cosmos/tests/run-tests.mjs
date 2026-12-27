@@ -11,8 +11,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { REALMS, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
-import { SPRITE_KEYS } from '../src/sprite-art.js';
+import { REALMS, REALM_BOSSES, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
+import { SPRITE_KEYS, NPC_SPECIES_SPRITE_MAP } from '../src/sprite-art.js';
 import {
   EAT_RATIO,
   DANGER_RATIO,
@@ -25,6 +25,7 @@ import {
   spawnHelperBuddy,
   spawnBossEncounter,
   triggerMiniGame,
+  triggerFever,
   isEntityEdible,
   isEntityDangerous,
   setStageForTesting,
@@ -104,8 +105,8 @@ test('All 10 painted WebP biome backdrops exist, are unique by SHA-256, and stay
   assert.ok(totalBytes < 2.5 * 1024 * 1024, `All 10 backdrops combined should stay fast for GitHub Pages (${(totalBytes / 1024).toFixed(1)} KB)`);
 });
 
-test('All 42 illustrated RGBA WebP sprites exist, are unique by SHA-256, and stay lightweight', () => {
-  assert.equal(SPRITE_KEYS.length, 42, 'Expected 42 illustrated RGBA WebP sprites');
+test('All 63 illustrated RGBA WebP sprites exist, are unique by SHA-256, and stay lightweight', () => {
+  assert.equal(SPRITE_KEYS.length, 63, 'Expected 63 illustrated RGBA WebP sprites');
   const seenHashes = new Set();
   let totalBytes = 0;
   for (const key of SPRITE_KEYS) {
@@ -121,12 +122,83 @@ test('All 42 illustrated RGBA WebP sprites exist, are unique by SHA-256, and sta
     seenHashes.add(hash);
     totalBytes += buf.length;
   }
-  assert.ok(totalBytes < 1.2 * 1024 * 1024, `All 42 sprites combined should stay lightweight (${(totalBytes / 1024).toFixed(1)} KB)`);
+  assert.ok(totalBytes < 1.5 * 1024 * 1024, `All 63 sprites combined should stay lightweight (${(totalBytes / 1024).toFixed(1)} KB)`);
   // Non-swimming realms must be explicitly top-down grounded
   for (const id of ['livingroom', 'ice', 'wheels', 'kitchen', 'world']) {
     const realm = REALMS.find((r) => r.id === id);
     assert.ok(realm && realm.isTopDown, `Realm '${id}' should be marked isTopDown: true`);
   }
+});
+
+test('All 10 realms spawn unique signature bosses and World Map has recognizable geography country sprites', () => {
+  assert.equal(REALM_BOSSES.length, 10, 'Expected 10 realm-specific signature bosses');
+  const state = createInitialState({ seed: 515 });
+  startGame(state, 'adventure');
+  const seenBossIds = new Set();
+  const seenSpriteKeys = new Set();
+  for (let r = 0; r < REALMS.length; r++) {
+    const firstStage = REALM_STAGES[r][0];
+    setStageForTesting(state, firstStage.index);
+    const boss = spawnBossEncounter(state);
+    assert.ok(!seenBossIds.has(boss.bossId), `Duplicate bossId across realms: ${boss.bossId}`);
+    assert.ok(!seenSpriteKeys.has(boss.spriteKey), `Duplicate boss spriteKey across realms: ${boss.spriteKey}`);
+    seenBossIds.add(boss.bossId);
+    seenSpriteKeys.add(boss.spriteKey);
+    assert.ok(SPRITE_KEYS.includes(boss.spriteKey), `Boss sprite '${boss.spriteKey}' registered in SPRITE_KEYS`);
+  }
+  // Ice rink specifically spawns Giant Zamboni Boss (top-down) and Wheels spawns Mega Monster Truck Boss (top-down)
+  setStageForTesting(state, 18);
+  const iceBoss = spawnBossEncounter(state);
+  assert.equal(iceBoss.bossId, 'boss_ice_zamboni');
+  assert.equal(iceBoss.isTopDown, true);
+  setStageForTesting(state, 27);
+  const wheelsBoss = spawnBossEncounter(state);
+  assert.equal(wheelsBoss.bossId, 'boss_wheels_monster');
+  assert.equal(wheelsBoss.isTopDown, true);
+
+  // World Map recognizable real-world countries
+  for (const spId of ['vatican_npc', 'italy_npc', 'france_npc', 'brazil_npc', 'japan_npc', 'uk_npc', 'canada_npc', 'australia_npc', 'russia_npc']) {
+    assert.ok(SPECIES[spId], `Country species '${spId}' exists`);
+    const art = NPC_SPECIES_SPRITE_MAP[spId];
+    assert.ok(art && SPRITE_KEYS.includes(art.key), `Country '${spId}' maps to illustrated sprite '${art?.key}'`);
+  }
+});
+
+test('Super Chomp Fever rainbow-magnet rush, Evolution Cinema & chomp burp juice work cleanly', () => {
+  const state = createInitialState({ seed: 616 });
+  startGame(state, 'adventure');
+  state.entities = [];
+
+  // Chain 6 chomps to automatically ignite Super Chomp Fever!
+  for (let k = 0; k < 6; k++) {
+    spawnCreature(state, {
+      forcePrey: true,
+      size: state.player.size * 0.45,
+      x: state.player.x + 4,
+      y: state.player.y,
+    });
+    stepSimulation(state, 0.016);
+  }
+  assert.ok(state.feverTimer > 4, '6-chomp streak ignites Super Chomp Fever automatically');
+  const giant = spawnCreature(state, { forcePredator: true, size: state.player.size * 2.1 });
+  assert.ok(isEntityEdible(state, giant), 'Super Chomp Fever makes bigger creatures chompable');
+  assert.ok(!isEntityDangerous(state, giant), 'Super Chomp Fever grants invincibility');
+  assert.ok(state.player.gulpTimer > 0, 'Squash-and-stretch gulp timer activated on chomp');
+
+  // Direct triggerFever helper works too
+  state.feverTimer = 0;
+  triggerFever(state, 5.0);
+  assert.equal(state.feverTimer, 5.0);
+
+  // Evolution triggers punchy ~1.0-1.2s non-blocking evoCinema that Dash can skip
+  const curStage = STAGES[state.stageIndex];
+  state.player.size = curStage.nextSize + 1;
+  state.player.targetSize = curStage.nextSize + 1;
+  stepSimulation(state, 0.016);
+  assert.ok(state.evoCinema && state.evoCinema.maxTimer >= 0.95 && state.evoCinema.maxTimer <= 1.25, 'Punchy ~1.0-1.2s evoCinema fires on evolution');
+  state.input.dashRequested = true;
+  stepSimulation(state, 0.016);
+  assert.ok(!state.evoCinema || state.evoCinema.timer <= 0.15, 'Dash cleanly skips evoCinema early');
 });
 
 test('50+ (56) distinct stages across 10 realms including weird & funny stages satisfy all invariants', () => {

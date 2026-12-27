@@ -217,6 +217,14 @@ html, body {
   animation: comboPulse 0.65s ease-in-out infinite alternate;
 }
 
+.combo-pill.fever {
+  border-color: #ffffff;
+  background: linear-gradient(135deg, #ff595e, #ffca3a, #38f8ff, #d946ef);
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 28px rgba(255, 230, 109, 0.92), 0 0 42px rgba(56, 248, 255, 0.7);
+}
+
 .score-star,
 .combo-star {
   width: 24px;
@@ -239,7 +247,7 @@ html, body {
 /* ---------- Active Mini-Game Banner ---------- */
 .event-banner {
   position: fixed;
-  top: 90px;
+  top: 100px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 19;
@@ -278,7 +286,7 @@ html, body {
 /* ---------- Evolution Toast (Shares Single Slot With Event Banner — Never Stacks!) ---------- */
 .evo-toast {
   position: fixed;
-  top: 94px;
+  top: 100px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 25;
@@ -1028,7 +1036,7 @@ html, body {
 
   .event-banner,
   .evo-toast {
-    top: 58px;
+    top: 63px;
     padding: 4px 12px;
   }
 
