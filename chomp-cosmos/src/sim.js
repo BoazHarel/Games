@@ -17,7 +17,7 @@ import { populateRealmGimmicks, stepGimmicks } from './gimmicks.js';
 
 export const EAT_RATIO = 0.96;      // Creature is edible if creature.radius <= player.radius * EAT_RATIO
 export const DANGER_RATIO = 1.08;   // Creature is dangerous if creature.radius >= player.radius * DANGER_RATIO
-export const MAX_ENTITIES = 52;
+export const MAX_ENTITIES = 64;
 export const MAX_PARTICLES = 210;
 export const MAX_POPUPS = 32;
 
@@ -230,7 +230,8 @@ export function setStageForTesting(state, stageIndex) {
   state.boss = null;
   state.helper = null;
   state.discoTimer = 0;
-  populateWorld(state, stage.isBlackHole ? 22 : 24);
+  const initCount = stage.isBlackHole ? 34 : (stage.isSpace || stage.biome === 'kitchen' || stage.biome === 'micro' || stage.biome === 'ice' || stage.biome === 'sky') ? 30 : 26;
+  populateWorld(state, initCount);
   populateRealmGimmicks(state);
   return state;
 }
@@ -420,14 +421,14 @@ function getEntityVisualRadius(state, entitySize) {
   const stage = STAGES[state.stageIndex];
   const ratio = entitySize / Math.max(1, state.player.size);
   if (stage.isBlackHole) {
-    // Keep cosmic targets crisp, jewel-like, and vividly readable around the hero!
-    const mapped = 0.44 + Math.min(0.46, Math.pow(Math.max(0.22, ratio), 0.72) * 0.46);
-    return Math.max(18, Math.min(46, pVis * mapped));
+    // Bold, abundant, awe-inspiring multi-scale cosmic targets (galaxies, mini-universes, pulsars, wormholes!)
+    const mapped = 0.56 + Math.min(0.68, Math.pow(Math.max(0.24, ratio), 0.72) * 0.68);
+    return Math.max(24, Math.min(64, pVis * mapped));
   }
   const mapped = ratio >= 1
     ? 1 + Math.pow(ratio - 1, 0.78) * 0.92
     : Math.pow(Math.max(0.18, ratio), 0.85);
-  return Math.max(11, Math.min(72, pVis * mapped));
+  return Math.max(13, Math.min(74, pVis * mapped));
 }
 
 export function spawnShockwave(state, x, y, maxR, color, width = 5) {
@@ -507,6 +508,10 @@ export function spawnCreature(state, opts = {}) {
       if (dx * dx + dy * dy >= safeDist * safeDist) break;
     }
   }
+  // Always keep ocean-surface species (sailboats, tropical islands) riding the waves in Sky realm!
+  if (stage.biome === 'sky' && stage.hasWaterSurface && spec.behavior === 'surface') {
+    y = state.worldH * stage.surfaceYRatio - 10 + (rng() - 0.5) * 10;
+  }
 
   const dir = x < state.worldW * 0.5 ? 1 : -1;
   const speed = spec.speed * (state.mode === 'turbo' ? 1.14 : 0.94) * (0.85 + rng() * 0.3);
@@ -544,19 +549,30 @@ export function spawnCreature(state, opts = {}) {
 }
 
 function populateWorld(state, count) {
-  // Always seed a lively neighborhood around the hero so even compact phone viewports feel lush immediately!
+  // Seed a lively, rich neighborhood right inside the player's viewport so every realm feels abundant immediately!
+  const stage = STAGES[state.stageIndex];
   const isCompact = state.viewportHeight <= 460;
   const topSafeY = isCompact ? Math.max(195, Math.round(state.worldH * 0.38)) : 75;
-  const nearCount = Math.min(8, Math.floor(count * 0.35));
+  const nearCount = stage.isSpace
+    ? Math.min(18, Math.floor(count * 0.58))
+    : Math.min(14, Math.floor(count * 0.5));
   for (let i = 0; i < nearCount; i++) {
+    const ring = i < 7 ? 0 : 1;
     const a = isCompact
-      ? (-0.18 + (i / Math.max(1, nearCount - 1)) * (Math.PI + 0.36)) // Open left/bottom/right playable carpet arc below phone HUD!
-      : ((i / nearCount) * Math.PI * 2 + state.rng() * 0.45);
-    const dist = 155 + state.rng() * 195;
+      ? (-0.18 + (i / Math.max(1, nearCount - 1)) * (Math.PI + 0.36))
+      : ((i / nearCount) * Math.PI * 2 + state.rng() * 0.38);
+    const dist = ring === 0
+      ? (145 + state.rng() * 190)
+      : (325 + state.rng() * (stage.isSpace ? 260 : 210));
+    let sy = clamp(state.player.y + Math.sin(a) * dist * 0.76, topSafeY, state.worldH - 75);
+    if (stage.biome === 'sky' && stage.hasWaterSurface) {
+      const surfY = state.worldH * stage.surfaceYRatio;
+      sy = i % 5 === 0 ? surfY - 8 : clamp(sy, topSafeY + 20, surfY - 68);
+    }
     spawnCreature(state, {
-      forcePrey: i < nearCount - 1,
-      x: clamp(state.player.x + Math.cos(a) * dist, 75, state.worldW - 75),
-      y: clamp(state.player.y + Math.sin(a) * dist, topSafeY, state.worldH - 75),
+      forcePrey: i < nearCount - 2,
+      x: clamp(state.player.x + Math.cos(a) * dist * 1.12, 75, state.worldW - 75),
+      y: sy,
     });
   }
   for (let i = nearCount; i < count; i++) {
@@ -1103,16 +1119,16 @@ export function stepSimulation(state, rawDt) {
   // Update specials (Pearls, Rainbow Stars, Treasure Chests/Clams, Comet Rings, Supernova Nodes)
   stepSpecials(state, dt);
 
-  // Maintain healthy ecosystem density (lively on phone landscape & vibrant on late cosmic stages!)
+  // Maintain healthy ecosystem density (lively on phone landscape & abundant on late cosmic / kitchen / micro / ice!)
   const isCompactView = state.viewportHeight <= 460;
-  const desiredCount = stage.isBlackHole ? 22 : isCompactView ? 28 : 25;
-  if (state.entities.length < desiredCount && state.rng() < dt * 4.5) {
+  const desiredCount = stage.isBlackHole ? 34 : (stage.isSpace || stage.biome === 'kitchen' || stage.biome === 'micro' || stage.biome === 'ice' || stage.biome === 'sky') ? 30 : isCompactView ? 28 : 26;
+  if (state.entities.length < desiredCount && state.rng() < dt * 5.2) {
     spawnCreature(state, { edgeSpawn: true });
   }
 
   // Ensure there are ALWAYS plenty of edible snacks near the player (never starve!)
   const edibleCount = state.entities.filter((e) => isEntityEdible(state, e)).length;
-  if (edibleCount < (stage.isBlackHole ? 13 : isCompactView ? 12 : 10)) {
+  if (edibleCount < (stage.isBlackHole ? 18 : isCompactView ? 13 : 12)) {
     spawnCreature(state, { forcePrey: true, edgeSpawn: true });
   }
 

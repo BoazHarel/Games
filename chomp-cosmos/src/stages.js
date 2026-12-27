@@ -160,7 +160,7 @@ export const REALMS = [
     isTopDown: false,
     musicTheme: 'surface',
     hasWaterSurface: true,
-    surfaceYRatio: 0.66,
+    surfaceYRatio: 0.76,
     isSpace: false,
     funny: false,
   },
@@ -373,10 +373,10 @@ const RAW_STAGES = [
   { id: 'giant_russia', realm: 6, heroShape: 'giant_russia', icon: '🏰', funny: true, prey: ['vatican_npc', 'italy_npc', 'france_npc', 'japan_npc', 'uk_npc', 'australia_npc', 'brazil_npc', 'canada_npc'], pred: ['storm_dragon'] },
 
   // REALM 7: SKY BREACH & CLOUD KINGDOM (Stages 40-44)
-  { id: 'puff_cloud', realm: 7, heroShape: 'puff_cloud', icon: '☁️', funny: true, prey: ['seagull_npc', 'kite', 'hot_air_balloon', 'biplane'], pred: ['jumbo_jet', 'storm_dragon'] },
-  { id: 'rainbow_blimp', realm: 7, heroShape: 'rainbow_blimp', icon: '🌈', prey: ['kite', 'hot_air_balloon', 'puff_cloud_npc', 'biplane', 'jumbo_jet'], pred: ['sky_castle', 'storm_dragon'] },
-  { id: 'sky_dragon', realm: 7, heroShape: 'sky_dragon', icon: '🐲', prey: ['hot_air_balloon', 'biplane', 'jumbo_jet', 'sky_castle', 'ufo'], pred: ['ufo', 'rocket'] },
-  { id: 'rocket_megaship', realm: 7, heroShape: 'rocket_megaship', icon: '🚀', prey: ['jumbo_jet', 'sky_castle', 'storm_dragon', 'ufo', 'satellite'], pred: ['asteroid', 'moon'] },
+  { id: 'puff_cloud', realm: 7, heroShape: 'puff_cloud', icon: '☁️', funny: true, prey: ['seagull_npc', 'kite', 'hot_air_balloon', 'biplane', 'sailboat'], pred: ['jumbo_jet', 'storm_dragon'] },
+  { id: 'rainbow_blimp', realm: 7, heroShape: 'rainbow_blimp', icon: '🌈', prey: ['kite', 'hot_air_balloon', 'puff_cloud_npc', 'biplane', 'jumbo_jet', 'sailboat'], pred: ['sky_castle', 'storm_dragon'] },
+  { id: 'sky_dragon', realm: 7, heroShape: 'sky_dragon', icon: '🐲', prey: ['hot_air_balloon', 'biplane', 'jumbo_jet', 'sky_castle', 'ufo', 'sailboat', 'island'], pred: ['ufo', 'rocket'] },
+  { id: 'rocket_megaship', realm: 7, heroShape: 'rocket_megaship', icon: '🚀', prey: ['jumbo_jet', 'sky_castle', 'storm_dragon', 'ufo', 'satellite', 'island'], pred: ['asteroid', 'moon'] },
   { id: 'orbital_ring', realm: 7, heroShape: 'orbital_ring', icon: '🛸', prey: ['sky_castle', 'ufo', 'satellite', 'rocket', 'asteroid'], pred: ['moon', 'ringed_planet'] },
 
   // REALM 8: STAR OCEAN & PLANET EATERS (Stages 45-49)
@@ -540,10 +540,10 @@ export const SPECIES = {
 
   // --- Realm 6: Ocean to World Map Countries ---
   mini_sub: { id: 'mini_sub', shape: 'submarine', palette: ['#ffd60a', '#ff9f1c', '#90e0ef'], speed: 130, wiggle: 2.2, value: 18, score: 190, behavior: 'cruise' },
-  sailboat: { id: 'sailboat', shape: 'boat', palette: ['#f8fafc', '#ef476f', '#ffd166'], speed: 112, wiggle: 2.0, value: 22, score: 230, behavior: 'cruise' },
-  cruise_ship: { id: 'cruise_ship', shape: 'ship', palette: ['#ffffff', '#00b4d8', '#ff6b6b'], speed: 105, wiggle: 1.8, value: 25, score: 265, behavior: 'cruise' },
+  sailboat: { id: 'sailboat', shape: 'boat', palette: ['#f8fafc', '#ef476f', '#ffd166'], speed: 112, wiggle: 2.0, value: 22, score: 230, behavior: 'surface' },
+  cruise_ship: { id: 'cruise_ship', shape: 'ship', palette: ['#ffffff', '#00b4d8', '#ff6b6b'], speed: 105, wiggle: 1.8, value: 25, score: 265, behavior: 'surface' },
   lighthouse: { id: 'lighthouse', shape: 'lighthouse', palette: ['#ef4444', '#ffffff', '#fde047'], speed: 84, wiggle: 1.6, value: 26, score: 275, behavior: 'bob' },
-  island: { id: 'island', shape: 'island', palette: ['#f4d35e', '#2ec4b6', '#52b788'], speed: 78, wiggle: 1.4, value: 28, score: 295, behavior: 'cruise' },
+  island: { id: 'island', shape: 'island', palette: ['#f4d35e', '#2ec4b6', '#52b788'], speed: 78, wiggle: 1.4, value: 28, score: 295, behavior: 'surface' },
   tiny_flag: { id: 'tiny_flag', shape: 'flag_obj', palette: ['#ef4444', '#fde047', '#38bdf8'], speed: 122, wiggle: 5.5, value: 24, score: 260, behavior: 'bob' },
   monaco_islet: { id: 'monaco_islet', shape: 'country_blob', palette: ['#ef4444', '#ffffff', '#fde047'], speed: 115, wiggle: 3.0, value: 28, score: 310, behavior: 'cruise' },
   vatican_npc: { id: 'vatican_npc', shape: 'vatican_obj', palette: ['#fde047', '#ffffff', '#f59e0b'], speed: 112, wiggle: 2.8, value: 30, score: 330, behavior: 'cruise' },

@@ -180,24 +180,52 @@ export function drawStageMidground(ctx, state, stage, w, h, t) {
       break;
     }
     case 'micro_lilypads': {
-      // Sunlit floating lily-pad shadows & pink lotus blossoms in corners!
-      const pads = [[0.14, 0.26, 62, 0.4], [0.86, 0.24, 58, 2.3], [0.16, 0.78, 72, -0.5], [0.84, 0.76, 66, 1.8]];
-      for (const [fx, fy, r, a] of pads) {
+      // Lush Monet/Ghibli koi-pond central sunlit caustic shimmer, dappled golden pond-bed stones, floating lily pads & pink lotus blossoms!
+      // Subtle shimmering central sunlit water-caustic rings
+      for (let i = 0; i < 4; i++) {
+        const cx = w * (0.28 + i * 0.16) + px * 0.5 + Math.sin(t * 0.9 + i) * 20;
+        const cy = h * (0.36 + (i % 2) * 0.26) + py * 0.5;
+        const cg = ctx.createRadialGradient(cx, cy, 8, cx, cy, 115);
+        cg.addColorStop(0, 'rgba(254, 249, 195, 0.16)');
+        cg.addColorStop(0.55, 'rgba(134, 239, 172, 0.08)');
+        cg.addColorStop(1, 'rgba(134, 239, 172, 0)');
+        ctx.fillStyle = cg; ctx.beginPath(); ctx.arc(cx, cy, 115, 0, Math.PI * 2); ctx.fill();
+      }
+      // Graceful submerged water-reeds & shimmering pond pebbles across the midground
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.22)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      for (let i = 0; i < 7; i++) {
+        const rx = w * (0.12 + i * 0.13) + px * 0.6;
+        const rh = 140 + (i % 3) * 55;
+        const sway = Math.sin(t * 1.4 + i) * 22;
+        ctx.beginPath(); ctx.moveTo(rx, h + 10); ctx.quadraticCurveTo(rx + sway, h - rh * 0.5, rx - sway * 0.6, h - rh); ctx.stroke();
+      }
+      // Floating emerald lily pads & lotus blossoms (framing corners + gentle midground depth!)
+      const pads = [[0.14, 0.24, 68, 0.4], [0.86, 0.24, 64, 2.3], [0.16, 0.78, 76, -0.5], [0.84, 0.76, 70, 1.8], [0.34, 0.58, 46, 1.1], [0.68, 0.38, 44, -1.2]];
+      for (let idx = 0; idx < pads.length; idx++) {
+        const [fx, fy, r, a] = pads[idx];
         ctx.save();
         ctx.translate(w * fx + px * 0.8, h * fy + py * 0.8);
         ctx.rotate(a + Math.sin(t * 0.8 + fx * 6) * 0.08);
-        ctx.fillStyle = 'rgba(22, 163, 74, 0.34)';
-        ctx.strokeStyle = 'rgba(134, 239, 172, 0.45)';
+        const isMid = idx >= 4;
+        ctx.fillStyle = isMid ? 'rgba(22, 163, 74, 0.20)' : 'rgba(22, 163, 74, 0.36)';
+        ctx.strokeStyle = isMid ? 'rgba(134, 239, 172, 0.32)' : 'rgba(134, 239, 172, 0.52)';
         ctx.lineWidth = 2.5;
         ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, 0.22, Math.PI * 2 - 0.22); ctx.closePath(); ctx.fill(); ctx.stroke();
-        // Pink lotus petal accent
-        ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
-        for (let p = 0; p < 6; p++) {
-          const pa = (p / 6) * Math.PI * 2;
-          ctx.beginPath(); ctx.ellipse(Math.cos(pa) * 14, Math.sin(pa) * 14, 12, 6, pa, 0, Math.PI * 2); ctx.fill();
+        // Delicate leaf vein ribs
+        ctx.strokeStyle = 'rgba(187, 247, 208, 0.24)'; ctx.lineWidth = 1.5;
+        for (let v = 1; v <= 5; v++) {
+          const va = (v / 6) * Math.PI * 2;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(va) * r * 0.84, Math.sin(va) * r * 0.84); ctx.stroke();
         }
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+        if (!isMid) {
+          ctx.fillStyle = 'rgba(251, 113, 133, 0.62)';
+          for (let p = 0; p < 6; p++) {
+            const pa = (p / 6) * Math.PI * 2;
+            ctx.beginPath(); ctx.ellipse(Math.cos(pa) * 15, Math.sin(pa) * 15, 13, 6.5, pa, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = '#fde047';
+          ctx.beginPath(); ctx.arc(0, 0, 7.5, 0, Math.PI * 2); ctx.fill();
+        }
         ctx.restore();
       }
       break;
@@ -390,10 +418,41 @@ export function drawStageMidground(ctx, state, stage, w, h, t) {
       break;
     }
     case 'ice_aurora_peaks': {
-      // Rippling emerald-violet Northern Lights aurora curtain across the ice!
+      // Lush Aurora Glacier Arena: glowing center-ice snowflake crest under translucent ice, shimmering prism ice-crystal ridges, skate-carve arcs & rippling Northern Lights!
+      // 1. Center-ice championship crystalline snowflake emblem painted beneath the ice!
+      ctx.save();
+      ctx.translate(w * 0.5 + px * 0.5, h * 0.5 + py * 0.5);
+      const medG = ctx.createRadialGradient(0, 0, 12, 0, 0, 145);
+      medG.addColorStop(0, 'rgba(56, 248, 255, 0.26)');
+      medG.addColorStop(0.55, 'rgba(167, 139, 250, 0.16)');
+      medG.addColorStop(1, 'rgba(167, 139, 250, 0)');
+      ctx.fillStyle = medG; ctx.beginPath(); ctx.arc(0, 0, 145, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(224, 249, 255, 0.42)'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 + t * 0.04;
+        const ex = Math.cos(a) * 102, ey = Math.sin(a) * 102;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(ex, ey); ctx.stroke();
+        const bx = Math.cos(a) * 62, by = Math.sin(a) * 62;
+        ctx.beginPath();
+        ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a + 0.65) * 28, by + Math.sin(a + 0.65) * 28);
+        ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a - 0.65) * 28, by + Math.sin(a - 0.65) * 28);
+        ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(0, 0, 118, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+
+      // 2. Crisp gleaming skate-blade carve arcs & sparkling ice crystals across the central rink!
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.26)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 6; i++) {
+        const ax = w * (0.2 + i * 0.12) + px * 0.5;
+        const ay = h * (0.3 + (i % 2) * 0.36) + py * 0.5;
+        ctx.beginPath(); ctx.arc(ax, ay, 72 + (i % 3) * 24, 0.4 + i, 2.2 + i); ctx.stroke();
+      }
+
+      // 3. Rippling emerald-cyan-violet Northern Lights aurora curtain sweeping across the rink!
       for (let b = 0; b < 3; b++) {
-        ctx.strokeStyle = b === 0 ? 'rgba(52, 211, 153, 0.28)' : b === 1 ? 'rgba(56, 248, 255, 0.24)' : 'rgba(192, 132, 252, 0.22)';
-        ctx.lineWidth = 26;
+        ctx.strokeStyle = b === 0 ? 'rgba(52, 211, 153, 0.28)' : b === 1 ? 'rgba(56, 248, 255, 0.25)' : 'rgba(192, 132, 252, 0.24)';
+        ctx.lineWidth = 28;
         ctx.lineCap = 'round';
         ctx.beginPath();
         for (let x = -40; x <= w + 40; x += 48) {
@@ -401,6 +460,18 @@ export function drawStageMidground(ctx, state, stage, w, h, t) {
           if (x === -40) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.stroke();
+      }
+
+      // 4. Sparkling floating 6-point translucent prism snowflakes!
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)'; ctx.lineWidth = 2;
+      for (let i = 0; i < 10; i++) {
+        const sx = ((i * 157 + t * 22 + Math.sin(t + i) * 18) % w + w) % w;
+        const sy = ((i * 89 + t * 28) % h + h) % h;
+        const sr = 7 + (i % 3) * 4;
+        for (let arm = 0; arm < 3; arm++) {
+          const a = (arm * Math.PI) / 3 + t * 0.6;
+          ctx.beginPath(); ctx.moveTo(sx - Math.cos(a) * sr, sy - Math.sin(a) * sr); ctx.lineTo(sx + Math.cos(a) * sr, sy + Math.sin(a) * sr); ctx.stroke();
+        }
       }
       break;
     }
@@ -563,35 +634,39 @@ export function drawStageMidground(ctx, state, stage, w, h, t) {
     case 'sky_pagoda':
     case 'sky_stratosphere':
     case 'sky_orbital': {
-      // Multi-layered live parallax fluffy cloud banks gliding smoothly across the sky!
-      const cloudTint = theme.motif === 'sky_orbital'
-        ? 'rgba(125, 211, 252, 0.18)'
-        : theme.motif === 'sky_stratosphere'
-          ? 'rgba(192, 132, 252, 0.20)'
-          : 'rgba(255, 247, 237, 0.30)';
-      for (let i = 0; i < 6; i++) {
-        const cx = ((i * 275 + t * (16 + (i % 3) * 7) + px * 0.8) % (w + 260)) - 130;
-        const cy = h * (0.15 + (i % 3) * 0.16) + Math.sin(t * 0.8 + i) * 8;
-        ctx.fillStyle = cloudTint;
-        ctx.beginPath();
-        ctx.arc(cx - 32, cy + 8, 26, 0, Math.PI * 2);
-        ctx.arc(cx, cy - 4, 34, 0, Math.PI * 2);
-        ctx.arc(cx + 34, cy + 6, 26, 0, Math.PI * 2);
-        ctx.fill();
+      // Sculpted sunlit Ghibli multi-tone cumulus cloud banks (creamy gold tops + warm peach bodies + lavender shadow undersides!)
+      const isHighSpace = theme.motif === 'sky_orbital' || theme.motif === 'sky_stratosphere';
+      for (let i = 0; i < 7; i++) {
+        const cx = ((i * 245 + t * (16 + (i % 3) * 7) + px * 0.8) % (w + 280)) - 140;
+        const cy = h * (0.14 + (i % 3) * 0.17) + Math.sin(t * 0.8 + i) * 8;
+        const sc = 0.85 + (i % 3) * 0.22;
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(sc, sc);
+        // Soft rosy-lavender cloud underside shadow
+        ctx.fillStyle = isHighSpace ? 'rgba(99, 102, 241, 0.22)' : 'rgba(186, 128, 168, 0.30)';
+        ctx.beginPath(); ctx.ellipse(0, 14, 58, 20, 0, 0, Math.PI * 2); ctx.fill();
+        // Warm sunlit cream-gold sculpted cumulus puffs
+        const puffs = [[-36, 4, 24], [-8, -10, 34], [24, -4, 30], [46, 6, 22]];
+        for (const [ox, oy, or] of puffs) {
+          const cg = ctx.createRadialGradient(ox - 6, oy - 8, 3, ox, oy, or);
+          cg.addColorStop(0, isHighSpace ? 'rgba(224, 242, 254, 0.44)' : 'rgba(255, 251, 235, 0.56)');
+          cg.addColorStop(0.65, isHighSpace ? 'rgba(125, 211, 252, 0.24)' : 'rgba(254, 215, 170, 0.38)');
+          cg.addColorStop(1, 'rgba(244, 162, 184, 0)');
+          ctx.fillStyle = cg;
+          ctx.beginPath(); ctx.arc(ox, oy, or, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
       }
-      if (theme.motif === 'sky_rainbows') {
-        // Luminous double rainbow prism ribbon arching gracefully across the upper sky!
-        const cols = ['rgba(255,89,94,0.22)', 'rgba(253,224,71,0.22)', 'rgba(74,222,128,0.20)', 'rgba(56,248,255,0.22)'];
+      if (theme.motif === 'sky_rainbows' || theme.motif === 'sky_pagoda') {
+        // Luminous prismatic rainbow ribbon arching gracefully across the upper sky!
+        const cols = ['rgba(255,89,94,0.20)', 'rgba(253,224,71,0.20)', 'rgba(74,222,128,0.18)', 'rgba(56,248,255,0.20)'];
         cols.forEach((col, i) => {
-          ctx.strokeStyle = col; ctx.lineWidth = 10;
-          ctx.beginPath(); ctx.arc(w * 0.5 + px * 0.3, h * 0.78, Math.min(w, h) * 0.56 - i * 11, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+          ctx.strokeStyle = col; ctx.lineWidth = 9;
+          ctx.beginPath(); ctx.arc(w * 0.5 + px * 0.3, h * 0.80, Math.min(w, h) * 0.58 - i * 10, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
         });
       } else if (theme.motif === 'sky_orbital') {
-        // Gleaming orbital ring arc spanning the upper stratosphere!
         ctx.strokeStyle = 'rgba(56, 248, 255, 0.36)'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.ellipse(w * 0.5 + px * 0.3, h * 0.92, w * 0.68, h * 0.58, 0, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
       } else if (theme.motif === 'sky_stratosphere') {
-        // Ascending rocket contrails & high-altitude twinkling stars!
         ctx.strokeStyle = 'rgba(255, 250, 224, 0.28)'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(w * 0.14, h * 0.68); ctx.quadraticCurveTo(w * 0.24, h * 0.34, w * 0.38, 0); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(w * 0.86, h * 0.68); ctx.quadraticCurveTo(w * 0.76, h * 0.36, w * 0.64, 0); ctx.stroke();
@@ -721,16 +796,39 @@ export function drawStageMidground(ctx, state, stage, w, h, t) {
       break;
     }
     case 'multi_web': {
-      // Pulsing luminous Cosmic Web energy nodes & animated starlight pulses traveling along filaments!
-      const pts = [[0.18, 0.25], [0.5, 0.18], [0.82, 0.26], [0.22, 0.74], [0.52, 0.80], [0.82, 0.72]];
-      ctx.strokeStyle = 'rgba(129, 140, 248, 0.30)'; ctx.lineWidth = 2.5;
+      // Pulsing luminous Cosmic Web energy filaments, rotating distant spiral galaxies & animated golden starlight pulses!
+      // Gentle rotating cosmic dust spiral behind the action
+      ctx.save();
+      ctx.translate(w * 0.5 + px * 0.35, h * 0.5 + py * 0.35);
+      ctx.rotate(t * 0.08);
+      for (let arm = 0; arm < 3; arm++) {
+        ctx.save(); ctx.rotate((arm * Math.PI * 2) / 3);
+        ctx.strokeStyle = arm === 0 ? 'rgba(56, 248, 255, 0.14)' : arm === 1 ? 'rgba(244, 114, 182, 0.14)' : 'rgba(253, 224, 71, 0.14)';
+        ctx.lineWidth = 18; ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let s = 0; s <= 16; s++) {
+          const f = s / 16, a = f * 2.5, rad = 45 + f * 350;
+          if (s === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        ctx.stroke(); ctx.restore();
+      }
+      ctx.restore();
+      // Pulsing golden/cyan energy packets gliding along web arcs
+      const pts = [[0.14, 0.24], [0.46, 0.16], [0.84, 0.24], [0.86, 0.72], [0.52, 0.82], [0.16, 0.74]];
       for (let i = 0; i < pts.length; i++) {
         const [x1, y1] = [w * pts[i][0] + px * 0.5, h * pts[i][1] + py * 0.5];
         const [x2, y2] = [w * pts[(i + 1) % pts.length][0] + px * 0.5, h * pts[(i + 1) % pts.length][1] + py * 0.5];
-        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
-        const f = (t * 0.45 + i * 0.17) % 1;
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath(); ctx.arc(x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, 4.5, 0, Math.PI * 2); ctx.fill();
+        const mx = (x1 + x2) * 0.5 + Math.sin(i * 2.1) * 35;
+        const my = (y1 + y2) * 0.5 + Math.cos(i * 1.9) * 35;
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(129, 140, 248, 0.28)' : 'rgba(56, 248, 255, 0.26)';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo(mx, my, x2, y2); ctx.stroke();
+        const f = (t * 0.42 + i * 0.17) % 1;
+        const inv = 1 - f;
+        const px2 = inv * inv * x1 + 2 * inv * f * mx + f * f * x2;
+        const py2 = inv * inv * y1 + 2 * inv * f * my + f * f * y2;
+        ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#38f8ff';
+        ctx.beginPath(); ctx.arc(px2, py2, 5, 0, Math.PI * 2); ctx.fill();
       }
       break;
     }
@@ -811,6 +909,18 @@ export function drawStageForegroundFrame(ctx, state, stage, w, h, t) {
       ctx.quadraticCurveTo(bx - side * 66 + sway * 0.7, h - 55, bx - side * 52, h + 10);
       ctx.closePath();
       ctx.fill();
+    }
+  } else if (stage.isSpace) {
+    // Soft foreground cosmic bokeh sparkles & drifting stardust depth particles!
+    const px = -(state.camera.x - state.worldW * 0.5) * 0.28;
+    const py = -(state.camera.y - state.worldH * 0.5) * 0.28;
+    for (let i = 0; i < 14; i++) {
+      const sx = ((i * 193 + t * (26 + (i % 3) * 12) + px) % (w + 80) + (w + 80)) % (w + 80) - 40;
+      const sy = ((i * 127 + Math.sin(t * 1.4 + i) * 22 + py) % (h + 80) + (h + 80)) % (h + 80) - 40;
+      const sr = 2.8 + (i % 4) * 2.2;
+      const alpha = 0.22 + Math.sin(t * 3 + i) * 0.14;
+      ctx.fillStyle = i % 3 === 0 ? `rgba(253, 224, 71, ${alpha})` : i % 3 === 1 ? `rgba(56, 248, 255, ${alpha})` : `rgba(244, 114, 182, ${alpha})`;
+      ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.restore();

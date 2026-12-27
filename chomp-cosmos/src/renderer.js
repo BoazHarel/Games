@@ -523,11 +523,12 @@ function drawSkyBreachWaterline(ctx, state, stage, t) {
   const sy = H * stage.surfaceYRatio;
 
   ctx.save();
+  // 1. Rich Sunlit Tropical Sunset Ocean Fill with warm golden horizon glow!
   const waterGrad = ctx.createLinearGradient(0, sy, 0, H + 300);
-  waterGrad.addColorStop(0, 'rgba(34, 211, 238, 0.74)');
-  waterGrad.addColorStop(0.28, 'rgba(14, 134, 188, 0.86)');
-  waterGrad.addColorStop(0.7, 'rgba(7, 74, 128, 0.94)');
-  waterGrad.addColorStop(1, 'rgba(4, 34, 72, 0.98)');
+  waterGrad.addColorStop(0, 'rgba(34, 211, 238, 0.78)');
+  waterGrad.addColorStop(0.22, 'rgba(14, 152, 202, 0.88)');
+  waterGrad.addColorStop(0.62, 'rgba(7, 89, 146, 0.95)');
+  waterGrad.addColorStop(1, 'rgba(5, 42, 86, 0.98)');
   ctx.fillStyle = waterGrad;
   ctx.beginPath();
   ctx.moveTo(-400, H + 500);
@@ -538,22 +539,104 @@ function drawSkyBreachWaterline(ctx, state, stage, t) {
   ctx.closePath();
   ctx.fill();
 
-  // Warm sunset-gold reflection shimmer ribbons dancing across the sea surface!
-  for (let r = 0; r < 5; r++) {
-    const ry = sy + 28 + r * 34;
-    const alpha = 0.28 - r * 0.04;
-    ctx.strokeStyle = r % 2 === 0 ? `rgba(255, 240, 175, ${alpha})` : `rgba(186, 230, 253, ${alpha})`;
-    ctx.lineWidth = 4 - r * 0.5;
+  // 2. Warm Sunset Golden Sun-Path Shimmer fanning across the ocean surface!
+  const sunX = W * 0.44;
+  const sunPath = ctx.createRadialGradient(sunX, sy + 18, 25, sunX, sy + 160, 440);
+  sunPath.addColorStop(0, 'rgba(255, 236, 155, 0.48)');
+  sunPath.addColorStop(0.5, 'rgba(251, 146, 60, 0.20)');
+  sunPath.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.fillStyle = sunPath;
+  ctx.fillRect(-400, sy, W + 800, H - sy + 300);
+
+  // 3. Underwater Glowing Coral Reef Silhouettes & Swaying Kelp beneath the crystal-clear waves!
+  for (let i = 0; i < 14; i++) {
+    const cx = -120 + i * 245;
+    const cy = sy + 135 + (i % 3) * 42;
+    const cw = 95 + (i % 3) * 40;
+    // Soft turquoise-indigo reef mound
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(6, 78, 118, 0.48)' : 'rgba(14, 116, 144, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(cx, cy + 55, cw, 54, 0, Math.PI, Math.PI * 2);
+    ctx.fill();
+    // Colorful glowing underwater coral fans!
+    const coralCol = i % 3 === 0 ? 'rgba(251, 113, 133, 0.42)' : i % 3 === 1 ? 'rgba(253, 224, 71, 0.36)' : 'rgba(45, 212, 191, 0.44)';
+    ctx.strokeStyle = coralCol;
+    ctx.lineWidth = 5;
     ctx.lineCap = 'round';
-    for (let x = -240; x <= W + 240; x += 220) {
-      const sx = x + ((r * 83) % 140) + Math.sin(t * 2 + r + x * 0.01) * 18;
-      ctx.beginPath(); ctx.moveTo(sx, ry); ctx.lineTo(sx + 74 - r * 8, ry); ctx.stroke();
+    for (let b = -1; b <= 1; b++) {
+      const sway = Math.sin(t * 2 + i + b) * 7;
+      ctx.beginPath();
+      ctx.moveTo(cx + b * 24, cy + 16);
+      ctx.quadraticCurveTo(cx + b * 36 + sway, cy - 14, cx + b * 44 + sway, cy - 36);
+      ctx.stroke();
     }
   }
 
-  // Sunlit fluffy cloud-crest mist foam along the wave top!
-  ctx.strokeStyle = 'rgba(255, 252, 236, 0.92)';
-  ctx.lineWidth = 6;
+  // 4. Underwater Playful Gliding Manta Ray & Schooling Fish Silhouettes!
+  ctx.fillStyle = 'rgba(165, 243, 252, 0.24)';
+  for (let i = 0; i < 6; i++) {
+    const fx = ((i * 420 + t * 54) % (W + 400)) - 200;
+    const fy = sy + 72 + (i % 3) * 44 + Math.sin(t * 2.4 + i) * 12;
+    ctx.beginPath();
+    ctx.moveTo(fx + 28, fy);
+    ctx.quadraticCurveTo(fx, fy - 24, fx - 24, fy);
+    ctx.quadraticCurveTo(fx, fy + 24, fx + 28, fy);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(165, 243, 252, 0.24)'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(fx - 22, fy); ctx.lineTo(fx - 52, fy + Math.sin(t * 5 + i) * 6); ctx.stroke();
+  }
+
+  // 5. Storybook Tropical Archipelago Islets with Palm Trees, Tiny Lighthouse & Bobbing Sailboats along the Wave Crest!
+  for (let i = 0; i < 4; i++) {
+    const ix = W * (0.16 + i * 0.23);
+    const bob = Math.sin(t * 2.2 + i * 1.7) * 5;
+    const iy = sy + Math.sin(ix * 0.012 + t * 2.8) * 9 + bob;
+    ctx.save();
+    ctx.translate(ix, iy);
+    // Warm golden sandy dome island
+    const sandG = ctx.createLinearGradient(0, -28, 0, 8);
+    sandG.addColorStop(0, '#fef08a'); sandG.addColorStop(0.55, '#f59e0b'); sandG.addColorStop(1, '#d97706');
+    ctx.fillStyle = sandG;
+    ctx.beginPath(); ctx.arc(0, 6, 62, Math.PI, 0); ctx.closePath(); ctx.fill();
+    // Lush emerald grass cap
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath(); ctx.ellipse(0, -16, 48, 16, 0, Math.PI, 0); ctx.closePath(); ctx.fill();
+    if (i % 2 === 0) {
+      // Swaying tropical palm tree!
+      ctx.strokeStyle = '#92400e'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-6, -24); ctx.quadraticCurveTo(-16, -54, -2, -74); ctx.stroke();
+      ctx.fillStyle = '#16a34a';
+      for (const ang of [-2.4, -1.6, -0.6, 0.2, 0.9]) {
+        ctx.save(); ctx.translate(-2, -74); ctx.rotate(ang + Math.sin(t * 2.5 + i) * 0.06);
+        ctx.beginPath(); ctx.ellipse(18, 0, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    } else {
+      // Cute red-and-white striped beacon lighthouse!
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#991b1b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-10, -22); ctx.lineTo(-6, -68); ctx.lineTo(6, -68); ctx.lineTo(10, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(-8, -52, 16, 12);
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(0, -72, 8, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 6. Dancing Golden Sunset Wave Sparkles & Silky Foam Crests!
+  for (let r = 0; r < 6; r++) {
+    const ry = sy + 24 + r * 32;
+    const alpha = 0.36 - r * 0.04;
+    ctx.strokeStyle = r % 2 === 0 ? `rgba(255, 242, 175, ${alpha})` : `rgba(186, 230, 253, ${alpha})`;
+    ctx.lineWidth = 4.5 - r * 0.5;
+    ctx.lineCap = 'round';
+    for (let x = -240; x <= W + 240; x += 185) {
+      const sx = x + ((r * 83) % 140) + Math.sin(t * 2 + r + x * 0.01) * 18;
+      ctx.beginPath(); ctx.moveTo(sx, ry); ctx.lineTo(sx + 82 - r * 8, ry); ctx.stroke();
+    }
+  }
+
+  // Crisp sunlit foamy wave crest + soft warm mist highlight
+  ctx.strokeStyle = 'rgba(255, 252, 236, 0.94)';
+  ctx.lineWidth = 7;
   ctx.beginPath();
   for (let x = -400; x <= W + 400; x += 32) {
     const wy = sy + Math.sin(x * 0.012 + t * 2.8) * 10;

@@ -1910,35 +1910,58 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'pine_tree': {
-      ctx.fillStyle = '#78350f'; ctx.fillRect(-r * 0.18, r * 0.45, r * 0.36, r * 0.48);
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.88, r * 0.52); ctx.lineTo(-r * 0.88, r * 0.52); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = c3;
-      ctx.beginPath(); ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.38, -r * 0.35); ctx.lineTo(-r * 0.38, -r * 0.35); ctx.closePath(); ctx.fill();
+      // Lush multi-tiered snow-frosted evergreen pine tree!
+      ctx.fillStyle = '#78350f'; ctx.strokeStyle = '#451a03'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(-r * 0.18, r * 0.44, r * 0.36, r * 0.48, 4); ctx.fill(); ctx.stroke();
+      for (const [ty, bw, th] of [[r * 0.48, r * 0.94, r * 0.72], [r * 0.08, r * 0.78, r * 0.68], [-r * 0.3, r * 0.6, r * 0.75]]) {
+        const tg = ctx.createLinearGradient(0, ty - th, 0, ty);
+        tg.addColorStop(0, '#4ade80'); tg.addColorStop(0.55, c1); tg.addColorStop(1, '#14532d');
+        ctx.fillStyle = tg; ctx.strokeStyle = '#052e16'; ctx.lineWidth = Math.max(1.8, r * 0.07);
+        ctx.beginPath(); ctx.moveTo(0, ty - th); ctx.lineTo(bw, ty); ctx.lineTo(-bw, ty); ctx.closePath(); ctx.fill(); ctx.stroke();
+      }
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.34, -r * 0.56); ctx.quadraticCurveTo(0, -r * 0.44, -r * 0.34, -r * 0.56); ctx.closePath(); ctx.fill();
       return true;
     }
     case 'chalet': {
-      ctx.fillStyle = c1; ctx.fillRect(-r * 0.82, -r * 0.15, r * 1.64, r * 0.92);
-      ctx.fillStyle = c2;
-      ctx.beginPath(); ctx.moveTo(0, -r * 0.98); ctx.lineTo(r * 1.08, -r * 0.08); ctx.lineTo(-r * 1.08, -r * 0.08); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = c3; ctx.fillRect(-r * 0.32, r * 0.12, r * 0.26, r * 0.28); ctx.fillRect(r * 0.12, r * 0.12, r * 0.26, r * 0.28);
+      // Cozy glowing storybook alpine ski chalet with snow-laden roof & chimney puff!
+      const wg = ctx.createLinearGradient(-r * 0.8, 0, r * 0.8, r * 0.8);
+      wg.addColorStop(0, '#d97706'); wg.addColorStop(1, '#78350f');
+      ctx.fillStyle = wg; ctx.strokeStyle = '#451a03'; ctx.lineWidth = Math.max(2, r * 0.08);
+      ctx.beginPath(); ctx.roundRect(-r * 0.82, -r * 0.12, r * 1.64, r * 0.92, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.02); ctx.lineTo(r * 1.12, -r * 0.06); ctx.lineTo(-r * 1.12, -r * 0.06); ctx.closePath(); ctx.fill(); ctx.stroke();
+      // Thick fluffy white snow cap on roof
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.04); ctx.lineTo(r * 1.06, -r * 0.14); ctx.quadraticCurveTo(0, -r * 0.34, -r * 1.06, -r * 0.14); ctx.closePath(); ctx.fill();
+      // Warm glowing amber cabin windows
+      ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 1.8;
+      ctx.fillRect(-r * 0.46, r * 0.12, r * 0.32, r * 0.32); ctx.strokeRect(-r * 0.46, r * 0.12, r * 0.32, r * 0.32);
+      ctx.fillRect(r * 0.14, r * 0.12, r * 0.32, r * 0.32); ctx.strokeRect(r * 0.14, r * 0.12, r * 0.32, r * 0.32);
       return true;
     }
     case 'yeti': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.fill();
+      const yg = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.1, 0, 0, r * 0.96);
+      yg.addColorStop(0, '#ffffff'); yg.addColorStop(0.65, c1); yg.addColorStop(1, '#38bdf8');
+      ctx.fillStyle = yg; ctx.strokeStyle = '#0369a1'; ctx.lineWidth = Math.max(2.2, r * 0.08);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.fillStyle = c2;
       ctx.beginPath(); ctx.ellipse(0, -r * 0.1, r * 0.58, r * 0.42, 0, 0, Math.PI * 2); ctx.fill();
-      drawExpressiveEye(ctx, -r * 0.22, -r * 0.16, r * 0.2, '#0f172a', npcEye);
-      drawExpressiveEye(ctx, r * 0.22, -r * 0.16, r * 0.2, '#0f172a', npcEye);
+      drawExpressiveEye(ctx, -r * 0.22, -r * 0.16, r * 0.22, '#0f172a', npcEye);
+      drawExpressiveEye(ctx, r * 0.22, -r * 0.16, r * 0.22, '#0f172a', npcEye);
       if (dangerous) drawAngryBrow(ctx, 0, -r * 0.42, r * 0.45);
       return true;
     }
     case 'mountain_obj': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.moveTo(0, -r * 1.08); ctx.lineTo(r * 1.1, r * 0.78); ctx.lineTo(-r * 1.1, r * 0.78); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = c3;
-      ctx.beginPath(); ctx.moveTo(0, -r * 1.08); ctx.lineTo(r * 0.46, -r * 0.28); ctx.lineTo(-r * 0.46, -r * 0.28); ctx.closePath(); ctx.fill();
+      // Faceted sparkling crystal glacier peak with shaded ice face & snow cap!
+      const mg = ctx.createLinearGradient(-r, -r, r, r);
+      mg.addColorStop(0, '#7dd3fc'); mg.addColorStop(0.55, '#0284c7'); mg.addColorStop(1, '#0c4a6e');
+      ctx.fillStyle = mg; ctx.strokeStyle = '#082f49'; ctx.lineWidth = Math.max(2.2, r * 0.08);
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.08); ctx.lineTo(r * 1.08, r * 0.78); ctx.lineTo(-r * 1.08, r * 0.78); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(224, 249, 255, 0.42)';
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.04); ctx.lineTo(0, r * 0.76); ctx.lineTo(-r * 1.02, r * 0.76); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.moveTo(0, -r * 1.08); ctx.lineTo(r * 0.46, -r * 0.24); ctx.lineTo(r * 0.18, -r * 0.36); ctx.lineTo(0, -r * 0.18); ctx.lineTo(-r * 0.2, -r * 0.36); ctx.lineTo(-r * 0.46, -r * 0.24); ctx.closePath(); ctx.fill();
       return true;
     }
     case 'cone': {
@@ -2254,24 +2277,23 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
     }
     case 'nebula_obj':
     case 'filament_obj': {
-      // Crisp glittering Star Constellation Cluster (no giant blurry pink discs!)
+      // Lush Jewel-Toned Nebula Cloud + Sparkling 5-Star Constellation Cluster!
       const pts = [
-        [-0.58, -0.28, 0.24],
-        [0.05, -0.52, 0.3],
-        [0.62, -0.1, 0.22],
-        [0.24, 0.46, 0.26],
-        [-0.42, 0.36, 0.2],
+        [-0.6, -0.3, 0.28],
+        [0.06, -0.56, 0.34],
+        [0.64, -0.1, 0.26],
+        [0.24, 0.5, 0.3],
+        [-0.44, 0.38, 0.24],
       ];
-      const g = ctx.createRadialGradient(0, 0, r * 0.05, 0, 0, r * 0.92);
-      g.addColorStop(0, 'rgba(244, 114, 182, 0.34)');
-      g.addColorStop(0.6, 'rgba(56, 248, 255, 0.14)');
+      const g = ctx.createRadialGradient(0, 0, r * 0.06, 0, 0, r * 1.12);
+      g.addColorStop(0, 'rgba(255, 240, 200, 0.62)');
+      g.addColorStop(0.38, 'rgba(244, 114, 182, 0.44)');
+      g.addColorStop(0.72, 'rgba(56, 248, 255, 0.26)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(224, 249, 255, 0.72)';
-      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.12, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(224, 249, 255, 0.85)';
+      ctx.lineWidth = Math.max(2, r * 0.06);
       ctx.beginPath();
       pts.forEach(([px, py], idx) => {
         if (idx === 0) ctx.moveTo(px * r, py * r);
@@ -2326,21 +2348,30 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'universe_obj': {
-      // Iridescent Crystal Universe Bubble with miniature glowing star core!
-      const g = ctx.createRadialGradient(-r * 0.28, -r * 0.28, r * 0.08, 0, 0, r * 0.92);
+      // Iridescent Crystal Soap-Bubble Universe cradling a miniature Ringed Saturn Planet & Sparkling Stars!
+      const aura = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.25);
+      aura.addColorStop(0, 'rgba(244, 114, 182, 0.42)'); aura.addColorStop(1, 'rgba(56, 248, 255, 0)');
+      ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(-r * 0.28, -r * 0.28, r * 0.08, 0, 0, r * 0.98);
       g.addColorStop(0, 'rgba(255,255,255,0.92)');
-      g.addColorStop(0.42, 'rgba(56, 248, 255, 0.46)');
-      g.addColorStop(0.78, 'rgba(168, 85, 247, 0.62)');
-      g.addColorStop(1, 'rgba(253, 224, 71, 0.85)');
+      g.addColorStop(0.42, 'rgba(56, 248, 255, 0.48)');
+      g.addColorStop(0.78, 'rgba(168, 85, 247, 0.68)');
+      g.addColorStop(1, 'rgba(253, 224, 71, 0.90)');
       ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 252, 220, 0.9)';
-      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 252, 220, 0.95)';
+      ctx.lineWidth = 2.6;
       ctx.stroke();
-      drawStarShape(ctx, 0, 0, r * 0.36, '#fff9c4');
-      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      // Miniature glowing Ringed Planet & twin stars inside!
+      ctx.fillStyle = '#fb923c';
+      ctx.beginPath(); ctx.arc(r * 0.12, r * 0.14, r * 0.26, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(r * 0.12, r * 0.14, r * 0.46, r * 0.14, -0.35, 0, Math.PI * 2); ctx.stroke();
+      drawStarShape(ctx, -r * 0.38, -r * 0.28, r * 0.24, '#fff9c4');
+      drawStarShape(ctx, r * 0.42, -r * 0.34, r * 0.16, '#38f8ff');
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ctx.beginPath();
-      ctx.ellipse(-r * 0.3, -r * 0.3, r * 0.2, r * 0.09, -0.7, 0, Math.PI * 2);
+      ctx.ellipse(-r * 0.34, -r * 0.36, r * 0.24, r * 0.1, -0.7, 0, Math.PI * 2);
       ctx.fill();
       return true;
     }
