@@ -2431,7 +2431,46 @@ export function drawSpecialItem(ctx, sp, t) {
   ctx.save();
   ctx.translate(sp.x, sp.y);
 
-  if (sp.type === 'pearl_bubble' || sp.type === 'frenzy_bubble') {
+  if (sp.type === 'bonus_pearl') {
+    const glow = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.85);
+    glow.addColorStop(0, 'rgba(255, 251, 210, 0.95)');
+    glow.addColorStop(0.5, 'rgba(253, 224, 71, 0.55)');
+    glow.addColorStop(1, 'rgba(56, 248, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2);
+    ctx.fill();
+
+    const pg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.08, 0, 0, r);
+    pg.addColorStop(0, '#ffffff');
+    pg.addColorStop(0.45, '#fef08a');
+    pg.addColorStop(0.85, '#f59e0b');
+    pg.addColorStop(1, '#d97706');
+    ctx.fillStyle = pg;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.32, -r * 0.32, r * 0.28, r * 0.14, -0.65, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (sp.type === 'pinata_star') {
+    const hue = (sp.hue + t * 180) % 360;
+    const glow = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.75);
+    glow.addColorStop(0, `hsla(${hue}, 100%, 75%, 0.85)`);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.rotate(t * 3.0 + sp.phase);
+    drawStarShape(ctx, 0, 0, r * 1.08, `hsl(${hue}, 98%, 62%)`);
+    drawStarShape(ctx, 0, 0, r * 0.56, '#fffbeb');
+  } else if (sp.type === 'pearl_bubble' || sp.type === 'frenzy_bubble') {
     const hue = sp.type === 'pearl_bubble' ? (t * 140) % 360 : sp.hue;
     const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
     g.addColorStop(0, 'rgba(255,255,255,0.95)');

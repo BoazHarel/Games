@@ -26,10 +26,12 @@ import {
   spawnBossEncounter,
   triggerMiniGame,
   triggerFever,
+  triggerVictoryFinale,
   isEntityEdible,
   isEntityDangerous,
   setStageForTesting,
 } from '../src/sim.js';
+import { REALM_GIMMICK_INFO } from '../src/gimmicks.js';
 import {
   HATS,
   TRAILS,
@@ -475,4 +477,99 @@ test('Ecosystem never starves the player across sustained simulation ticks acros
   assert.ok(EAT_RATIO < DANGER_RATIO, 'EAT_RATIO strictly less than DANGER_RATIO');
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v2 (56-stage) unit tests PASSED!`);
+test('All 10 realms populate interactive world toys that react with physics, score, pearls & audio events', () => {
+  const state = createInitialState({ seed: 505 });
+  startGame(state, 'adventure');
+
+  for (const r of REALMS) {
+    const firstStage = REALM_STAGES[r.index][0];
+    setStageForTesting(state, firstStage.index);
+    const info = REALM_GIMMICK_INFO[r.id];
+    assert.ok(info, `Gimmick config exists for realm '${r.id}'`);
+    assert.ok(state.gimmicks.length >= info.count, `Realm '${r.id}' spawned >= ${info.count} interactive toys`);
+    assert.ok(state.gimmicks.some((g) => g.kind === info.kind), `Realm '${r.id}' has '${info.kind}' toy`);
+  }
+
+  // Wheels glowing speed-boost strip launches vehicle & emits gimmick_boost
+  setStageForTesting(state, 27);
+  const strip = state.gimmicks.find((g) => g.kind === 'speed_strip');
+  assert.ok(strip, 'Wheels realm has glowing speed_strip');
+  state.player.x = strip.x;
+  state.player.y = strip.y;
+  const beforeScore = state.score;
+  stepSimulation(state, 0.016);
+  assert.ok(state.tickEvents.some((e) => e.type === 'gimmick_boost'), 'Speed strip emits gimmick_boost event');
+  assert.ok(state.player.gimmickBoostTimer > 0.5, 'Speed strip grants turbo boost timer');
+  assert.ok(state.score > beforeScore, 'Speed strip awards bonus score');
+
+  // Coral Reef bubbly updraft current emits gimmick_current & drops bonus_pearl
+  setStageForTesting(state, 6);
+  const current = state.gimmicks.find((g) => g.kind === 'reef_current');
+  assert.ok(current, 'Coral Reef has bubbly reef_current');
+  state.specials = [];
+  state.player.x = current.x;
+  state.player.y = current.y;
+  stepSimulation(state, 0.016);
+  assert.ok(state.tickEvents.some((e) => e.type === 'gimmick_current'), 'Reef current emits gimmick_current');
+  assert.ok(state.specials.some((sp) => sp.type === 'bonus_pearl'), 'Reef current drops bonus golden pearl');
+
+  // Living Room bouncy quilted cushion boings robot vacuum & emits gimmick_boing
+  setStageForTesting(state, 13);
+  const cushion = state.gimmicks.find((g) => g.kind === 'bouncy_cushion');
+  assert.ok(cushion, 'Living Room has bouncy_cushion');
+  state.player.x = cushion.x + 12;
+  state.player.y = cushion.y;
+  stepSimulation(state, 0.016);
+  assert.ok(state.tickEvents.some((e) => e.type === 'gimmick_boing'), 'Bouncy cushion emits gimmick_boing');
+
+  // Ice Rink has both ice_glide zones and bouncy rink_bumper dasher boards
+  setStageForTesting(state, 18);
+  assert.ok(state.gimmicks.some((g) => g.kind === 'ice_glide'), 'Ice Rink has slippery ice_glide zones');
+  assert.ok(state.gimmicks.some((g) => g.kind === 'rink_bumper'), 'Ice Rink has bouncy rink_bumper boards');
+});
+
+test('Mini-game spectacle upgrade: entrance introTimer, Piñata Dash & celebratory end reward shower', () => {
+  const state = createInitialState({ seed: 707 });
+  startGame(state, 'adventure');
+
+  triggerMiniGame(state, 'pinata_dash');
+  assert.equal(state.activeEvent.type, 'pinata_dash');
+  assert.ok(state.activeEvent.introTimer > 1.0, 'Mini-game starts with spectacle introTimer');
+  assert.ok(state.specials.some((sp) => sp.type === 'pinata_star'), 'Piñata Dash spawns pinata_star candy treats');
+
+  // Collect a pinata_star and finish the mini-game to trigger the reward shower!
+  const star = state.specials.find((sp) => sp.type === 'pinata_star');
+  star.x = state.player.x + 2;
+  star.y = state.player.y;
+  stepSimulation(state, 0.016);
+  assert.ok(state.activeEvent.collected >= 1, 'Mini-game tracks collected icon count');
+
+  const scoreBeforeEnd = state.score;
+  state.activeEvent.timer = 0.01;
+  stepSimulation(state, 0.02);
+  assert.equal(state.activeEvent, null, 'Mini-game concludes cleanly');
+  assert.ok(state.eventCelebration && state.eventCelebration.bonusScore >= 250, 'Celebratory reward shower fires on mini-game end');
+  assert.ok(state.score >= scoreBeforeEnd + state.eventCelebration.bonusScore, 'Reward shower awards bonus score');
+  assert.ok(state.tickEvents.some((e) => e.type === 'minigame_end'), 'minigame_end event emitted');
+});
+
+test('Stage 56/56 Grand Finale celebration triggers cosmic fireworks and endless/fresh transitions', () => {
+  const state = createInitialState({ seed: 808 });
+  startGame(state, 'adventure');
+  triggerVictoryFinale(state);
+  assert.equal(state.phase, 'victory');
+  assert.equal(state.stageIndex, STAGES.length - 1);
+  assert.ok(state.finaleFireworks.length >= 4, 'Grand Finale seeds immediate cosmic fireworks');
+
+  // Stepping in victory phase continues animating cosmic fireworks
+  for (let i = 0; i < 60; i++) {
+    stepSimulation(state, 1 / 60);
+  }
+  assert.ok(state.finaleFireworks.length >= 1, 'Cosmic fireworks continue launching during victory celebration');
+
+  continueEndless(state);
+  assert.equal(state.phase, 'playing');
+  assert.equal(state.endlessMode, true);
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v5 (56-stage) unit tests PASSED!`);

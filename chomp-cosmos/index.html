@@ -51,6 +51,10 @@
     <div class="event-bar-wrap">
       <div id="event-bar-fill" class="event-bar-fill"></div>
     </div>
+    <span id="event-count" class="event-count hidden">
+      <span id="event-count-star" class="event-count-star"></span>
+      <span id="event-count-val">0</span>
+    </span>
   </div>
 
   <!-- Evolution Celebration Pop (Non-Blocking) -->
@@ -97,12 +101,13 @@
         </div>
 
         <button id="btn-play" class="play-btn" type="button" aria-label="Play"></button>
+        <button id="btn-toybox-title" class="toybox-btn" type="button" aria-label="Toybox Realm Jump"></button>
       </div>
     </div>
   </section>
 
-  <!-- Visual 56-Stage Evolution Atlas & Realm Jump Modal (Icon-Driven!) -->
-  <section id="overlay-atlas" class="overlay hidden" aria-label="Evolution Atlas">
+  <!-- Visual 56-Stage Evolution Atlas & Toybox Realm Jump Modal (Icon-Driven!) -->
+  <section id="overlay-atlas" class="overlay hidden" aria-label="Evolution Atlas and Toybox Realm Jump">
     <div class="atlas-card">
       <div class="atlas-header">
         <div class="atlas-counter">
@@ -110,7 +115,10 @@
           <span id="atlas-count">1 / 56</span>
         </div>
         <div class="atlas-header-actions">
-          <button id="btn-atlas-unlock" class="icon-btn atlas-key-btn" type="button" aria-label="Unlock all stages sandbox" aria-pressed="false"></button>
+          <button id="btn-atlas-unlock" class="atlas-key-pill" type="button" aria-label="Unlock all 56 stages Toybox" aria-pressed="false">
+            <span id="atlas-key-icon" class="atlas-key-icon"></span>
+            <span class="atlas-key-num">56</span>
+          </button>
           <button id="btn-atlas-close" class="icon-btn" type="button" aria-label="Close Atlas"></button>
         </div>
       </div>
@@ -119,16 +127,22 @@
     </div>
   </section>
 
-  <!-- Victory Overlay (Multiverse Chomp King Celebration!) -->
-  <section id="overlay-victory" class="overlay hidden" aria-label="Victory">
+  <!-- Stage 56/56 Grand Finale Victory Overlay (Multiverse Chomp King Celebration!) -->
+  <section id="overlay-victory" class="overlay hidden" aria-label="Stage 56 Grand Finale Victory">
     <div class="end-card victory-card">
-      <div id="victory-icons" class="end-icons"></div>
-      <div class="end-score">
+      <div class="victory-rays" aria-hidden="true"></div>
+      <div class="victory-crown-badge">
+        <span id="victory-crown-top" class="victory-crown-top"></span>
+        <span class="victory-stage-pill">56 / 56</span>
+      </div>
+      <div id="victory-icons" class="end-icons victory-icons-hero"></div>
+      <div class="end-score victory-score-pill">
         <span id="victory-star" class="end-star"></span>
         <span id="victory-score">0</span>
       </div>
       <div class="end-actions">
-        <button id="btn-endless" class="action-btn action-cosmic" type="button" aria-label="Keep playing"></button>
+        <button id="btn-endless" class="action-btn action-cosmic" type="button" aria-label="Keep playing in Endless Toybox"></button>
+        <button id="btn-victory-toybox" class="action-btn action-toybox" type="button" aria-label="Jump to any Realm"></button>
         <button id="btn-victory-replay" class="action-btn action-play" type="button" aria-label="Play again"></button>
         <a id="btn-victory-home" class="action-btn action-home" href="../index.html" aria-label="Games Hub"></a>
       </div>

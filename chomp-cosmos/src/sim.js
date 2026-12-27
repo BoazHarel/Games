@@ -13,6 +13,7 @@
  */
 
 import { STAGES, REALM_BOSSES, SPECIES, getStageForSize, getStageProgress } from './stages.js';
+import { populateRealmGimmicks, stepGimmicks } from './gimmicks.js';
 
 export const EAT_RATIO = 0.96;      // Creature is edible if creature.radius <= player.radius * EAT_RATIO
 export const DANGER_RATIO = 1.08;   // Creature is dangerous if creature.radius >= player.radius * DANGER_RATIO
@@ -104,6 +105,8 @@ export function createInitialState({
       dashTimer: 0,
       dashCooldown: 0,
       dashEnergy: 1,
+      gimmickBoostTimer: 0,
+      iceGlideTimer: 0,
       swimPhase: 0,
       trail: [],
       spine: [], // Articulated swim spine history for fluid bending
@@ -130,8 +133,16 @@ export function createInitialState({
 
     // Active twist / mini-game state
     activeEvent: null,
+    eventCelebration: null, // Celebratory reward shower after a mini-game completes
     eventCooldown: 8,
     nextEventIndex: 0,
+
+    // Interactive realm gimmicks & world toys (per-realm!)
+    gimmicks: [],
+
+    // Stage 56/56 Grand Finale fireworks state
+    finaleFireworks: [],
+    finaleFireworkTimer: 0,
 
     // Friendly Helper Buddy (Dolphin underwater / Star-Comet in space)
     helper: null, // { x, y, vx, vy, angle, facing, timer, maxTimer, phase, kind, dropTimer }
@@ -156,6 +167,7 @@ export function createInitialState({
 
   initAmbient(state);
   populateWorld(state, 26);
+  populateRealmGimmicks(state);
   return state;
 }
 
@@ -216,6 +228,56 @@ export function setStageForTesting(state, stageIndex) {
   state.boss = null;
   state.helper = null;
   populateWorld(state, stage.isBlackHole ? 14 : 24);
+  populateRealmGimmicks(state);
+  return state;
+}
+
+export function triggerVictoryFinale(state) {
+  const finalIdx = STAGES.length - 1;
+  const finalStage = STAGES[finalIdx];
+  if (state.stageIndex !== finalIdx) {
+    setStageForTesting(state, finalIdx);
+  }
+  state.player.size = finalStage.nextSize + 10;
+  state.player.targetSize = finalStage.nextSize + 10;
+  state.victoryTriggered = true;
+  state.endlessMode = false;
+  state.phase = 'victory';
+  state.camera.flash = 0.65;
+  state.camera.flashColor = '#ffd166';
+  state.finaleFireworks = [];
+  state.finaleFireworkTimer = 0.25;
+  // Seed an immediate dazzling bouquet of cosmic fireworks!
+  const seedPos = [
+    { xFrac: 0.16, yFrac: 0.24, color: '#fde047', radius: 135 },
+    { xFrac: 0.84, yFrac: 0.22, color: '#38f8ff', radius: 145 },
+    { xFrac: 0.22, yFrac: 0.72, color: '#ff52d9', radius: 120 },
+    { xFrac: 0.8, yFrac: 0.74, color: '#7bf1a8', radius: 130 },
+    { xFrac: 0.5, yFrac: 0.14, color: '#ff9e3d', radius: 150 },
+  ];
+  for (let i = 0; i < seedPos.length; i++) {
+    const sp = seedPos[i];
+    state.finaleFireworks.push({
+      xFrac: sp.xFrac,
+      yFrac: sp.yFrac,
+      color: sp.color,
+      radius: sp.radius,
+      spokes: 14 + (i % 3) * 2,
+      spin: i * 0.4,
+      life: 1.25 - i * 0.12,
+      maxLife: 1.65,
+    });
+  }
+  spawnShockwave(state, state.player.x, state.player.y, 520, '#ffd166', 12);
+  emitParticles(state, state.player.x, state.player.y, 60, ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#d946ef'], {
+    kind: 'confetti',
+    minSpeed: 140,
+    maxSpeed: 460,
+    minR: 5,
+    maxR: 12,
+    life: 1.6,
+  });
+  state.tickEvents.push({ type: 'victory' });
   return state;
 }
 
@@ -421,19 +483,22 @@ export function spawnSpecial(state, type, x, y) {
   const isCometRing = type === 'comet_ring';
   const isSupernovaNode = type === 'supernova_node';
   const isChest = type === 'treasure_chest';
+  const isBonusPearl = type === 'bonus_pearl' || type === 'pinata_star';
   const spec = {
     id: state.nextEntityId++,
-    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown'
+    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star'
     x: sx,
     y: sy,
-    vx: isCometRing ? -(240 + rng() * 90) : isSupernovaNode ? (rng() - 0.5) * 45 : (rng() - 0.5) * 58,
+    vx: isCometRing ? -(240 + rng() * 90) : isSupernovaNode ? (rng() - 0.5) * 45 : isBonusPearl ? (rng() - 0.5) * 90 : (rng() - 0.5) * 58,
     vy: type === 'frenzy_bubble'
       ? -(85 + rng() * 75)
       : isCometRing
         ? (55 + rng() * 50)
-        : isChest
-          ? 0
-          : (rng() - 0.5) * 38,
+        : isBonusPearl
+          ? -(35 + rng() * 45)
+          : isChest
+            ? 0
+            : (rng() - 0.5) * 38,
     radius: isChest
       ? 42
       : type === 'treasure_clam'
@@ -442,13 +507,15 @@ export function spawnSpecial(state, type, x, y) {
           ? 34
           : isSupernovaNode
             ? 26
-            : type === 'frenzy_bubble'
-              ? (22 + rng() * 12)
-              : 29,
+            : isBonusPearl
+              ? 24
+              : type === 'frenzy_bubble'
+                ? (22 + rng() * 12)
+                : 29,
     hp: (type === 'treasure_clam' || isChest) ? 3 : 1,
     hitCooldown: 0,
     phase: rng() * Math.PI * 2,
-    life: type === 'frenzy_bubble' ? 9 : isCometRing ? 8 : isSupernovaNode ? 10 : 20,
+    life: type === 'frenzy_bubble' ? 9 : isCometRing ? 8 : isSupernovaNode ? 10 : isBonusPearl ? 12 : 20,
     hue: Math.floor(rng() * 360),
     isSpace: stage.isSpace,
   };
@@ -526,6 +593,7 @@ export function triggerMiniGame(state, type) {
     vortex_feast: 9,
     comet_rush: 9.5,
     supernova_chain: 9.5,
+    pinata_dash: 9.5,
     boss_encounter: 18,
   };
   const duration = durations[type] || 8;
@@ -533,9 +601,12 @@ export function triggerMiniGame(state, type) {
     type,
     timer: duration,
     duration,
+    introTimer: 1.35,
+    introMax: 1.35,
     collected: 0,
     spawnAccum: 0,
   };
+  state.eventCelebration = null;
   state.camera.shake = Math.max(state.camera.shake, 11);
   state.camera.flash = 0.45;
   state.camera.flashColor =
@@ -543,9 +614,18 @@ export function triggerMiniGame(state, type) {
     type === 'rainbow_rush' ? '#ffde59' :
     type === 'comet_rush' ? '#38f8ff' :
     type === 'supernova_chain' ? '#ff9e00' :
+    type === 'pinata_dash' ? '#ff52d9' :
     type === 'boss_encounter' ? '#ff52d9' : '#d946ef';
 
   spawnShockwave(state, state.player.x, state.player.y, 260, state.camera.flashColor, 7);
+  emitParticles(state, state.player.x, state.player.y, 24, ['#fde047', '#ff52d9', '#38f8ff', '#7bf1a8', '#ffffff'], {
+    kind: 'confetti',
+    minSpeed: 100,
+    maxSpeed: 320,
+    minR: 5,
+    maxR: 11,
+    life: 0.95,
+  });
   state.tickEvents.push({ type: 'minigame_start', eventType: type });
 
   if (type === 'bubble_frenzy') {
@@ -554,6 +634,18 @@ export function triggerMiniGame(state, type) {
       const by = state.player.y + state.viewportHeight * 0.25 + state.rng() * 240;
       spawnSpecial(state, 'frenzy_bubble', clamp(bx, 80, state.worldW - 80), clamp(by, 120, state.worldH - 60));
     }
+  } else if (type === 'pinata_dash') {
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const dist = 145 + (i % 3) * 95;
+      spawnSpecial(
+        state,
+        'pinata_star',
+        clamp(state.player.x + Math.cos(a) * dist, 90, state.worldW - 90),
+        clamp(state.player.y + Math.sin(a) * dist, 110, state.worldH - 90)
+      );
+    }
+    spawnSpecial(state, 'treasure_chest', clamp(state.player.x + 210, 120, state.worldW - 120), clamp(state.player.y, 120, state.worldH - 120));
   } else if (type === 'vortex_feast') {
     const count = 8;
     for (let i = 0; i < count; i++) {
@@ -706,6 +798,9 @@ export function stepSimulation(state, rawDt) {
     stepAmbient(state, dt);
     stepParticles(state, dt);
     stepShockwaves(state, dt);
+    if (state.phase === 'victory') {
+      stepVictoryFinale(state, dt);
+    }
     return state;
   }
 
@@ -782,7 +877,8 @@ export function stepSimulation(state, rawDt) {
     state.activeEvent?.type === 'rainbow_rush' ? 1.38 :
     state.activeEvent?.type === 'comet_rush' ? 1.24 : 1.0;
   const dashMult = player.dashTimer > 0 ? 1.82 : 1.0;
-  const maxSpeed = stage.playerSpeed * turboMult * rainbowMult * dashMult;
+  const gimmickMult = player.gimmickBoostTimer > 0 ? 1.55 : player.iceGlideTimer > 0 ? 1.32 : 1.0;
+  const maxSpeed = stage.playerSpeed * turboMult * rainbowMult * dashMult * gimmickMult;
 
   let desiredVx = 0;
   let desiredVy = 0;
@@ -804,7 +900,7 @@ export function stepSimulation(state, rawDt) {
     }
   }
 
-  const accel = player.dashTimer > 0 ? 13.5 : 8.2;
+  const accel = player.dashTimer > 0 ? 13.5 : player.iceGlideTimer > 0 ? 3.2 : 8.2;
   player.vx += (desiredVx - player.vx) * Math.min(1, dt * accel);
   player.vy += (desiredVy - player.vy) * Math.min(1, dt * accel);
 
@@ -881,6 +977,17 @@ export function stepSimulation(state, rawDt) {
       life: 0.52,
     });
   }
+
+  // Interactive Realm Gimmicks & World Toys!
+  stepGimmicks(state, dt, {
+    getPlayerVisualRadius,
+    isEntityEdible,
+    spawnShockwave,
+    emitParticles,
+    spawnSpecial,
+    spawnCreature,
+    addPopup,
+  });
 
   // Active Mini-Game / Twist update
   stepMiniGames(state, dt);
@@ -972,7 +1079,17 @@ function stepTitleShowcase(state, dt) {
 }
 
 function stepMiniGames(state, dt) {
+  if (state.eventCelebration) {
+    state.eventCelebration.timer -= dt;
+    if (state.eventCelebration.timer <= 0) {
+      state.eventCelebration = null;
+    }
+  }
+
   if (state.activeEvent) {
+    if (state.activeEvent.introTimer > 0) {
+      state.activeEvent.introTimer = Math.max(0, state.activeEvent.introTimer - dt);
+    }
     state.activeEvent.timer -= dt;
     if (state.activeEvent.type === 'bubble_frenzy') {
       state.activeEvent.spawnAccum += dt;
@@ -981,6 +1098,19 @@ function stepMiniGames(state, dt) {
         const bx = state.camera.x + (state.rng() - 0.5) * (state.viewportWidth / state.camera.zoom) * 0.9;
         const by = state.camera.y + (state.viewportHeight / state.camera.zoom) * 0.55;
         spawnSpecial(state, 'frenzy_bubble', clamp(bx, 70, state.worldW - 70), clamp(by, 120, state.worldH - 40));
+      }
+    } else if (state.activeEvent.type === 'pinata_dash') {
+      state.activeEvent.spawnAccum += dt;
+      if (state.activeEvent.spawnAccum >= 0.55 && state.specials.length < 20) {
+        state.activeEvent.spawnAccum = 0;
+        const a = state.rng() * Math.PI * 2;
+        const dist = 140 + state.rng() * 190;
+        spawnSpecial(
+          state,
+          'pinata_star',
+          clamp(state.player.x + Math.cos(a) * dist, 80, state.worldW - 80),
+          clamp(state.player.y + Math.sin(a) * dist, 110, state.worldH - 80)
+        );
       }
     } else if (state.activeEvent.type === 'comet_rush') {
       state.activeEvent.spawnAccum += dt;
@@ -1005,7 +1135,46 @@ function stepMiniGames(state, dt) {
       }
     }
     if (state.activeEvent.timer <= 0) {
-      state.tickEvents.push({ type: 'minigame_end', eventType: state.activeEvent.type });
+      const finished = state.activeEvent;
+      const bonusScore = 250 + Math.min(850, (finished.collected || 0) * 45);
+      state.score += bonusScore;
+      state.eventCelebration = {
+        timer: 1.9,
+        maxTimer: 1.9,
+        eventType: finished.type,
+        collected: finished.collected || 0,
+        bonusScore,
+      };
+      state.camera.shake = Math.max(state.camera.shake, 10);
+      state.camera.flash = Math.max(state.camera.flash, 0.32);
+      state.camera.flashColor = '#fde047';
+      spawnShockwave(state, state.player.x, state.player.y, 260, '#fde047', 8);
+      emitParticles(state, state.player.x, state.player.y, 26, ['#fde047', '#fffbeb', '#f59e0b'], {
+        kind: 'coin',
+        minSpeed: 120,
+        maxSpeed: 360,
+        minR: 6,
+        maxR: 11,
+        life: 1.1,
+      });
+      emitParticles(state, state.player.x, state.player.y, 28, ['#ff595e', '#ffca3a', '#38f8ff', '#ff52d9', '#7bf1a8'], {
+        kind: 'confetti',
+        minSpeed: 110,
+        maxSpeed: 350,
+        minR: 5,
+        maxR: 11,
+        life: 1.15,
+      });
+      for (let k = 0; k < 6; k++) {
+        const a = (k / 6) * Math.PI * 2;
+        const c = spawnCreature(state, {
+          forcePrey: true,
+          x: clamp(state.player.x + Math.cos(a) * 110, 70, state.worldW - 70),
+          y: clamp(state.player.y + Math.sin(a) * 110, 90, state.worldH - 70),
+        });
+        if (c) { c.vx = Math.cos(a) * 130; c.vy = Math.sin(a) * 130; }
+      }
+      state.tickEvents.push({ type: 'minigame_end', eventType: finished.type, bonusScore });
       state.activeEvent = null;
       state.eventCooldown = 11 + state.rng() * 5;
     }
@@ -1598,6 +1767,26 @@ function stepSpecials(state, dt) {
         state.score += 150;
         if (state.activeEvent) state.activeEvent.collected++;
         triggerSupernovaBlast(state, sp.x, sp.y, 0);
+      } else if (sp.type === 'bonus_pearl' || sp.type === 'pinata_star') {
+        state.specials.splice(i, 1);
+        const stage = STAGES[state.stageIndex];
+        player.targetSize += (stage.nextSize - stage.minSize) * 0.068;
+        state.score += sp.type === 'pinata_star' ? 95 : 75;
+        state.eatenCount++;
+        state.combo++;
+        state.comboTimer = 3.2;
+        player.chompTimer = 0.22;
+        player.joyTimer = 0.45;
+        if (state.activeEvent) state.activeEvent.collected++;
+        spawnShockwave(state, sp.x, sp.y, 95, sp.type === 'pinata_star' ? '#ff52d9' : '#fde047', 4);
+        emitParticles(state, sp.x, sp.y, 14, ['#fde047', '#ffffff', '#ff52d9', '#5ef2ff'], {
+          kind: sp.type === 'pinata_star' ? 'confetti' : 'star',
+          minSpeed: 80,
+          maxSpeed: 240,
+          life: 0.65,
+        });
+        addPopup(state, sp.x, sp.y - 20, sp.type === 'pinata_star' ? '★' : '✨', '#fde047', 1.25);
+        state.tickEvents.push({ type: 'bubble_pop', combo: state.combo });
       } else if (sp.type === 'frenzy_bubble') {
         state.specials.splice(i, 1);
         const stage = STAGES[state.stageIndex];
@@ -1725,6 +1914,9 @@ function checkEvolution(state) {
 
     // Refresh ecosystem cleanly when crossing realms or advancing stages!
     state.entities = isRealmChange ? [] : state.entities.slice(0, 8);
+    if (isRealmChange) {
+      populateRealmGimmicks(state);
+    }
     const spawnCount = isRealmChange ? 26 : 18;
     for (let i = 0; i < spawnCount; i++) {
       spawnCreature(state, { edgeSpawn: !isRealmChange });
@@ -1746,20 +1938,40 @@ function checkEvolution(state) {
     !state.endlessMode &&
     state.player.size >= finalStage.nextSize
   ) {
-    state.victoryTriggered = true;
-    state.phase = 'victory';
-    state.camera.flash = 0.75;
-    state.camera.flashColor = '#ffd166';
-    spawnShockwave(state, state.player.x, state.player.y, 520, '#ffd166', 12);
-    emitParticles(state, state.player.x, state.player.y, 60, ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#d946ef'], {
-      kind: 'confetti',
-      minSpeed: 140,
-      maxSpeed: 460,
-      minR: 5,
-      maxR: 12,
-      life: 1.6,
+    triggerVictoryFinale(state);
+  }
+}
+
+function stepVictoryFinale(state, dt) {
+  const palette = ['#fde047', '#38f8ff', '#ff52d9', '#7bf1a8', '#ff9e3d', '#c084fc'];
+  if (!state.finaleFireworks) state.finaleFireworks = [];
+  for (let i = state.finaleFireworks.length - 1; i >= 0; i--) {
+    state.finaleFireworks[i].life -= dt;
+    if (state.finaleFireworks[i].life <= 0) {
+      state.finaleFireworks.splice(i, 1);
+    }
+  }
+  state.finaleFireworkTimer = (state.finaleFireworkTimer || 0) - dt;
+  if (state.finaleFireworkTimer <= 0 && state.finaleFireworks.length < 8) {
+    state.finaleFireworkTimer = 0.42 + state.rng() * 0.38;
+    // Frame fireworks around the victory card so they frame the screen majestically!
+    const pickEdge = state.rng() < 0.72;
+    const xFrac = pickEdge
+      ? (state.rng() < 0.5 ? 0.08 + state.rng() * 0.22 : 0.7 + state.rng() * 0.22)
+      : 0.28 + state.rng() * 0.44;
+    const yFrac = pickEdge ? 0.14 + state.rng() * 0.68 : 0.08 + state.rng() * 0.18;
+    const col = palette[Math.floor(state.rng() * palette.length)];
+    state.finaleFireworks.push({
+      xFrac,
+      yFrac,
+      color: col,
+      radius: 105 + state.rng() * 65,
+      spokes: 12 + Math.floor(state.rng() * 6),
+      spin: state.rng() * Math.PI,
+      life: 1.45 + state.rng() * 0.45,
+      maxLife: 1.75,
     });
-    state.tickEvents.push({ type: 'victory' });
+    state.tickEvents.push({ type: 'firework_pop' });
   }
 }
 

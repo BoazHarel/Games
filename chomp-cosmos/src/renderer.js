@@ -19,6 +19,12 @@ import {
   drawBossEncounter,
   drawStarShape,
 } from './sprites.js';
+import {
+  drawRealmGimmicks,
+  drawMiniGameSpectacle,
+  drawTitleDiorama,
+  drawVictoryFinaleCanvas,
+} from './gimmicks-render.js';
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -88,6 +94,13 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.scale(dpr, dpr);
 
+    // Title Screen: Vibrant Animated Multi-Realm Live Diorama!
+    if (state.phase === 'title') {
+      drawTitleDiorama(ctx, state, width, height, t, bgImages);
+      ctx.restore();
+      return;
+    }
+
     // 1. Lush Painted Biome Backdrop + Smooth Cross-Fade Realm Transitions + Live Parallax FX
     drawHybridBackdrop(ctx, state, stage, width, height, t, bgImages, stars, seagulls, kelpStalks);
 
@@ -107,6 +120,9 @@ export function createRenderer(canvas) {
 
     // 4. Ambient Live Motes (Bubbles, Snowflakes, Golden Dust, Petals, Cosmic Sparkles)
     drawAmbientMotes(ctx, state, stage, t);
+
+    // 4b. Interactive Realm Gimmicks & World Toys (Boost Strips, Reef Currents, Cushions, Swirl Wells!)
+    drawRealmGimmicks(ctx, state, t);
 
     // 5. Vortex Gravity Ripples & Rainbow-Magnet Streams (Black Hole / Vortex Feast / Super Chomp Fever!)
     if (stage.isBlackHole || state.activeEvent?.type === 'vortex_feast' || (state.feverTimer || 0) > 0) {
@@ -173,6 +189,14 @@ export function createRenderer(canvas) {
 
     // 14. Screen-Space Foreground Polish: Vignette, Evolution Chromatic Flash & Mini-Game Shimmer
     drawScreenPolish(ctx, state, stage, width, height, t);
+
+    // 15. Mini-Game Entrance Spectacle & Celebratory Reward Shower (Icon-Only, Non-Blocking)
+    drawMiniGameSpectacle(ctx, state, width, height, t);
+
+    // 16. Stage 56/56 Grand Finale Cosmic Fireworks & Confetti Rain!
+    if (state.phase === 'victory') {
+      drawVictoryFinaleCanvas(ctx, state, width, height, t);
+    }
 
     ctx.restore();
   }

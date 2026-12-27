@@ -184,8 +184,14 @@ export function createAudioEngine() {
     const themeKey = getThemeKey(state.stageIndex);
     const theme = THEMES[themeKey];
     const inMiniGame = Boolean(state.activeEvent) || (state.feverTimer || 0) > 0;
-    const stepDur = theme.stepSec * (state.feverTimer > 0 ? 0.78 : inMiniGame ? 0.84 : state.phase === 'title' ? 1.18 : 1.0);
-    const volScale = state.phase === 'title' ? 0.55 : 1.0;
+    const isVictory = state.phase === 'victory';
+    const stepDur = theme.stepSec * (
+      isVictory ? 0.88 :
+      state.feverTimer > 0 ? 0.74 :
+      inMiniGame ? 0.78 :
+      state.phase === 'title' ? 1.15 : 1.0
+    );
+    const volScale = state.phase === 'title' ? 0.52 : 1.0;
 
     musicAccum += dt;
     if (musicAccum < stepDur) return;
@@ -195,14 +201,25 @@ export function createAudioEngine() {
     const melNote = theme.melody[idx];
     const bassNote = theme.bass[idx];
 
-    // Gentle melodic voice (filtered for warm storybook tone)
+    // Gentle melodic voice (shifts up & brighter during Mini-Games and Victory!)
     if (melNote > 0) {
-      playTone(melNote * (inMiniGame ? 1.122 : 1.0), {
-        type: theme.leadType,
-        duration: stepDur * 1.15,
-        gain: theme.leadGain * volScale,
+      playTone(melNote * (isVictory ? 1.25 : inMiniGame ? 1.189 : 1.0), {
+        type: inMiniGame ? 'triangle' : theme.leadType,
+        duration: stepDur * 1.12,
+        gain: (inMiniGame ? Math.max(0.048, theme.leadGain * 1.18) : theme.leadGain) * volScale,
         bus: 'music',
-        filterFreq: themeKey === 'cosmos' ? 1450 : 2400,
+        filterFreq: inMiniGame ? 3200 : themeKey === 'cosmos' ? 1450 : 2400,
+      });
+    }
+
+    // Energetic bouncy party-percussion pulse during Mini-Games & Fever!
+    if (inMiniGame && (idx % 2 === 0)) {
+      playTone(idx % 4 === 0 ? 115 : 540, {
+        type: idx % 4 === 0 ? 'sine' : 'triangle',
+        duration: 0.055,
+        gain: (idx % 4 === 0 ? 0.06 : 0.025) * volScale,
+        endFreq: idx % 4 === 0 ? 48 : 860,
+        bus: 'music',
       });
     }
 
@@ -334,9 +351,62 @@ export function createAudioEngine() {
           break;
         }
         case 'minigame_start': {
-          [392, 493.88, 587.33, 783.99, 987.77].forEach((f, idx) => {
-            playTone(f, { type: 'triangle', duration: 0.22, gain: 0.13, delay: idx * 0.05 });
+          // Exciting carnival/arcade fanfare entrance!
+          [392, 493.88, 587.33, 783.99, 987.77, 1174.66].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.24, gain: 0.14, delay: idx * 0.045 });
           });
+          playTone(196, { type: 'sine', duration: 0.35, gain: 0.15, endFreq: 392 });
+          break;
+        }
+        case 'minigame_end': {
+          // Big celebratory reward shower fanfare!
+          [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.28, gain: 0.14, delay: idx * 0.05 });
+          });
+          break;
+        }
+        case 'gimmick_boost': {
+          // Roaring turbo speed-strip whoosh & sci-fi warp chime!
+          playTone(210, { type: 'sawtooth', duration: 0.24, gain: 0.1, endFreq: 760, filterFreq: 1800 });
+          playTone(523.25, { type: 'triangle', duration: 0.18, gain: 0.12, endFreq: 1046.5, delay: 0.04 });
+          break;
+        }
+        case 'gimmick_boing': {
+          // Joyful springy cushion / trampoline BOING!
+          playTone(165, { type: 'sine', duration: 0.26, gain: 0.18, endFreq: 540 });
+          playTone(340, { type: 'triangle', duration: 0.2, gain: 0.12, endFreq: 720, delay: 0.05 });
+          break;
+        }
+        case 'gimmick_current': {
+          // Bubbly sparkling water/ocean jet-stream whoosh!
+          playTone(320, { type: 'sine', duration: 0.22, gain: 0.14, endFreq: 680 });
+          playTone(640, { type: 'sine', duration: 0.16, gain: 0.1, endFreq: 980, delay: 0.06 });
+          break;
+        }
+        case 'gimmick_glide': {
+          // Shimmering frosty crystalline ice-glide chime!
+          [783.99, 987.77, 1318.5].forEach((f, idx) => {
+            playTone(f, { type: 'sine', duration: 0.16, gain: 0.11, delay: idx * 0.035 });
+          });
+          break;
+        }
+        case 'gimmick_sizzle': {
+          // Playful kitchen sizzle-pop & marimba swirl!
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.12, gain: 0.11, endFreq: f * 1.15, delay: idx * 0.032 });
+          });
+          break;
+        }
+        case 'gimmick_swirl': {
+          // Mesmerizing cosmic gravity swirl chime!
+          playTone(220, { type: 'sine', duration: 0.3, gain: 0.14, endFreq: 660 });
+          playTone(440, { type: 'triangle', duration: 0.26, gain: 0.1, endFreq: 880, delay: 0.05 });
+          break;
+        }
+        case 'firework_pop': {
+          // Sparkling cosmic firework burst!
+          playTone(580, { type: 'sine', duration: 0.14, gain: 0.09, endFreq: 180 });
+          playTone(1046.5, { type: 'triangle', duration: 0.16, gain: 0.08, endFreq: 1567.98, delay: 0.05 });
           break;
         }
         case 'burp': {
@@ -365,9 +435,11 @@ export function createAudioEngine() {
           break;
         }
         case 'victory': {
-          const fanfare = [392, 523.25, 659.25, 783.99, 659.25, 1046.5, 1318.5];
+          // Grand Stage 56/56 Multiverse Victory Fanfare!
+          playTone(130.81, { type: 'sine', duration: 1.1, gain: 0.2, endFreq: 196 });
+          const fanfare = [392, 523.25, 659.25, 783.99, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
           fanfare.forEach((f, idx) => {
-            playTone(f, { type: 'triangle', duration: 0.34, gain: 0.15, delay: idx * 0.085 });
+            playTone(f, { type: 'triangle', duration: 0.38, gain: 0.15, delay: idx * 0.082 });
           });
           break;
         }

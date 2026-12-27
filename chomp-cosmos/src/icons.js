@@ -290,6 +290,20 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <path d="M31 33 L52 52 M43 43 L49 37 M48 48 L54 42" stroke="#fde047" stroke-width="5.5" stroke-linecap="round"/>
       `, cls);
 
+    case 'toybox':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffe66d"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </linearGradient>
+        </defs>
+        <path d="M12 26 L20 14 H44 L52 26 Z" fill="#ff6b9d" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+        <rect x="10" y="26" width="44" height="27" rx="7" fill="url(#${g1})" stroke="#fff" stroke-width="2.8"/>
+        <rect x="26" y="34" width="12" height="9" rx="3" fill="#38bdf8" stroke="#fff" stroke-width="2"/>
+        <path d="M32 6 L34.8 13 L42 14.5 L36.5 19 L38 26 L32 22.5 L26 26 L27.5 19 L22 14.5 L29.2 13 Z" fill="#5ef2ff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+      `, cls);
+
     case 'close':
       return wrap(`
         <path d="M18 18 L46 46 M46 18 L18 46" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
@@ -337,6 +351,14 @@ export function getEventSvg(eventType, cls = 'cc-svg') {
         <circle cx="32" cy="32" r="24" fill="rgba(255,165,40,0.28)" stroke="#ffe66d" stroke-width="3" stroke-dasharray="6 5"/>
         <path d="M32 8 L37 25 L54 27 L41 37 L45 54 L32 44 L19 54 L23 37 L10 27 L27 25 Z" fill="#ff9e00" stroke="#fff" stroke-width="2.5"/>
         <circle cx="32" cy="32" r="7" fill="#fff"/>
+      `, cls);
+
+    case 'pinata_dash':
+      return wrap(`
+        <path d="M32 6 L39 22 L56 24 L43 35 L47 52 L32 43 L17 52 L21 35 L8 24 L25 22 Z" fill="#ff52d9" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+        <circle cx="32" cy="31" r="9" fill="#fde047" stroke="#fff" stroke-width="2"/>
+        <circle cx="14" cy="14" r="3.5" fill="#38f8ff"/>
+        <circle cx="52" cy="15" r="3.5" fill="#7bf1a8"/>
       `, cls);
 
     case 'boss_encounter':

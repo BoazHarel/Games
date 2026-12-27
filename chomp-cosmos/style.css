@@ -283,6 +283,25 @@ html, body {
   border-radius: 999px;
 }
 
+.event-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 230, 109, 0.22);
+  border: 1.5px solid #ffe66d;
+  color: #fffbeb;
+  font-size: 16px;
+  font-weight: 900;
+}
+
+.event-count-star {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+}
+
 /* ---------- Evolution Toast (Shares Single Slot With Event Banner — Never Stacks!) ---------- */
 .evo-toast {
   position: fixed;
@@ -366,7 +385,7 @@ html, body {
   align-items: center;
   justify-content: center;
   padding: 14px;
-  background: radial-gradient(circle at center, rgba(6, 22, 52, 0.14), rgba(3, 12, 32, 0.52));
+  background: radial-gradient(circle at center, rgba(6, 22, 52, 0.06), rgba(3, 12, 32, 0.34));
 }
 
 .title-top-bar {
@@ -383,18 +402,18 @@ html, body {
 .title-card,
 .end-card,
 .atlas-card {
-  width: min(670px, 94vw);
-  padding: 22px 26px 22px;
+  width: min(630px, 92vw);
+  padding: 20px 24px 20px;
   border-radius: 34px;
-  background: linear-gradient(155deg, rgba(10, 40, 82, 0.84), rgba(24, 14, 68, 0.88));
-  border: 3px solid rgba(135, 246, 255, 0.56);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52), 0 0 44px rgba(56, 248, 255, 0.25), inset 0 2px 12px rgba(255, 255, 255, 0.18);
+  background: linear-gradient(155deg, rgba(10, 38, 80, 0.72), rgba(24, 14, 68, 0.78));
+  border: 3px solid rgba(135, 246, 255, 0.62);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.46), 0 0 44px rgba(56, 248, 255, 0.28), inset 0 2px 12px rgba(255, 255, 255, 0.22);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 13px;
   text-align: center;
 }
 
@@ -592,7 +611,41 @@ html, body {
   transform: scale(0.95);
 }
 
+.toybox-btn {
+  height: 70px;
+  min-width: 82px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 3.5px solid #fff7c2;
+  background: linear-gradient(180deg, #fde047 0%, #f59e0b 58%, #d97706 100%);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 10px 26px rgba(245, 158, 11, 0.48), inset 0 3px 10px rgba(255, 255, 255, 0.52);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.toybox-btn .cc-svg {
+  width: 42px;
+  height: 42px;
+}
+
+.toybox-btn:hover {
+  transform: scale(1.07);
+  box-shadow: 0 14px 32px rgba(253, 224, 71, 0.65), inset 0 3px 12px rgba(255, 255, 255, 0.65);
+}
+
+.toybox-btn:active {
+  transform: scale(0.95);
+}
+
 /* ---------- Visual 56-Stage Evolution Atlas Museum Modal ---------- */
+#overlay-atlas {
+  z-index: 40;
+}
+
 .atlas-card {
   width: min(860px, 95vw);
   max-height: 92vh;
@@ -635,10 +688,46 @@ html, body {
   gap: 10px;
 }
 
-.atlas-key-btn.active {
-  border-color: #fde047;
-  background: rgba(253, 224, 71, 0.35);
-  box-shadow: 0 0 22px rgba(253, 224, 71, 0.65);
+.atlas-key-pill {
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 2.5px solid #fde047;
+  background: linear-gradient(160deg, rgba(161, 98, 7, 0.72), rgba(124, 45, 18, 0.85));
+  color: #fffbeb;
+  font-size: 18px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34), 0 0 18px rgba(253, 224, 71, 0.35), inset 0 2px 6px rgba(255, 255, 255, 0.24);
+  transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.atlas-key-pill:hover {
+  transform: scale(1.07);
+}
+
+.atlas-key-pill.active {
+  border-color: #ffffff;
+  background: linear-gradient(135deg, #fde047, #f59e0b, #ec4899);
+  color: #1e1b4b;
+  box-shadow: 0 0 28px rgba(253, 224, 71, 0.85), 0 0 42px rgba(236, 72, 153, 0.45);
+}
+
+.atlas-key-pill.nudge {
+  animation: keyNudge 0.45s ease-in-out 2;
+}
+
+.atlas-key-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+}
+
+.atlas-key-num {
+  letter-spacing: 0.02em;
 }
 
 .atlas-realm-tabs {
@@ -859,17 +948,99 @@ html, body {
   pointer-events: none;
 }
 
-/* End / Victory Cards */
+/* End / Stage 56 Grand Finale Victory Cards */
+.victory-card {
+  position: relative;
+  overflow: hidden;
+  width: min(650px, 92vw);
+  padding: 24px 28px 26px;
+  border: 4px solid #fde047;
+  background: radial-gradient(circle at 50% 24%, rgba(88, 28, 135, 0.9), rgba(15, 23, 66, 0.92) 65%, rgba(8, 10, 34, 0.95));
+  box-shadow: 0 26px 72px rgba(0, 0, 0, 0.6), 0 0 64px rgba(253, 224, 71, 0.55), inset 0 2px 18px rgba(255, 248, 196, 0.3);
+}
+
+.victory-rays {
+  position: absolute;
+  inset: -45%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(253, 224, 71, 0.14) 0deg 14deg,
+    rgba(56, 248, 255, 0.04) 14deg 28deg
+  );
+  animation: spinSlow 18s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.victory-card > *:not(.victory-rays) {
+  position: relative;
+  z-index: 1;
+}
+
+.victory-crown-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(253, 224, 71, 0.28), rgba(245, 158, 11, 0.34));
+  border: 2.5px solid #fde047;
+  box-shadow: 0 0 26px rgba(253, 224, 71, 0.55);
+  animation: floatSlow 2.6s ease-in-out infinite;
+}
+
+.victory-crown-top {
+  width: 38px;
+  height: 38px;
+  display: inline-flex;
+}
+
+.victory-stage-pill {
+  font-size: 26px;
+  font-weight: 900;
+  color: #fffbeb;
+  text-shadow: 0 2px 10px rgba(245, 158, 11, 0.85);
+}
+
 .end-icons {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 16px;
 }
 
 .end-icon-svg {
-  width: 64px;
-  height: 64px;
+  width: 68px;
+  height: 68px;
+}
+
+.victory-icons-hero .end-icon-svg {
+  width: 82px;
+  height: 82px;
+  filter: drop-shadow(0 6px 18px rgba(253, 224, 71, 0.55));
+}
+
+.victory-icons-hero .end-icon-hero-center {
+  width: 112px;
+  height: 112px;
+  padding: 10px;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(253, 224, 71, 0.42), rgba(192, 132, 252, 0.22) 65%, transparent 100%);
+  border: 3px solid #fde047;
+  box-shadow: 0 0 36px rgba(253, 224, 71, 0.7);
+  animation: comboPulse 0.9s ease-in-out infinite alternate;
+}
+
+.victory-score-pill {
+  padding: 6px 26px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.62);
+  border: 2.5px solid rgba(253, 224, 71, 0.72);
+  box-shadow: 0 0 22px rgba(253, 224, 71, 0.35);
+}
+
+.action-toybox {
+  background: linear-gradient(180deg, #fde047, #d97706);
 }
 
 .end-score {
@@ -959,6 +1130,17 @@ html, body {
 @keyframes popBounceTop {
   0% { transform: translateX(-50%) scale(0.5); opacity: 0; }
   100% { transform: translateX(-50%) scale(1); opacity: 1; }
+}
+
+@keyframes spinSlow {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes keyNudge {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.18) rotate(-8deg); }
+  65% { transform: scale(1.18) rotate(8deg); }
 }
 
 /* ---------- Phone Landscape & Compact Heights (844x390 & 667x375) ---------- */
@@ -1152,6 +1334,73 @@ html, body {
   .play-btn .cc-svg {
     width: 26px;
     height: 26px;
+  }
+
+  .toybox-btn {
+    height: 44px;
+    min-width: 56px;
+    padding: 6px 12px;
+  }
+
+  .toybox-btn .cc-svg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .atlas-key-pill {
+    height: 36px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  .atlas-key-icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .victory-card {
+    padding: 12px 18px 14px;
+    gap: 8px;
+  }
+
+  .victory-crown-top {
+    width: 24px;
+    height: 24px;
+  }
+
+  .victory-stage-pill {
+    font-size: 18px;
+  }
+
+  .victory-icons-hero .end-icon-svg {
+    width: 48px;
+    height: 48px;
+  }
+
+  .victory-icons-hero .end-icon-hero-center {
+    width: 64px;
+    height: 64px;
+    padding: 5px;
+  }
+
+  .end-score {
+    font-size: 26px;
+  }
+
+  .end-star {
+    width: 26px;
+    height: 26px;
+  }
+
+  .action-btn {
+    height: 44px;
+    min-width: 62px;
+    padding: 6px 14px;
+  }
+
+  .action-btn .cc-svg {
+    width: 24px;
+    height: 24px;
   }
 
   .atlas-card {
