@@ -38,8 +38,9 @@ export function createInitialState({
 } = {}) {
   const rng = createRng(seed);
   const stage = STAGES[0];
-  const worldW = Math.round(viewportWidth * 2.2);
-  const worldH = Math.round(viewportHeight * 1.85);
+  const compactPhone = viewportHeight <= 460;
+  const worldW = compactPhone ? Math.round(Math.max(1220, viewportWidth * 1.48)) : Math.round(viewportWidth * 2.2);
+  const worldH = compactPhone ? Math.round(Math.max(600, viewportHeight * 1.55)) : Math.round(viewportHeight * 1.85);
 
   const state = {
     mode,
@@ -299,16 +300,17 @@ export function spawnCreature(state, opts = {}) {
 
   let x = opts.x;
   let y = opts.y;
+  const topSafeY = state.viewportHeight <= 460 ? Math.max(150, Math.round(state.worldH * 0.34)) : 80;
   if (x == null || y == null) {
     const safeDist = isPredator ? 360 : 170;
     for (let tries = 0; tries < 10; tries++) {
       if (opts.edgeSpawn) {
         const fromLeft = rng() < 0.5;
         x = fromLeft ? 40 + rng() * 90 : state.worldW - 40 - rng() * 90;
-        y = 70 + rng() * (state.worldH - 140);
+        y = topSafeY + rng() * Math.max(80, state.worldH - topSafeY - 70);
       } else {
         x = 80 + rng() * (state.worldW - 160);
-        y = 80 + rng() * (state.worldH - 160);
+        y = topSafeY + rng() * Math.max(80, state.worldH - topSafeY - 80);
       }
       if (stage.biome === 'sky') {
         const surfY = state.worldH * stage.surfaceYRatio;
@@ -362,7 +364,22 @@ export function spawnCreature(state, opts = {}) {
 }
 
 function populateWorld(state, count) {
-  for (let i = 0; i < count; i++) {
+  // Always seed a lively neighborhood around the hero so even compact phone viewports feel lush immediately!
+  const isCompact = state.viewportHeight <= 460;
+  const topSafeY = isCompact ? Math.max(195, Math.round(state.worldH * 0.38)) : 75;
+  const nearCount = Math.min(8, Math.floor(count * 0.35));
+  for (let i = 0; i < nearCount; i++) {
+    const a = isCompact
+      ? (-0.18 + (i / Math.max(1, nearCount - 1)) * (Math.PI + 0.36)) // Open left/bottom/right playable carpet arc below phone HUD!
+      : ((i / nearCount) * Math.PI * 2 + state.rng() * 0.45);
+    const dist = 155 + state.rng() * 195;
+    spawnCreature(state, {
+      forcePrey: i < nearCount - 1,
+      x: clamp(state.player.x + Math.cos(a) * dist, 75, state.worldW - 75),
+      y: clamp(state.player.y + Math.sin(a) * dist, topSafeY, state.worldH - 75),
+    });
+  }
+  for (let i = nearCount; i < count; i++) {
     spawnCreature(state, { edgeSpawn: false });
   }
 }
@@ -682,18 +699,19 @@ export function stepSimulation(state, rawDt) {
     player.size = player.targetSize;
   }
 
-  // Handle Dash trigger
+  // Handle Dash trigger (realm-specific tactile dash burst!)
   if (state.input.dashRequested && player.dashCooldown <= 0 && player.dashEnergy >= 0.35) {
     player.dashTimer = 0.44;
     player.dashCooldown = 0.68;
     player.dashEnergy = Math.max(0, player.dashEnergy - 0.46);
     state.tickEvents.push({ type: 'dash' });
     spawnShockwave(state, player.x, player.y, getPlayerVisualRadius(state) * 2.4, stage.accent, 4);
-    emitParticles(state, player.x, player.y, 14, [stage.accent, '#ffffff', stage.accentAlt], {
-      kind: stage.isSpace ? 'star' : 'bubble',
-      minSpeed: 80,
-      maxSpeed: 240,
-      life: 0.55,
+    const dashFx = getRealmParticleTheme(stage);
+    emitParticles(state, player.x, player.y, 16, dashFx.colors, {
+      kind: dashFx.dashKind,
+      minSpeed: 85,
+      maxSpeed: 260,
+      life: 0.58,
     });
   }
   state.input.dashRequested = false;
@@ -765,14 +783,16 @@ export function stepSimulation(state, rawDt) {
   if (player.trail.length > 22) player.trail.shift();
   for (const pt of player.trail) pt.age += dt;
 
-  // Cosmetic & Dash Trail Sparkles!
+  // Distinct Tactile Realm & Cosmetic Movement Trails!
   const trailEmitChance = (player.dashTimer > 0 || state.activeEvent?.type === 'rainbow_rush')
-    ? 0.7
-    : speed > 70
-      ? 0.28
-      : 0.08;
+    ? 0.78
+    : speed > 65
+      ? 0.38
+      : 0.1;
   if (state.rng() < trailEmitChance) {
     const trailKind = state.selectedTrail;
+    const realmFx = getRealmParticleTheme(stage);
+    const useRealmNative = state.activeEvent?.type !== 'rainbow_rush' && (trailKind === 'bubbles' || speed > 140);
     const colors = state.activeEvent?.type === 'rainbow_rush' || trailKind === 'rainbow'
       ? ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#c77dff']
       : trailKind === 'stardust'
@@ -781,19 +801,21 @@ export function stepSimulation(state, rawDt) {
           ? ['#ff52d9', '#38f8ff', '#a855f7']
           : trailKind === 'galaxy'
             ? ['#c026d3', '#38f8ff', '#fde047']
-            : [stage.accent, '#ffffff', '#bae6fd'];
-    const pKind = (trailKind === 'stardust' || trailKind === 'galaxy' || stage.isSpace)
-      ? 'star'
-      : trailKind === 'bubbles'
-        ? 'bubble'
+            : realmFx.colors;
+    const pKind = useRealmNative
+      ? realmFx.moveKind
+      : (trailKind === 'stardust' || trailKind === 'galaxy' || stage.isSpace)
+        ? 'star'
         : 'spark';
-    emitParticles(state, player.x - Math.cos(player.angle) * 22, player.y - Math.sin(player.angle) * 22, 1, colors, {
+    emitParticles(state, player.x - Math.cos(player.angle) * 24, player.y - Math.sin(player.angle) * 24, stage.trailFx === 'ice' ? 2 : 1, colors, {
       kind: pKind,
-      minSpeed: 12,
-      maxSpeed: 58,
-      minR: 3,
-      maxR: 7.5,
-      life: 0.48,
+      angle: player.angle + Math.PI,
+      spread: stage.trailFx === 'ice' || stage.trailFx === 'wheels' ? 1.1 : 1.6,
+      minSpeed: 18,
+      maxSpeed: stage.trailFx === 'ice' || stage.trailFx === 'wheels' ? 95 : 62,
+      minR: 3.2,
+      maxR: 7.8,
+      life: 0.52,
     });
   }
 
@@ -812,15 +834,16 @@ export function stepSimulation(state, rawDt) {
   // Update specials (Pearls, Rainbow Stars, Treasure Chests/Clams, Comet Rings, Supernova Nodes)
   stepSpecials(state, dt);
 
-  // Maintain healthy ecosystem density (clean & spacious in cosmic black-hole stages!)
-  const desiredCount = stage.isBlackHole ? 16 : 24;
-  if (state.entities.length < desiredCount && state.rng() < dt * 4.0) {
+  // Maintain healthy ecosystem density (lively on phone landscape too, spacious in cosmic black-hole stages!)
+  const isCompactView = state.viewportHeight <= 460;
+  const desiredCount = stage.isBlackHole ? 16 : isCompactView ? 28 : 25;
+  if (state.entities.length < desiredCount && state.rng() < dt * 4.5) {
     spawnCreature(state, { edgeSpawn: true });
   }
 
   // Ensure there are ALWAYS plenty of edible snacks near the player (never starve!)
   const edibleCount = state.entities.filter((e) => isEntityEdible(state, e)).length;
-  if (edibleCount < (stage.isBlackHole ? 9 : 10)) {
+  if (edibleCount < (stage.isBlackHole ? 9 : isCompactView ? 12 : 10)) {
     spawnCreature(state, { forcePrey: true, edgeSpawn: true });
   }
 
@@ -830,7 +853,8 @@ export function stepSimulation(state, rawDt) {
   // Smooth camera with subtle look-ahead & cinematic evolution zoom-out pulse
   const lookAheadX = player.vx * 0.22;
   const lookAheadY = player.vy * 0.16;
-  const desiredZoom = Math.max(0.56, stage.cameraZoom - state.camera.zoomPulse);
+  const phoneZoomBoost = isCompactView ? 0.14 : 0;
+  const desiredZoom = Math.max(0.58, stage.cameraZoom + phoneZoomBoost - state.camera.zoomPulse);
   state.camera.zoom += (desiredZoom - state.camera.zoom) * Math.min(1, dt * 3.0);
 
   const halfViewW = (state.viewportWidth * 0.5) / state.camera.zoom;
@@ -1194,9 +1218,10 @@ function stepCreatures(state, dt) {
     e.y += e.vy * dt;
 
     const margin = 45;
+    const topMargin = state.viewportHeight <= 460 ? Math.max(195, Math.round(state.worldH * 0.38)) : margin;
     if (e.x < margin) { e.x = margin; e.vx = Math.abs(e.vx); }
     if (e.x > state.worldW - margin) { e.x = state.worldW - margin; e.vx = -Math.abs(e.vx); }
-    if (e.y < margin) { e.y = margin; e.vy = Math.abs(e.vy); }
+    if (e.y < topMargin) { e.y = topMargin; e.vy = Math.abs(e.vy); }
     if (e.y > state.worldH - margin) { e.y = state.worldH - margin; e.vy = -Math.abs(e.vy); }
 
     // Keep aquatic swimmers under the ocean waves and sky flyers above in Sky Breach!
@@ -1294,20 +1319,21 @@ function eatCreature(state, e, index, fromChain = false) {
     state.activeEvent.collected++;
   }
 
-  // Tactile bite ripple & particle burst!
+  // Tactile bite ripple & realm-specific chomp particle burst!
+  const realmFx = getRealmParticleTheme(stage);
   if (!fromChain) {
     spawnShockwave(state, e.x, e.y, Math.max(36, e.radius * 1.8), e.palette[0], 3.5);
   }
   emitParticles(state, e.x, e.y, 12, [...e.palette, '#ffffff'], {
-    kind: stage.isSpace ? 'star' : 'spark',
-    minSpeed: 70,
-    maxSpeed: 240,
-    life: 0.6,
+    kind: realmFx.chompKind,
+    minSpeed: 75,
+    maxSpeed: 245,
+    life: 0.62,
   });
-  emitParticles(state, e.x, e.y, 5, ['#ffffff', stage.accent], {
-    kind: 'bubble',
-    minSpeed: 30,
-    maxSpeed: 115,
+  emitParticles(state, e.x, e.y, 6, realmFx.colors, {
+    kind: realmFx.moveKind,
+    minSpeed: 35,
+    maxSpeed: 135,
     life: 0.72,
   });
 
@@ -1650,6 +1676,27 @@ function stepParticles(state, dt) {
     }
     pop.y += pop.vy * dt;
     pop.vy *= 0.94;
+  }
+}
+
+function getRealmParticleTheme(stage) {
+  switch (stage.trailFx) {
+    case 'ice':
+      return { moveKind: 'ice_shaving', chompKind: 'ice_shaving', dashKind: 'ice_shaving', colors: ['#ffffff', '#e0f2fe', '#7dd3fc', '#38bdf8'] };
+    case 'livingroom':
+      return { moveKind: 'dust', chompKind: 'confetti', dashKind: 'confetti', colors: ['#fef3c7', '#fbbf24', '#fb7185', '#38f8ff', '#a78bfa'] };
+    case 'wheels':
+      return { moveKind: 'exhaust', chompKind: 'exhaust', dashKind: 'exhaust', colors: ['#fde047', '#fb923c', '#ff595e', '#e2e8f0'] };
+    case 'kitchen':
+      return { moveKind: 'sprinkle', chompKind: 'sprinkle', dashKind: 'sprinkle', colors: ['#fde047', '#f472b6', '#38bdf8', '#4ade80', '#ffffff'] };
+    case 'world':
+      return { moveKind: 'wake', chompKind: 'star', dashKind: 'wake', colors: ['#ffffff', '#bae6fd', '#fde047', '#67e8f9'] };
+    case 'sky':
+      return { moveKind: 'dust', chompKind: 'star', dashKind: 'star', colors: ['#ffffff', '#fef08a', '#bae6fd', '#f9a8d4'] };
+    case 'cosmos':
+      return { moveKind: 'star', chompKind: 'star', dashKind: 'star', colors: ['#38f8ff', '#c084fc', '#fde047', '#f472b6'] };
+    default:
+      return { moveKind: 'bubble', chompKind: 'spark', dashKind: 'bubble', colors: ['#ffffff', stage.accent || '#5ef2ff', '#bae6fd'] };
   }
 }
 

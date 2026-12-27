@@ -10,6 +10,7 @@
 
 import { REALMS, STAGES } from './stages.js';
 import { getPlayerVisualRadius, isEntityEdible, isEntityDangerous } from './sim.js';
+import { areSpritesLoaded } from './sprite-art.js';
 import {
   drawPlayerCreature,
   drawNpcCreature,
@@ -135,7 +136,7 @@ export function createRenderer(canvas) {
     for (const e of state.entities) {
       const edible = isEntityEdible(state, e);
       const dangerous = isEntityDangerous(state, e);
-      drawNpcCreature(ctx, e, edible, dangerous, t);
+      drawNpcCreature(ctx, e, edible, dangerous, t, stage.isTopDown);
     }
 
     // 11. Hero Player Character (56 Bespoke Forms + Wearable Hats!)
@@ -175,6 +176,7 @@ export function createRenderer(canvas) {
     resize,
     render,
     areImagesLoaded,
+    areSpritesLoaded,
   };
 }
 
@@ -232,7 +234,7 @@ function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagull
   }
 
   // Subtle readability scrim so brightly colored animated game sprites ALWAYS pop sharply!
-  const scrimAlpha = stage.isSpace ? 0.14 : (stage.biome === 'livingroom' || stage.biome === 'kitchen' || stage.biome === 'ice') ? 0.12 : 0.08;
+  const scrimAlpha = stage.isSpace ? 0.12 : stage.isTopDown ? 0.06 : 0.08;
   ctx.fillStyle = `rgba(4, 14, 34, ${scrimAlpha})`;
   ctx.fillRect(0, 0, w, h);
 
@@ -343,25 +345,42 @@ function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagull
       ctx.stroke();
     }
   } else if (stage.biome === 'ice') {
-    // Shimmering icy aurora glow pulse along top!
-    const ag = ctx.createLinearGradient(0, 0, w, h * 0.3);
-    ag.addColorStop(0, `rgba(56, 248, 255, ${0.08 + Math.sin(t * 1.4) * 0.04})`);
-    ag.addColorStop(0.5, `rgba(123, 241, 168, ${0.1 + Math.cos(t * 1.1) * 0.05})`);
-    ag.addColorStop(1, 'rgba(168, 85, 247, 0.06)');
-    ctx.fillStyle = ag;
-    ctx.fillRect(0, 0, w, h * 0.34);
-  } else if (stage.biome === 'livingroom' || stage.biome === 'wheels' || stage.biome === 'kitchen') {
-    // Warm golden sunlit diagonal light beams!
+    // Subtle shimmering icy reflection bands sweeping softly across the top-down rink surface!
+    const sheenX = ((t * 48) % (w + 420)) - 210;
+    const sg = ctx.createLinearGradient(sheenX, 0, sheenX + 260, h);
+    sg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    sg.addColorStop(0.5, 'rgba(224, 249, 255, 0.11)');
+    sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(0, 0, w, h);
+  } else if (stage.biome === 'world') {
+    // Gentle sunlit ocean glints shimmering across the top-down storybook world map!
     ctx.save();
-    for (let i = 0; i < 4; i++) {
-      const rx = w * (0.2 + i * 0.22) + Math.sin(t * 0.4 + i) * 26;
-      const rg = ctx.createLinearGradient(rx, 0, rx + 140, h * 0.78);
-      rg.addColorStop(0, 'rgba(255, 248, 200, 0.14)');
-      rg.addColorStop(1, 'rgba(255, 248, 200, 0)');
+    for (let i = 0; i < 14; i++) {
+      const gx = ((i * 197 + t * 12) % (w - 80)) + 40;
+      const gy = ((i * 113 + 70) % (h - 120)) + 60;
+      const pulse = Math.max(0, Math.sin(t * 2.4 + i * 1.7));
+      if (pulse < 0.2) continue;
+      ctx.strokeStyle = `rgba(255, 252, 224, ${pulse * 0.34})`;
+      ctx.lineWidth = 2;
+      const len = 8 + pulse * 10;
+      ctx.beginPath();
+      ctx.moveTo(gx - len, gy); ctx.lineTo(gx + len, gy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  } else if (stage.biome === 'livingroom' || stage.biome === 'wheels' || stage.biome === 'kitchen') {
+    // Soft warm sunlit diagonal light glints across top-down surfaces!
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const rx = w * (0.22 + i * 0.28) + Math.sin(t * 0.35 + i) * 20;
+      const rg = ctx.createLinearGradient(rx, 0, rx + 180, h * 0.8);
+      rg.addColorStop(0, 'rgba(255, 248, 210, 0.08)');
+      rg.addColorStop(1, 'rgba(255, 248, 210, 0)');
       ctx.fillStyle = rg;
       ctx.beginPath();
-      ctx.moveTo(rx - 45, 0); ctx.lineTo(rx + 45, 0);
-      ctx.lineTo(rx + 200, h * 0.8); ctx.lineTo(rx + 60, h * 0.8);
+      ctx.moveTo(rx - 40, 0); ctx.lineTo(rx + 40, 0);
+      ctx.lineTo(rx + 220, h * 0.8); ctx.lineTo(rx + 90, h * 0.8);
       ctx.closePath();
       ctx.fill();
     }
@@ -498,6 +517,63 @@ function drawPlayerTrail(ctx, state, stage) {
   const isRainbow = state.activeEvent?.type === 'rainbow_rush' || state.selectedTrail === 'rainbow';
   const kind = state.selectedTrail || 'bubbles';
 
+  // Realm-distinct surface trails for top-down realms!
+  if (!isRainbow && kind === 'bubbles') {
+    if (stage.trailFx === 'ice') {
+      // Crisp twin skate / puck carve arcs on the painted hockey ice!
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 1; i < trail.length; i++) {
+        const a = trail[i - 1], b = trail[i];
+        const frac = i / trail.length;
+        ctx.strokeStyle = `rgba(235, 252, 255, ${frac * 0.55})`;
+        ctx.lineWidth = Math.max(1.5, frac * 6.5);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    if (stage.trailFx === 'wheels') {
+      // Twin tire tread tracks + subtle golden exhaust shimmer!
+      ctx.save();
+      ctx.lineCap = 'round';
+      for (let i = 1; i < trail.length; i++) {
+        const a = trail[i - 1], b = trail[i];
+        const frac = i / trail.length;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = (-dy / len) * (b.r * 0.52);
+        const ny = (dx / len) * (b.r * 0.52);
+        ctx.strokeStyle = `rgba(30, 41, 59, ${frac * 0.28})`;
+        ctx.lineWidth = Math.max(2, frac * 5.2);
+        ctx.beginPath();
+        ctx.moveTo(a.x + nx, a.y + ny); ctx.lineTo(b.x + nx, b.y + ny);
+        ctx.moveTo(a.x - nx, a.y - ny); ctx.lineTo(b.x - nx, b.y - ny);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+    if (stage.trailFx === 'world') {
+      // Silky white ocean wake chevrons behind countries & ships on the World Map!
+      ctx.save();
+      for (let i = 0; i < trail.length; i += 2) {
+        const pt = trail[i];
+        const frac = i / trail.length;
+        ctx.strokeStyle = `rgba(224, 249, 255, ${frac * 0.5})`;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * (1.25 - frac * 0.55), 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+  }
+
   for (let i = 0; i < trail.length; i++) {
     const pt = trail[i];
     const frac = i / trail.length;
@@ -546,6 +622,43 @@ function drawParticles(ctx, state) {
       ctx.fillStyle = 'rgba(255,255,255,0.68)';
       ctx.beginPath();
       ctx.arc(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.25, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'ice_shaving') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, p.r * 1.45, p.r * 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'exhaust') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(Math.atan2(p.vy, p.vx));
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.moveTo(p.r * 1.6, 0);
+      ctx.lineTo(-p.r, -p.r * 0.65);
+      ctx.lineTo(-p.r * 0.4, 0);
+      ctx.lineTo(-p.r, p.r * 0.65);
+      ctx.closePath();
+      ctx.fill();
+    } else if (p.kind === 'sprinkle') {
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.life * 7);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.roundRect(-p.r * 1.15, -p.r * 0.42, p.r * 2.3, p.r * 0.84, p.r * 0.42);
+      ctx.fill();
+    } else if (p.kind === 'wake') {
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * (1.8 - p.alpha * 0.7), 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (p.kind === 'dust') {
+      ctx.fillStyle = p.color;
+      ctx.globalAlpha = p.alpha * 0.68;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 1.15, 0, Math.PI * 2);
       ctx.fill();
     } else if (p.kind === 'star') {
       drawStarShape(ctx, p.x, p.y, p.r * 1.28, p.color);

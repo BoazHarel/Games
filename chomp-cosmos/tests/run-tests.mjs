@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { REALMS, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
+import { SPRITE_KEYS } from '../src/sprite-art.js';
 import {
   EAT_RATIO,
   DANGER_RATIO,
@@ -101,6 +102,31 @@ test('All 10 painted WebP biome backdrops exist, are unique by SHA-256, and stay
     totalBytes += buf.length;
   }
   assert.ok(totalBytes < 2.5 * 1024 * 1024, `All 10 backdrops combined should stay fast for GitHub Pages (${(totalBytes / 1024).toFixed(1)} KB)`);
+});
+
+test('All 42 illustrated RGBA WebP sprites exist, are unique by SHA-256, and stay lightweight', () => {
+  assert.equal(SPRITE_KEYS.length, 42, 'Expected 42 illustrated RGBA WebP sprites');
+  const seenHashes = new Set();
+  let totalBytes = 0;
+  for (const key of SPRITE_KEYS) {
+    const p = path.join(gameDir, 'assets/sprites', `${key}.webp`);
+    assert.ok(fs.existsSync(p), `Missing sprite asset: assets/sprites/${key}.webp`);
+    const buf = fs.readFileSync(p);
+    assert.ok(buf.length >= 2 * 1024, `Sprite ${key}.webp too small (${buf.length} bytes)`);
+    assert.ok(buf.length <= 80 * 1024, `Sprite ${key}.webp should stay lightweight (${buf.length} bytes)`);
+    assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF', `Sprite ${key}.webp must be valid WebP RIFF`);
+    assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP', `Sprite ${key}.webp must be valid WEBP`);
+    const hash = crypto.createHash('sha256').update(buf).digest('hex');
+    assert.ok(!seenHashes.has(hash), `Duplicate sprite hash detected for ${key}.webp`);
+    seenHashes.add(hash);
+    totalBytes += buf.length;
+  }
+  assert.ok(totalBytes < 1.2 * 1024 * 1024, `All 42 sprites combined should stay lightweight (${(totalBytes / 1024).toFixed(1)} KB)`);
+  // Non-swimming realms must be explicitly top-down grounded
+  for (const id of ['livingroom', 'ice', 'wheels', 'kitchen', 'world']) {
+    const realm = REALMS.find((r) => r.id === id);
+    assert.ok(realm && realm.isTopDown, `Realm '${id}' should be marked isTopDown: true`);
+  }
 });
 
 test('50+ (56) distinct stages across 10 realms including weird & funny stages satisfy all invariants', () => {
