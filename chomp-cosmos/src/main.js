@@ -297,10 +297,13 @@ function renderAtlas() {
         aria-label="Stage ${st.index + 1}"
       >
         <span class="atlas-stage-num">#${st.index + 1}</span>
-        <span class="atlas-stage-sticker${unlocked ? '' : ' mystery-silhouette'}">${makeStickerImg(st.index)}</span>
         ${unlocked
-          ? `<span class="atlas-jump-badge">${getUiIconSvg('play')}</span>`
-          : `<span class="atlas-mystery-q">?</span><span class="cosmetic-lock">${getUiIconSvg('lock')}</span>`
+          ? `<span class="atlas-pedestal"><span class="atlas-stage-sticker">${makeStickerImg(st.index)}</span></span>
+             <span class="atlas-jump-badge">${getUiIconSvg('play')}</span>`
+          : `<span class="atlas-mystery-medallion">
+               <span class="atlas-mystery-q">?</span>
+             </span>
+             <span class="cosmetic-lock">${getUiIconSvg('lock')}</span>`
         }
       </button>
     `;

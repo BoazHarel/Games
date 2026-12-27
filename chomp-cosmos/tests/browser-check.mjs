@@ -178,11 +178,11 @@ async function main() {
     const stageCount = await page.evaluate(() => window.__CHOMP__.STAGES.length);
     assert.ok(stageCount >= 50, `Browser sees ${stageCount} stages (>= 50)`);
 
-    // Test Cosmetics picker & Evolution Atlas Museum modal (with mixed unlocked + mystery silhouettes!)
+    // Test Cosmetics picker & Evolution Atlas Museum modal (with mixed unlocked + clean mystery medallion!)
     await page.click('[data-hat="crown"]');
     await page.click('[data-trail="rainbow"]');
     await page.evaluate(() => {
-      // Simulate a player who reached stage 28 so Atlas showcases unlocked Pixar stickers + mystery silhouettes!
+      // Simulate a player who reached stage 28 so Atlas showcases 5 unlocked Pixar vehicles + 1 clean mystery medallion!
       window.__CHOMP__.progress.maxStageReached = 27;
       window.__CHOMP__.progress.sandboxAllUnlocked = false;
     });
@@ -190,11 +190,31 @@ async function main() {
     await page.waitForSelector('#overlay-atlas', { state: 'visible' });
     const tabCount = await page.locator('#atlas-realm-tabs .realm-tab').count();
     assert.equal(tabCount, 10, 'Atlas shows all 10 realm tabs');
-    // Jump to Wheels realm tab (#4) to show 5 unlocked + 1 mystery silhouette!
+    // Jump to Wheels realm tab (#4) to capture mixed unlocked + locked mystery card!
     await page.evaluate(() => window.__CHOMP__.selectAtlasRealm(4));
-    await page.waitForTimeout(180);
+    await page.waitForTimeout(160);
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'atlas-1340x800.png') });
+      // Also capture EVERY realm tab's unlocked museum cards (atlas-<realm>-1340x800.png) & verify zero clipping!
+      await page.evaluate(() => { window.__CHOMP__.progress.sandboxAllUnlocked = true; });
+      const realmList = await page.evaluate(() => window.__CHOMP__.REALMS.map((r) => ({ idx: r.index, id: r.id })));
+      for (const rm of realmList) {
+        await page.evaluate((idx) => window.__CHOMP__.selectAtlasRealm(idx), rm.idx);
+        await page.waitForTimeout(90);
+        const cardsOk = await page.evaluate(() => {
+          const cards = Array.from(document.querySelectorAll('#atlas-stage-grid .atlas-stage-card'));
+          return cards.length >= 5 && cards.every((c) => {
+            const cr = c.getBoundingClientRect();
+            const ped = c.querySelector('.atlas-pedestal, .atlas-mystery-medallion');
+            if (!ped) return false;
+            const pr = ped.getBoundingClientRect();
+            return pr.left >= cr.left - 1 && pr.right <= cr.right + 1 && pr.top >= cr.top - 1 && pr.bottom <= cr.bottom + 1;
+          });
+        });
+        assert.ok(cardsOk, `Atlas realm tab '${rm.id}' cards must fit cleanly without clipping`);
+        await page.screenshot({ path: path.join(proofDir, `atlas-${rm.id}-1340x800.png`) });
+      }
+      await page.evaluate(() => { window.__CHOMP__.progress.sandboxAllUnlocked = false; });
     }
     await page.click('#btn-atlas-close');
     await page.waitForSelector('#overlay-atlas', { state: 'hidden' });

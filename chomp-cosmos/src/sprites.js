@@ -238,31 +238,77 @@ export function clearStickerCache() {
   stickerCache.clear();
 }
 /**
- * Renders a crisp, glossy 112x112 transparent PNG sticker of ANY of the 56 stages
- * preferring the Pixar illustrated RGBA sprite when decoded, falling back smoothly
- * to the live procedural renderer (cached once per stage!).
+ * Renders a crisp, high-DPI 160x160 transparent PNG sticker of ANY of the 56 stages.
+ * Prefers the Pixar illustrated RGBA WebP sprite when decoded, falls back cleanly to
+ * the procedural renderer, and auto-trims + centers the tight opaque bounding box so
+ * every single one of the 56 stages fills its Atlas museum pedestal uniformly with
+ * zero clipping and zero tiny icons!
  */
 export function getStageStickerDataUrl(stageIndex) {
   if (stickerCache.has(stageIndex)) return stickerCache.get(stageIndex);
   if (typeof document === 'undefined') return '';
   const stage = STAGES[stageIndex] || STAGES[0];
-  const c = document.createElement('canvas');
-  c.width = 112;
-  c.height = 112;
-  const g = c.getContext('2d');
-  if (!g) return '';
-  g.save();
-  g.translate(56, 56);
+
+  const scratchSize = 240;
+  const scratch = document.createElement('canvas');
+  scratch.width = scratchSize;
+  scratch.height = scratchSize;
+  const sg = scratch.getContext('2d');
+  if (!sg) return '';
+
   const heroArt = HERO_SPRITE_MAP[stage.heroShape];
   const sprImg = heroArt ? getLoadedSprite(heroArt.key) : null;
+
+  sg.save();
+  sg.translate(scratchSize / 2, scratchSize / 2);
   if (sprImg) {
-    g.drawImage(sprImg, -48, -48, 96, 96);
+    sg.drawImage(sprImg, -104, -104, 208, 208);
   } else {
-    const rad = stage.heroShape === 'black_hole' || stage.heroShape === 'multiverse_chomp' ? 24 : 29;
-    drawHeroByShape(g, stage.heroShape, rad, 0.8, 0.12, 0.15, false, { lx: 0.65, ly: -0.1, widen: 0, happy: false, blink: false });
+    const isWideCosmic = [
+      'black_hole', 'galaxy_cluster', 'universe_bubble', 'multiverse_chomp',
+      'quasar_pulsar', 'spiral_galaxy', 'ringed_giant', 'space_whale', 'sky_dragon',
+      'rocket_megaship', 'golden_sun',
+    ].includes(stage.heroShape);
+    const rad = isWideCosmic ? 40 : 54;
+    drawHeroByShape(sg, stage.heroShape, rad, 0.8, 0.12, 0.15, false, { lx: 0.65, ly: -0.1, widen: 0, happy: false, blink: false });
   }
-  g.restore();
-  const url = c.toDataURL('image/png');
+  sg.restore();
+
+  // Compute tight opaque bounding box (alpha > 18) for uniform crisp framing!
+  const imgData = sg.getImageData(0, 0, scratchSize, scratchSize).data;
+  let minX = scratchSize, minY = scratchSize, maxX = -1, maxY = -1;
+  for (let y = 0; y < scratchSize; y++) {
+    const rowOff = y * scratchSize * 4;
+    for (let x = 0; x < scratchSize; x++) {
+      if (imgData[rowOff + x * 4 + 3] > 18) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  const outSize = 160;
+  const out = document.createElement('canvas');
+  out.width = outSize;
+  out.height = outSize;
+  const og = out.getContext('2d');
+  if (!og) return '';
+
+  if (maxX >= minX && maxY >= minY) {
+    const bw = maxX - minX + 1;
+    const bh = maxY - minY + 1;
+    const target = outSize - 16; // clean 8px margin on all sides
+    const scale = Math.min(target / bw, target / bh);
+    const dw = bw * scale;
+    const dh = bh * scale;
+    og.drawImage(scratch, minX, minY, bw, bh, (outSize - dw) * 0.5, (outSize - dh) * 0.5, dw, dh);
+  } else {
+    og.drawImage(scratch, 0, 0, outSize, outSize);
+  }
+
+  const url = out.toDataURL('image/png');
   if (!heroArt || sprImg) {
     stickerCache.set(stageIndex, url);
   }

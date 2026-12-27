@@ -646,9 +646,7 @@ html, body {
   padding: 4px;
   border-radius: 16px;
   border: 2.5px solid rgba(255, 255, 255, 0.32);
-  background:
-    linear-gradient(180deg, rgba(6, 18, 42, 0.34), rgba(6, 18, 42, 0.68)),
-    var(--tab-bg) center / cover no-repeat;
+  background: #0b1e3f;
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -657,6 +655,21 @@ html, body {
   gap: 2px;
   overflow: hidden;
   transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.realm-tab::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  background: var(--tab-bg) center / cover no-repeat;
+  filter: blur(2.5px) brightness(0.58) saturate(1.15);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.realm-tab > * {
+  position: relative;
+  z-index: 1;
 }
 
 .realm-tab:hover {
@@ -674,13 +687,14 @@ html, body {
   width: 40px;
   height: 40px;
   display: inline-flex;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.65));
 }
 
 .realm-tab-pip {
   font-size: 10px;
   font-weight: 900;
   color: #fff8c9;
-  background: rgba(8, 22, 48, 0.78);
+  background: rgba(8, 22, 48, 0.84);
   padding: 1px 6px;
   border-radius: 999px;
   line-height: 1.2;
@@ -688,7 +702,7 @@ html, body {
 
 .realm-tab.completed .realm-tab-pip {
   color: #fde047;
-  background: rgba(146, 64, 14, 0.85);
+  background: rgba(146, 64, 14, 0.9);
 }
 
 .atlas-stage-grid {
@@ -700,13 +714,11 @@ html, body {
 
 .atlas-stage-card {
   position: relative;
-  height: 138px;
+  height: 146px;
   padding: 10px;
   border-radius: 24px;
-  border: 2.5px solid rgba(160, 245, 255, 0.45);
-  background:
-    radial-gradient(circle at 50% 48%, rgba(255, 255, 255, 0.22) 0%, rgba(8, 22, 52, 0.56) 62%, rgba(6, 16, 40, 0.78) 100%),
-    var(--card-bg) center / cover no-repeat;
+  border: 2.5px solid rgba(160, 245, 255, 0.48);
+  background: linear-gradient(155deg, rgba(10, 26, 58, 0.92), rgba(20, 14, 52, 0.94));
   cursor: pointer;
   display: flex;
   flex-direction: column;
@@ -714,15 +726,31 @@ html, body {
   justify-content: center;
   gap: 4px;
   overflow: hidden;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.34), inset 0 2px 10px rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36), inset 0 2px 10px rgba(255, 255, 255, 0.14);
   transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+.atlas-stage-card.unlocked::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  background: var(--card-bg) center / cover no-repeat;
+  filter: blur(6px) brightness(0.54) saturate(1.18);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.atlas-stage-card > * {
+  position: relative;
+  z-index: 1;
+}
+
 .atlas-stage-card .cosmetic-lock {
+  position: absolute;
   right: 10px;
   bottom: 10px;
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   padding: 4px;
   border: 1.5px solid rgba(148, 163, 184, 0.45);
 }
@@ -730,7 +758,7 @@ html, body {
 .atlas-stage-card.unlocked:hover {
   transform: translateY(-3px) scale(1.04);
   border-color: #ffe66d;
-  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.42), 0 0 24px rgba(255, 230, 109, 0.48);
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.44), 0 0 24px rgba(255, 230, 109, 0.48);
 }
 
 .atlas-stage-card.current {
@@ -739,22 +767,47 @@ html, body {
 }
 
 .atlas-stage-card.locked {
-  background: linear-gradient(155deg, rgba(12, 24, 52, 0.88), rgba(24, 14, 56, 0.92));
-  border-color: rgba(148, 163, 184, 0.28);
+  background: radial-gradient(circle at 50% 48%, rgba(28, 36, 78, 0.94), rgba(11, 16, 40, 0.96));
+  border-color: rgba(148, 163, 184, 0.34);
   cursor: not-allowed;
 }
 
-.atlas-stage-sticker {
-  width: 88px;
-  height: 88px;
+/* Clean Luminous Circular Museum Pedestal behind every unlocked hero! */
+.atlas-pedestal {
+  width: 116px;
+  height: 116px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.24) 0%, rgba(12, 32, 68, 0.72) 66%, rgba(6, 18, 42, 0.86) 100%);
+  border: 2.5px solid rgba(255, 255, 255, 0.34);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42), inset 0 2px 12px rgba(255, 255, 255, 0.2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.atlas-stage-sticker.mystery-silhouette .stage-sticker-img {
-  filter: brightness(0) saturate(0) drop-shadow(0 0 8px rgba(94, 242, 255, 0.55));
-  opacity: 0.72;
+.atlas-stage-sticker {
+  width: 98px;
+  height: 98px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.atlas-stage-sticker .stage-sticker-img {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+}
+
+/* Clean Circular Starry Mystery Medallion for locked stages (zero black box!) */
+.atlas-mystery-medallion {
+  width: 96px;
+  height: 96px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 40% 35%, rgba(94, 242, 255, 0.22), rgba(30, 22, 72, 0.75) 68%, rgba(12, 14, 42, 0.9) 100%);
+  border: 2.5px dashed rgba(148, 226, 255, 0.52);
+  box-shadow: 0 0 24px rgba(56, 248, 255, 0.22), inset 0 2px 10px rgba(255, 255, 255, 0.12);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .atlas-stage-num {
@@ -763,8 +816,8 @@ html, body {
   left: 10px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(6, 18, 42, 0.76);
-  border: 1.5px solid rgba(186, 230, 253, 0.4);
+  background: rgba(6, 18, 42, 0.82);
+  border: 1.5px solid rgba(186, 230, 253, 0.42);
   color: #e0f2fe;
   font-size: 13px;
   font-weight: 900;
@@ -787,14 +840,14 @@ html, body {
 }
 
 .atlas-mystery-q {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 36px;
+  font-size: 46px;
   font-weight: 900;
-  color: #ffe66d;
-  text-shadow: 0 2px 12px rgba(56, 248, 255, 0.85), 0 0 4px #0f172a;
+  line-height: 1;
+  background: linear-gradient(180deg, #fffbeb 0%, #fde047 55%, #f59e0b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 10px rgba(56, 248, 255, 0.55));
   pointer-events: none;
 }
 
@@ -1127,9 +1180,23 @@ html, body {
     border-radius: 16px;
   }
 
+  .atlas-pedestal {
+    width: 64px;
+    height: 64px;
+  }
+
   .atlas-stage-sticker {
     width: 54px;
     height: 54px;
+  }
+
+  .atlas-mystery-medallion {
+    width: 58px;
+    height: 58px;
+  }
+
+  .atlas-mystery-q {
+    font-size: 28px;
   }
 
   .atlas-jump-badge {
