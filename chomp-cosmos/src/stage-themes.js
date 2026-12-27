@@ -9,6 +9,8 @@
  * Pure Canvas 2D + DOM-free theme table; engineered for smooth 60fps at 1340x800.
  */
 
+import { drawCachedGlow } from './sprite-art.js';
+
 export const STAGE_THEMES = [
   // ============ REALM 0: MICRO & WATERDROP (0–5) ============
   { id: 'spark_crumb', motif: 'micro_quantum', tint: 'rgba(16, 185, 220, 0.14)', glow: '#5ef2ff', accent: '#fde047', cardGrad: 'linear-gradient(145deg, #064e63, #0f172a)' },
@@ -95,7 +97,7 @@ export function getStageTheme(stageIndex) {
  * Draw per-stage atmospheric lighting grade & parallax midground landmarks
  * right over the base painted backdrop (behind all gameplay entities).
  */
-export function drawStageMidground(ctx, state, stage, w, h, t) {
+export function drawStageMidground(ctx, state, stage, w, h, t, skipTint = false) {
   const theme = getStageTheme(stage.index);
   const camX = state.camera.x || 0;
   const camY = state.camera.y || 0;
@@ -104,8 +106,8 @@ export function drawStageMidground(ctx, state, stage, w, h, t) {
 
   ctx.save();
 
-  // 1. Subtle per-stage atmospheric mood color-grade wash (distinct per stage!)
-  if (theme.tint) {
+  // 1. Subtle per-stage atmospheric mood color-grade wash (skipped when already pre-baked into backdrop cache!)
+  if (!skipTint && theme.tint) {
     ctx.fillStyle = theme.tint;
     ctx.fillRect(0, 0, w, h);
   }
@@ -371,15 +373,18 @@ export function drawStageMidground(ctx, state, stage, w, h, t) {
       break;
     }
     case 'ice_spotlights': {
-      // Dramatic pro-arena stadium spotlight pools sweeping across the rink!
+      // Dramatic pro-arena stadium spotlight pools sweeping across the rink (cached offscreen glow sprite!)
       for (let i = 0; i < 2; i++) {
         const sx = w * (0.28 + i * 0.44) + Math.sin(t * 0.9 + i * 2) * 85;
         const sy = h * 0.5 + Math.cos(t * 0.7 + i) * 55;
-        const sg = ctx.createRadialGradient(sx, sy, 10, sx, sy, 210);
-        sg.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-        sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-        ctx.fillStyle = sg;
-        ctx.beginPath(); ctx.arc(sx, sy, 210, 0, Math.PI * 2); ctx.fill();
+        drawCachedGlow(
+          ctx,
+          'ice_spotlight_glow',
+          sx,
+          sy,
+          155,
+          [[0, 'rgba(255, 255, 255, 0.22)'], [1, 'rgba(255, 255, 255, 0)']]
+        );
       }
       break;
     }

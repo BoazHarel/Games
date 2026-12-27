@@ -742,6 +742,22 @@ export function createAudioEngine({ initialMusicMuted = false } = {}) {
           playTone(145, { type: 'sine', duration: 0.22, gain: 0.15, endFreq: 290, delay: 0.06 });
           break;
         }
+        case 'chill_boing': {
+          // Hilarious bouncy cartoon spring "B-O-O-O-I-N-G!" + rainbow sparkle chimes!
+          playTone(155, { type: 'sine', duration: 0.14, gain: 0.18, endFreq: 540 });
+          playTone(540, { type: 'sine', duration: 0.11, gain: 0.15, endFreq: 250, delay: 0.11 });
+          playTone(250, { type: 'sine', duration: 0.14, gain: 0.14, endFreq: 690, delay: 0.2 });
+          [587.33, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.15, gain: 0.095, delay: 0.05 + idx * 0.04 });
+          });
+          break;
+        }
+        case 'pet_nibble': {
+          // Cute tiny sparkly pet nibble chirp!
+          playTone(760, { type: 'sine', duration: 0.07, gain: 0.11, endFreq: 1240 });
+          playTone(1046.5, { type: 'triangle', duration: 0.09, gain: 0.085, endFreq: 1396.9, delay: 0.04 });
+          break;
+        }
         case 'puffer_bounce': {
           playRealmBounceSfx(realmId);
           break;

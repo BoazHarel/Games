@@ -22,6 +22,9 @@ import {
   getModeGrowthMult,
   computeChompGrowth,
   getActivePlayers,
+  WHEELS_ROADSIDE_SPECIES,
+  isInWheelsDrivingLane,
+  syncPlayerPets,
   createInitialState,
   startGame,
   continueEndless,
@@ -51,6 +54,8 @@ import {
   HATS,
   ACCESSORIES,
   TRAILS,
+  PETS,
+  PET_SIDEKICKS,
   BOSS_TROPHIES,
   MILESTONE_STICKERS,
   createDefaultProgress,
@@ -60,6 +65,7 @@ import {
   isHatUnlocked,
   isAccessoryUnlocked,
   isTrailUnlocked,
+  isPetUnlocked,
   isStageUnlocked,
   hasBossTrophy,
   hasMilestoneSticker,
@@ -1117,4 +1123,162 @@ test('Chomp Cosmos v9: 10 distinct per-realm procedural Web Audio music themes, 
   assert.equal(loadProgress(mockStorage).musicMuted, true, 'musicMuted preference persists in storage');
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v9 (56-stage + Toybox Boss Rush/Party + 10-Realm Music + Polaroid Snapshot) unit tests PASSED!`);
+test('Chomp Cosmos v10: 6 Unlockable Pet Sidekicks unlock via trophies/stickers, persist, follow & magnet-nibble snacks in 1P and 2P Co-op', () => {
+  assert.equal(PET_SIDEKICKS.length, 6, 'Expected 6 adorable Pet Sidekicks');
+  assert.ok(PETS.some((p) => p.id === 'none'), 'PETS includes none option');
+  for (const id of ['ducky', 'baby_shark', 'tiny_truck', 'happy_pizza', 'pocket_ufo', 'mini_planet']) {
+    assert.ok(PET_SIDEKICKS.some((p) => p.id === id), `Pet Sidekick '${id}' registered`);
+  }
+
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+
+  const prog = createDefaultProgress();
+  const defaultUnlocked = PET_SIDEKICKS.filter((p) => isPetUnlocked(p.id, prog));
+  assert.ok(defaultUnlocked.length >= 2, `At least 2 pets unlocked by default (found ${defaultUnlocked.length})`);
+  assert.ok(isPetUnlocked('ducky', prog) && isPetUnlocked('baby_shark', prog), 'Ducky and Baby Shark unlocked by default');
+  assert.ok(!isPetUnlocked('tiny_truck', prog), 'Tiny Monster Truck starts locked');
+  assert.ok(!isPetUnlocked('mini_planet', prog), 'Mini Ringed Planet starts locked');
+
+  // Earning boss trophies / milestone stickers unlocks the remaining 4 Pet Sidekicks!
+  awardBossTrophy(prog, 'boss_wheels_monster', mockStorage);
+  assert.ok(isPetUnlocked('tiny_truck', prog), 'Wheels Boss trophy unlocks Tiny Monster Truck pet');
+  awardMilestoneSticker(prog, 'pepper_sneeze', mockStorage);
+  assert.ok(isPetUnlocked('happy_pizza', prog), 'Pepper Sneeze sticker unlocks Happy Pizza Slice pet');
+  awardMilestoneSticker(prog, 'disco_party', mockStorage);
+  assert.ok(isPetUnlocked('pocket_ufo', prog), 'Disco Party sticker unlocks Pocket UFO pet');
+  awardBossTrophy(prog, 'boss_cosmos_dragon', mockStorage);
+  assert.ok(isPetUnlocked('mini_planet', prog), 'Cosmos Dragon trophy unlocks Mini Ringed Planet pet');
+
+  prog.selectedPet = 'tiny_truck';
+  saveProgress(prog, mockStorage);
+  const reloaded = loadProgress(mockStorage);
+  assert.equal(reloaded.selectedPet, 'tiny_truck', 'Equipped Pet Sidekick persists in localStorage');
+
+  // 1-Player pet follows behind P1 & magnet-nibbles nearby small edible snack!
+  const solo = createInitialState({ mode: 'adventure', seed: 1010, selectedPet: 'ducky' });
+  startGame(solo, 'adventure');
+  assert.ok(solo.player.pet && solo.player.pet.petId === 'ducky', '1P spawns equipped Pet Sidekick');
+  solo.entities = [];
+  const snack1 = spawnCreature(solo, {
+    forcePrey: true,
+    size: solo.player.size * 0.42,
+    x: solo.player.pet.x + 24,
+    y: solo.player.pet.y,
+  });
+  assert.ok(snack1, 'Spawned nearby small snack for P1 pet');
+  let nibbled1P = false;
+  for (let i = 0; i < 30; i++) {
+    stepSimulation(solo, 1 / 60);
+    if (solo.tickEvents.some((e) => e.type === 'pet_nibble' && e.ownerNum === 1)) {
+      nibbled1P = true;
+      break;
+    }
+  }
+  assert.ok(nibbled1P && solo.petNibbleCount >= 1, '1P Pet Sidekick magnet-nibbles nearby small snack with sparkle pop');
+
+  // 2-Player Co-op: BOTH P1 and P2 have their own Pet Sidekick that trails and nibbles snacks!
+  const coop = createInitialState({ mode: 'coop', seed: 1011, selectedPet: 'baby_shark' });
+  startGame(coop, 'coop');
+  assert.ok(coop.player.pet && coop.player.pet.petId === 'baby_shark', 'Co-op P1 has Pet Sidekick');
+  assert.ok(coop.player2.pet && coop.player2.pet.petId === 'baby_shark', 'Co-op P2 has Pet Sidekick');
+  coop.entities = [];
+  coop.player.x = coop.worldW * 0.35;
+  coop.player2.x = coop.worldW * 0.65;
+  coop.player2.pet.x = coop.player2.x + 70;
+  coop.player2.pet.y = coop.player2.y;
+  spawnCreature(coop, {
+    forcePrey: true,
+    size: coop.player.size * 0.42,
+    x: coop.player2.pet.x + 20,
+    y: coop.player2.pet.y,
+  });
+  let nibbledP2 = false;
+  for (let i = 0; i < 30; i++) {
+    stepSimulation(coop, 1 / 60);
+    if (coop.tickEvents.some((e) => e.type === 'pet_nibble' && e.ownerNum === 2)) {
+      nibbledP2 = true;
+      break;
+    }
+  }
+  assert.ok(nibbledP2, 'Co-op P2 Pet Sidekick magnet-nibbles nearby snacks independently');
+
+  // Switching pet to 'none' cleanly clears both pets
+  coop.selectedPet = 'none';
+  syncPlayerPets(coop);
+  assert.equal(coop.player.pet, null);
+  assert.equal(coop.player2.pet, null);
+});
+
+test('Chomp Cosmos v10: Toddler-Friendly Chill Mode prevents heart loss with bouncy rainbow BOING across Adventure/Turbo/Co-op and persists', () => {
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+
+  const prog = createDefaultProgress();
+  assert.equal(prog.chillMode, false, 'Chill Mode is OFF by default (standard 3-heart gameplay)');
+  prog.chillMode = true;
+  saveProgress(prog, mockStorage);
+  assert.equal(loadProgress(mockStorage).chillMode, true, 'Chill Mode toggle persists in localStorage');
+
+  const audio = createAudioEngine();
+  for (const mode of ['adventure', 'turbo', 'coop']) {
+    const st = createInitialState({ mode, seed: 1020, chillMode: true });
+    startGame(st, mode);
+    st.player.invulnTimer = 0;
+    st.player.hearts = 1; // even at 1 heart in Turbo!
+    st.entities = [];
+    const big = spawnCreature(st, {
+      forcePredator: true,
+      speciesId: 'barracuda',
+      size: st.player.size * (DANGER_RATIO + 0.4),
+      x: st.player.x + 4,
+      y: st.player.y,
+    });
+    const sizeBefore = st.player.targetSize;
+    stepSimulation(st, 0.016);
+    assert.equal(st.phase, 'playing', `[${mode}] Chill Mode never triggers gameover`);
+    assert.equal(st.player.hearts, 1, `[${mode}] Chill Mode never costs a heart on predator bump`);
+    assert.equal(st.player.targetSize, sizeBefore, `[${mode}] Chill Mode never shrinks player on bump`);
+    assert.ok(st.player.boingTimer > 0.4, `[${mode}] Chill Mode activates bouncy cartoon boingTimer`);
+    assert.ok(big.spinTimer > 0.4, `[${mode}] Predator spins playfully away on Chill Mode BOING`);
+    assert.ok(st.tickEvents.some((e) => e.type === 'chill_boing'), `[${mode}] Chill Mode emits chill_boing SFX event`);
+    assert.ok(!st.tickEvents.some((e) => e.type === 'bump'), `[${mode}] Chill Mode replaces painful bump with chill_boing`);
+    audio.handleEvents(st.tickEvents);
+  }
+});
+
+test('Chomp Cosmos v10: Wheels Roundabout keeps roadside buildings/helipads neatly tucked in outer grass quadrants clear of driving lanes', () => {
+  const st = createInitialState({ mode: 'coop', seed: 1030 });
+  startGame(st, 'coop');
+  setStageForTesting(st, 27); // Firetruck-Garbage-Truck Mashup (has skyscraper, dumpster, fire_hydrant!)
+
+  // Force-spawn several skyscrapers and roadside props right near center to prove they tuck into outer grass quadrants!
+  for (let i = 0; i < 8; i++) {
+    spawnCreature(st, {
+      speciesId: i % 2 === 0 ? 'skyscraper' : 'dumpster',
+      forcePredator: i % 2 === 0,
+      x: st.worldW * 0.5 + (i - 4) * 20,
+      y: st.worldH * 0.5,
+    });
+  }
+  for (let t = 0; t < 45; t++) {
+    stepSimulation(st, 1 / 60);
+  }
+  const roadside = st.entities.filter((e) => WHEELS_ROADSIDE_SPECIES.has(e.speciesId));
+  assert.ok(roadside.length >= 4, 'Wheels realm has roadside buildings/props active');
+  for (const prop of roadside) {
+    assert.equal(
+      isInWheelsDrivingLane(st, prop.x, prop.y, 0),
+      false,
+      `Roadside prop '${prop.speciesId}' at (${Math.round(prop.x)}, ${Math.round(prop.y)}) must stay clear of Wheels roundabout & driving lanes`
+    );
+  }
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v10 (56-stage + Pet Sidekicks + Chill Mode + 60fps Polish + Clean Roundabout) unit tests PASSED!`);

@@ -6,7 +6,7 @@
  * Zero text walls — 100% visual & icon-driven for Daniel (6) & Gal (3).
  */
 
-import { drawIllustratedSprite } from './sprite-art.js';
+import { drawIllustratedSprite, drawCachedGlow } from './sprite-art.js';
 import { drawStarShape } from './sprites.js';
 
 export function drawRealmGimmicks(ctx, state, t) {
@@ -1115,55 +1115,57 @@ export function drawVictoryFinaleCanvas(ctx, state, w, h, t) {
     ctx.save();
     ctx.globalAlpha = Math.max(0, alpha);
 
-    // Expanding glowing halo ring
+    // Expanding glowing halo ring (cached offscreen glow sprite!)
     const ringR = 14 + prog * fw.radius;
-    const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, ringR * 1.35);
-    glow.addColorStop(0, `${fw.color}aa`);
-    glow.addColorStop(0.55, `${fw.color}33`);
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(cx, cy, ringR * 1.35, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedGlow(
+      ctx,
+      `fw_glow_${fw.color}`,
+      cx,
+      cy,
+      ringR * 1.05,
+      [[0, `${fw.color}aa`], [0.55, `${fw.color}33`], [1, 'rgba(0,0,0,0)']]
+    );
 
-    // Radial sparkling firework rays & star tips
-    const spokes = fw.spokes || 14;
+    // Radial sparkling firework rays batched into 2 stroke passes + cached star tips!
+    const spokes = Math.min(12, fw.spokes || 12);
+    const d1 = ringR * 0.25;
+    const drop = prog * prog * 36;
+    ctx.lineWidth = Math.max(2.2, 4.8 * (1 - prog * 0.7));
+    ctx.lineCap = 'round';
+    for (let parity = 0; parity < 2; parity++) {
+      ctx.strokeStyle = parity === 0 ? fw.color : '#ffffff';
+      ctx.beginPath();
+      for (let i = parity; i < spokes; i += 2) {
+        const a = (i / spokes) * Math.PI * 2 + fw.spin;
+        const cosA = Math.cos(a);
+        const sinA = Math.sin(a);
+        const d2 = ringR * (0.88 + parity * 0.24);
+        ctx.moveTo(cx + cosA * d1, cy + sinA * d1 + drop * 0.3);
+        ctx.lineTo(cx + cosA * d2, cy + sinA * d2 + drop);
+      }
+      ctx.stroke();
+    }
+    const tipSize = Math.max(4.5, 10.5 * (1 - prog * 0.45));
     for (let i = 0; i < spokes; i++) {
       const a = (i / spokes) * Math.PI * 2 + fw.spin;
-      const d1 = ringR * 0.25;
       const d2 = ringR * (0.88 + (i % 2) * 0.24);
-      const drop = prog * prog * 36;
-      const x1 = cx + Math.cos(a) * d1;
-      const y1 = cy + Math.sin(a) * d1 + drop * 0.3;
-      const x2 = cx + Math.cos(a) * d2;
-      const y2 = cy + Math.sin(a) * d2 + drop;
-
-      ctx.strokeStyle = i % 2 === 0 ? fw.color : '#ffffff';
-      ctx.lineWidth = Math.max(2.2, 5.2 * (1 - prog * 0.7));
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x2, y2);
-      ctx.stroke();
-
-      drawStarShape(ctx, x2, y2, Math.max(4.5, 11 * (1 - prog * 0.45)), i % 2 === 0 ? '#fde047' : fw.color);
+      drawStarShape(ctx, cx + Math.cos(a) * d2, cy + Math.sin(a) * d2 + drop, tipSize, i % 2 === 0 ? '#fde047' : fw.color);
     }
 
     // Bright starburst core flash
-    drawStarShape(ctx, cx, cy, Math.max(6, 18 * (1 - prog * 0.7)), '#ffffff');
+    drawStarShape(ctx, cx, cy, Math.max(6, 17 * (1 - prog * 0.7)), '#ffffff');
     ctx.restore();
   }
 
-  // Gentle falling golden cosmic confetti rain across the whole screen
-  for (let i = 0; i < 36; i++) {
-    const cx = ((i * 173.7 + Math.sin(t * 2 + i) * 32) % w + w) % w;
-    const cy = ((t * (58 + (i % 5) * 16) + i * 97) % (h + 40)) - 20;
-    const cols = ['#fde047', '#ff52d9', '#38f8ff', '#7bf1a8', '#ff9e3d'];
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(t * 3.5 + i);
-    ctx.fillStyle = cols[i % cols.length];
-    ctx.fillRect(-5, -3, 10, 6);
-    ctx.restore();
+  // Gentle falling golden cosmic confetti rain (zero per-piece ctx.save/restore!)
+  const cols = ['#fde047', '#ff52d9', '#38f8ff', '#7bf1a8', '#ff9e3d'];
+  for (let c = 0; c < cols.length; c++) {
+    ctx.fillStyle = cols[c];
+    for (let i = c; i < 25; i += cols.length) {
+      const cx = ((i * 173.7 + Math.sin(t * 2 + i) * 32) % w + w) % w;
+      const cy = ((t * (58 + (i % 5) * 16) + i * 97) % (h + 40)) - 20;
+      const tilt = Math.abs(Math.cos(t * 3.5 + i));
+      ctx.fillRect(cx - 5, cy - 3 * tilt, 10, Math.max(2, 6 * tilt));
+    }
   }
 }

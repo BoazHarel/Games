@@ -10,9 +10,10 @@
 
 import { REALMS, STAGES } from './stages.js';
 import { getActivePlayers, getPlayerVisualRadius, isEntityEdible, isEntityDangerous } from './sim.js';
-import { areSpritesLoaded } from './sprite-art.js';
+import { areSpritesLoaded, getVignetteSprite } from './sprite-art.js';
 import {
   drawPlayerCreature,
+  drawPetSidekick,
   drawNpcCreature,
   drawSpecialItem,
   drawRealmEncounter,
@@ -27,6 +28,7 @@ import {
   drawVictoryFinaleCanvas,
 } from './gimmicks-render.js';
 import {
+  getStageTheme,
   drawStageMidground,
   drawStageForegroundFrame,
 } from './stage-themes.js';
@@ -97,10 +99,16 @@ export function createRenderer(canvas) {
     cachedVignetteKey = '';
   }
 
-  function getCachedBackdrop(realmId, img, scrimAlpha) {
+  function getCachedBackdrop(stage, img, scrimAlpha, stageTint) {
     if (!img || !img.complete || img.naturalWidth === 0 || typeof document === 'undefined') return null;
-    const cached = bgCache.get(realmId);
+    const cacheId = `${stage.id}`;
+    const cached = bgCache.get(cacheId);
     if (cached) return cached;
+    // Keep cache compact (max 4 recent stages so memory stays tiny)
+    if (bgCache.size >= 4) {
+      const oldestKey = bgCache.keys().next().value;
+      bgCache.delete(oldestKey);
+    }
 
     const overscan = 1.1;
     const targetW = width * overscan;
@@ -126,8 +134,22 @@ export function createRenderer(canvas) {
       octx.fillStyle = `rgba(4, 14, 34, ${scrimAlpha})`;
       octx.fillRect(0, 0, off.width, off.height);
     }
-    const entry = { canvas: off, drawW: cw, drawH: ch };
-    bgCache.set(realmId, entry);
+    // Bake per-stage atmospheric tint + vignette ONCE into the cached backdrop (eliminates 2.14M alpha pixels/frame!)
+    if (stageTint) {
+      octx.fillStyle = stageTint;
+      octx.fillRect(0, 0, off.width, off.height);
+    }
+    const vig = octx.createRadialGradient(
+      off.width * 0.5, off.height * 0.5, Math.min(off.width, off.height) * 0.36,
+      off.width * 0.5, off.height * 0.5, Math.max(off.width, off.height) * 0.72
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(2, 8, 24, 0.30)');
+    octx.fillStyle = vig;
+    octx.fillRect(0, 0, off.width, off.height);
+
+    const entry = { canvas: off, drawW: cw, drawH: ch, bakedTintAndVignette: true };
+    bgCache.set(cacheId, entry);
     return entry;
   }
 
@@ -168,10 +190,10 @@ export function createRenderer(canvas) {
     }
 
     // 1. Lush Painted Biome Backdrop + Smooth Cross-Fade Realm Transitions + Live Parallax FX
-    drawHybridBackdrop(ctx, state, stage, width, height, t, bgImages, stars, seagulls, kelpStalks, getCachedBackdrop, dpr);
+    const bakedBackdrop = drawHybridBackdrop(ctx, state, stage, width, height, t, bgImages, stars, seagulls, kelpStalks, getCachedBackdrop, dpr);
 
     // 1b. Bespoke Per-Stage Lighting Mood & Parallax Midground Landmarks (all 56 stages!)
-    drawStageMidground(ctx, state, stage, width, height, t);
+    drawStageMidground(ctx, state, stage, width, height, t, bakedBackdrop);
 
     // 2. Camera Transform (smooth scale + impact shake)
     const shakeX = state.camera.shake > 0 ? Math.sin(t * 60) * state.camera.shake * 0.6 : 0;
@@ -182,13 +204,21 @@ export function createRenderer(canvas) {
     ctx.scale(state.camera.zoom, state.camera.zoom);
     ctx.translate(-state.camera.x, -state.camera.y);
 
+    // Compute camera AABB bounds once for fast viewport culling!
+    const invZoom = 1 / Math.max(0.4, state.camera.zoom);
+    const cullPad = 170;
+    const viewMinX = state.camera.x - width * 0.5 * invZoom - cullPad;
+    const viewMaxX = state.camera.x + width * 0.5 * invZoom + cullPad;
+    const viewMinY = state.camera.y - height * 0.5 * invZoom - cullPad;
+    const viewMaxY = state.camera.y + height * 0.5 * invZoom + cullPad;
+
     // 3. World-Space Water Surface in Sky Breach Realm
     if (stage.biome === 'sky' && stage.hasWaterSurface) {
       drawSkyBreachWaterline(ctx, state, stage, t);
     }
 
-    // 4. Ambient Live Motes (Bubbles, Snowflakes, Golden Dust, Petals, Cosmic Sparkles)
-    drawAmbientMotes(ctx, state, stage, t);
+    // 4. Ambient Live Motes (Viewport-culled!)
+    drawAmbientMotes(ctx, state, stage, t, viewMinX, viewMaxX, viewMinY, viewMaxY);
 
     // 4b. Interactive Realm Gimmicks & World Toys (Boost Strips, Reef Currents, Cushions, Swirl Wells!)
     drawRealmGimmicks(ctx, state, t);
@@ -212,8 +242,9 @@ export function createRenderer(canvas) {
       drawPlayerTrail(ctx, state, stage, state.player2);
     }
 
-    // 8. Special Interactive Surprises (Treasure Chests, Clams, Comet Rings, Supernova Stars, Pearls)
+    // 8. Special Interactive Surprises (Viewport-culled!)
     for (const sp of state.specials) {
+      if (sp.x < viewMinX || sp.x > viewMaxX || sp.y < viewMinY || sp.y > viewMaxY) continue;
       drawSpecialItem(ctx, sp, t);
     }
 
@@ -228,9 +259,10 @@ export function createRenderer(canvas) {
       drawHelperBuddy(ctx, state.helper, t);
     }
 
-    // 10. Creatures & Funny Theme Objects
+    // 10. Creatures & Funny Theme Objects (Viewport-culled!)
     const discoActive = (state.discoTimer || 0) > 0;
     for (const e of state.entities) {
+      if (e.x < viewMinX || e.x > viewMaxX || e.y < viewMinY || e.y > viewMaxY) continue;
       const edible = isEntityEdible(state, e);
       const dangerous = isEntityDangerous(state, e);
       if (discoActive) {
@@ -248,11 +280,18 @@ export function createRenderer(canvas) {
       }
     }
 
-    // 10b. Juicy Particles rendered BEHIND active players so bursts NEVER hide creatures, halos, crowns or badges!
-    drawParticles(ctx, state);
+    // 10b. Juicy Particles rendered BEHIND active players (Viewport-culled & zero per-particle save/restore!)
+    drawParticles(ctx, state, viewMinX, viewMaxX, viewMinY, viewMaxY);
 
-    // 11. Hero Player Character(s) (56 Bespoke Forms + Wearable Hats + Co-op Halos!)
+    // 11. Hero Player Character(s) & Adorable Pet Sidekicks!
     const pVisR = getPlayerVisualRadius(state);
+    const petR = Math.max(16, Math.min(25, pVisR * 0.48));
+    if (state.player.pet) {
+      drawPetSidekick(ctx, state.player.pet, petR, t, false);
+    }
+    if (state.player2?.pet) {
+      drawPetSidekick(ctx, state.player2.pet, petR, t, true);
+    }
     if (state.isCoop && state.player2 && ((state.player.highFiveTimer || 0) > 0 || (state.highFiveFlash || 0) > 0)) {
       drawHighFiveSparkleLink(ctx, state.player, state.player2, t, state.highFiveFlash || 0);
     }
@@ -304,8 +343,8 @@ export function createRenderer(canvas) {
       drawDiscoPartyOverlay(ctx, state, width, height, t);
     }
 
-    // 14. Screen-Space Foreground Polish: Vignette, Evolution Chromatic Flash & Mini-Game Shimmer
-    drawScreenPolish(ctx, state, stage, width, height, t, getCachedVignette);
+    // 14. Screen-Space Foreground Polish: Vignette (skipped when already baked into backdrop!), Evolution Chromatic Flash & Mini-Game Shimmer
+    drawScreenPolish(ctx, state, stage, width, height, t, getCachedVignette, bakedBackdrop);
 
     // 15. Mini-Game Entrance Spectacle & Celebratory Reward Shower (Icon-Only, Non-Blocking)
     drawMiniGameSpectacle(ctx, state, width, height, t);
@@ -381,12 +420,15 @@ function drawCoverCachedParallax(ctx, entry, w, h, camX, camY, worldW, worldH, d
 
 function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagulls, kelpStalks, getCachedBackdrop, dpr = 1) {
   const scrimAlpha = stage.isSpace ? 0.12 : stage.isTopDown ? 0.06 : 0.08;
+  const stageTint = getStageTheme(stage.index)?.tint || '';
   const curImg = bgImages.get(stage.realmId);
-  const cachedCur = getCachedBackdrop ? getCachedBackdrop(stage.realmId, curImg, scrimAlpha) : null;
+  const cachedCur = getCachedBackdrop ? getCachedBackdrop(stage, curImg, scrimAlpha, stageTint) : null;
+  let bakedTintAndVignette = false;
 
   if (cachedCur) {
-    // Fast 1:1 pre-scaled pixel-aligned blit (with readability scrim already baked in!)
+    // Fast 1:1 pre-scaled pixel-aligned blit (with scrim + stage tint + vignette already baked in!)
     drawCoverCachedParallax(ctx, cachedCur, w, h, state.camera.x, state.camera.y, state.worldW, state.worldH, dpr, 1);
+    bakedTintAndVignette = Boolean(cachedCur.bakedTintAndVignette);
   } else {
     // Fallback gradient before image decode completes
     const grad = ctx.createLinearGradient(0, 0, 0, h);
@@ -406,7 +448,7 @@ function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagull
     if (prevRealm) {
       const prevImg = bgImages.get(prevRealm.id);
       const prevScrim = prevRealm.isSpace ? 0.12 : prevRealm.isTopDown ? 0.06 : 0.08;
-      const cachedPrev = getCachedBackdrop ? getCachedBackdrop(prevRealm.id, prevImg, prevScrim) : null;
+      const cachedPrev = getCachedBackdrop ? getCachedBackdrop({ id: `realm_${prevRealm.id}` }, prevImg, prevScrim, '') : null;
       if (cachedPrev) {
         drawCoverCachedParallax(ctx, cachedPrev, w, h, state.camera.x, state.camera.y, state.worldW, state.worldH, dpr, state.realmTransition);
       } else {
@@ -455,38 +497,33 @@ function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagull
       ctx.lineTo(sx + 95, sy - 54);
       ctx.stroke();
     }
-    return;
+    return bakedTintAndVignette;
   }
 
-  // Sunlit underwater caustic ribbons + gently swaying foreground kelp edges (Micro & Reef!)
+  // Sunlit underwater caustic ribbons (batched single translucent pass — zero per-frame linear gradients!)
   if (stage.biome === 'micro' || stage.biome === 'reef') {
-    ctx.save();
+    ctx.fillStyle = 'rgba(210, 255, 250, 0.085)';
+    ctx.beginPath();
     for (let i = 0; i < 6; i++) {
       const rx = ((i + 0.2) / 6) * w + Math.sin(t * 0.55 + i * 1.4) * 42;
       const rayW = 48 + (i % 3) * 28;
-      const rg = ctx.createLinearGradient(rx, 0, rx + 115, h * 0.85);
-      rg.addColorStop(0, 'rgba(210, 255, 250, 0.16)');
-      rg.addColorStop(1, 'rgba(210, 255, 250, 0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath();
       ctx.moveTo(rx - rayW * 0.4, 0);
       ctx.lineTo(rx + rayW * 0.4, 0);
-      ctx.lineTo(rx + rayW * 1.4 + 110, h * 0.85);
-      ctx.lineTo(rx - rayW * 0.1 + 110, h * 0.85);
+      ctx.lineTo(rx + rayW * 1.2 + 95, h * 0.78);
+      ctx.lineTo(rx - rayW * 0.1 + 95, h * 0.78);
       ctx.closePath();
-      ctx.fill();
     }
+    ctx.fill();
     // Live undulating caustic wave line along top edge
     ctx.strokeStyle = 'rgba(235, 255, 255, 0.42)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    for (let x = 0; x <= w; x += 28) {
+    for (let x = 0; x <= w; x += 36) {
       const y = 14 + Math.sin((x + state.camera.x * 0.22) * 0.02 + t * 3.0) * 6;
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
-    ctx.restore();
   } else if (stage.biome === 'sky') {
     // Animated soaring seagulls across the painted Ghibli sunset sky!
     ctx.strokeStyle = 'rgba(72, 28, 62, 0.68)';
@@ -504,14 +541,10 @@ function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagull
       ctx.stroke();
     }
   } else if (stage.biome === 'ice') {
-    // Subtle shimmering icy reflection bands sweeping softly across the top-down rink surface!
+    // Subtle shimmering icy reflection band sweeping softly across the top-down rink surface (zero per-frame gradient!)
     const sheenX = ((t * 48) % (w + 420)) - 210;
-    const sg = ctx.createLinearGradient(sheenX, 0, sheenX + 260, h);
-    sg.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    sg.addColorStop(0.5, 'rgba(224, 249, 255, 0.11)');
-    sg.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = sg;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(224, 249, 255, 0.055)';
+    ctx.fillRect(sheenX, 0, 220, h);
   } else if (stage.biome === 'world') {
     // Gentle sunlit ocean glints shimmering across the top-down storybook world map!
     ctx.save();
@@ -529,22 +562,18 @@ function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagull
     }
     ctx.restore();
   } else if (stage.biome === 'livingroom' || stage.biome === 'wheels' || stage.biome === 'kitchen') {
-    // Soft warm sunlit diagonal light glints across top-down surfaces!
-    ctx.save();
+    // Soft warm sunlit diagonal light glints across top-down surfaces (single batched path!)
+    ctx.fillStyle = 'rgba(255, 248, 210, 0.05)';
+    ctx.beginPath();
     for (let i = 0; i < 3; i++) {
       const rx = w * (0.22 + i * 0.28) + Math.sin(t * 0.35 + i) * 20;
-      const rg = ctx.createLinearGradient(rx, 0, rx + 180, h * 0.8);
-      rg.addColorStop(0, 'rgba(255, 248, 210, 0.08)');
-      rg.addColorStop(1, 'rgba(255, 248, 210, 0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath();
       ctx.moveTo(rx - 40, 0); ctx.lineTo(rx + 40, 0);
-      ctx.lineTo(rx + 220, h * 0.8); ctx.lineTo(rx + 90, h * 0.8);
+      ctx.lineTo(rx + 210, h * 0.78); ctx.lineTo(rx + 90, h * 0.78);
       ctx.closePath();
-      ctx.fill();
     }
-    ctx.restore();
+    ctx.fill();
   }
+  return bakedTintAndVignette;
 }
 
 function drawSkyBreachWaterline(ctx, state, stage, t) {
@@ -735,9 +764,10 @@ function drawDiscoPartyOverlay(ctx, state, w, h, t) {
   ctx.restore();
 }
 
-function drawAmbientMotes(ctx, state, stage, t) {
+function drawAmbientMotes(ctx, state, stage, t, minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity) {
   const kind = stage.ambientKind || 'bubbles';
   for (const b of state.ambientBubbles) {
+    if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
     if (kind === 'stars') {
       ctx.fillStyle = `rgba(220, 244, 255, ${b.alpha * 0.85})`;
       ctx.beginPath();
@@ -1009,11 +1039,23 @@ function drawPlayerTrail(ctx, state, stage, playerObj = state.player) {
   }
 }
 
-function drawParticles(ctx, state) {
-  for (const p of state.particles) {
-    ctx.save();
-    ctx.globalAlpha = p.alpha;
-    if (p.kind === 'bubble') {
+function drawParticles(ctx, state, minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity) {
+  const particles = state.particles;
+  if (particles.length === 0) return;
+
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+    const kind = p.kind;
+
+    if (kind === 'spark' || kind === 'dust') {
+      ctx.globalAlpha = kind === 'dust' ? p.alpha * 0.68 : p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, kind === 'dust' ? p.r * 1.15 : p.r, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === 'bubble') {
+      ctx.globalAlpha = p.alpha;
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1023,81 +1065,77 @@ function drawParticles(ctx, state) {
       ctx.beginPath();
       ctx.arc(p.x - p.r * 0.3, p.y - p.r * 0.3, p.r * 0.25, 0, Math.PI * 2);
       ctx.fill();
-    } else if (p.kind === 'ice_shaving') {
-      ctx.translate(p.x, p.y);
-      ctx.rotate(Math.atan2(p.vy, p.vx));
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, p.r * 1.45, p.r * 0.42, 0, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (p.kind === 'exhaust') {
-      ctx.translate(p.x, p.y);
-      ctx.rotate(Math.atan2(p.vy, p.vx));
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.moveTo(p.r * 1.6, 0);
-      ctx.lineTo(-p.r, -p.r * 0.65);
-      ctx.lineTo(-p.r * 0.4, 0);
-      ctx.lineTo(-p.r, p.r * 0.65);
-      ctx.closePath();
-      ctx.fill();
-    } else if (p.kind === 'sprinkle') {
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.life * 7);
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.roundRect(-p.r * 1.15, -p.r * 0.42, p.r * 2.3, p.r * 0.84, p.r * 0.42);
-      ctx.fill();
-    } else if (p.kind === 'wake') {
+    } else if (kind === 'wake') {
+      ctx.globalAlpha = p.alpha;
       ctx.strokeStyle = p.color;
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r * (1.8 - p.alpha * 0.7), 0, Math.PI * 2);
       ctx.stroke();
-    } else if (p.kind === 'dust') {
-      ctx.fillStyle = p.color;
-      ctx.globalAlpha = p.alpha * 0.68;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r * 1.15, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (p.kind === 'star') {
+    } else if (kind === 'star') {
+      ctx.globalAlpha = p.alpha;
       drawStarShape(ctx, p.x, p.y, p.r * 1.28, p.color);
-    } else if (p.kind === 'heart') {
-      ctx.translate(p.x, p.y);
-      const s = p.r * 1.15;
-      ctx.fillStyle = p.color;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.4;
+    } else if (kind === 'ice_shaving') {
+      // Fast directional ice glint streak (zero ctx.save/restore!)
+      ctx.globalAlpha = p.alpha;
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = Math.max(2, p.r * 0.72);
+      ctx.lineCap = 'round';
+      const spd = Math.hypot(p.vx, p.vy) || 1;
+      const dx = (p.vx / spd) * p.r * 1.45;
+      const dy = (p.vy / spd) * p.r * 1.45;
       ctx.beginPath();
-      ctx.moveTo(0, s * 0.72);
-      ctx.bezierCurveTo(-s * 1.1, s * 0.1, -s * 1.05, -s * 0.85, 0, -s * 0.22);
-      ctx.bezierCurveTo(s * 1.05, -s * 0.85, s * 1.1, s * 0.1, 0, s * 0.72);
-      ctx.closePath();
-      ctx.fill();
+      ctx.moveTo(p.x - dx, p.y - dy);
+      ctx.lineTo(p.x + dx, p.y + dy);
       ctx.stroke();
-    } else if (p.kind === 'coin') {
-      ctx.translate(p.x, p.y);
-      ctx.scale(Math.max(0.25, Math.abs(Math.cos(p.life * 10))), 1);
+    } else if (kind === 'confetti' || kind === 'sprinkle') {
+      // Fast fluttering confetti/sprinkle rect (zero ctx.save/restore!)
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      const w2 = p.r * 1.9;
+      const h2 = Math.max(2.2, p.r * Math.abs(Math.cos(p.life * 8)));
+      ctx.fillRect(p.x - w2 * 0.5, p.y - h2 * 0.5, w2, h2);
+    } else if (kind === 'coin') {
+      ctx.globalAlpha = p.alpha;
+      const rx = Math.max(2, p.r * 1.05 * Math.abs(Math.cos(p.life * 10)));
       ctx.fillStyle = '#fde047';
       ctx.strokeStyle = '#d97706';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.arc(0, 0, p.r * 1.1, 0, Math.PI * 2);
+      ctx.ellipse(p.x, p.y, rx, p.r * 1.05, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-    } else if (p.kind === 'confetti') {
-      ctx.translate(p.x, p.y);
-      ctx.rotate(p.life * 8);
-      ctx.fillStyle = p.color;
-      ctx.fillRect(-p.r, -p.r * 0.5, p.r * 2, p.r);
     } else {
-      ctx.fillStyle = p.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.translate(p.x, p.y);
+      if (kind === 'exhaust') {
+        ctx.rotate(Math.atan2(p.vy, p.vx));
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.moveTo(p.r * 1.6, 0);
+        ctx.lineTo(-p.r, -p.r * 0.65);
+        ctx.lineTo(-p.r * 0.4, 0);
+        ctx.lineTo(-p.r, p.r * 0.65);
+        ctx.closePath();
+        ctx.fill();
+      } else if (kind === 'heart') {
+        const s = p.r * 1.15;
+        ctx.fillStyle = p.color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(0, s * 0.72);
+        ctx.bezierCurveTo(-s * 1.1, s * 0.1, -s * 1.05, -s * 0.85, 0, -s * 0.22);
+        ctx.bezierCurveTo(s * 1.05, -s * 0.85, s * 1.1, s * 0.1, 0, s * 0.72);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.restore();
   }
+  ctx.globalAlpha = 1;
 }
 
 function drawPopups(ctx, state) {
@@ -1127,9 +1165,16 @@ function drawPopups(ctx, state) {
   }
 }
 
-function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette) {
-  ctx.fillStyle = getCachedVignette ? getCachedVignette() : 'rgba(0,0,0,0)';
-  ctx.fillRect(0, 0, w, h);
+function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette, bakedVignette = false) {
+  if (!bakedVignette) {
+    const vigSprite = getVignetteSprite();
+    if (vigSprite) {
+      ctx.drawImage(vigSprite, 0, 0, w, h);
+    } else if (getCachedVignette) {
+      ctx.fillStyle = getCachedVignette();
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
 
   if (state.stageTransition > 0.02) {
     ctx.save();
@@ -1166,10 +1211,10 @@ function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette) {
     ctx.restore();
   }
 
-  // Soft feathered outer edge shimmer during Super Chomp Fever or active mini-game (never a harsh solid bar!)
+  // Soft feathered outer edge shimmer during Super Chomp Fever or active mini-game (fast inset border stroke — zero per-frame 1340x800 radial gradient!)
   if ((state.feverTimer || 0) > 0 || state.activeEvent) {
     const isFever = (state.feverTimer || 0) > 0;
-    const pulse = 0.22 + Math.sin(t * (isFever ? 11 : 8)) * 0.09;
+    const pulse = 0.24 + Math.sin(t * (isFever ? 11 : 8)) * 0.1;
     const hue = (t * 260) % 360;
     const edgeColor = isFever
       ? `hsla(${hue}, 100%, 66%, ${pulse})`
@@ -1179,14 +1224,11 @@ function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette) {
         state.activeEvent.type === 'supernova_chain' ? `rgba(255, 165, 40, ${pulse})` :
         state.activeEvent.type === 'boss_encounter' ? `rgba(255, 82, 217, ${pulse})` :
         `rgba(217, 70, 239, ${pulse})`;
-    const edge = ctx.createRadialGradient(
-      w * 0.5, h * 0.5, Math.min(w, h) * 0.44,
-      w * 0.5, h * 0.5, Math.max(w, h) * 0.62
-    );
-    edge.addColorStop(0, 'rgba(0,0,0,0)');
-    edge.addColorStop(1, edgeColor);
-    ctx.fillStyle = edge;
-    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = edgeColor;
+    ctx.lineWidth = 22;
+    ctx.strokeRect(0, 0, w, h);
+    ctx.lineWidth = 8;
+    ctx.strokeRect(11, 11, w - 22, h - 22);
   }
 
   if (state.camera.flash > 0.01) {
