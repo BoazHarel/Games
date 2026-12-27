@@ -17,6 +17,9 @@ import { createAudioEngine, REALM_SFX_PROFILES } from '../src/audio.js';
 import {
   EAT_RATIO,
   DANGER_RATIO,
+  MODE_GROWTH_MULT,
+  getModeGrowthMult,
+  computeChompGrowth,
   getActivePlayers,
   createInitialState,
   startGame,
@@ -28,6 +31,10 @@ import {
   spawnBossEncounter,
   triggerMiniGame,
   triggerFever,
+  triggerMegaChomp,
+  triggerRealmEncounter,
+  getMegaChompScale,
+  getPlayerVisualRadius,
   triggerDiscoParty,
   triggerMysteryBoxSurprise,
   triggerVictoryFinale,
@@ -39,14 +46,22 @@ import { REALM_GIMMICK_INFO } from '../src/gimmicks.js';
 import { STAGE_THEMES, getStageTheme } from '../src/stage-themes.js';
 import {
   HATS,
+  ACCESSORIES,
   TRAILS,
+  BOSS_TROPHIES,
+  MILESTONE_STICKERS,
   createDefaultProgress,
   loadProgress,
   saveProgress,
   recordRunProgress,
   isHatUnlocked,
+  isAccessoryUnlocked,
   isTrailUnlocked,
   isStageUnlocked,
+  hasBossTrophy,
+  hasMilestoneSticker,
+  awardBossTrophy,
+  awardMilestoneSticker,
 } from '../src/cosmetics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -741,4 +756,218 @@ test('Chomp Cosmos v7: all 10 realms have bespoke procedural Web Audio SFX profi
   assert.equal(audio.isMuted(), false);
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v7 (56-stage + 2P Co-op) unit tests PASSED!`);
+test('Chomp Cosmos v8: Trophy Room (10 bosses + 8 stickers) & Expanded Silly Dress-Up persist cleanly', () => {
+  assert.equal(BOSS_TROPHIES.length, 10, 'All 10 realm bosses have Trophy Room slots');
+  assert.equal(MILESTONE_STICKERS.length, 8, '8 funny milestone stickers registered');
+  assert.ok(HATS.length >= 9, `Expected expanded silly hats (>=9), found ${HATS.length}`);
+  for (const id of ['propeller', 'firefighter', 'viking', 'party', 'astro', 'crown', 'pirate', 'halo']) {
+    assert.ok(HATS.some((h) => h.id === id), `Hat '${id}' exists in HATS`);
+  }
+  for (const id of ['none', 'cape', 'shades', 'bowtie']) {
+    assert.ok(ACCESSORIES.some((a) => a.id === id), `Accessory '${id}' exists in ACCESSORIES`);
+  }
+
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+
+  const prog = createDefaultProgress();
+  assert.ok(isHatUnlocked('propeller', prog) && isHatUnlocked('firefighter', prog) && isHatUnlocked('viking', prog), 'New silly hats available immediately');
+  assert.ok(isAccessoryUnlocked('cape', prog) && isAccessoryUnlocked('shades', prog), 'Silly accessories available immediately');
+
+  prog.selectedHat = 'propeller';
+  prog.selectedAccessory = 'cape';
+  assert.equal(awardBossTrophy(prog, 'boss_octopus', mockStorage), true, 'First boss trophy award returns true');
+  assert.equal(awardBossTrophy(prog, 'boss_octopus', mockStorage), false, 'Duplicate boss trophy award is idempotent');
+  assert.equal(awardBossTrophy(prog, 'boss_wheels_monster', mockStorage), true);
+  assert.equal(awardMilestoneSticker(prog, 'duck_parade', mockStorage), true);
+  assert.equal(awardMilestoneSticker(prog, 'mega_chomp', mockStorage), true);
+  assert.equal(awardMilestoneSticker(prog, 'mega_chomp', mockStorage), false, 'Duplicate sticker award is idempotent');
+  saveProgress(prog, mockStorage);
+
+  const reloaded = loadProgress(mockStorage);
+  assert.equal(reloaded.selectedHat, 'propeller', 'Selected silly hat persists');
+  assert.equal(reloaded.selectedAccessory, 'cape', 'Selected superhero cape persists');
+  assert.ok(hasBossTrophy(reloaded, 'boss_octopus') && hasBossTrophy(reloaded, 'boss_wheels_monster'), 'Earned boss trophies persist');
+  assert.ok(!hasBossTrophy(reloaded, 'boss_cosmic_kraken'), 'Locked boss trophy stays locked');
+  assert.ok(hasMilestoneSticker(reloaded, 'duck_parade') && hasMilestoneSticker(reloaded, 'mega_chomp'), 'Earned milestone stickers persist');
+
+  recordRunProgress(reloaded, { stageIndex: STAGES.length - 1, score: 50000 }, mockStorage);
+  assert.ok(hasMilestoneSticker(reloaded, 'stage_56_finale'), 'Reaching Stage 56 unlocks Stage 56 Grand Finale sticker');
+});
+
+test('Chomp Cosmos v8: Giant Mega-Chomp power-up balloons hero(es), chomps huge predators & emits burp bubbles', () => {
+  const state = createInitialState({ mode: 'coop', seed: 801 });
+  startGame(state, 'coop');
+  setStageForTesting(state, 6);
+  state.entities = [];
+  state.specials = [];
+
+  const baseR = getPlayerVisualRadius(state);
+  const orb = spawnSpecial(state, 'mega_chomp_orb', state.player.x + 2, state.player.y);
+  assert.equal(orb.type, 'mega_chomp_orb');
+  stepSimulation(state, 0.016);
+  assert.ok(state.megaChompTimer > 4.5, 'Chomping rainbow star-mushroom activates ~5s Giant Mega-Chomp');
+  assert.ok(state.tickEvents.some((e) => e.type === 'mega_chomp_start'), 'Emits mega_chomp_start event');
+
+  // Step past elastic pop-in
+  for (let i = 0; i < 20; i++) stepSimulation(state, 1 / 60);
+  assert.ok(getMegaChompScale(state) >= 1.65, `Hero scales huge during Mega-Chomp (${getMegaChompScale(state)})`);
+  assert.ok(getPlayerVisualRadius(state) > baseR * 1.5, 'Visual radius expands massively');
+
+  // Huge predator becomes chompable & triggers comic screen-shake + giant burp bubbles!
+  const giantPred = spawnCreature(state, {
+    forcePredator: true,
+    speciesId: 'hammerhead',
+    size: state.player.size * 2.2,
+    x: state.player.x + 4,
+    y: state.player.y,
+  });
+  assert.ok(isEntityEdible(state, giantPred), 'Giant Mega-Chomp makes huge predators edible');
+  assert.ok(!isEntityDangerous(state, giantPred), 'Giant Mega-Chomp prevents predator damage');
+  stepSimulation(state, 0.016);
+  assert.ok(state.tickEvents.some((e) => e.type === 'mega_chomp_burp'), 'Chomping during Mega-Chomp emits giant burp event');
+  assert.ok(state.camera.shake >= 10, 'Chomping during Mega-Chomp triggers comic screen-shake');
+  assert.ok(state.particles.some((p) => p.kind === 'bubble' && p.r >= 9), 'Giant burp bubbles spawned');
+
+  // Direct trigger helper works too
+  state.megaChompTimer = 0;
+  triggerMegaChomp(state, 5.0);
+  assert.equal(state.megaChompTimer, 5.0);
+});
+
+test('Chomp Cosmos v8: All 3 Random Mid-Realm Encounters (Ice Cream Truck, Sneezy Pepper Cloud, Meteor Piñata) & Hub Thumbnail work', () => {
+  // 1. Runaway Ice Cream Truck in Wheels
+  const state = createInitialState({ seed: 802 });
+  startGame(state, 'adventure');
+  setStageForTesting(state, 27); // Wheels
+  state.specials = [];
+  const truck = triggerRealmEncounter(state, 'ice_cream_truck');
+  assert.equal(truck.kind, 'ice_cream_truck');
+  assert.ok(state.specials.some((sp) => sp.type === 'rainbow_popsicle'), 'Ice Cream Truck drops rainbow popsicles');
+  let heardJingle = false;
+  for (let i = 0; i < 30; i++) {
+    stepSimulation(state, 1 / 60);
+    if (state.tickEvents.some((e) => e.type === 'icecream_jingle')) heardJingle = true;
+  }
+  assert.ok(heardJingle, 'Ice Cream Truck plays procedural jingle');
+  const pop = state.specials.find((sp) => sp.type === 'rainbow_popsicle');
+  pop.x = state.player.x + 2;
+  pop.y = state.player.y;
+  stepSimulation(state, 0.016);
+  assert.ok(state.tickEvents.some((e) => e.type === 'encounter_treat' && e.encounterKind === 'ice_cream_truck'), 'Chomping popsicle awards ice_cream_truck treat event');
+
+  // 2. Sneezy Pepper Cloud in Kitchen
+  setStageForTesting(state, 31); // Kitchen
+  state.specials = [];
+  const cloud = triggerRealmEncounter(state, 'sneezy_pepper');
+  assert.equal(cloud.kind, 'sneezy_pepper');
+  assert.equal(cloud.state, 'windup');
+  let sneezed = false;
+  for (let i = 0; i < 90; i++) {
+    stepSimulation(state, 1 / 60);
+    if (state.tickEvents.some((e) => e.type === 'pepper_sneeze')) sneezed = true;
+  }
+  assert.ok(sneezed, 'Sneezy Pepper Cloud unleashes giant cartoon sneeze');
+  assert.ok(state.specials.some((sp) => sp.type === 'golden_seasoning'), 'Sneeze scatters golden seasoning treats');
+
+  // 3. Meteor Piñata in Star Ocean / Cosmos
+  setStageForTesting(state, 47); // Star Ocean
+  state.specials = [];
+  const pinata = triggerRealmEncounter(state, 'meteor_pinata');
+  assert.equal(pinata.kind, 'meteor_pinata');
+  assert.equal(pinata.hp, 3);
+  for (let hit = 0; hit < 3; hit++) {
+    state.encounter.hitCooldown = 0;
+    state.encounter.x = state.player.x + 4;
+    state.encounter.y = state.player.y;
+    stepSimulation(state, 0.016);
+  }
+  assert.equal(state.encounter, null, 'Meteor Piñata bonks open on 3rd hit');
+  assert.ok(state.tickEvents.some((e) => e.type === 'pinata_burst'), 'Meteor Piñata emits pinata_burst event');
+  assert.ok(state.specials.filter((sp) => sp.type === 'star_candy').length >= 10, 'Meteor Piñata showers >= 10 glowing star-candy treats');
+
+  // 4. Upgraded Games Hub illustrated thumbnail asset check
+  const thumbPath = path.join(gameDir, 'assets/hub-thumb.webp');
+  assert.ok(fs.existsSync(thumbPath), 'Upgraded Hub illustrated thumbnail exists');
+  const buf = fs.readFileSync(thumbPath);
+  assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP');
+  const hubHtml = fs.readFileSync(path.join(repoRoot, 'index.html'), 'utf8');
+  assert.match(hubHtml, /chomp-cosmos\/assets\/hub-thumb\.webp/, 'Hub index.html renders upgraded Chomp Cosmos illustrated thumbnail');
+});
+
+test('Chomp Cosmos v8: Longer stage pacing tuned across all 56 stages (Adventure > Turbo speed, Co-op balanced for 2 brothers)', () => {
+  assert.ok(MODE_GROWTH_MULT.turbo > MODE_GROWTH_MULT.adventure, 'Turbo grows faster per chomp than Adventure');
+  assert.ok(MODE_GROWTH_MULT.coop < MODE_GROWTH_MULT.adventure, 'Co-op scales per-chomp growth down so 2 brothers do not rush stages');
+
+  // Measure actual chomps required to complete a full stage from minSize -> nextSize in each mode!
+  function countChompsToEvolve(mode, stageIdx) {
+    const st = createInitialState({ mode, seed: 910 + stageIdx });
+    startGame(st, mode);
+    if (stageIdx > 0) setStageForTesting(st, stageIdx);
+    const stage = STAGES[st.stageIndex];
+    st.player.size = stage.minSize;
+    st.player.targetSize = stage.minSize;
+    if (st.player2) {
+      st.player2.size = stage.minSize;
+      st.player2.targetSize = stage.minSize;
+    }
+    st.specials = [];
+    st.gimmicks = [];
+    st.eatenCount = 0;
+    let safety = 0;
+    while (st.stageIndex === stageIdx && safety < 40) {
+      st.entities = [];
+      st.specials = [];
+      const snackSize = st.player.size * 0.55;
+      spawnCreature(st, {
+        forcePrey: true,
+        size: snackSize,
+        x: st.player.x + 2,
+        y: st.player.y,
+      });
+      stepSimulation(st, 1 / 60);
+      // Let size smoothly catch up to targetSize without eating extra auto-spawned prey
+      st.entities = [];
+      for (let t = 0; t < 24 && st.stageIndex === stageIdx; t++) {
+        st.entities = [];
+        stepSimulation(st, 1 / 60);
+      }
+      safety++;
+    }
+    return st.eatenCount;
+  }
+
+  for (const idx of [0, 6, 27, 47]) {
+    const advChomps = countChompsToEvolve('adventure', idx);
+    const turboChomps = countChompsToEvolve('turbo', idx);
+    const coopChomps = countChompsToEvolve('coop', idx);
+
+    assert.ok(advChomps >= 11 && advChomps <= 16, `Stage ${idx} Adventure should take ~12-13 chomps (got ${advChomps}, up from old ~5)`);
+    assert.ok(turboChomps >= 8 && turboChomps <= 12, `Stage ${idx} Turbo should take ~9-10 chomps (got ${turboChomps})`);
+    assert.ok(turboChomps < advChomps, `Stage ${idx} Turbo (${turboChomps}) must be brisker than Adventure (${advChomps})`);
+    assert.ok(coopChomps >= 15 && coopChomps <= 22, `Stage ${idx} 2P Co-op should take ~17 combined chomps (got ${coopChomps})`);
+    assert.ok(coopChomps > advChomps, `Stage ${idx} Co-op combined chomps (${coopChomps}) > Adventure (${advChomps}) so brothers do not rush`);
+  }
+
+  // Verify computeChompGrowth scales cleanly across ALL 56 stages
+  const probeAdv = createInitialState({ mode: 'adventure', seed: 955 });
+  const probeTurbo = createInitialState({ mode: 'turbo', seed: 956 });
+  const probeCoop = createInitialState({ mode: 'coop', seed: 957 });
+  for (let i = 0; i < STAGES.length; i++) {
+    const st = STAGES[i];
+    probeAdv.stageIndex = i; probeAdv.player.size = st.minSize;
+    probeTurbo.stageIndex = i; probeTurbo.player.size = st.minSize;
+    probeCoop.stageIndex = i; probeCoop.player.size = st.minSize;
+    const gAdv = computeChompGrowth(probeAdv, st.minSize * 0.55, st);
+    const gTurbo = computeChompGrowth(probeTurbo, st.minSize * 0.55, st);
+    const gCoop = computeChompGrowth(probeCoop, st.minSize * 0.55, st);
+    assert.ok(gTurbo > gAdv && gAdv > gCoop && gCoop > 0, `Stage ${i} growth ordering Turbo > Adventure > Co-op > 0`);
+    assert.ok(getModeGrowthMult('turbo') > getModeGrowthMult('adventure'));
+  }
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v8 (56-stage + Trophy Room + Mega-Chomp + Encounters + Pacing) unit tests PASSED!`);

@@ -175,13 +175,23 @@ async function main() {
   });
 
   try {
-    console.log('1. Checking Games Hub at 1340x800...');
+    console.log('1. Checking upgraded Games Hub card at 1340x800 from top of page (full hub view)...');
     await page.goto(`${baseUrl}/index.html`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => window.scrollTo(0, 0));
     const card = page.locator('a[href="chomp-cosmos/index.html"]');
+    assert.equal(await card.count(), 1, 'Chomp Cosmos card present on hub');
+    const thumbOk = await page.evaluate(() => {
+      const img = document.querySelector('.chomp-hub-thumb');
+      return Boolean(img && img.complete && img.naturalWidth > 200);
+    });
+    assert.ok(thumbOk, 'Upgraded Chomp Cosmos illustrated thumbnail decoded cleanly on Games Hub');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'hub-card-1340x800.png'), fullPage: true });
+    }
     await card.scrollIntoViewIfNeeded();
     assert.ok(await card.isVisible(), 'Chomp Cosmos card visible on hub');
 
-    console.log('2. Opening Chomp Cosmos v7 (56-stage + 2P Co-op) title screen & verifying all 10 painted worlds + 74 sprites load...');
+    console.log('2. Opening Chomp Cosmos v8 title screen, Trophy Room & expanded Silly Dress-Up persistence...');
     await card.click();
     await page.waitForSelector('#btn-play', { state: 'visible' });
     await page.waitForFunction(() => {
@@ -190,7 +200,63 @@ async function main() {
       return bg && bg.loaded === bg.total && bg.total === 10 && sp && sp.loaded === sp.total && sp.total === 74;
     }, { timeout: 10000 });
     await page.evaluate(() => window.__CHOMP__.refreshStickers());
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(250);
+
+    // Seed several earned boss trophies & milestone stickers (while leaving others as locked silhouettes!) and open Trophy Room!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.awardBossTrophy('boss_micro_king');
+      api.awardBossTrophy('boss_octopus');
+      api.awardBossTrophy('boss_wheels_monster');
+      api.awardBossTrophy('boss_kitchen_chef');
+      api.awardBossTrophy('boss_cosmos_dragon');
+      api.awardMilestoneSticker('duck_parade');
+      api.awardMilestoneSticker('disco_party');
+      api.awardMilestoneSticker('coop_high_five');
+      api.awardMilestoneSticker('mega_chomp');
+      api.awardMilestoneSticker('icecream_truck');
+    });
+    await page.click('#btn-trophy-title');
+    await page.waitForSelector('#overlay-trophy', { state: 'visible' });
+    // Equip Propeller Beanie + Superhero Cape directly inside the Trophy Room!
+    await page.click('#trophy-hat-picker [data-hat="propeller"]');
+    await page.click('#trophy-accessory-picker [data-accessory="cape"]');
+    await page.waitForTimeout(250);
+    const trophyStats = await page.evaluate(() => ({
+      bossSlots: document.querySelectorAll('#trophy-boss-grid .trophy-slot').length,
+      earnedBosses: document.querySelectorAll('#trophy-boss-grid .trophy-slot.earned').length,
+      stickerSlots: document.querySelectorAll('#trophy-sticker-grid .sticker-slot').length,
+      earnedStickers: document.querySelectorAll('#trophy-sticker-grid .sticker-slot.earned').length,
+      hat: window.__CHOMP__.state.selectedHat,
+      acc: window.__CHOMP__.state.selectedAccessory,
+    }));
+    assert.equal(trophyStats.bossSlots, 10, 'Trophy Room displays all 10 realm boss trophies');
+    assert.equal(trophyStats.earnedBosses, 5, '5 earned boss trophies bounce/sparkle alongside 5 locked silhouettes');
+    assert.equal(trophyStats.stickerSlots, 8, 'Trophy Room displays all 8 milestone stickers');
+    assert.equal(trophyStats.earnedStickers, 5, '5 earned stickers bounce alongside 3 locked silhouettes');
+    assert.equal(trophyStats.hat, 'propeller', 'Propeller beanie equipped from Trophy Room');
+    assert.equal(trophyStats.acc, 'cape', 'Superhero cape equipped from Trophy Room');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'trophy-room-1340x800.png') });
+    }
+    // Reload page to confirm localStorage persistence of Trophies, Stickers, Hat & Accessory!
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('#btn-play', { state: 'visible' });
+    await page.waitForFunction(() => {
+      const bg = window.__CHOMP__?.areImagesLoaded?.();
+      const sp = window.__CHOMP__?.areSpritesLoaded?.();
+      return bg && bg.loaded === bg.total && sp && sp.loaded === sp.total;
+    }, { timeout: 10000 });
+    const persisted = await page.evaluate(() => ({
+      hat: window.__CHOMP__.progress.selectedHat,
+      acc: window.__CHOMP__.progress.selectedAccessory,
+      bosses: window.__CHOMP__.progress.bossesDefeated.length,
+      stickers: window.__CHOMP__.progress.stickersEarned.length,
+    }));
+    assert.equal(persisted.hat, 'propeller', 'Propeller beanie persisted in localStorage');
+    assert.equal(persisted.acc, 'cape', 'Superhero cape persisted in localStorage');
+    assert.equal(persisted.bosses, 5, 'Earned boss trophies persisted in localStorage');
+    assert.equal(persisted.stickers, 5, 'Earned milestone stickers persisted in localStorage');
 
     const stageCount = await page.evaluate(() => window.__CHOMP__.STAGES.length);
     assert.ok(stageCount >= 50, `Browser sees ${stageCount} stages (>= 50)`);
@@ -201,22 +267,17 @@ async function main() {
     await page.click('#mode-coop');
     assert.equal(await page.locator('#mode-coop').getAttribute('aria-pressed'), 'true', 'Clicking #mode-coop activates 2-Player Co-op mode');
 
-    // Test Cosmetics picker & Kid-Friendly Quick-Jump Toybox / Evolution Atlas!
-    await page.click('[data-hat="crown"]');
-    await page.click('[data-trail="rainbow"]');
+    // Keep Propeller Beanie + Superhero Cape + Rainbow Trail active!
+    await page.click('#trail-picker [data-trail="rainbow"]');
     await page.evaluate(() => {
       window.__CHOMP__.progress.maxStageReached = 27;
       window.__CHOMP__.progress.sandboxAllUnlocked = false;
     });
 
-    // Capture Title Screen showing the icon-only 2-Player Co-op option clearly!
     const titleBox = await page.locator('.title-card').boundingBox();
     assert.ok(titleBox && titleBox.y >= 0 && titleBox.y + titleBox.height <= 800, 'Title card fits cleanly above fold');
     const toyboxBtnBox = await page.locator('#btn-toybox-title').boundingBox();
     assert.ok(toyboxBtnBox && toyboxBtnBox.width >= 50, 'Title Toybox Quick-Jump button visible');
-    if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'title-coop-1340x800.png') });
-    }
 
     // Launch 2-Player Co-op directly via Play button & verify independent steering + High-Five Boost!
     await page.click('#btn-play');
@@ -270,64 +331,105 @@ async function main() {
     });
     assert.ok(multiTouchOk.bothActive && multiTouchOk.coordsIndependent && multiTouchOk.p2StaysActive, `Multi-touch P1/P2 pointer routing verified: ${JSON.stringify(multiTouchOk)}`);
 
-    console.log('3. Capturing 2-Player Co-op in Coral Reef (with distinct halos & High-Five Sparkle Boost)...');
+    console.log('3. Capturing Giant Mega-Chomp + Propeller Beanie & Superhero Cape on BOTH heroes in 2P Co-op...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(6); // Coral Reef Clownfish!
-      api.setHat('crown');
-      api.setTrail('bubbles');
-      api.state.score = 2480;
-      api.state.combo = 4;
+      api.setStage(6); // Sunlit Coral Reef!
+      api.setHat('propeller');
+      api.setAccessory('cape');
+      api.setTrail('rainbow');
+      api.state.score = 4280;
+      api.state.combo = 5;
       api.state.comboTimer = 2.8;
       api.state.realmTransition = 0;
       api.state.evoCinema = null;
       api.state.evolutionBannerTimer = 0;
-      api.state.highFiveCooldown = 0;
+      api.state.highFiveCooldown = 10;
       const cx = api.state.worldW * 0.5;
       const cy = api.state.worldH * 0.54;
       api.state.player.invulnTimer = 0;
       api.state.player2.invulnTimer = 0;
-      // Trigger a joyful High-Five Sparkle Boost right at center, then frame both brothers clearly!
-      api.state.entities = api.state.entities.filter((e) => Math.hypot(e.x - cx, e.y - cy) > 220);
-      if (api.state.gimmicks.length >= 2) {
-        api.state.gimmicks[0].x = cx - 340;
-        api.state.gimmicks[0].y = cy + 60;
-        api.state.gimmicks[1].x = cx + 340;
-        api.state.gimmicks[1].y = cy - 40;
-      }
-      api.state.player.x = cx - 12;
-      api.state.player.y = cy;
-      api.state.player2.x = cx + 12;
-      api.state.player2.y = cy;
-      api.step(0.016);
-      api.state.player.x = cx - 135;
-      api.state.player.y = cy - 8;
-      api.state.player.vx = 0;
+      api.state.player.x = cx - 175;
+      api.state.player.y = cy - 6;
+      api.state.player.vx = 180;
       api.state.player.vy = 0;
       api.state.player.facing = 1;
       api.state.player.angle = 0;
-      api.state.player2.x = cx + 135;
-      api.state.player2.y = cy + 8;
-      api.state.player2.vx = 0;
+      api.state.player2.x = cx + 175;
+      api.state.player2.y = cy + 10;
+      api.state.player2.vx = -180;
       api.state.player2.vy = 0;
       api.state.player2.facing = -1;
       api.state.player2.angle = Math.PI;
       api.state.camera.x = cx;
       api.state.camera.y = cy;
-      for (let i = 0; i < 6; i++) api.step(1 / 60);
+      // Trigger Giant Mega-Chomp & step past elastic pop-in so BOTH heroes are HUGE with rainbow aura + burp bubbles!
+      api.triggerMegaChomp(5.5);
+      for (let i = 0; i < 18; i++) api.step(1 / 60);
+      api.state.popups = [];
+      // Spawn a glowing Rainbow Star-Mushroom orb + a big shark nearby + giant rainbow burp bubbles!
+      api.spawnSpecial('mega_chomp_orb', cx, cy - 122);
+      api.state.entities.push({
+        id: api.state.nextEntityId++,
+        speciesId: 'hammerhead',
+        shape: 'shark',
+        palette: ['#38bdf8', '#1d4ed8', '#e0f2fe'],
+        behavior: 'hunter',
+        x: cx,
+        y: cy + 128,
+        vx: -110,
+        vy: 0,
+        angle: Math.PI,
+        facing: -1,
+        size: api.state.player.size * 1.65,
+        radius: 46,
+        baseSpeed: 130,
+        wiggle: 4,
+        phase: 0.4,
+        value: 20,
+        score: 220,
+        puff: 0, spinTimer: 0, scared: 1, alert: 0, vortexPull: 0, eyeLookX: 0, eyeLookY: -1,
+      });
+      for (let b = 0; b < 6; b++) {
+        api.state.particles.push({
+          x: cx - 95 + (b % 2) * 190 + (b - 2.5) * 14,
+          y: cy - 34 - b * 14,
+          vx: (b % 2 === 0 ? 1 : -1) * 18,
+          vy: -40,
+          r: 10 + (b % 3) * 4,
+          color: ['#5ef2ff', '#ff52d9', '#fde047'][b % 3],
+          kind: 'bubble',
+          alpha: 0.92,
+          life: 0.85,
+          maxLife: 1.0,
+          gravity: -60,
+        });
+      }
+      api.state.player.x = cx - 185;
+      api.state.player.y = cy + 14;
+      api.state.player.vx = 180;
+      api.state.player.burpTimer = 0.36;
+      api.state.player2.x = cx + 185;
+      api.state.player2.y = cy + 18;
+      api.state.player2.vx = -180;
+      api.state.player2.burpTimer = 0.4;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
     });
-    const hfTriggered = await page.evaluate(() => window.__CHOMP__.state.highFiveCount >= 1);
-    assert.ok(hfTriggered, 'High-Five Sparkle Boost triggered in browser Co-op');
-    await assertHudLayoutClean(page, '1340x800 coop reef');
+    const megaActive = await page.evaluate(() => window.__CHOMP__.state.megaChompTimer > 3.5);
+    assert.ok(megaActive, 'Giant Mega-Chomp active in browser');
+    await assertHudLayoutClean(page, '1340x800 mega-chomp');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'coop-reef-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'mega-chomp-1340x800.png') });
     }
 
-    console.log('4. Capturing 2-Player Co-op in Wheels Top-Down Roundabout with two Firetruck-Garbage-Trucks...');
+    console.log('4. Capturing Runaway Ice Cream Truck encounter in Wheels Roundabout with rainbow popsicles...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.setStage(27); // Wheels realm: Firetruck-Garbage-Truck Mashup!
-      api.setHat('crown');
+      api.setHat('firefighter');
+      api.setAccessory('cape');
       api.setTrail('rainbow');
       api.state.score = 8640;
       api.state.combo = 5;
@@ -335,35 +437,56 @@ async function main() {
       api.state.realmTransition = 0;
       api.state.evoCinema = null;
       api.state.evolutionBannerTimer = 0;
+      api.state.megaChompTimer = 0;
       api.state.player.invulnTimer = 0;
       api.state.player2.invulnTimer = 0;
-      api.state.player.highFiveTimer = 0;
-      api.state.player2.highFiveTimer = 0;
       const cx = api.state.worldW * 0.5;
       const cy = api.state.worldH * 0.5;
-      api.state.player.x = cx - 175;
-      api.state.player.y = cy + 48;
-      api.state.player.vx = 240;
-      api.state.player.vy = 0;
-      api.state.player.angle = 0;
-      api.state.player2.x = cx + 175;
-      api.state.player2.y = cy - 48;
-      api.state.player2.vx = -240;
-      api.state.player2.vy = 0;
-      api.state.player2.angle = Math.PI;
       api.state.camera.x = cx;
       api.state.camera.y = cy;
+      api.state.player.x = cx - 220;
+      api.state.player.y = cy + 72;
+      api.state.player.vx = 200;
+      api.state.player.vy = 0;
+      api.state.player.angle = 0;
+      api.state.player2.x = cx + 225;
+      api.state.player2.y = cy - 68;
+      api.state.player2.vx = -200;
+      api.state.player2.vy = 0;
+      api.state.player2.angle = Math.PI;
+      api.state.specials = [];
+      api.triggerEncounter('ice_cream_truck');
+      // Position the Runaway Ice Cream Truck right in the scenic Wheels roundabout with its rainbow popsicle trail!
+      api.state.encounter.x = cx + 55;
+      api.state.encounter.y = cy - 6;
+      api.state.encounter.vx = 210;
+      api.state.specials = [];
+      for (let k = 1; k <= 5; k++) {
+        api.spawnSpecial('rainbow_popsicle', cx + 55 - k * 68, cy - 6 + Math.sin(k * 1.1) * 32);
+      }
       for (let i = 0; i < 6; i++) api.step(1 / 60);
       api.state.camera.x = cx;
       api.state.camera.y = cy;
       api.step(0.001);
     });
-    await assertHudLayoutClean(page, '1340x800 coop wheels');
+    const truckOk = await page.evaluate(() => window.__CHOMP__.state.encounter?.kind === 'ice_cream_truck');
+    assert.ok(truckOk, 'Runaway Ice Cream Truck active in Wheels realm');
+    await assertHudLayoutClean(page, '1340x800 wheels icecream');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'coop-wheels-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'wheels-icecream-1340x800.png') });
     }
 
-    // Switch back to 1-Player Adventure mode to verify zero regressions + Toybox Atlas + Sky & Micro polished realms!
+    // Verify Sneezy Pepper Cloud in Kitchen runs cleanly with zero errors!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setStage(31);
+      api.triggerEncounter('sneezy_pepper');
+      for (let i = 0; i < 75; i++) api.step(1 / 60);
+    });
+    const pepperTreats = await page.evaluate(() => window.__CHOMP__.state.specials.some((s) => s.type === 'golden_seasoning'));
+    assert.ok(pepperTreats, 'Sneezy Pepper Cloud scattered golden seasoning treats in Kitchen');
+
+    // Switch back to 1-Player Adventure mode to verify zero regressions + Toybox Atlas + Star Ocean Meteor Piñata!
     await page.evaluate(() => {
       window.__CHOMP__.setMode('adventure');
       window.__CHOMP__.start('adventure');
@@ -378,158 +501,63 @@ async function main() {
     await page.click('#btn-atlas-unlock');
     const unlockedText = await page.locator('#atlas-count').textContent();
     assert.equal(unlockedText.trim(), '56 / 56', 'Tapping Toybox Unlock-All Key unlocks all 56 stages immediately');
-    await page.click('#atlas-realm-tabs [data-realm="7"]');
+    await page.click('#atlas-realm-tabs [data-realm="8"]');
     await page.waitForTimeout(120);
-    await page.click('#atlas-stage-grid [data-stage-jump="42"]');
+    await page.click('#atlas-stage-grid [data-stage-jump="47"]');
     await page.waitForSelector('#overlay-atlas', { state: 'hidden' });
     await page.waitForSelector('#hud', { state: 'visible' });
 
-    console.log('5. Capturing Sky Realm with polished Pixar sprites (Sky Dragon, Biplanes, Jumbo Jets, UFO, Hot Air Balloon, Sky Castle, Sunset Cloud Boosters)...');
+    console.log('5. Capturing Meteor Piñata in upgraded Star Ocean / Cosmic realm...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.setStage(42); // Sky Dragon!
-      api.setHat('crown');
+      api.setStage(47); // Ringed Gas Giant in Star Ocean!
+      api.setHat('viking');
+      api.setAccessory('shades');
       api.setTrail('stardust');
-      api.state.score = 15240;
-      api.state.combo = 4;
+      api.state.score = 26480;
+      api.state.combo = 6;
       api.state.comboTimer = 2.8;
       api.state.player.invulnTimer = 0;
       api.state.realmTransition = 0;
       api.state.evoCinema = null;
       api.state.evolutionBannerTimer = 0;
       const cx = api.state.worldW * 0.5;
-      const cy = api.state.worldH * 0.44;
-      api.state.player.x = cx;
-      api.state.player.y = cy;
+      const cy = api.state.worldH * 0.5;
+      api.state.player.x = cx - 175;
+      api.state.player.y = cy + 16;
+      api.state.player.vx = 140;
+      api.state.player.vy = 0;
       api.state.player.facing = 1;
-      api.state.player.angle = 0;
       api.state.camera.x = cx;
-      api.state.camera.y = cy + 35;
-      // Place a spacious, museum-quality cast of Sky Pixar sprites around the Sky Dragon over the sunset rainbow!
-      api.state.particles = [];
-      api.state.popups = [];
-      api.state.shockwaves = [];
-      if (api.state.gimmicks.length >= 4) {
-        api.state.gimmicks[0].x = cx - 340; api.state.gimmicks[0].y = cy + 120;
-        api.state.gimmicks[1].x = cx + 355; api.state.gimmicks[1].y = cy + 110;
-        api.state.gimmicks[2].x = cx - 115; api.state.gimmicks[2].y = cy - 155;
-        api.state.gimmicks[3].x = cx + 140; api.state.gimmicks[3].y = cy + 195;
-      }
-      api.state.entities = [];
-      const cast = [
-        ['biplane', cx - 285, cy - 115, 0.76],
-        ['biplane', cx + 255, cy - 145, 0.76],
-        ['jumbo_jet', cx - 350, cy + 20, 0.82],
-        ['jumbo_jet', cx + 340, cy + 15, 0.82],
-        ['ufo', cx + 215, cy - 28, 1.28],
-        ['hot_air_balloon', cx - 185, cy - 175, 0.84],
-        ['sky_castle', cx - 210, cy + 52, 0.9],
-      ];
-      for (const [spId, x, y, mult] of cast) {
-        api.state.entities.push({
-          id: api.state.nextEntityId++,
-          speciesId: spId,
-          shape: spId === 'ufo' ? 'ufo' : spId === 'hot_air_balloon' ? 'balloon' : spId === 'sky_castle' ? 'castle_obj' : 'plane_obj',
-          palette: ['#ef4444', '#fde047', '#ffffff'],
-          behavior: 'sky',
-          x, y,
-          vx: x < cx ? 95 : -95,
-          vy: 0,
-          angle: 0,
-          facing: x < cx ? 1 : -1,
-          size: api.state.player.size * mult,
-          radius: 36,
-          baseSpeed: 120,
-          wiggle: 3.5,
-          phase: 1.1,
-          value: 34,
-          score: 390,
-          puff: 0, spinTimer: 0, scared: 0, alert: 0, vortexPull: 0, eyeLookX: 1, eyeLookY: 0,
-        });
+      api.state.camera.y = cy;
+      api.state.specials = [];
+      api.triggerEncounter('meteor_pinata');
+      api.state.encounter.x = cx + 110;
+      api.state.encounter.y = cy - 12;
+      api.state.encounter.vx = -48;
+      api.state.encounter.vy = 10;
+      // Surround the Meteor Piñata with a glittering burst of glowing star-candy treats (clear of the 3 top star-pips!)
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
+        api.spawnSpecial('star_candy', cx + 110 + Math.cos(a) * (135 + (k % 2) * 32), cy - 12 + Math.sin(a) * (112 + (k % 2) * 24));
       }
       for (let i = 0; i < 6; i++) api.step(1 / 60);
       api.state.camera.x = cx;
-      api.state.camera.y = cy + 35;
+      api.state.camera.y = cy;
       api.step(0.001);
     });
-    await assertHudLayoutClean(page, '1340x800 sky polished');
+    await assertHudLayoutClean(page, '1340x800 space pinata');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'sky-polished-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'space-pinata-1340x800.png') });
     }
 
-    console.log('6. Capturing Micro Realm with polished Pixar sprites (Goldfish, Pond Snails, Tadpoles, Brine Shrimp, Amoeba, Dew Trampolines)...');
+    console.log('6. Verifying Micro Realm & 1-Player keyboard/mute controls...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.setStage(5); // Pond Goldfish!
-      api.setHat('crown');
-      api.setTrail('bubbles');
-      api.state.score = 2940;
-      api.state.combo = 3;
-      api.state.comboTimer = 2.8;
-      api.state.player.invulnTimer = 0;
-      api.state.realmTransition = 0;
-      api.state.evoCinema = null;
-      api.state.evolutionBannerTimer = 0;
-      const cx = api.state.worldW * 0.5;
-      const cy = api.state.worldH * 0.52;
-      api.state.player.x = cx;
-      api.state.player.y = cy;
-      api.state.player.facing = 1;
-      api.state.player.angle = 0;
-      api.state.camera.x = cx;
-      api.state.camera.y = cy;
-      api.state.particles = [];
-      api.state.popups = [];
-      api.state.shockwaves = [];
-      if (api.state.gimmicks.length >= 4) {
-        api.state.gimmicks[0].x = cx - 350; api.state.gimmicks[0].y = cy - 140;
-        api.state.gimmicks[1].x = cx + 365; api.state.gimmicks[1].y = cy + 145;
-        api.state.gimmicks[2].x = cx - 335; api.state.gimmicks[2].y = cy + 150;
-        api.state.gimmicks[3].x = cx + 320; api.state.gimmicks[3].y = cy - 155;
-      }
-      api.state.entities = [];
-      const microCast = [
-        ['pond_snail', cx - 210, cy + 105, 0.68],
-        ['pond_snail', cx + 175, cy - 115, 0.7],
-        ['tadpole', cx - 245, cy - 95, 0.74],
-        ['tadpole', cx + 235, cy + 90, 0.72],
-        ['brine_shrimp', cx - 150, cy - 8, 0.66],
-        ['brine_shrimp', cx + 285, cy - 22, 0.66],
-        ['amoeba', cx - 65, cy + 135, 0.7],
-        ['minnow_fry', cx + 135, cy + 68, 0.65],
-        ['crab', cx + 225, cy - 145, 1.3],
-      ];
-      for (const [spId, x, y, mult] of microCast) {
-        api.state.entities.push({
-          id: api.state.nextEntityId++,
-          speciesId: spId,
-          shape: spId === 'crab' ? 'crab' : 'fish_sleek',
-          palette: ['#ffadad', '#ffd6a5', '#fff3e0'],
-          behavior: 'cruise',
-          x, y,
-          vx: x < cx ? 70 : -70,
-          vy: 0,
-          angle: 0,
-          facing: x < cx ? 1 : -1,
-          size: api.state.player.size * mult,
-          radius: 30,
-          baseSpeed: 80,
-          wiggle: 4.5,
-          phase: 0.7,
-          value: 4,
-          score: 26,
-          puff: 0, spinTimer: 0, scared: 0, alert: 0, vortexPull: 0, eyeLookX: 1, eyeLookY: 0,
-        });
-      }
       for (let i = 0; i < 6; i++) api.step(1 / 60);
-      api.state.camera.x = cx;
-      api.state.camera.y = cy;
-      api.step(0.001);
     });
     await assertHudLayoutClean(page, '1340x800 micro polished');
-    if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'micro-polished-1340x800.png') });
-    }
 
     // 1-Player keyboard steering & mute regression check
     const beforePos = await page.evaluate(() => {
@@ -683,9 +711,6 @@ async function main() {
     });
     await page.waitForTimeout(100);
     await assertHudLayoutClean(page, '667x375 phone-landscape coop evo');
-    if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'phone-667x375.png') });
-    }
 
     await page.goto(`${baseUrl}/chomp-cosmos/index.html`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#btn-play', { state: 'visible' });
@@ -693,7 +718,7 @@ async function main() {
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v7 (56-stage + 2P Co-op) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v8 (Trophy Room + Dress-Up + Mega-Chomp + Encounters + 2P Co-op) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();

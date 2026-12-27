@@ -15,6 +15,7 @@ import {
   drawPlayerCreature,
   drawNpcCreature,
   drawSpecialItem,
+  drawRealmEncounter,
   drawHelperBuddy,
   drawBossEncounter,
   drawStarShape,
@@ -216,9 +217,12 @@ export function createRenderer(canvas) {
       drawSpecialItem(ctx, sp, t);
     }
 
-    // 9. Giant Boss Encounter & Friendly Helper Buddy
+    // 9. Giant Boss Encounter, Mid-Realm Random Encounter & Friendly Helper Buddy
     if (state.boss) {
       drawBossEncounter(ctx, state.boss, t);
+    }
+    if (state.encounter) {
+      drawRealmEncounter(ctx, state.encounter, t);
     }
     if (state.helper) {
       drawHelperBuddy(ctx, state.helper, t);
@@ -1162,25 +1166,27 @@ function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette) {
     ctx.restore();
   }
 
-  // Super Chomp Fever prismatic rainbow edge pulse!
-  if ((state.feverTimer || 0) > 0) {
-    const pulse = 0.62 + Math.sin(t * 12) * 0.25;
-    const hue = (t * 280) % 360;
-    ctx.strokeStyle = `hsla(${hue}, 100%, 64%, ${pulse})`;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(6, 6, w - 12, h - 12);
-  } else if (state.activeEvent) {
-    const pulse = 0.48 + Math.sin(t * 9) * 0.25;
-    const col =
-      state.activeEvent.type === 'bubble_frenzy' ? `rgba(94, 242, 255, ${pulse})` :
-      state.activeEvent.type === 'rainbow_rush' ? `hsla(${(t * 240) % 360}, 100%, 62%, ${pulse})` :
-      state.activeEvent.type === 'comet_rush' ? `rgba(56, 248, 255, ${pulse})` :
-      state.activeEvent.type === 'supernova_chain' ? `rgba(255, 165, 40, ${pulse})` :
-      state.activeEvent.type === 'boss_encounter' ? `rgba(255, 82, 217, ${pulse})` :
-      `rgba(217, 70, 239, ${pulse})`;
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 10;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
+  // Soft feathered outer edge shimmer during Super Chomp Fever or active mini-game (never a harsh solid bar!)
+  if ((state.feverTimer || 0) > 0 || state.activeEvent) {
+    const isFever = (state.feverTimer || 0) > 0;
+    const pulse = 0.22 + Math.sin(t * (isFever ? 11 : 8)) * 0.09;
+    const hue = (t * 260) % 360;
+    const edgeColor = isFever
+      ? `hsla(${hue}, 100%, 66%, ${pulse})`
+      : state.activeEvent.type === 'bubble_frenzy' ? `rgba(94, 242, 255, ${pulse})` :
+        state.activeEvent.type === 'rainbow_rush' ? `hsla(${(t * 240) % 360}, 100%, 62%, ${pulse})` :
+        state.activeEvent.type === 'comet_rush' ? `rgba(56, 248, 255, ${pulse})` :
+        state.activeEvent.type === 'supernova_chain' ? `rgba(255, 165, 40, ${pulse})` :
+        state.activeEvent.type === 'boss_encounter' ? `rgba(255, 82, 217, ${pulse})` :
+        `rgba(217, 70, 239, ${pulse})`;
+    const edge = ctx.createRadialGradient(
+      w * 0.5, h * 0.5, Math.min(w, h) * 0.44,
+      w * 0.5, h * 0.5, Math.max(w, h) * 0.62
+    );
+    edge.addColorStop(0, 'rgba(0,0,0,0)');
+    edge.addColorStop(1, edgeColor);
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, w, h);
   }
 
   if (state.camera.flash > 0.01) {

@@ -1,19 +1,30 @@
 /**
- * Chomp Cosmos v2 — Unlockable Hats, Trails, Stage Atlas & Local Progress Persistence
+ * Chomp Cosmos v8 — Unlockable Silly Dress-Up Hats, Accessories, Trails,
+ * 10 Realm Boss Trophies, Funny Milestone Stickers & Local Progress Persistence.
  * Pure DOM-free module (safe in Node tests and browsers).
  */
 
-import { STAGES } from './stages.js';
+import { STAGES, REALM_BOSSES } from './stages.js';
 
 export const STORAGE_KEY = 'chomp_cosmos_v2_save';
 
 export const HATS = [
   { id: 'none', unlockStage: 0 },
   { id: 'crown', unlockStage: 0 },
-  { id: 'pirate', unlockStage: 0 },
+  { id: 'propeller', unlockStage: 0 },
+  { id: 'firefighter', unlockStage: 0 },
+  { id: 'viking', unlockStage: 0 },
   { id: 'party', unlockStage: 0 },
+  { id: 'pirate', unlockStage: 0 },
   { id: 'astro', unlockStage: 12 },
   { id: 'halo', unlockStage: 34 },
+];
+
+export const ACCESSORIES = [
+  { id: 'none', unlockStage: 0 },
+  { id: 'cape', unlockStage: 0 },
+  { id: 'shades', unlockStage: 0 },
+  { id: 'bowtie', unlockStage: 0 },
 ];
 
 export const TRAILS = [
@@ -24,20 +35,52 @@ export const TRAILS = [
   { id: 'galaxy', unlockStage: 45 },
 ];
 
+export const BOSS_TROPHIES = REALM_BOSSES.map((b) => ({
+  id: b.id,
+  realmIndex: b.realmIndex,
+  realmId: b.realmId,
+  spriteKey: b.spriteKey,
+  accentColor: b.accentColor,
+}));
+
+export const MILESTONE_STICKERS = [
+  { id: 'duck_parade', accent: '#fde047', bg: 'linear-gradient(145deg, #f59e0b, #eab308)' },
+  { id: 'disco_party', accent: '#ff52d9', bg: 'linear-gradient(145deg, #a855f7, #ec4899)' },
+  { id: 'coop_high_five', accent: '#38f8ff', bg: 'linear-gradient(145deg, #06b6d4, #ec4899)' },
+  { id: 'mega_chomp', accent: '#fb923c', bg: 'linear-gradient(145deg, #ef4444, #f59e0b, #22c55e, #38bdf8)' },
+  { id: 'icecream_truck', accent: '#f472b6', bg: 'linear-gradient(145deg, #fb7185, #38bdf8)' },
+  { id: 'pepper_sneeze', accent: '#fbbf24', bg: 'linear-gradient(145deg, #f97316, #eab308)' },
+  { id: 'meteor_pinata', accent: '#c084fc', bg: 'linear-gradient(145deg, #7c3aed, #ec4899)' },
+  { id: 'stage_56_finale', accent: '#fde047', bg: 'linear-gradient(145deg, #6d28d9, #f59e0b)' },
+];
+
+const VALID_BOSS_IDS = new Set(BOSS_TROPHIES.map((b) => b.id));
+const VALID_STICKER_IDS = new Set(MILESTONE_STICKERS.map((s) => s.id));
+
 export function createDefaultProgress() {
   return {
     selectedHat: 'crown',
+    selectedAccessory: 'none',
     selectedTrail: 'bubbles',
     maxStageReached: 0,
     bestScore: 0,
     gamesPlayed: 0,
     sandboxAllUnlocked: false,
+    bossesDefeated: [],
+    stickersEarned: [],
   };
 }
 
 export function isHatUnlocked(hatId, progress) {
   if (progress?.sandboxAllUnlocked) return true;
   const item = HATS.find((h) => h.id === hatId);
+  if (!item) return false;
+  return (progress?.maxStageReached ?? 0) >= item.unlockStage;
+}
+
+export function isAccessoryUnlocked(accId, progress) {
+  if (progress?.sandboxAllUnlocked) return true;
+  const item = ACCESSORIES.find((a) => a.id === accId);
   if (!item) return false;
   return (progress?.maxStageReached ?? 0) >= item.unlockStage;
 }
@@ -55,6 +98,32 @@ export function isStageUnlocked(stageIndex, progress) {
   return (progress?.maxStageReached ?? 0) >= stageIndex;
 }
 
+export function hasBossTrophy(progress, bossId) {
+  return Array.isArray(progress?.bossesDefeated) && progress.bossesDefeated.includes(bossId);
+}
+
+export function hasMilestoneSticker(progress, stickerId) {
+  return Array.isArray(progress?.stickersEarned) && progress.stickersEarned.includes(stickerId);
+}
+
+export function awardBossTrophy(progress, bossId, storage = null) {
+  if (!progress || !VALID_BOSS_IDS.has(bossId)) return false;
+  if (!Array.isArray(progress.bossesDefeated)) progress.bossesDefeated = [];
+  if (progress.bossesDefeated.includes(bossId)) return false;
+  progress.bossesDefeated.push(bossId);
+  saveProgress(progress, storage);
+  return true;
+}
+
+export function awardMilestoneSticker(progress, stickerId, storage = null) {
+  if (!progress || !VALID_STICKER_IDS.has(stickerId)) return false;
+  if (!Array.isArray(progress.stickersEarned)) progress.stickersEarned = [];
+  if (progress.stickersEarned.includes(stickerId)) return false;
+  progress.stickersEarned.push(stickerId);
+  saveProgress(progress, storage);
+  return true;
+}
+
 export function loadProgress(storage = null) {
   const store = storage || (typeof globalThis !== 'undefined' && globalThis.localStorage ? globalThis.localStorage : null);
   const base = createDefaultProgress();
@@ -64,15 +133,26 @@ export function loadProgress(storage = null) {
     if (!raw) return base;
     const parsed = JSON.parse(raw);
     const maxIdx = STAGES.length - 1;
+    const bossesDefeated = Array.isArray(parsed.bossesDefeated)
+      ? Array.from(new Set(parsed.bossesDefeated.filter((id) => VALID_BOSS_IDS.has(id))))
+      : [];
+    const stickersEarned = Array.isArray(parsed.stickersEarned)
+      ? Array.from(new Set(parsed.stickersEarned.filter((id) => VALID_STICKER_IDS.has(id))))
+      : [];
     const merged = {
       ...base,
       maxStageReached: Math.max(0, Math.min(maxIdx, Number(parsed.maxStageReached) || 0)),
       bestScore: Math.max(0, Number(parsed.bestScore) || 0),
       gamesPlayed: Math.max(0, Number(parsed.gamesPlayed) || 0),
       sandboxAllUnlocked: Boolean(parsed.sandboxAllUnlocked),
+      bossesDefeated,
+      stickersEarned,
     };
     if (typeof parsed.selectedHat === 'string' && isHatUnlocked(parsed.selectedHat, merged)) {
       merged.selectedHat = parsed.selectedHat;
+    }
+    if (typeof parsed.selectedAccessory === 'string' && isAccessoryUnlocked(parsed.selectedAccessory, merged)) {
+      merged.selectedAccessory = parsed.selectedAccessory;
     }
     if (typeof parsed.selectedTrail === 'string' && isTrailUnlocked(parsed.selectedTrail, merged)) {
       merged.selectedTrail = parsed.selectedTrail;
@@ -89,11 +169,14 @@ export function saveProgress(progress, storage = null) {
   try {
     store.setItem(STORAGE_KEY, JSON.stringify({
       selectedHat: progress.selectedHat,
+      selectedAccessory: progress.selectedAccessory || 'none',
       selectedTrail: progress.selectedTrail,
       maxStageReached: progress.maxStageReached,
       bestScore: progress.bestScore,
       gamesPlayed: progress.gamesPlayed,
       sandboxAllUnlocked: Boolean(progress.sandboxAllUnlocked),
+      bossesDefeated: Array.isArray(progress.bossesDefeated) ? progress.bossesDefeated : [],
+      stickersEarned: Array.isArray(progress.stickersEarned) ? progress.stickersEarned : [],
     }));
     return true;
   } catch {
@@ -118,6 +201,14 @@ export function recordRunProgress(progress, { stageIndex = 0, score = 0 } = {}, 
       if (tr.unlockStage > prevMax && tr.unlockStage <= progress.maxStageReached) {
         newlyUnlocked.push({ kind: 'trail', id: tr.id });
       }
+    }
+  }
+  if (stageIndex >= maxIdx) {
+    if (!Array.isArray(progress.stickersEarned)) progress.stickersEarned = [];
+    if (!progress.stickersEarned.includes('stage_56_finale')) {
+      progress.stickersEarned.push('stage_56_finale');
+      newlyUnlocked.push({ kind: 'sticker', id: 'stage_56_finale' });
+      changed = true;
     }
   }
   if (score > (progress.bestScore || 0)) {

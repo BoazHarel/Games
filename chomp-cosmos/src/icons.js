@@ -389,6 +389,45 @@ export function getEventSvg(eventType, cls = 'cc-svg') {
         <circle cx="52" cy="15" r="3.5" fill="#7bf1a8"/>
       `, cls);
 
+    case 'mega_chomp':
+      return wrap(`
+        <path d="M12 34 C12 15 52 15 52 34 Z" fill="#ff4d6d" stroke="#fff" stroke-width="2.8"/>
+        <circle cx="24" cy="24" r="4.5" fill="#fde047"/>
+        <circle cx="40" cy="23" r="4" fill="#38f8ff"/>
+        <circle cx="32" cy="17" r="3.2" fill="#ffffff"/>
+        <rect x="22" y="33" width="20" height="20" rx="8" fill="#fff3c4" stroke="#fff" stroke-width="2.6"/>
+        <circle cx="28" cy="42" r="2.6" fill="#0f172a"/>
+        <circle cx="36" cy="42" r="2.6" fill="#0f172a"/>
+        <path d="M28 47 Q32 51 36 47" stroke="#be123c" stroke-width="2.2" stroke-linecap="round"/>
+      `, cls);
+
+    case 'ice_cream_truck':
+      return wrap(`
+        <rect x="8" y="24" width="44" height="22" rx="6" fill="#fda4af" stroke="#fff" stroke-width="2.6"/>
+        <rect x="34" y="28" width="13" height="9" rx="2.5" fill="#bae6fd"/>
+        <path d="M22 24 L26 11 L30 24 Z" fill="#fbbf24" stroke="#fff" stroke-width="1.8"/>
+        <circle cx="26" cy="11" r="6" fill="#ff79c6" stroke="#fff" stroke-width="1.8"/>
+        <circle cx="18" cy="48" r="6" fill="#1e293b" stroke="#fff" stroke-width="2.4"/>
+        <circle cx="42" cy="48" r="6" fill="#1e293b" stroke="#fff" stroke-width="2.4"/>
+      `, cls);
+
+    case 'sneezy_pepper':
+      return wrap(`
+        <path d="M10 38 C8 27 18 22 24 25 C28 16 44 16 47 26 C55 26 57 38 49 43 H16 C11 43 10 41 10 38 Z" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/>
+        <path d="M44 26 L58 18 M46 33 L60 33 M44 40 L57 48" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="24" cy="31" r="2.5" fill="#0f172a"/>
+        <circle cx="35" cy="31" r="2.5" fill="#0f172a"/>
+        <path d="M26 38 Q30 34 34 38" stroke="#ea580c" stroke-width="2.6" stroke-linecap="round"/>
+      `, cls);
+
+    case 'meteor_pinata':
+      return wrap(`
+        <path d="M6 52 L22 36" stroke="#ff52d9" stroke-width="7" stroke-linecap="round" opacity="0.65"/>
+        <path d="M10 56 L26 40" stroke="#38f8ff" stroke-width="5" stroke-linecap="round" opacity="0.75"/>
+        <path d="M36 9 L42 23 L57 25 L46 35 L49 50 L36 42 L23 50 L26 35 L15 25 L30 23 Z" fill="#fde047" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M24 28 H48 M26 36 H46" stroke="#ff52d9" stroke-width="3.5" stroke-linecap="round"/>
+      `, cls);
+
     case 'boss_encounter':
       return wrap(`
         <path d="M14 48 Q18 38 22 48 M26 50 Q32 40 38 50 M42 48 Q46 38 50 48" stroke="#ff52d9" stroke-width="5" stroke-linecap="round"/>
@@ -412,6 +451,31 @@ export function getHatSvg(hatId, cls = 'cc-svg') {
       `, cls);
     case 'crown':
       return getUiIconSvg('crown', cls);
+    case 'propeller':
+      return wrap(`
+        <path d="M14 48 A18 18 0 0 1 50 48 Z" fill="#38bdf8" stroke="#fff" stroke-width="2.6"/>
+        <path d="M24 48 A14 18 0 0 1 40 48 Z" fill="#fde047"/>
+        <path d="M14 48 H50" stroke="#ef4444" stroke-width="5" stroke-linecap="round"/>
+        <rect x="29.5" y="18" width="5" height="12" rx="2" fill="#e2e8f0"/>
+        <ellipse cx="20" cy="18" rx="11" ry="4" fill="#ff595e" stroke="#fff" stroke-width="2"/>
+        <ellipse cx="44" cy="18" rx="11" ry="4" fill="#22c55e" stroke="#fff" stroke-width="2"/>
+        <circle cx="32" cy="18" r="4.5" fill="#fde047" stroke="#fff" stroke-width="2"/>
+      `, cls);
+    case 'firefighter':
+      return wrap(`
+        <path d="M10 46 Q32 40 54 46 L50 52 Q32 48 14 52 Z" fill="#b91c1c" stroke="#fff" stroke-width="2.2"/>
+        <path d="M16 44 C16 20 48 20 48 44 Z" fill="#ef4444" stroke="#fff" stroke-width="2.6"/>
+        <path d="M32 14 V44" stroke="#fca5a5" stroke-width="3" stroke-linecap="round"/>
+        <path d="M25 27 H39 L37 39 L32 43 L27 39 Z" fill="#fde047" stroke="#92400e" stroke-width="2"/>
+      `, cls);
+    case 'viking':
+      return wrap(`
+        <path d="M16 32 C6 28 5 14 14 10 C12 18 15 24 21 26 Z" fill="#fffbeb" stroke="#d97706" stroke-width="2.2"/>
+        <path d="M48 32 C58 28 59 14 50 10 C52 18 49 24 43 26 Z" fill="#fffbeb" stroke="#d97706" stroke-width="2.2"/>
+        <path d="M16 46 C16 22 48 22 48 46 Z" fill="#94a3b8" stroke="#fff" stroke-width="2.6"/>
+        <rect x="14" y="42" width="36" height="8" rx="4" fill="#fbbf24" stroke="#fff" stroke-width="2"/>
+        <circle cx="24" cy="46" r="2" fill="#fff"/><circle cx="32" cy="46" r="2" fill="#fff"/><circle cx="40" cy="46" r="2" fill="#fff"/>
+      `, cls);
     case 'pirate':
       return wrap(`
         <path d="M8 44 Q32 10 56 44 Q32 50 8 44 Z" fill="#1e293b" stroke="#f8fafc" stroke-width="2.8"/>
@@ -475,5 +539,83 @@ export function getTrailSvg(trailId, cls = 'cc-svg') {
       `, cls);
     default:
       return getTrailSvg('bubbles', cls);
+  }
+}
+
+export function getAccessorySvg(accId, cls = 'cc-svg') {
+  switch (accId) {
+    case 'none':
+      return wrap(`
+        <circle cx="32" cy="32" r="18" stroke="#94a3b8" stroke-width="4" stroke-dasharray="6 5"/>
+        <circle cx="32" cy="32" r="5" fill="#cbd5e1"/>
+      `, cls);
+    case 'cape':
+      return wrap(`
+        <path d="M20 18 Q32 23 44 18 L54 52 Q32 46 10 52 Z" fill="#ef4444" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M24 20 Q32 24 40 20 L46 47 Q32 43 18 47 Z" fill="#dc2626"/>
+        <path d="M32 26 L34.6 33 L42 34 L36.4 38.6 L38 46 L32 42 L26 46 L27.6 38.6 L22 34 L29.4 33 Z" fill="#fde047"/>
+        <circle cx="22" cy="18" r="4.5" fill="#fde047" stroke="#fff" stroke-width="1.8"/>
+        <circle cx="42" cy="18" r="4.5" fill="#fde047" stroke="#fff" stroke-width="1.8"/>
+      `, cls);
+    case 'shades':
+      return wrap(`
+        <rect x="8" y="22" width="21" height="16" rx="5" fill="#0f172a" stroke="#38f8ff" stroke-width="3.2"/>
+        <rect x="35" y="22" width="21" height="16" rx="5" fill="#0f172a" stroke="#ff52d9" stroke-width="3.2"/>
+        <path d="M29 29 H35" stroke="#fde047" stroke-width="3.5"/>
+        <path d="M13 26 L21 34 M40 26 L48 34" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>
+      `, cls);
+    case 'bowtie':
+      return wrap(`
+        <path d="M10 20 L31 32 L10 44 Z" fill="#ff52d9" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M54 20 L33 32 L54 44 Z" fill="#38f8ff" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+        <circle cx="32" cy="32" r="7.5" fill="#fde047" stroke="#fff" stroke-width="2.4"/>
+      `, cls);
+    default:
+      return getAccessorySvg('none', cls);
+  }
+}
+
+export function getStickerSvg(stickerId, cls = 'cc-svg') {
+  switch (stickerId) {
+    case 'duck_parade':
+      return wrap(`
+        <ellipse cx="28" cy="40" rx="18" ry="12" fill="#facc15" stroke="#fff" stroke-width="2.4"/>
+        <circle cx="40" cy="24" r="11" fill="#fde047" stroke="#fff" stroke-width="2.4"/>
+        <path d="M49 23 L58 26 L49 29 Z" fill="#f97316" stroke="#fff" stroke-width="1.8"/>
+        <circle cx="43" cy="22" r="2.8" fill="#0f172a"/>
+        <path d="M33 13 L32 8 L37 11 L40 6 L43 11 L48 8 L47 13 Z" fill="#ff52d9" stroke="#fff" stroke-width="1.4"/>
+      `, cls);
+    case 'disco_party':
+      return wrap(`
+        <line x1="32" y1="6" x2="32" y2="15" stroke="#fff" stroke-width="3"/>
+        <circle cx="32" cy="34" r="19" fill="#cbd5e1" stroke="#fff" stroke-width="2.8"/>
+        <rect x="20" y="24" width="7" height="7" fill="#ff52d9"/>
+        <rect x="29" y="24" width="7" height="7" fill="#38f8ff"/>
+        <rect x="38" y="24" width="6" height="7" fill="#fde047"/>
+        <rect x="22" y="34" width="7" height="7" fill="#fde047"/>
+        <rect x="31" y="34" width="7" height="7" fill="#a855f7"/>
+        <circle cx="11" cy="18" r="3.5" fill="#fde047"/>
+        <circle cx="53" cy="19" r="3.5" fill="#38f8ff"/>
+      `, cls);
+    case 'coop_high_five':
+      return getUiIconSvg('mode_coop', cls);
+    case 'mega_chomp':
+      return getEventSvg('mega_chomp', cls);
+    case 'icecream_truck':
+      return getEventSvg('ice_cream_truck', cls);
+    case 'pepper_sneeze':
+      return getEventSvg('sneezy_pepper', cls);
+    case 'meteor_pinata':
+      return getEventSvg('meteor_pinata', cls);
+    case 'stage_56_finale':
+      return wrap(`
+        <circle cx="32" cy="34" r="20" fill="#7c3aed" stroke="#fde047" stroke-width="3"/>
+        <ellipse cx="32" cy="34" rx="27" ry="8" stroke="#38f8ff" stroke-width="3" transform="rotate(-20 32 34)"/>
+        <path d="M19 22 L16 10 L26 16 L32 7 L38 16 L48 10 L45 22 Z" fill="#fde047" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="25" cy="34" r="3" fill="#fff"/><circle cx="39" cy="34" r="3" fill="#fff"/>
+        <path d="M25 41 Q32 47 39 41" stroke="#fde047" stroke-width="2.8" stroke-linecap="round"/>
+      `, cls);
+    default:
+      return getUiIconSvg('star', cls);
   }
 }

@@ -12,6 +12,8 @@ import {
   setStageForTesting,
   triggerMiniGame,
   triggerFever,
+  triggerMegaChomp,
+  triggerRealmEncounter,
   triggerDiscoParty,
   triggerMysteryBoxSurprise,
   triggerVictoryFinale,
@@ -22,21 +24,31 @@ import {
 import { getStageTheme } from './stage-themes.js';
 import {
   HATS,
+  ACCESSORIES,
   TRAILS,
+  BOSS_TROPHIES,
+  MILESTONE_STICKERS,
   loadProgress,
   saveProgress,
   recordRunProgress,
   isHatUnlocked,
+  isAccessoryUnlocked,
   isTrailUnlocked,
   isStageUnlocked,
+  hasBossTrophy,
+  hasMilestoneSticker,
+  awardBossTrophy,
+  awardMilestoneSticker,
 } from './cosmetics.js';
 import {
   getUiIconSvg,
   getEventSvg,
   getHatSvg,
+  getAccessorySvg,
   getTrailSvg,
+  getStickerSvg,
 } from './icons.js';
-import { getStageStickerDataUrl, clearStickerCache } from './sprites.js';
+import { getStageStickerDataUrl, clearStickerCache, drawDressUpPreview } from './sprites.js';
 import { createAudioEngine } from './audio.js';
 import { createRenderer } from './renderer.js';
 
@@ -44,6 +56,7 @@ const canvas = document.getElementById('game-canvas');
 const hudEl = document.getElementById('hud');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayAtlas = document.getElementById('overlay-atlas');
+const overlayTrophy = document.getElementById('overlay-trophy');
 const overlayVictory = document.getElementById('overlay-victory');
 const overlayGameOver = document.getElementById('overlay-gameover');
 const dashBtn = document.getElementById('btn-dash');
@@ -84,7 +97,25 @@ const gameoverScore = document.getElementById('gameover-score');
 const titleBadge = document.getElementById('title-badge');
 const evoStrip = document.getElementById('evo-strip');
 const hatPicker = document.getElementById('hat-picker');
+const accessoryPicker = document.getElementById('accessory-picker');
 const trailPicker = document.getElementById('trail-picker');
+
+const btnTrophyTitle = document.getElementById('btn-trophy-title');
+const trophyTitleIcon = document.getElementById('trophy-title-icon');
+const trophyTitleBadge = document.getElementById('trophy-title-badge');
+const btnTrophyClose = document.getElementById('btn-trophy-close');
+const trophyHdrIcon = document.getElementById('trophy-hdr-icon');
+const stickerHdrIcon = document.getElementById('sticker-hdr-icon');
+const trophyBossCount = document.getElementById('trophy-boss-count');
+const trophyStickerCount = document.getElementById('trophy-sticker-count');
+const trophyShelfIconBoss = document.getElementById('trophy-shelf-icon-boss');
+const trophyShelfIconSticker = document.getElementById('trophy-shelf-icon-sticker');
+const trophyBossGrid = document.getElementById('trophy-boss-grid');
+const trophyStickerGrid = document.getElementById('trophy-sticker-grid');
+const trophyHatPicker = document.getElementById('trophy-hat-picker');
+const trophyAccessoryPicker = document.getElementById('trophy-accessory-picker');
+const trophyPreviewCanvas = document.getElementById('trophy-preview-canvas');
+const trophyPreviewCtx = trophyPreviewCanvas ? trophyPreviewCanvas.getContext('2d') : null;
 
 const atlasCountEl = document.getElementById('atlas-count');
 const atlasStarIcon = document.getElementById('atlas-star-icon');
@@ -118,6 +149,7 @@ const progress = loadProgress();
 
 let selectedMode = 'adventure';
 let atlasOpen = false;
+let trophyOpen = false;
 let atlasRealmIdx = 0;
 
 const state = createInitialState({
@@ -125,6 +157,7 @@ const state = createInitialState({
   viewportWidth: window.innerWidth,
   viewportHeight: window.innerHeight,
   selectedHat: progress.selectedHat,
+  selectedAccessory: progress.selectedAccessory,
   selectedTrail: progress.selectedTrail,
 });
 
@@ -143,6 +176,12 @@ btnAtlas.innerHTML = getUiIconSvg('toybox');
 btnAtlasTitle.innerHTML = getUiIconSvg('toybox');
 btnToyboxTitle.innerHTML = getUiIconSvg('toybox');
 btnAtlasClose.innerHTML = getUiIconSvg('close');
+btnTrophyClose.innerHTML = getUiIconSvg('close');
+trophyTitleIcon.innerHTML = getUiIconSvg('trophy');
+trophyHdrIcon.innerHTML = getUiIconSvg('trophy');
+stickerHdrIcon.innerHTML = getUiIconSvg('star');
+trophyShelfIconBoss.innerHTML = getUiIconSvg('trophy');
+trophyShelfIconSticker.innerHTML = getUiIconSvg('star');
 atlasKeyIcon.innerHTML = getUiIconSvg('key');
 atlasStarIcon.innerHTML = getUiIconSvg('star');
 btnRestart.innerHTML = getUiIconSvg('restart');
@@ -204,6 +243,10 @@ const eventSvgCache = {
   supernova_chain: getEventSvg('supernova_chain'),
   pinata_dash: getEventSvg('pinata_dash'),
   boss_encounter: getEventSvg('boss_encounter'),
+  mega_chomp: getEventSvg('mega_chomp'),
+  ice_cream_truck: getEventSvg('ice_cream_truck'),
+  sneezy_pepper: getEventSvg('sneezy_pepper'),
+  meteor_pinata: getEventSvg('meteor_pinata'),
 };
 
 let lastHudStageIdx = -1;
@@ -218,8 +261,8 @@ let lastComboKey = '';
 let lastDashRecharging = null;
 let lastDashP2Recharging = null;
 
-function renderCosmeticPickers() {
-  hatPicker.innerHTML = HATS.map((hat) => {
+function buildHatButtonsHtml() {
+  return HATS.map((hat) => {
     const unlocked = isHatUnlocked(hat.id, progress);
     const active = state.selectedHat === hat.id;
     return `
@@ -236,6 +279,74 @@ function renderCosmeticPickers() {
       </button>
     `;
   }).join('');
+}
+
+function buildAccessoryButtonsHtml() {
+  return ACCESSORIES.map((acc) => {
+    const unlocked = isAccessoryUnlocked(acc.id, progress);
+    const active = (state.selectedAccessory || 'none') === acc.id;
+    return `
+      <button
+        type="button"
+        class="cosmetic-btn${active ? ' active' : ''}${unlocked ? '' : ' locked'}"
+        data-accessory="${acc.id}"
+        aria-pressed="${String(active)}"
+        aria-disabled="${String(!unlocked)}"
+        aria-label="${acc.id} accessory"
+      >
+        ${getAccessorySvg(acc.id)}
+        ${unlocked ? '' : `<span class="cosmetic-lock">${getUiIconSvg('lock')}</span>`}
+      </button>
+    `;
+  }).join('');
+}
+
+function wireHatButtons(container) {
+  if (!container) return;
+  container.querySelectorAll('[data-hat]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      const id = btn.dataset.hat;
+      if (!isHatUnlocked(id, progress)) return;
+      state.selectedHat = id;
+      progress.selectedHat = id;
+      saveProgress(progress);
+      renderCosmeticPickers();
+      audio.handleEvents([{ type: 'bubble_pop', combo: 3 }]);
+    });
+  });
+}
+
+function wireAccessoryButtons(container) {
+  if (!container) return;
+  container.querySelectorAll('[data-accessory]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      const id = btn.dataset.accessory;
+      if (!isAccessoryUnlocked(id, progress)) return;
+      state.selectedAccessory = id;
+      progress.selectedAccessory = id;
+      saveProgress(progress);
+      renderCosmeticPickers();
+      audio.handleEvents([{ type: 'bubble_pop', combo: 4 }]);
+    });
+  });
+}
+
+function syncTrophyTitleBadge() {
+  if (!trophyTitleBadge) return;
+  const total = (progress.bossesDefeated?.length || 0) + (progress.stickersEarned?.length || 0);
+  trophyTitleBadge.textContent = String(total);
+}
+
+function renderCosmeticPickers() {
+  const hatHtml = buildHatButtonsHtml();
+  const accHtml = buildAccessoryButtonsHtml();
+
+  hatPicker.innerHTML = hatHtml;
+  if (accessoryPicker) accessoryPicker.innerHTML = accHtml;
+  if (trophyHatPicker) trophyHatPicker.innerHTML = hatHtml;
+  if (trophyAccessoryPicker) trophyAccessoryPicker.innerHTML = accHtml;
 
   trailPicker.innerHTML = TRAILS.map((tr) => {
     const unlocked = isTrailUnlocked(tr.id, progress);
@@ -255,18 +366,10 @@ function renderCosmeticPickers() {
     `;
   }).join('');
 
-  hatPicker.querySelectorAll('[data-hat]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      audio.unlock();
-      const id = btn.dataset.hat;
-      if (!isHatUnlocked(id, progress)) return;
-      state.selectedHat = id;
-      progress.selectedHat = id;
-      saveProgress(progress);
-      renderCosmeticPickers();
-      audio.handleEvents([{ type: 'bubble_pop', combo: 3 }]);
-    });
-  });
+  wireHatButtons(hatPicker);
+  wireHatButtons(trophyHatPicker);
+  wireAccessoryButtons(accessoryPicker);
+  wireAccessoryButtons(trophyAccessoryPicker);
 
   trailPicker.querySelectorAll('[data-trail]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -280,6 +383,70 @@ function renderCosmeticPickers() {
       audio.handleEvents([{ type: 'bubble_pop', combo: 5 }]);
     });
   });
+  syncTrophyTitleBadge();
+}
+
+function renderTrophyRoom() {
+  const bossCount = progress.bossesDefeated?.length || 0;
+  const stickerCount = progress.stickersEarned?.length || 0;
+  trophyBossCount.textContent = `${bossCount} / ${BOSS_TROPHIES.length}`;
+  trophyStickerCount.textContent = `${stickerCount} / ${MILESTONE_STICKERS.length}`;
+  syncTrophyTitleBadge();
+
+  trophyBossGrid.innerHTML = BOSS_TROPHIES.map((b, i) => {
+    const earned = hasBossTrophy(progress, b.id);
+    return `
+      <div
+        class="trophy-slot${earned ? ' earned' : ' locked'}"
+        data-boss-trophy="${b.id}"
+        style="--slot-accent: ${b.accentColor};"
+        aria-label="Boss trophy ${i + 1} ${earned ? 'earned' : 'locked'}"
+      >
+        <span class="slot-num">${i + 1}</span>
+        ${earned ? `<span class="slot-sparkle">${getUiIconSvg('star')}</span>` : ''}
+        <span class="trophy-art">
+          <img src="assets/sprites/${b.spriteKey}.webp" alt="" draggable="false">
+        </span>
+        <span class="trophy-pedestal-base" aria-hidden="true"></span>
+        ${earned ? '' : `<span class="slot-lock">${getUiIconSvg('lock')}</span>`}
+      </div>
+    `;
+  }).join('');
+
+  trophyStickerGrid.innerHTML = MILESTONE_STICKERS.map((st, i) => {
+    const earned = hasMilestoneSticker(progress, st.id);
+    return `
+      <div
+        class="sticker-slot${earned ? ' earned' : ' locked'}"
+        data-milestone-sticker="${st.id}"
+        style="--slot-accent: ${st.accent}; --slot-bg: ${st.bg};"
+        aria-label="Milestone sticker ${i + 1} ${earned ? 'earned' : 'locked'}"
+      >
+        ${earned ? `<span class="slot-sparkle">${getUiIconSvg('star')}</span>` : ''}
+        <span class="sticker-art">${getStickerSvg(st.id)}</span>
+        ${earned ? '' : `<span class="slot-lock">${getUiIconSvg('lock')}</span>`}
+      </div>
+    `;
+  }).join('');
+
+  renderCosmeticPickers();
+}
+
+function openTrophyRoom() {
+  audio.unlock();
+  atlasOpen = false;
+  overlayAtlas.classList.add('hidden');
+  trophyOpen = true;
+  renderTrophyRoom();
+  overlayTrophy.classList.remove('hidden');
+  if (trophyPreviewCtx) {
+    drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time);
+  }
+}
+
+function closeTrophyRoom() {
+  trophyOpen = false;
+  overlayTrophy.classList.add('hidden');
 }
 
 function renderAtlas() {
@@ -384,7 +551,9 @@ function openAtlas() {
 
 function closeAtlas() {
   atlasOpen = false;
+  trophyOpen = false;
   overlayAtlas.classList.add('hidden');
+  overlayTrophy.classList.add('hidden');
 }
 
 btnAtlas.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
@@ -392,6 +561,8 @@ btnAtlasTitle.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(
 btnToyboxTitle.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
 btnVictoryToybox.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
 btnAtlasClose.addEventListener('click', closeAtlas);
+btnTrophyTitle.addEventListener('click', (e) => { e.stopPropagation(); openTrophyRoom(); });
+btnTrophyClose.addEventListener('click', closeTrophyRoom);
 btnAtlasUnlock.addEventListener('click', () => {
   audio.unlock();
   progress.sandboxAllUnlocked = !progress.sandboxAllUnlocked;
@@ -456,7 +627,9 @@ function beginPlay(modeOverride) {
     setSelectedMode(modeOverride);
   }
   atlasOpen = false;
+  trophyOpen = false;
   overlayAtlas.classList.add('hidden');
+  overlayTrophy.classList.add('hidden');
   progress.gamesPlayed = (progress.gamesPlayed || 0) + 1;
   saveProgress(progress);
   p1PointerId = null;
@@ -514,7 +687,7 @@ function screenToWorld(clientX, clientY) {
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (state.phase !== 'playing' || atlasOpen) return;
+  if (state.phase !== 'playing' || atlasOpen || trophyOpen) return;
 
   if (state.isCoop && state.player2) {
     if (e.pointerType === 'mouse') {
@@ -571,7 +744,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
-  if (state.phase !== 'playing' || atlasOpen) return;
+  if (state.phase !== 'playing' || atlasOpen || trophyOpen) return;
   if (state.isCoop && state.player2) {
     if (e.pointerId === p2PointerId) {
       state.input2.pointerActive = true;
@@ -665,11 +838,15 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
   audio.unlock();
+  if (e.code === 'Escape' && trophyOpen) {
+    closeTrophyRoom();
+    return;
+  }
   if (e.code === 'Escape' && atlasOpen) {
     closeAtlas();
     return;
   }
-  if (state.phase === 'title' && !atlasOpen && (e.code === 'Space' || e.code === 'Enter')) {
+  if (state.phase === 'title' && !atlasOpen && !trophyOpen && (e.code === 'Space' || e.code === 'Enter')) {
     beginPlay();
     return;
   }
@@ -833,6 +1010,37 @@ function syncHud() {
         lastEventCount = -2;
         eventCountEl.classList.add('hidden');
       }
+    } else if (state.megaChompTimer > 0) {
+      eventBanner.classList.remove('hidden');
+      if (lastEventType !== 'mega_chomp') {
+        lastEventType = 'mega_chomp';
+        eventIconEl.innerHTML = eventSvgCache.mega_chomp;
+      }
+      const pct = Math.round(Math.max(0, Math.min(100, (state.megaChompTimer / Math.max(0.5, state.megaChompDuration || 5.5)) * 100)));
+      if (pct !== lastEventPct) {
+        lastEventPct = pct;
+        eventBarFill.style.width = `${pct}%`;
+      }
+      if (lastEventCount !== -2) {
+        lastEventCount = -2;
+        eventCountEl.classList.add('hidden');
+      }
+    } else if (state.encounter) {
+      eventBanner.classList.remove('hidden');
+      const encKey = state.encounter.kind;
+      if (lastEventType !== encKey) {
+        lastEventType = encKey;
+        eventIconEl.innerHTML = eventSvgCache[encKey] || getUiIconSvg('star');
+      }
+      const pct = Math.round(Math.max(0, Math.min(100, (state.encounter.life / Math.max(1, state.encounter.maxLife || 10)) * 100)));
+      if (pct !== lastEventPct) {
+        lastEventPct = pct;
+        eventBarFill.style.width = `${pct}%`;
+      }
+      if (lastEventCount !== -2) {
+        lastEventCount = -2;
+        eventCountEl.classList.add('hidden');
+      }
     } else {
       eventBanner.classList.add('hidden');
       eventCountEl.classList.add('hidden');
@@ -866,6 +1074,8 @@ window.__CHOMP__ = {
   start: (mode) => beginPlay(mode),
   openAtlas,
   closeAtlas,
+  openTrophyRoom,
+  closeTrophyRoom,
   setStage: (idx) => {
     setStageForTesting(state, idx);
     lastHudStageIdx = -1;
@@ -875,12 +1085,32 @@ window.__CHOMP__ = {
   setHat: (hatId) => {
     state.selectedHat = hatId;
     progress.selectedHat = hatId;
+    saveProgress(progress);
+    renderCosmeticPickers();
+  },
+  setAccessory: (accId) => {
+    state.selectedAccessory = accId;
+    progress.selectedAccessory = accId;
+    saveProgress(progress);
     renderCosmeticPickers();
   },
   setTrail: (trailId) => {
     state.selectedTrail = trailId;
     progress.selectedTrail = trailId;
+    saveProgress(progress);
     renderCosmeticPickers();
+  },
+  awardBossTrophy: (bossId) => {
+    const res = awardBossTrophy(progress, bossId);
+    if (trophyOpen) renderTrophyRoom();
+    else syncTrophyTitleBadge();
+    return res;
+  },
+  awardMilestoneSticker: (stickerId) => {
+    const res = awardMilestoneSticker(progress, stickerId);
+    if (trophyOpen) renderTrophyRoom();
+    else syncTrophyTitleBadge();
+    return res;
   },
   triggerMiniGame: (type) => {
     triggerMiniGame(state, type);
@@ -889,6 +1119,17 @@ window.__CHOMP__ = {
   triggerFever: (duration = 6.5) => {
     triggerFever(state, duration);
     syncHud();
+  },
+  triggerMegaChomp: (duration = 5.5) => {
+    triggerMegaChomp(state, duration);
+    awardMilestoneSticker(progress, 'mega_chomp');
+    syncTrophyTitleBadge();
+    syncHud();
+  },
+  triggerEncounter: (kind) => {
+    const enc = triggerRealmEncounter(state, kind);
+    syncHud();
+    return enc;
   },
   triggerDiscoParty: (duration = 8.0) => {
     triggerDiscoParty(state, duration);
@@ -975,15 +1216,44 @@ function frame(now) {
     }
   }
 
-  if (!atlasOpen) {
+  if (!atlasOpen && !trophyOpen) {
     stepSimulation(state, dt);
     audio.handleEvents(state.tickEvents);
     audio.updateMusic(state, dt);
 
-    if (state.tickEvents.some((e) => e.type === 'evolve')) {
-      recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
-      renderCosmeticPickers();
+    let trophyChanged = false;
+    for (const ev of state.tickEvents) {
+      if (ev.type === 'evolve') {
+        recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
+        renderCosmeticPickers();
+      } else if (ev.type === 'boss_defeat' && ev.bossId) {
+        if (awardBossTrophy(progress, ev.bossId)) trophyChanged = true;
+      } else if (ev.type === 'mystery_pop') {
+        if (awardMilestoneSticker(progress, 'duck_parade')) trophyChanged = true;
+      } else if (ev.type === 'disco_party') {
+        if (awardMilestoneSticker(progress, 'disco_party')) trophyChanged = true;
+      } else if (ev.type === 'high_five') {
+        if (awardMilestoneSticker(progress, 'coop_high_five')) trophyChanged = true;
+      } else if (ev.type === 'mega_chomp_start') {
+        if (awardMilestoneSticker(progress, 'mega_chomp')) trophyChanged = true;
+      } else if (ev.type === 'pepper_sneeze') {
+        if (awardMilestoneSticker(progress, 'pepper_sneeze')) trophyChanged = true;
+      } else if (ev.type === 'pinata_burst') {
+        if (awardMilestoneSticker(progress, 'meteor_pinata')) trophyChanged = true;
+      } else if (ev.type === 'encounter_treat') {
+        if (ev.encounterKind === 'ice_cream_truck' && awardMilestoneSticker(progress, 'icecream_truck')) trophyChanged = true;
+        else if (ev.encounterKind === 'sneezy_pepper' && awardMilestoneSticker(progress, 'pepper_sneeze')) trophyChanged = true;
+        else if (ev.encounterKind === 'meteor_pinata' && awardMilestoneSticker(progress, 'meteor_pinata')) trophyChanged = true;
+      } else if (ev.type === 'victory') {
+        if (awardMilestoneSticker(progress, 'stage_56_finale')) trophyChanged = true;
+      }
     }
+    if (trophyChanged) {
+      syncTrophyTitleBadge();
+    }
+  } else if (trophyOpen && trophyPreviewCtx) {
+    state.time += dt;
+    drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time);
   }
 
   if (state.phase !== prevPhase) {

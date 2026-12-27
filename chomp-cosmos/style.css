@@ -97,6 +97,45 @@ html, body {
   background: rgba(18, 72, 128, 0.88);
 }
 
+.icon-btn-trophy {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  padding: 9px;
+  border-color: #fde047;
+  background: linear-gradient(155deg, rgba(245, 158, 11, 0.88), rgba(146, 64, 14, 0.92));
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.45), 0 0 22px rgba(253, 224, 71, 0.5), inset 0 2px 8px rgba(255, 255, 255, 0.35);
+}
+
+.icon-btn-trophy:hover {
+  background: linear-gradient(155deg, #fde047, #d97706);
+}
+
+.trophy-btn-svg {
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+}
+
+.trophy-btn-badge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff52d9, #7c3aed);
+  border: 2px solid #fffbeb;
+  color: #fffbeb;
+  font-size: 11px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
 .evo-pill {
   width: 100%;
   max-width: 390px;
@@ -499,7 +538,7 @@ html, body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   width: 100%;
 }
 
@@ -507,16 +546,32 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.picker-combo-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
   gap: 8px;
   flex-wrap: nowrap;
 }
 
+.picker-divider {
+  width: 2px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  flex: 0 0 auto;
+}
+
 .cosmetic-btn {
   position: relative;
-  width: 46px;
-  height: 46px;
-  padding: 6px;
-  border-radius: 14px;
+  width: 44px;
+  height: 44px;
+  padding: 5px;
+  border-radius: 13px;
   border: 2px solid rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.11);
   cursor: pointer;
@@ -1001,6 +1056,282 @@ html, body {
   pointer-events: none;
 }
 
+/* ---------- 100% Icon-Only Sticker & Trophy Room + Live Silly Dress-Up Modal ---------- */
+#overlay-trophy {
+  z-index: 42;
+}
+
+.trophy-card {
+  width: min(980px, 95vw);
+  max-height: 94vh;
+  padding: 16px 22px 18px;
+  border-radius: 34px;
+  background: linear-gradient(155deg, rgba(16, 26, 72, 0.94), rgba(44, 14, 84, 0.95));
+  border: 3.5px solid rgba(253, 224, 71, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58), 0 0 52px rgba(253, 224, 71, 0.3), inset 0 2px 14px rgba(255, 255, 255, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.trophy-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trophy-counters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.trophy-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28), rgba(180, 83, 9, 0.42));
+  border: 2.5px solid #fde047;
+  color: #fffbeb;
+  font-size: 20px;
+  font-weight: 900;
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.3);
+}
+
+.sticker-counter-pill {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.28), rgba(124, 58, 237, 0.42));
+  border-color: #f472b6;
+  box-shadow: 0 0 18px rgba(244, 114, 182, 0.3);
+}
+
+.trophy-hdr-icon {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+}
+
+.trophy-dressup-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 10px 14px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(14, 52, 108, 0.65), rgba(88, 28, 135, 0.52));
+  border: 2px solid rgba(125, 211, 252, 0.45);
+  box-shadow: inset 0 2px 12px rgba(255, 255, 255, 0.14);
+}
+
+.trophy-preview-canvas {
+  width: 240px;
+  height: 106px;
+  flex: 0 0 auto;
+  border-radius: 18px;
+  background: radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.26), rgba(15, 23, 42, 0.72));
+  border: 2px solid rgba(253, 224, 71, 0.55);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.trophy-wardrobe-pickers {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.trophy-wardrobe-pickers .picker-row {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.trophy-sections {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 14px;
+}
+
+.trophy-shelf {
+  position: relative;
+  padding: 12px;
+  border-radius: 24px;
+  background: rgba(7, 16, 44, 0.62);
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shelf-badge {
+  align-self: flex-start;
+  width: 36px;
+  height: 36px;
+  padding: 5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fde047, #d97706);
+  border: 2px solid #fffbeb;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.48);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.shelf-badge-sticker {
+  background: linear-gradient(135deg, #ff52d9, #7c3aed);
+  box-shadow: 0 4px 14px rgba(236, 72, 153, 0.48);
+}
+
+.trophy-boss-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 9px;
+}
+
+.trophy-sticker-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 9px;
+}
+
+.trophy-slot,
+.sticker-slot {
+  position: relative;
+  height: 98px;
+  padding: 6px;
+  border-radius: 18px;
+  border: 2.5px solid rgba(255, 255, 255, 0.22);
+  background: radial-gradient(circle at 50% 42%, rgba(30, 41, 88, 0.85), rgba(10, 16, 42, 0.92));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.trophy-slot.earned {
+  border-color: #fde047;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--slot-accent, #fde047) 42%, rgba(255, 251, 200, 0.22)), rgba(38, 20, 74, 0.92) 78%);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36), 0 0 22px rgba(253, 224, 71, 0.42), inset 0 2px 12px rgba(255, 255, 255, 0.28);
+}
+
+.sticker-slot.earned {
+  border-color: #ffffff;
+  background: var(--slot-bg, linear-gradient(145deg, #ec4899, #7c3aed));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.36), 0 0 20px color-mix(in srgb, var(--slot-accent, #fde047) 58%, transparent), inset 0 2px 10px rgba(255, 255, 255, 0.35);
+}
+
+.trophy-slot.earned:hover,
+.sticker-slot.earned:hover {
+  transform: translateY(-3px) scale(1.06);
+}
+
+.trophy-slot.earned .trophy-art,
+.sticker-slot.earned .sticker-art {
+  animation: stickerBounce 2.2s ease-in-out infinite;
+}
+
+.trophy-art {
+  width: 64px;
+  height: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+
+.trophy-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.55));
+}
+
+.trophy-pedestal-base {
+  width: 54px;
+  height: 12px;
+  margin-top: 2px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fde047, #b45309);
+  border: 1.5px solid #fffbeb;
+  box-shadow: 0 2px 8px rgba(245, 158, 11, 0.55);
+}
+
+.trophy-slot.locked .trophy-pedestal-base {
+  background: rgba(148, 163, 184, 0.26);
+  border-color: rgba(148, 163, 184, 0.36);
+  box-shadow: none;
+}
+
+.sticker-art {
+  width: 68px;
+  height: 68px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 1;
+}
+
+.trophy-slot.locked .trophy-art img,
+.sticker-slot.locked .sticker-art .cc-svg {
+  filter: brightness(0) saturate(0) contrast(0.9) opacity(0.32) drop-shadow(0 0 4px rgba(148, 226, 255, 0.45));
+}
+
+.slot-sparkle {
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  z-index: 2;
+  animation: sparkleTwinkle 1.6s ease-in-out infinite alternate;
+}
+
+.slot-lock {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  z-index: 2;
+}
+
+.slot-num {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 10px;
+  font-weight: 900;
+  color: rgba(224, 242, 254, 0.85);
+  background: rgba(6, 18, 42, 0.72);
+  padding: 1px 5px;
+  border-radius: 999px;
+  z-index: 2;
+}
+
+@keyframes stickerBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-4px) scale(1.05); }
+}
+
+@keyframes sparkleTwinkle {
+  0% { transform: scale(0.85) rotate(-10deg); opacity: 0.75; }
+  100% { transform: scale(1.18) rotate(12deg); opacity: 1; }
+}
+
 /* End / Stage 56 Grand Finale Victory Cards */
 .victory-card {
   position: relative;
@@ -1359,20 +1690,73 @@ html, body {
   }
 
   .cosmetics-panel {
-    flex-direction: row;
-    justify-content: center;
-    gap: 10px;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
   }
 
   .picker-row {
+    gap: 4px;
+  }
+
+  .picker-combo-row {
     gap: 5px;
   }
 
+  .picker-divider {
+    height: 20px;
+  }
+
   .cosmetic-btn {
-    width: 34px;
-    height: 34px;
-    padding: 4px;
-    border-radius: 10px;
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+    border-radius: 9px;
+  }
+
+  .icon-btn-trophy {
+    width: 40px;
+    height: 40px;
+    padding: 7px;
+  }
+
+  .trophy-btn-badge {
+    min-width: 17px;
+    height: 17px;
+    font-size: 9px;
+    top: -4px;
+    right: -4px;
+  }
+
+  .trophy-card {
+    padding: 10px 14px;
+    gap: 8px;
+  }
+
+  .trophy-dressup-bar {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+
+  .trophy-preview-canvas {
+    width: 165px;
+    height: 76px;
+  }
+
+  .trophy-sections {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .trophy-slot,
+  .sticker-slot {
+    height: 72px;
+  }
+
+  .trophy-art,
+  .sticker-art {
+    width: 46px;
+    height: 46px;
   }
 
   .cosmetic-lock {
