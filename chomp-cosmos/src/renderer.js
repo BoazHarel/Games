@@ -108,9 +108,14 @@ export function createRenderer(canvas) {
     // 4. Ambient Live Motes (Bubbles, Snowflakes, Golden Dust, Petals, Cosmic Sparkles)
     drawAmbientMotes(ctx, state, stage, t);
 
-    // 5. Vortex Gravity Ripples & Relativistic Matter Streams (Black Hole / Vortex Feast!)
-    if (stage.isBlackHole || state.activeEvent?.type === 'vortex_feast') {
+    // 5. Vortex Gravity Ripples & Rainbow-Magnet Streams (Black Hole / Vortex Feast / Super Chomp Fever!)
+    if (stage.isBlackHole || state.activeEvent?.type === 'vortex_feast' || (state.feverTimer || 0) > 0) {
       drawGravityRipplesAndStreams(ctx, state, t);
+    }
+
+    // 5b. Realm-Portal Swirling Vortex Burst behind Hero during Evolution Cinema!
+    if (state.evoCinema && state.evoCinema.timer > 0) {
+      drawEvolutionPortalBurst(ctx, state, t);
     }
 
     // 6. Expanding Cinematic Shockwaves
@@ -310,24 +315,6 @@ function drawHybridBackdrop(ctx, state, stage, w, h, t, bgImages, stars, seagull
     }
     ctx.stroke();
     ctx.restore();
-
-    // Subtle live swaying kelp fronds at the very bottom edges to give motion parallax over the painted reef!
-    if (stage.biome === 'reef') {
-      const kelpSpan = 16 * 165;
-      for (const k of kelpStalks) {
-        const sx = ((k.x - state.camera.x * 0.42) % kelpSpan + kelpSpan) % kelpSpan - 90;
-        if (sx < -100 || sx > w + 100) continue;
-        const kh = Math.min(h * 0.34, k.height);
-        const sway = Math.sin(t * 1.8 + k.phase) * 22;
-        ctx.strokeStyle = 'rgba(20, 184, 166, 0.42)';
-        ctx.lineWidth = 6.5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(sx, h + 6);
-        ctx.quadraticCurveTo(sx + sway * 0.6, h - kh * 0.5, sx + sway, h - kh);
-        ctx.stroke();
-      }
-    }
   } else if (stage.biome === 'sky') {
     // Animated soaring seagulls across the painted Ghibli sunset sky!
     ctx.strokeStyle = 'rgba(72, 28, 62, 0.68)';
@@ -462,16 +449,19 @@ function drawGravityRipplesAndStreams(ctx, state, t) {
   const py = state.player.y;
   const baseR = getPlayerVisualRadius(state);
   const isBH = STAGES[state.stageIndex].isBlackHole;
+  const isFever = (state.feverTimer || 0) > 0;
 
   ctx.save();
-  // Tight, delicate gravitational lensing ripples localized cleanly around the hero (never giant screen-covering rings!)
+  // Tight, delicate gravitational/magnet ripples localized cleanly around the hero!
   for (let i = 0; i < 2; i++) {
-    const phase = (t * 0.9 + i * 0.5) % 1;
+    const phase = (t * 1.05 + i * 0.5) % 1;
     const rad = baseR * (2.65 - phase * 1.55);
-    ctx.strokeStyle = isBH
-      ? `rgba(255, 200, 95, ${phase * 0.28})`
-      : `rgba(217, 70, 239, ${phase * 0.28})`;
-    ctx.lineWidth = 2.2;
+    ctx.strokeStyle = isFever
+      ? `hsla(${(t * 240 + i * 110) % 360}, 100%, 66%, ${phase * 0.42})`
+      : isBH
+        ? `rgba(255, 200, 95, ${phase * 0.28})`
+        : `rgba(217, 70, 239, ${phase * 0.28})`;
+    ctx.lineWidth = isFever ? 3.2 : 2.2;
     ctx.beginPath();
     ctx.arc(px, py, rad, 0, Math.PI * 2);
     ctx.stroke();
@@ -483,14 +473,67 @@ function drawGravityRipplesAndStreams(ctx, state, t) {
       const midY = (e.y + py) * 0.5 + (px - e.x) * 0.24;
       const g = ctx.createLinearGradient(e.x, e.y, px, py);
       g.addColorStop(0, 'rgba(253, 224, 71, 0)');
-      g.addColorStop(0.55, `rgba(255, 185, 78, ${e.vortexPull * 0.42})`);
-      g.addColorStop(1, `rgba(217, 70, 239, ${e.vortexPull * 0.62})`);
+      g.addColorStop(0.55, isFever ? `hsla(${(t * 260 + e.id * 45) % 360}, 100%, 65%, ${e.vortexPull * 0.52})` : `rgba(255, 185, 78, ${e.vortexPull * 0.42})`);
+      g.addColorStop(1, isFever ? `rgba(56, 248, 255, ${e.vortexPull * 0.68})` : `rgba(217, 70, 239, ${e.vortexPull * 0.62})`);
       ctx.strokeStyle = g;
       ctx.lineWidth = Math.max(2, e.radius * 0.12);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(e.x, e.y);
       ctx.quadraticCurveTo(midX, midY, px, py);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function drawEvolutionPortalBurst(ctx, state, t) {
+  const cin = state.evoCinema;
+  if (!cin) return;
+  const frac = Math.max(0, Math.min(1, cin.timer / cin.maxTimer));
+  const inv = 1 - frac;
+  const px = state.player.x;
+  const py = state.player.y;
+  const baseR = getPlayerVisualRadius(state);
+
+  ctx.save();
+  ctx.translate(px, py);
+
+  // Swirling dimensional realm-portal ring expanding from the hero!
+  const portalR = baseR * (1.25 + inv * (cin.isRealmChange ? 3.2 : 2.1));
+  const pg = ctx.createRadialGradient(0, 0, baseR * 0.45, 0, 0, portalR);
+  pg.addColorStop(0, `rgba(255, 255, 255, ${frac * 0.55})`);
+  pg.addColorStop(0.45, `${cin.accent}88`);
+  pg.addColorStop(0.78, `${cin.accentAlt}55`);
+  pg.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = pg;
+  ctx.beginPath();
+  ctx.arc(0, 0, portalR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Golden starburst rays spinning behind the newly evolved hero!
+  const rayCount = cin.isRealmChange ? 14 : 10;
+  ctx.rotate(t * (cin.isRealmChange ? 2.4 : 1.7));
+  for (let i = 0; i < rayCount; i++) {
+    const a = (i / rayCount) * Math.PI * 2;
+    ctx.fillStyle = i % 2 === 0
+      ? `rgba(255, 240, 130, ${frac * 0.42})`
+      : `rgba(103, 232, 249, ${frac * 0.34})`;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(Math.cos(a - 0.11) * portalR * 1.15, Math.sin(a - 0.11) * portalR * 1.15);
+    ctx.lineTo(Math.cos(a + 0.11) * portalR * 1.15, Math.sin(a + 0.11) * portalR * 1.15);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Prismatic portal swirl arcs on realm transition!
+  if (cin.isRealmChange) {
+    for (let ring = 0; ring < 3; ring++) {
+      ctx.strokeStyle = ring === 0 ? `rgba(255, 230, 109, ${frac * 0.9})` : ring === 1 ? `rgba(56, 248, 255, ${frac * 0.85})` : `rgba(255, 82, 217, ${frac * 0.8})`;
+      ctx.lineWidth = (6 - ring) * frac + 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, portalR * (0.72 + ring * 0.16), t * 4 + ring * 1.4, t * 4 + ring * 1.4 + Math.PI * 1.35);
       ctx.stroke();
     }
   }
@@ -514,7 +557,7 @@ function drawShockwaves(ctx, state) {
 function drawPlayerTrail(ctx, state, stage) {
   const trail = state.player.trail;
   if (trail.length < 2) return;
-  const isRainbow = state.activeEvent?.type === 'rainbow_rush' || state.selectedTrail === 'rainbow';
+  const isRainbow = (state.feverTimer || 0) > 0 || state.activeEvent?.type === 'rainbow_rush' || state.selectedTrail === 'rainbow';
   const kind = state.selectedTrail || 'bubbles';
 
   // Realm-distinct surface trails for top-down realms!
@@ -722,7 +765,38 @@ function drawScreenPolish(ctx, state, stage, w, h, t) {
     ctx.restore();
   }
 
-  if (state.activeEvent) {
+  // Comic Zoom-Flash Radial Speed-Lines around viewport edges during Evolution Cinema!
+  if (state.evoCinema && state.evoCinema.timer > 0) {
+    const frac = Math.max(0, Math.min(1, state.evoCinema.timer / state.evoCinema.maxTimer));
+    const cx = w * 0.5;
+    const cy = h * 0.5;
+    const maxD = Math.hypot(cx, cy) * 1.05;
+    const innerD = Math.min(w, h) * (0.34 + (1 - frac) * 0.14);
+    ctx.save();
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2 + (state.evoCinema.isRealmChange ? t * 0.6 : 0);
+      const lenBoost = (i % 3 === 0) ? 0.88 : 1.0;
+      ctx.strokeStyle = i % 2 === 0
+        ? `rgba(255, 245, 175, ${frac * 0.55})`
+        : `rgba(103, 232, 249, ${frac * 0.42})`;
+      ctx.lineWidth = (i % 3 === 0 ? 5.5 : 3) * frac;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * innerD * lenBoost, cy + Math.sin(a) * innerD * lenBoost);
+      ctx.lineTo(cx + Math.cos(a) * maxD, cy + Math.sin(a) * maxD);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Super Chomp Fever prismatic rainbow edge pulse!
+  if ((state.feverTimer || 0) > 0) {
+    const pulse = 0.62 + Math.sin(t * 12) * 0.25;
+    const hue = (t * 280) % 360;
+    ctx.strokeStyle = `hsla(${hue}, 100%, 64%, ${pulse})`;
+    ctx.lineWidth = 12;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+  } else if (state.activeEvent) {
     const pulse = 0.48 + Math.sin(t * 9) * 0.25;
     const col =
       state.activeEvent.type === 'bubble_frenzy' ? `rgba(94, 242, 255, ${pulse})` :

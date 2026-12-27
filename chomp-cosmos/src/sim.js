@@ -12,7 +12,7 @@
  *   5. Supernova Chain Reaction ('supernova_chain')
  */
 
-import { STAGES, SPECIES, getStageForSize, getStageProgress } from './stages.js';
+import { STAGES, REALM_BOSSES, SPECIES, getStageForSize, getStageProgress } from './stages.js';
 
 export const EAT_RATIO = 0.96;      // Creature is edible if creature.radius <= player.radius * EAT_RATIO
 export const DANGER_RATIO = 1.08;   // Creature is dangerous if creature.radius >= player.radius * DANGER_RATIO
@@ -64,6 +64,10 @@ export function createInitialState({
     evolutionBannerTimer: 0,
     evolutionBannerStage: 0,
     evolutionBannerFrom: 0,
+    evoCinema: null, // Fast (~1.0-1.2s) non-blocking/skippable comic zoom-flash & realm-portal transition!
+    feverTimer: 0, // Super Chomp Fever rainbow-magnet rush timer!
+    feverDuration: 6.5,
+    feverCount: 0,
     slowMoTimer: 0,
     victoryTriggered: false,
     endlessMode: false,
@@ -85,6 +89,9 @@ export function createInitialState({
       targetSize: stage.minSize,
       visualScale: 1,
       chompTimer: 0,
+      gulpTimer: 0, // Elastic squash-and-stretch gulp after chomping!
+      burpTimer: 0, // Hilarious burp bubbles timer!
+      joyTimer: 0,  // Goofy happy-eyes & rosy-blush celebration timer!
       mouthOpen: 0,
       eyeLookX: 1,
       eyeLookY: 0,
@@ -223,16 +230,38 @@ export function getPlayerVisualRadius(state) {
 }
 
 export function isEntityEdible(state, entity) {
+  if (state.feverTimer > 0) return true;
   if (state.activeEvent?.type === 'rainbow_rush') return true;
   if (STAGES[state.stageIndex].isBlackHole) return true;
   return entity.size <= state.player.size * EAT_RATIO;
 }
 
 export function isEntityDangerous(state, entity) {
+  if (state.feverTimer > 0) return false;
   if (state.activeEvent?.type === 'rainbow_rush') return false;
   if (state.activeEvent?.type === 'bubble_frenzy') return false;
   if (STAGES[state.stageIndex].isBlackHole) return false;
   return entity.size >= state.player.size * DANGER_RATIO;
+}
+
+export function triggerFever(state, duration = 6.5) {
+  state.feverTimer = duration;
+  state.feverDuration = duration;
+  state.feverCount = (state.feverCount || 0) + 1;
+  state.camera.shake = Math.max(state.camera.shake, 11);
+  state.camera.flash = Math.max(state.camera.flash, 0.36);
+  state.camera.flashColor = '#fde047';
+  spawnShockwave(state, state.player.x, state.player.y, 260, '#fde047', 8);
+  spawnShockwave(state, state.player.x, state.player.y, 185, '#ff52d9', 5);
+  emitParticles(state, state.player.x, state.player.y, 28, ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#d946ef'], {
+    kind: 'confetti',
+    minSpeed: 100,
+    maxSpeed: 340,
+    minR: 5,
+    maxR: 11,
+    life: 0.95,
+  });
+  state.tickEvents.push({ type: 'fever_start', count: state.feverCount });
 }
 
 function getEntityVisualRadius(state, entitySize) {
@@ -454,15 +483,28 @@ export function spawnHelperBuddy(state) {
 
 export function spawnBossEncounter(state) {
   const stage = STAGES[state.stageIndex];
+  const bossDef = REALM_BOSSES[stage.realmIndex] || REALM_BOSSES[1];
   const bx = clamp(state.player.x + (state.player.facing > 0 ? 320 : -320), 220, state.worldW - 220);
   const by = clamp(state.player.y - 40, 180, state.worldH - 180);
+  const initVx = -state.player.facing * 56;
+  const initVy = 24;
   state.boss = {
+    bossId: bossDef.id,
+    realmId: bossDef.realmId,
+    spriteKey: bossDef.spriteKey,
+    isTopDown: Boolean(bossDef.isTopDown),
+    accentColor: bossDef.accentColor,
+    trailColor: bossDef.trailColor,
+    trailKind: bossDef.trailKind,
+    orbColor: bossDef.orbColor,
     x: bx,
     y: by,
-    vx: -state.player.facing * 52,
-    vy: 24,
+    vx: initVx,
+    vy: initVy,
+    angle: Math.atan2(initVy, initVx),
+    facing: initVx >= 0 ? 1 : -1,
     phase: 0,
-    radius: 76,
+    radius: 82,
     isSpace: stage.isSpace,
     giggleTimer: 0,
     life: 24,
@@ -472,8 +514,8 @@ export function spawnBossEncounter(state) {
       { angle: (Math.PI * 4) / 3, active: true, hitFlash: 0 },
     ],
   };
-  spawnShockwave(state, bx, by, 210, '#ff52d9', 7);
-  state.tickEvents.push({ type: 'boss_appear' });
+  spawnShockwave(state, bx, by, 210, bossDef.accentColor, 7);
+  state.tickEvents.push({ type: 'boss_appear', bossId: bossDef.id, realmId: bossDef.realmId });
   return state.boss;
 }
 
@@ -674,9 +716,23 @@ export function stepSimulation(state, rawDt) {
   if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   if (player.dizzyTimer > 0) player.dizzyTimer = Math.max(0, player.dizzyTimer - dt);
   if (player.chompTimer > 0) player.chompTimer = Math.max(0, player.chompTimer - dt);
+  if (player.gulpTimer > 0) player.gulpTimer = Math.max(0, player.gulpTimer - dt);
+  if (player.burpTimer > 0) player.burpTimer = Math.max(0, player.burpTimer - dt);
+  if (player.joyTimer > 0) player.joyTimer = Math.max(0, player.joyTimer - dt);
   if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
   if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
   player.dashEnergy = Math.min(1, player.dashEnergy + dt * 0.3);
+
+  if (state.feverTimer > 0) {
+    state.feverTimer = Math.max(0, state.feverTimer - dt);
+    if (state.feverTimer === 0) {
+      state.tickEvents.push({ type: 'fever_end' });
+    }
+  }
+  if (state.evoCinema) {
+    state.evoCinema.timer = Math.max(0, state.evoCinema.timer - dt);
+    if (state.evoCinema.timer <= 0) state.evoCinema = null;
+  }
 
   if (state.comboTimer > 0) {
     state.comboTimer = Math.max(0, state.comboTimer - dt);
@@ -699,7 +755,10 @@ export function stepSimulation(state, rawDt) {
     player.size = player.targetSize;
   }
 
-  // Handle Dash trigger (realm-specific tactile dash burst!)
+  // Handle Dash trigger (also skips evoCinema flourish early if eager!)
+  if (state.input.dashRequested && state.evoCinema && state.evoCinema.timer > 0.18) {
+    state.evoCinema.timer = 0.12;
+  }
   if (state.input.dashRequested && player.dashCooldown <= 0 && player.dashEnergy >= 0.35) {
     player.dashTimer = 0.44;
     player.dashCooldown = 0.68;
@@ -718,7 +777,10 @@ export function stepSimulation(state, rawDt) {
 
   // Player Movement (Keyboard OR Pointer/Touch seamlessly)
   const turboMult = state.mode === 'turbo' ? 1.16 : 1.0;
-  const rainbowMult = state.activeEvent?.type === 'rainbow_rush' ? 1.38 : state.activeEvent?.type === 'comet_rush' ? 1.24 : 1.0;
+  const rainbowMult =
+    state.feverTimer > 0 ? 1.32 :
+    state.activeEvent?.type === 'rainbow_rush' ? 1.38 :
+    state.activeEvent?.type === 'comet_rush' ? 1.24 : 1.0;
   const dashMult = player.dashTimer > 0 ? 1.82 : 1.0;
   const maxSpeed = stage.playerSpeed * turboMult * rainbowMult * dashMult;
 
@@ -784,16 +846,17 @@ export function stepSimulation(state, rawDt) {
   for (const pt of player.trail) pt.age += dt;
 
   // Distinct Tactile Realm & Cosmetic Movement Trails!
-  const trailEmitChance = (player.dashTimer > 0 || state.activeEvent?.type === 'rainbow_rush')
-    ? 0.78
+  const isFeverOrRainbow = state.feverTimer > 0 || state.activeEvent?.type === 'rainbow_rush';
+  const trailEmitChance = (player.dashTimer > 0 || isFeverOrRainbow)
+    ? 0.8
     : speed > 65
       ? 0.38
       : 0.1;
   if (state.rng() < trailEmitChance) {
     const trailKind = state.selectedTrail;
     const realmFx = getRealmParticleTheme(stage);
-    const useRealmNative = state.activeEvent?.type !== 'rainbow_rush' && (trailKind === 'bubbles' || speed > 140);
-    const colors = state.activeEvent?.type === 'rainbow_rush' || trailKind === 'rainbow'
+    const useRealmNative = !isFeverOrRainbow && (trailKind === 'bubbles' || speed > 140);
+    const colors = isFeverOrRainbow || trailKind === 'rainbow'
       ? ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#c77dff']
       : trailKind === 'stardust'
         ? ['#fde047', '#fff7cc', '#38f8ff']
@@ -1040,6 +1103,24 @@ function stepBoss(state, dt) {
   b.vy += ((targetY - b.y) * 1.1 - b.vy) * Math.min(1, dt * 2.2);
   b.x += b.vx * dt;
   b.y += b.vy * dt;
+  if (Math.hypot(b.vx, b.vy) > 6) {
+    b.angle = lerpAngle(b.angle || 0, Math.atan2(b.vy, b.vx), Math.min(1, dt * 5));
+    if (Math.abs(b.vx) > 8) b.facing = b.vx >= 0 ? 1 : -1;
+  }
+
+  // Realm-flavored boss spectacle trail (ice mist for Zamboni, flames for Monster Truck, sprinkles for Chef!)
+  if (state.rng() < dt * 16) {
+    const backX = b.x - Math.cos(b.angle || 0) * (b.radius * 0.82);
+    const backY = b.y - Math.sin(b.angle || 0) * (b.radius * 0.82);
+    emitParticles(state, backX, backY, 1, b.trailColor || ['#ffe66d', '#ffffff'], {
+      kind: b.trailKind || 'star',
+      minSpeed: 28,
+      maxSpeed: 105,
+      minR: 4,
+      maxR: 9,
+      life: 0.58,
+    });
+  }
 
   const player = state.player;
   const pVisR = getPlayerVisualRadius(state);
@@ -1054,15 +1135,18 @@ function stepBoss(state, dt) {
     const ox = b.x + Math.cos(a) * (b.radius * 1.48);
     const oy = b.y + Math.sin(a) * (b.radius * 1.48);
     const d = Math.hypot(player.x - ox, player.y - oy);
-    if (d < pVisR + 28) {
+    if (d < pVisR + 30) {
       orb.active = false;
       orb.hitFlash = 1;
-      b.giggleTimer = 0.7;
+      b.giggleTimer = 0.72;
       player.chompTimer = 0.26;
-      state.score += 220;
+      player.gulpTimer = 0.34;
+      player.joyTimer = 0.55;
+      state.score += 240;
       state.camera.shake = 10;
-      spawnShockwave(state, ox, oy, 140, '#ffe66d', 6);
-      emitParticles(state, ox, oy, 18, ['#ffe66d', '#ff52d9', '#5ef2ff', '#ffffff'], { kind: 'star', minSpeed: 90, maxSpeed: 280 });
+      spawnShockwave(state, ox, oy, 150, b.orbColor || '#ffe66d', 6);
+      emitParticles(state, ox, oy, 14, ['#ffe66d', '#ff52d9', '#5ef2ff', '#ffffff'], { kind: 'star', minSpeed: 90, maxSpeed: 280 });
+      emitParticles(state, ox, oy, 10, ['#fde047', '#f59e0b'], { kind: 'coin', minSpeed: 110, maxSpeed: 260, life: 0.82 });
       state.tickEvents.push({ type: 'clam_boop', remaining: activeOrbs - 1 });
       activeOrbs--;
     }
@@ -1090,13 +1174,29 @@ function stepBoss(state, dt) {
     const stage = STAGES[state.stageIndex];
     player.targetSize += (stage.nextSize - stage.minSize) * 0.26;
 
-    emitParticles(state, b.x, b.y, 40, ['#ffd166', '#ff52d9', '#38f8ff', '#7bf1a8', '#ffffff'], {
+    emitParticles(state, b.x, b.y, 28, ['#fde047', '#fffbeb', '#f59e0b'], {
+      kind: 'coin',
+      minSpeed: 120,
+      maxSpeed: 410,
+      minR: 6,
+      maxR: 12,
+      life: 1.25,
+    });
+    emitParticles(state, b.x, b.y, 32, ['#ffd166', '#ff52d9', '#38f8ff', '#7bf1a8', '#ffffff'], {
       kind: 'confetti',
       minSpeed: 110,
       maxSpeed: 390,
       minR: 5,
       maxR: 12,
-      life: 1.25,
+      life: 1.3,
+    });
+    emitParticles(state, b.x, b.y, 18, ['#ffffff', '#ffe66d', b.accentColor || '#38f8ff'], {
+      kind: 'star',
+      minSpeed: 100,
+      maxSpeed: 350,
+      minR: 6,
+      maxR: 13,
+      life: 1.1,
     });
     // Shower 12 delicious golden treats!
     for (let k = 0; k < 12; k++) {
@@ -1123,7 +1223,7 @@ function stepCreatures(state, dt) {
   const player = state.player;
   const pVisR = getPlayerVisualRadius(state);
   const stage = STAGES[state.stageIndex];
-  const isVortex = stage.isBlackHole || state.activeEvent?.type === 'vortex_feast';
+  const isVortex = stage.isBlackHole || state.activeEvent?.type === 'vortex_feast' || state.feverTimer > 0;
 
   let nearestEdibleDist = Infinity;
   let nearestEdibleDx = 0;
@@ -1290,10 +1390,36 @@ function eatCreature(state, e, index, fromChain = false) {
   const player = state.player;
   const stage = STAGES[state.stageIndex];
   player.chompTimer = 0.26;
+  player.gulpTimer = 0.34;
+  player.joyTimer = 0.48;
 
   state.combo++;
-  state.comboTimer = 3.0;
+  state.comboTimer = 3.2;
   if (state.combo > state.bestCombo) state.bestCombo = state.combo;
+
+  // Ignite SUPER CHOMP FEVER (Rainbow-Magnet Rush!) on 6-chomp combo chains!
+  if (state.combo >= 6 && state.combo % 6 === 0 && state.feverTimer <= 0.5 && !fromChain) {
+    triggerFever(state, 6.5);
+  }
+
+  // Hilarious Burp Bubble reaction every 4th chomp or big snack!
+  if (!fromChain && (state.eatenCount % 4 === 3 || e.size >= player.size * 0.65)) {
+    player.burpTimer = 0.56;
+    const mouthX = player.x + Math.cos(player.angle) * (getPlayerVisualRadius(state) * 0.85);
+    const mouthY = player.y + Math.sin(player.angle) * (getPlayerVisualRadius(state) * 0.85);
+    emitParticles(state, mouthX, mouthY, 4, ['#e0f9ff', '#5ef2ff', '#f9a8d4', '#ffffff'], {
+      kind: 'bubble',
+      angle: player.angle,
+      spread: 0.75,
+      minSpeed: 65,
+      maxSpeed: 165,
+      minR: 6,
+      maxR: 13,
+      gravity: -85,
+      life: 0.85,
+    });
+    state.tickEvents.push({ type: 'burp' });
+  }
 
   if (player.hearts < player.maxHearts) {
     player.heartRegenProgress++;
@@ -1310,7 +1436,7 @@ function eatCreature(state, e, index, fromChain = false) {
   const growthStep = stageSpan * (0.145 + Math.min(0.085, (e.size / Math.max(1, player.size)) * 0.085));
   player.targetSize += growthStep;
 
-  const comboMult = 1 + Math.min(5, Math.floor(state.combo / 3));
+  const comboMult = (1 + Math.min(5, Math.floor(state.combo / 3))) * (state.feverTimer > 0 ? 2 : 1);
   const pts = Math.round(e.score * comboMult);
   state.score += pts;
   state.eatenCount++;
@@ -1322,7 +1448,7 @@ function eatCreature(state, e, index, fromChain = false) {
   // Tactile bite ripple & realm-specific chomp particle burst!
   const realmFx = getRealmParticleTheme(stage);
   if (!fromChain) {
-    spawnShockwave(state, e.x, e.y, Math.max(36, e.radius * 1.8), e.palette[0], 3.5);
+    spawnShockwave(state, e.x, e.y, Math.max(36, e.radius * 1.8), state.feverTimer > 0 ? '#fde047' : e.palette[0], 3.5);
   }
   emitParticles(state, e.x, e.y, 12, [...e.palette, '#ffffff'], {
     kind: realmFx.chompKind,
@@ -1336,6 +1462,16 @@ function eatCreature(state, e, index, fromChain = false) {
     maxSpeed: 135,
     life: 0.72,
   });
+  if (state.combo >= 4 || state.feverTimer > 0) {
+    emitParticles(state, e.x, e.y, 7, ['#ff595e', '#ffca3a', '#38f8ff', '#ff52d9', '#7bf1a8'], {
+      kind: 'confetti',
+      minSpeed: 85,
+      maxSpeed: 240,
+      minR: 4,
+      maxR: 8,
+      life: 0.72,
+    });
+  }
 
   if (state.combo >= 3 && state.combo % 3 === 0) {
     addPopup(state, e.x, e.y - 20, `×${comboMult}`, '#ffe66d', 1.25);
@@ -1538,31 +1674,53 @@ function checkEvolution(state) {
     if (isRealmChange) {
       state.realmTransition = 1.0;
     }
-    state.evolutionBannerTimer = isRealmChange ? 2.7 : 1.9;
+    state.evolutionBannerTimer = isRealmChange ? 2.4 : 1.75;
     state.evolutionBannerFrom = prevStage.index;
     state.evolutionBannerStage = newStage.index;
-    state.slowMoTimer = isRealmChange ? 0.24 : 0.12;
+    const cinemaDur = isRealmChange ? 1.2 : 1.0;
+    state.evoCinema = {
+      timer: cinemaDur,
+      maxTimer: cinemaDur,
+      fromStage: prevStage.index,
+      toStage: newStage.index,
+      fromRealm: prevStage.realmIndex,
+      toRealm: newStage.realmIndex,
+      isRealmChange,
+      accent: newStage.accent,
+      accentAlt: newStage.accentAlt,
+    };
+    state.slowMoTimer = isRealmChange ? 0.16 : 0.08;
     state.player.invulnTimer = isRealmChange ? 2.6 : 1.7;
+    state.player.joyTimer = 1.1;
+    state.player.gulpTimer = 0.36;
     state.player.hearts = state.player.maxHearts;
-    state.camera.zoomPulse = isRealmChange ? 0.25 : 0.13;
+    state.camera.zoomPulse = isRealmChange ? 0.28 : 0.16;
     state.camera.shake = isRealmChange ? 18 : 11;
-    state.camera.flash = isRealmChange ? 0.65 : 0.36;
+    state.camera.flash = isRealmChange ? 0.68 : 0.4;
     state.camera.flashColor = newStage.accent;
 
-    // Multi-ring prismatic shockwaves!
+    // Multi-ring prismatic shockwaves + celebratory confetti burst!
     spawnShockwave(state, state.player.x, state.player.y, isRealmChange ? 450 : 290, newStage.accent, isRealmChange ? 10 : 7);
     spawnShockwave(state, state.player.x, state.player.y, isRealmChange ? 290 : 185, '#ffe66d', 6);
     if (isRealmChange) {
       spawnShockwave(state, state.player.x, state.player.y, 180, '#ffffff', 4);
     }
 
-    emitParticles(state, state.player.x, state.player.y, isRealmChange ? 44 : 26, [newStage.accent, newStage.accentAlt, '#ffffff', '#ffe66d'], {
+    emitParticles(state, state.player.x, state.player.y, isRealmChange ? 32 : 18, [newStage.accent, newStage.accentAlt, '#ffffff', '#ffe66d'], {
       kind: 'star',
       minSpeed: 120,
       maxSpeed: isRealmChange ? 420 : 310,
       minR: 5,
       maxR: isRealmChange ? 14 : 11,
       life: isRealmChange ? 1.15 : 0.85,
+    });
+    emitParticles(state, state.player.x, state.player.y, isRealmChange ? 30 : 16, ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#ff52d9'], {
+      kind: 'confetti',
+      minSpeed: 110,
+      maxSpeed: isRealmChange ? 400 : 290,
+      minR: 5,
+      maxR: 11,
+      life: 1.1,
     });
 
     // Refresh ecosystem cleanly when crossing realms or advancing stages!
