@@ -1562,16 +1562,15 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'paperclip': {
-      ctx.strokeStyle = c1;
-      ctx.lineWidth = Math.max(3, r * 0.18);
-      ctx.beginPath();
-      ctx.roundRect(-r * 0.9, -r * 0.42, r * 1.8, r * 0.84, r * 0.42);
-      ctx.stroke();
-      ctx.strokeStyle = c3;
-      ctx.lineWidth = Math.max(2, r * 0.1);
-      ctx.beginPath();
-      ctx.roundRect(-r * 0.55, -r * 0.22, r * 1.2, r * 0.44, r * 0.22);
-      ctx.stroke();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = Math.max(5.5, r * 0.28);
+      ctx.beginPath(); ctx.roundRect(-r * 0.9, -r * 0.42, r * 1.8, r * 0.84, r * 0.42); ctx.stroke();
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = Math.max(3.2, r * 0.16);
+      ctx.beginPath(); ctx.roundRect(-r * 0.9, -r * 0.42, r * 1.8, r * 0.84, r * 0.42); ctx.stroke();
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = Math.max(4.5, r * 0.22);
+      ctx.beginPath(); ctx.roundRect(-r * 0.54, -r * 0.2, r * 1.18, r * 0.4, r * 0.2); ctx.stroke();
+      ctx.strokeStyle = c3; ctx.lineWidth = Math.max(2.4, r * 0.11);
+      ctx.beginPath(); ctx.roundRect(-r * 0.54, -r * 0.2, r * 1.18, r * 0.4, r * 0.2); ctx.stroke();
       return true;
     }
     case 'lego_brick': {
@@ -1660,58 +1659,134 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'pillow': {
-      ctx.fillStyle = c1;
-      ctx.strokeStyle = c3; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.roundRect(-r * 0.92, -r * 0.65, r * 1.84, r * 1.3, r * 0.38); ctx.fill(); ctx.stroke();
+      // Plush Pixar Top-Down Quilted Throw Cushion with pinched corners, stitched gold piping, tufting & expressive face!
+      ctx.save();
+      function tracePillowShape() {
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.86, -r * 0.78);
+        ctx.quadraticCurveTo(0, -r * 0.62, r * 0.86, -r * 0.78);
+        ctx.quadraticCurveTo(r * 0.74, 0, r * 0.86, r * 0.78);
+        ctx.quadraticCurveTo(0, r * 0.62, -r * 0.86, r * 0.78);
+        ctx.quadraticCurveTo(-r * 0.74, 0, -r * 0.86, -r * 0.78);
+        ctx.closePath();
+      }
+      // Corner fabric tassels!
+      ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = Math.max(1.8, r * 0.06);
+      for (const [tx, ty] of [[-0.86,-0.78],[0.86,-0.78],[-0.86,0.78],[0.86,0.78]]) {
+        ctx.beginPath(); ctx.arc(tx * r, ty * r, r * 0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      // Velvet shaded cushion body
+      const pG = ctx.createRadialGradient(-r * 0.25, -r * 0.28, r * 0.1, 0, 0, r * 1.15);
+      pG.addColorStop(0, '#fdf2f8');
+      pG.addColorStop(0.35, '#f9a8d4');
+      pG.addColorStop(0.76, '#ec4899');
+      pG.addColorStop(1, '#9d174d');
+      tracePillowShape();
+      ctx.fillStyle = pG;
+      ctx.fill();
+      // Decorative quilted diamond stitching clipped inside
+      ctx.save();
+      ctx.clip();
+      ctx.strokeStyle = 'rgba(131, 24, 67, 0.22)';
+      ctx.lineWidth = Math.max(1.6, r * 0.05);
+      for (let d = -2; d <= 2; d++) {
+        ctx.beginPath(); ctx.moveTo(-r, d * r * 0.45 - r); ctx.lineTo(r, d * r * 0.45 + r); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(r, d * r * 0.45 - r); ctx.lineTo(-r, d * r * 0.45 + r); ctx.stroke();
+      }
+      // Warm specular puff highlight
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+      ctx.beginPath(); ctx.ellipse(-r * 0.28, -r * 0.34, r * 0.42, r * 0.18, -0.45, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      // Stitched cream-gold piping & rich berry outline
+      tracePillowShape();
+      ctx.strokeStyle = '#831843'; ctx.lineWidth = Math.max(3, r * 0.1); ctx.stroke();
+      ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = Math.max(1.5, r * 0.045); ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+      // Center velvet tuft dimple + cute expressive cushion face!
+      ctx.fillStyle = '#fde047'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = Math.max(1.6, r * 0.05);
+      ctx.beginPath(); ctx.arc(0, r * 0.28, r * 0.13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      drawExpressiveEye(ctx, -r * 0.28, -r * 0.12, r * 0.21, '#831843', npcEye);
+      drawExpressiveEye(ctx, r * 0.28, -r * 0.12, r * 0.21, '#831843', npcEye);
+      if (dangerous) {
+        drawAngryBrow(ctx, -r * 0.28, -r * 0.38, r * 0.26);
+        drawAngryBrow(ctx, r * 0.28, -r * 0.38, r * 0.26);
+      }
+      ctx.restore();
       return true;
     }
     case 'lamp': {
-      ctx.fillStyle = '#92400e';
-      ctx.fillRect(-r * 0.16, 0, r * 0.32, r * 0.78);
-      ctx.fillStyle = c1;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.52, -r * 0.84); ctx.lineTo(r * 0.52, -r * 0.84);
-      ctx.lineTo(r * 0.92, r * 0.08); ctx.lineTo(-r * 0.92, r * 0.08); ctx.closePath();
-      ctx.fill();
+      // Top-down glowing pleated golden lampshade!
+      const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.18);
+      glow.addColorStop(0, 'rgba(254, 240, 138, 0.65)'); glow.addColorStop(1, 'rgba(254, 240, 138, 0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, r * 1.18, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(-r * 0.2, -r * 0.2, r * 0.08, 0, 0, r * 0.92);
+      g.addColorStop(0, '#fffbeb'); g.addColorStop(0.55, c1); g.addColorStop(1, c2);
+      ctx.fillStyle = g; ctx.strokeStyle = '#92400e'; ctx.lineWidth = Math.max(2.5, r * 0.09);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(146, 64, 14, 0.3)'; ctx.lineWidth = Math.max(1.5, r * 0.05);
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88); ctx.stroke();
+      }
+      ctx.fillStyle = '#b45309'; ctx.strokeStyle = '#78350f';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       return true;
     }
     case 'sofa_obj': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.roundRect(-r * 1.02, -r * 0.68, r * 2.04, r * 1.24, 14); ctx.fill();
+      const g = ctx.createLinearGradient(-r, -r * 0.6, r, r * 0.6);
+      g.addColorStop(0, '#6ee7b7'); g.addColorStop(0.5, c1); g.addColorStop(1, c2);
+      ctx.fillStyle = g; ctx.strokeStyle = '#064e3b'; ctx.lineWidth = Math.max(2.5, r * 0.09);
+      ctx.beginPath(); ctx.roundRect(-r * 1.02, -r * 0.68, r * 2.04, r * 1.24, 16); ctx.fill(); ctx.stroke();
       ctx.fillStyle = c2;
-      ctx.beginPath(); ctx.roundRect(-r * 1.15, -r * 0.12, r * 0.32, r * 0.74, 10); ctx.fill();
-      ctx.beginPath(); ctx.roundRect(r * 0.83, -r * 0.12, r * 0.32, r * 0.74, 10); ctx.fill();
-      drawExpressiveEye(ctx, r * 0.3, -r * 0.28, r * 0.2, '#0f172a', npcEye);
-      if (dangerous) drawAngryBrow(ctx, r * 0.3, -r * 0.52, r * 0.24);
+      ctx.beginPath(); ctx.roundRect(-r * 1.15, -r * 0.22, r * 0.32, r * 0.84, 10); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.roundRect(r * 0.83, -r * 0.22, r * 0.32, r * 0.84, 10); ctx.fill(); ctx.stroke();
+      drawExpressiveEye(ctx, -r * 0.26, -r * 0.2, r * 0.2, '#0f172a', npcEye);
+      drawExpressiveEye(ctx, r * 0.26, -r * 0.2, r * 0.2, '#0f172a', npcEye);
+      if (dangerous) drawAngryBrow(ctx, 0, -r * 0.46, r * 0.56);
       return true;
     }
     case 'tv_obj': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.roundRect(-r * 1.05, -r * 0.72, r * 2.1, r * 1.32, 10); ctx.fill();
-      ctx.fillStyle = c2;
-      ctx.beginPath(); ctx.roundRect(-r * 0.88, -r * 0.56, r * 1.76, r * 1.0, 6); ctx.fill();
+      // Retro cartoon glowing TV with rabbit-ear antennas & specular glass!
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = Math.max(2.2, r * 0.08);
+      ctx.beginPath(); ctx.moveTo(-r * 0.2, -r * 0.68); ctx.lineTo(-r * 0.52, -r * 1.08); ctx.moveTo(r * 0.2, -r * 0.68); ctx.lineTo(r * 0.52, -r * 1.08); ctx.stroke();
+      const cG = ctx.createLinearGradient(-r, -r * 0.7, r, r * 0.7);
+      cG.addColorStop(0, '#475569'); cG.addColorStop(1, c1);
+      ctx.fillStyle = cG; ctx.strokeStyle = '#020617'; ctx.lineWidth = Math.max(2.6, r * 0.09);
+      ctx.beginPath(); ctx.roundRect(-r * 1.05, -r * 0.72, r * 2.1, r * 1.32, 14); ctx.fill(); ctx.stroke();
+      const sG = ctx.createRadialGradient(-r * 0.3, -r * 0.2, 4, -r * 0.1, 0, r * 0.95);
+      sG.addColorStop(0, '#a5f3fc'); sG.addColorStop(0.65, c2); sG.addColorStop(1, '#0284c7');
+      ctx.fillStyle = sG;
+      ctx.beginPath(); ctx.roundRect(-r * 0.88, -r * 0.54, r * 1.44, r * 0.96, 10); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(r * 0.78, -r * 0.24, r * 0.12, 0, Math.PI * 2); ctx.arc(r * 0.78, r * 0.16, r * 0.12, 0, Math.PI * 2); ctx.fill();
       return true;
     }
     case 'bookshelf': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.roundRect(-r * 0.78, -r * 1.02, r * 1.56, r * 2.04, 8); ctx.fill();
+      const wG = ctx.createLinearGradient(-r, -r, r, r);
+      wG.addColorStop(0, '#b45309'); wG.addColorStop(1, '#78350f');
+      ctx.fillStyle = wG; ctx.strokeStyle = '#451a03'; ctx.lineWidth = Math.max(2.6, r * 0.09);
+      ctx.beginPath(); ctx.roundRect(-r * 0.82, -r * 1.02, r * 1.64, r * 2.04, 10); ctx.fill(); ctx.stroke();
       const bCols = [c2, c3, '#fde047', '#22c55e'];
       for (let row = 0; row < 3; row++) {
+        ctx.fillStyle = '#451a03';
+        ctx.fillRect(-r * 0.68, -r * 0.86 + row * r * 0.62, r * 1.36, r * 0.48);
         for (let b = 0; b < 4; b++) {
           ctx.fillStyle = bCols[(row + b) % 4];
-          ctx.fillRect(-r * 0.62 + b * r * 0.32, -r * 0.85 + row * r * 0.62, r * 0.24, r * 0.45);
+          ctx.beginPath(); ctx.roundRect(-r * 0.64 + b * r * 0.33, -r * 0.84 + row * r * 0.62, r * 0.26, r * 0.44, 3); ctx.fill();
         }
       }
       return true;
     }
     case 'piano': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.roundRect(-r * 1.02, -r * 0.72, r * 2.04, r * 1.36, 16); ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(-r * 0.84, r * 0.12, r * 1.68, r * 0.38);
+      // Glossy curved grand piano top-down!
+      const pG = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 6, 0, 0, r * 1.2);
+      pG.addColorStop(0, '#475569'); pG.addColorStop(0.55, '#1e293b'); pG.addColorStop(1, '#020617');
+      ctx.fillStyle = pG; ctx.strokeStyle = '#020617'; ctx.lineWidth = Math.max(2.6, r * 0.09);
+      ctx.beginPath(); ctx.roundRect(-r * 1.02, -r * 0.78, r * 2.04, r * 1.44, 22); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(-r * 0.86, r * 0.14, r * 1.72, r * 0.4, 5); ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#0f172a';
       for (let k = -3; k <= 3; k++) {
-        ctx.fillRect(k * r * 0.22 - r * 0.05, r * 0.12, r * 0.1, r * 0.22);
+        ctx.fillRect(k * r * 0.22 - r * 0.05, r * 0.14, r * 0.1, r * 0.23);
       }
       return true;
     }
@@ -1867,23 +1942,33 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'cone': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.moveTo(0, -r * 0.96); ctx.lineTo(r * 0.72, r * 0.75); ctx.lineTo(-r * 0.72, r * 0.75); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = c2; ctx.fillRect(-r * 0.36, -r * 0.1, r * 0.72, r * 0.24);
+      // Crisp top-down bright orange-and-white striped traffic cone!
+      ctx.fillStyle = '#ea580c'; ctx.strokeStyle = '#7c2d12'; ctx.lineWidth = Math.max(2, r * 0.09);
+      ctx.beginPath(); ctx.roundRect(-r * 0.82, -r * 0.82, r * 1.64, r * 1.64, 10); ctx.fill(); ctx.stroke();
+      const cG = ctx.createRadialGradient(-r * 0.15, -r * 0.15, 2, 0, 0, r * 0.68);
+      cG.addColorStop(0, '#fdba74'); cG.addColorStop(0.55, '#f97316'); cG.addColorStop(1, '#c2410c');
+      ctx.fillStyle = cG;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.66, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(3, r * 0.14);
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#431407';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.14, 0, Math.PI * 2); ctx.fill();
       return true;
     }
     case 'skateboard':
     case 'scooter':
     case 'bike_obj': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.roundRect(-r * 1.0, -r * 0.15, r * 2.0, r * 0.34, 12); ctx.fill();
+      // Crisp top-down painted skateboard / scooter with wheels & deck stripes!
       ctx.fillStyle = '#0f172a';
-      ctx.beginPath(); ctx.arc(-r * 0.58, r * 0.38, r * 0.26, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(r * 0.58, r * 0.38, r * 0.26, 0, Math.PI * 2); ctx.fill();
-      if (e.shape !== 'skateboard') {
-        ctx.strokeStyle = c2; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.moveTo(r * 0.58, r * 0.1); ctx.lineTo(r * 0.48, -r * 0.85); ctx.stroke();
+      for (const [wx, wy] of [[-0.55,-0.52],[0.55,-0.52],[-0.55,0.52],[0.55,0.52]]) {
+        ctx.beginPath(); ctx.roundRect(wx * r - r * 0.16, wy * r - r * 0.12, r * 0.32, r * 0.24, 4); ctx.fill();
       }
+      const dG = ctx.createLinearGradient(-r, -r * 0.4, r, r * 0.4);
+      dG.addColorStop(0, c2); dG.addColorStop(0.5, c1); dG.addColorStop(1, c3);
+      ctx.fillStyle = dG; ctx.strokeStyle = '#1e1b4b'; ctx.lineWidth = Math.max(2.2, r * 0.09);
+      ctx.beginPath(); ctx.roundRect(-r * 1.04, -r * 0.44, r * 2.08, r * 0.88, r * 0.42); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, r * 0.08);
+      ctx.beginPath(); ctx.moveTo(-r * 0.62, 0); ctx.lineTo(r * 0.62, 0); ctx.stroke();
       return true;
     }
     case 'mailbox':

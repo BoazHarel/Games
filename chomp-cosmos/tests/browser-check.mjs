@@ -421,8 +421,18 @@ async function main() {
       api.state.realmTransition = 0;
       api.state.camera.x = api.state.player.x;
       api.state.camera.y = api.state.player.y;
-      api.spawnSpecial('treasure_chest', api.state.player.x + 230, api.state.player.y + 52);
+      api.spawnSpecial('treasure_chest', api.state.player.x + 200, api.state.player.y - 10);
       api.triggerMiniGame('bubble_frenzy');
+      // Place our upgraded plush quilted throw pillow cleanly on the open rug to verify zero plain boxes!
+      if (api.state.entities.length > 0) {
+        const pil = api.state.entities.find((e) => e.speciesId === 'pillow');
+        if (pil) {
+          pil.x = api.state.player.x - 195;
+          pil.y = api.state.player.y + 18;
+          pil.vx = 14;
+          pil.vy = 0;
+        }
+      }
       api.state.shockwaves = [];
       for (let i = 0; i < 14; i++) api.step(1 / 60);
     });

@@ -300,16 +300,17 @@ export function spawnCreature(state, opts = {}) {
 
   let x = opts.x;
   let y = opts.y;
+  const topSafeY = state.viewportHeight <= 460 ? Math.max(150, Math.round(state.worldH * 0.34)) : 80;
   if (x == null || y == null) {
     const safeDist = isPredator ? 360 : 170;
     for (let tries = 0; tries < 10; tries++) {
       if (opts.edgeSpawn) {
         const fromLeft = rng() < 0.5;
         x = fromLeft ? 40 + rng() * 90 : state.worldW - 40 - rng() * 90;
-        y = 70 + rng() * (state.worldH - 140);
+        y = topSafeY + rng() * Math.max(80, state.worldH - topSafeY - 70);
       } else {
         x = 80 + rng() * (state.worldW - 160);
-        y = 80 + rng() * (state.worldH - 160);
+        y = topSafeY + rng() * Math.max(80, state.worldH - topSafeY - 80);
       }
       if (stage.biome === 'sky') {
         const surfY = state.worldH * stage.surfaceYRatio;
@@ -364,14 +365,18 @@ export function spawnCreature(state, opts = {}) {
 
 function populateWorld(state, count) {
   // Always seed a lively neighborhood around the hero so even compact phone viewports feel lush immediately!
+  const isCompact = state.viewportHeight <= 460;
+  const topSafeY = isCompact ? Math.max(195, Math.round(state.worldH * 0.38)) : 75;
   const nearCount = Math.min(8, Math.floor(count * 0.35));
   for (let i = 0; i < nearCount; i++) {
-    const a = (i / nearCount) * Math.PI * 2 + state.rng() * 0.45;
+    const a = isCompact
+      ? (-0.18 + (i / Math.max(1, nearCount - 1)) * (Math.PI + 0.36)) // Open left/bottom/right playable carpet arc below phone HUD!
+      : ((i / nearCount) * Math.PI * 2 + state.rng() * 0.45);
     const dist = 155 + state.rng() * 195;
     spawnCreature(state, {
       forcePrey: i < nearCount - 1,
       x: clamp(state.player.x + Math.cos(a) * dist, 75, state.worldW - 75),
-      y: clamp(state.player.y + Math.sin(a) * dist, 75, state.worldH - 75),
+      y: clamp(state.player.y + Math.sin(a) * dist, topSafeY, state.worldH - 75),
     });
   }
   for (let i = nearCount; i < count; i++) {
@@ -1213,9 +1218,10 @@ function stepCreatures(state, dt) {
     e.y += e.vy * dt;
 
     const margin = 45;
+    const topMargin = state.viewportHeight <= 460 ? Math.max(195, Math.round(state.worldH * 0.38)) : margin;
     if (e.x < margin) { e.x = margin; e.vx = Math.abs(e.vx); }
     if (e.x > state.worldW - margin) { e.x = state.worldW - margin; e.vx = -Math.abs(e.vx); }
-    if (e.y < margin) { e.y = margin; e.vy = Math.abs(e.vy); }
+    if (e.y < topMargin) { e.y = topMargin; e.vy = Math.abs(e.vy); }
     if (e.y > state.worldH - margin) { e.y = state.worldH - margin; e.vy = -Math.abs(e.vy); }
 
     // Keep aquatic swimmers under the ocean waves and sky flyers above in Sky Breach!
