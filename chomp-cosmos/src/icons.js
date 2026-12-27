@@ -382,6 +382,20 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <path d="M18 18 L46 46 M46 18 L18 46" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/>
       `, cls);
 
+    case 'chill_shield':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7ef9ff"/>
+            <stop offset="52%" stop-color="#38bdf8"/>
+            <stop offset="100%" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+        <path d="M32 6 L54 15 V31 C54 45 44 54 32 59 C20 54 10 45 10 31 V15 Z" fill="url(#${g1})" stroke="#ffffff" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M32 45 C22 38 18 32 18 26.5 C18 21.5 22 18.5 26.5 18.5 C29.2 18.5 31 20 32 22.2 C33 20 34.8 18.5 37.5 18.5 C42 18.5 46 21.5 46 26.5 C46 32 42 38 32 45 Z" fill="#ff5ca8" stroke="#fff7c2" stroke-width="2.2"/>
+        <path d="M49 9 L51 14 L56 15.5 L51 17 L49 22 L47 17 L42 15.5 L47 14 Z" fill="#fde047"/>
+      `, cls);
+
     default:
       return wrap(`<circle cx="32" cy="32" r="18" fill="#5ef2ff"/>`, cls);
   }
@@ -662,5 +676,110 @@ export function getStickerSvg(stickerId, cls = 'cc-svg') {
       `, cls);
     default:
       return getUiIconSvg('star', cls);
+  }
+}
+
+export function getPetSvg(petId, cls = 'cc-svg') {
+  const g1 = uid('pet1');
+  switch (petId) {
+    case 'none':
+      return wrap(`
+        <circle cx="32" cy="32" r="18" stroke="#94a3b8" stroke-width="4" stroke-dasharray="6 5"/>
+        <circle cx="32" cy="32" r="5" fill="#cbd5e1"/>
+      `, cls);
+
+    case 'ducky':
+      return wrap(`
+        <defs>
+          <radialGradient id="${g1}" cx="38%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#fff9b0"/>
+            <stop offset="55%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </radialGradient>
+        </defs>
+        <path d="M12 46 Q32 54 52 46" stroke="#7ef9ff" stroke-width="3.5" stroke-linecap="round" opacity="0.8"/>
+        <ellipse cx="29" cy="40" rx="18" ry="12" fill="url(#${g1})" stroke="#fff" stroke-width="2.4"/>
+        <path d="M14 38 Q9 31 15 33" fill="#fde047" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="40" cy="24" r="12" fill="url(#${g1})" stroke="#fff" stroke-width="2.4"/>
+        <path d="M36 12 Q39 7 42 12" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M50 23 L60 26.5 L50 30 Z" fill="#f97316" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="43.5" cy="22" r="3.4" fill="#0f172a"/><circle cx="44.6" cy="20.8" r="1.2" fill="#fff"/>
+        <ellipse cx="38" cy="28" rx="3" ry="1.8" fill="#fb7185" opacity="0.72"/>
+      `, cls);
+
+    case 'baby_shark':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#5ef2ff"/>
+            <stop offset="58%" stop-color="#0ea5e9"/>
+            <stop offset="72%" stop-color="#e0f7ff"/>
+            <stop offset="100%" stop-color="#ffffff"/>
+          </linearGradient>
+        </defs>
+        <path d="M16 35 Q7 22 6 26 Q11 35 6 44 Q9 47 16 35 Z" fill="#0284c7" stroke="#fff" stroke-width="2"/>
+        <path d="M27 23 Q34 9 41 23 Z" fill="#0284c7" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+        <ellipse cx="36" cy="35" rx="20" ry="14.5" fill="url(#${g1})" stroke="#fff" stroke-width="2.4"/>
+        <circle cx="45" cy="31" r="4.6" fill="#fff"/><circle cx="46.2" cy="31" r="2.6" fill="#0f172a"/><circle cx="47.2" cy="29.7" r="1.1" fill="#fff"/>
+        <ellipse cx="42" cy="37" rx="3" ry="1.8" fill="#ff79c6" opacity="0.72"/>
+        <path d="M44 41 Q50 44 54 39" stroke="#0f172a" stroke-width="2.3" stroke-linecap="round"/>
+      `, cls);
+
+    case 'tiny_truck':
+      return wrap(`
+        <rect x="10" y="24" width="44" height="19" rx="6" fill="#ef4444" stroke="#fff" stroke-width="2.6"/>
+        <path d="M22 24 L27 14 H44 L49 24 Z" fill="#38bdf8" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M16 33 H48" stroke="#fde047" stroke-width="3.6" stroke-linecap="round"/>
+        <circle cx="20" cy="46" r="9.5" fill="#1e293b" stroke="#fff" stroke-width="2.4"/>
+        <circle cx="20" cy="46" r="4" fill="#fde047"/>
+        <circle cx="44" cy="46" r="9.5" fill="#1e293b" stroke="#fff" stroke-width="2.4"/>
+        <circle cx="44" cy="46" r="4" fill="#fde047"/>
+        <circle cx="52" cy="31" r="3" fill="#fff7b0"/>
+      `, cls);
+
+    case 'happy_pizza':
+      return wrap(`
+        <path d="M32 54 L10 18 Q32 10 54 18 Z" fill="#fde047" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M9 19 Q32 9 55 19" stroke="#d97706" stroke-width="8" stroke-linecap="round"/>
+        <circle cx="23" cy="27" r="4.2" fill="#ef4444"/>
+        <circle cx="41" cy="28" r="4.2" fill="#ef4444"/>
+        <circle cx="32" cy="42" r="3.6" fill="#ef4444"/>
+        <circle cx="26" cy="33" r="3" fill="#0f172a"/><circle cx="27" cy="32" r="1.1" fill="#fff"/>
+        <circle cx="38" cy="33" r="3" fill="#0f172a"/><circle cx="39" cy="32" r="1.1" fill="#fff"/>
+        <path d="M28 38 Q32 42 36 38" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round"/>
+      `, cls);
+
+    case 'pocket_ufo':
+      return wrap(`
+        <path d="M21 29 C21 15 43 15 43 29 Z" fill="rgba(125,249,255,0.58)" stroke="#fff" stroke-width="2.5"/>
+        <circle cx="32" cy="23" r="5.5" fill="#84cc16"/>
+        <circle cx="30" cy="22" r="1.5" fill="#0f172a"/><circle cx="34" cy="22" r="1.5" fill="#0f172a"/>
+        <ellipse cx="32" cy="35" rx="24" ry="10" fill="#a855f7" stroke="#fff" stroke-width="2.6"/>
+        <circle cx="17" cy="36" r="3.2" fill="#fde047"/>
+        <circle cx="27" cy="39" r="3.2" fill="#38f8ff"/>
+        <circle cx="37" cy="39" r="3.2" fill="#ff52d9"/>
+        <circle cx="47" cy="36" r="3.2" fill="#7bf1a8"/>
+      `, cls);
+
+    case 'mini_planet':
+      return wrap(`
+        <defs>
+          <radialGradient id="${g1}" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#f9a8d4"/>
+            <stop offset="55%" stop-color="#c084fc"/>
+            <stop offset="100%" stop-color="#6d28d9"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="32" cy="34" rx="27" ry="8.5" stroke="#fde047" stroke-width="4.5" transform="rotate(-20 32 34)"/>
+        <circle cx="32" cy="33" r="16" fill="url(#${g1})" stroke="#fff" stroke-width="2.5"/>
+        <path d="M12 41 Q32 46 52 27" stroke="#38f8ff" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="27" cy="31" r="2.8" fill="#0f172a"/><circle cx="28" cy="30" r="1" fill="#fff"/>
+        <circle cx="37" cy="31" r="2.8" fill="#0f172a"/><circle cx="38" cy="30" r="1" fill="#fff"/>
+        <path d="M29 36 Q32 39 35 36" stroke="#fff" stroke-width="2.1" stroke-linecap="round"/>
+        <circle cx="51" cy="17" r="4.5" fill="#fde047" stroke="#fff" stroke-width="1.6"/>
+      `, cls);
+
+    default:
+      return getPetSvg('ducky', cls);
   }
 }

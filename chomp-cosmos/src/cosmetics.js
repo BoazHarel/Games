@@ -35,6 +35,18 @@ export const TRAILS = [
   { id: 'galaxy', unlockStage: 45 },
 ];
 
+export const PETS = [
+  { id: 'none', unlockCount: 0, unlockTrophies: [], unlockStickers: [], accent: '#94a3b8' },
+  { id: 'ducky', unlockCount: 0, unlockTrophies: [], unlockStickers: [], accent: '#fde047' },
+  { id: 'baby_shark', unlockCount: 0, unlockTrophies: [], unlockStickers: [], accent: '#38bdf8' },
+  { id: 'tiny_truck', unlockCount: 1, unlockTrophies: ['boss_wheels_monster'], unlockStickers: ['icecream_truck'], accent: '#ef4444' },
+  { id: 'happy_pizza', unlockCount: 2, unlockTrophies: ['boss_kitchen_chef'], unlockStickers: ['pepper_sneeze'], accent: '#fb923c' },
+  { id: 'pocket_ufo', unlockCount: 3, unlockTrophies: ['boss_sky_zeppelin'], unlockStickers: ['disco_party'], accent: '#38f8ff' },
+  { id: 'mini_planet', unlockCount: 5, unlockTrophies: ['boss_cosmos_dragon', 'boss_cosmic_kraken'], unlockStickers: ['meteor_pinata', 'stage_56_finale'], accent: '#c084fc' },
+];
+
+export const PET_SIDEKICKS = PETS.filter((p) => p.id !== 'none');
+
 export const BOSS_TROPHIES = REALM_BOSSES.map((b) => ({
   id: b.id,
   realmIndex: b.realmIndex,
@@ -62,6 +74,8 @@ export function createDefaultProgress() {
     selectedHat: 'crown',
     selectedAccessory: 'none',
     selectedTrail: 'bubbles',
+    selectedPet: 'ducky',
+    chillMode: false,
     maxStageReached: 0,
     bestScore: 0,
     gamesPlayed: 0,
@@ -70,6 +84,19 @@ export function createDefaultProgress() {
     bossesDefeated: [],
     stickersEarned: [],
   };
+}
+
+export function isPetUnlocked(petId, progress) {
+  if (petId === 'none') return true;
+  const item = PETS.find((p) => p.id === petId);
+  if (!item) return false;
+  if (progress?.sandboxAllUnlocked) return true;
+  if (item.unlockCount <= 0) return true;
+  const bosses = Array.isArray(progress?.bossesDefeated) ? progress.bossesDefeated : [];
+  const stickers = Array.isArray(progress?.stickersEarned) ? progress.stickersEarned : [];
+  if (item.unlockTrophies.some((id) => bosses.includes(id))) return true;
+  if (item.unlockStickers.some((id) => stickers.includes(id))) return true;
+  return (bosses.length + stickers.length) >= item.unlockCount;
 }
 
 export function isHatUnlocked(hatId, progress) {
@@ -147,6 +174,7 @@ export function loadProgress(storage = null) {
       gamesPlayed: Math.max(0, Number(parsed.gamesPlayed) || 0),
       sandboxAllUnlocked: Boolean(parsed.sandboxAllUnlocked),
       musicMuted: Boolean(parsed.musicMuted),
+      chillMode: Boolean(parsed.chillMode),
       bossesDefeated,
       stickersEarned,
     };
@@ -158,6 +186,9 @@ export function loadProgress(storage = null) {
     }
     if (typeof parsed.selectedTrail === 'string' && isTrailUnlocked(parsed.selectedTrail, merged)) {
       merged.selectedTrail = parsed.selectedTrail;
+    }
+    if (typeof parsed.selectedPet === 'string' && isPetUnlocked(parsed.selectedPet, merged)) {
+      merged.selectedPet = parsed.selectedPet;
     }
     return merged;
   } catch {
@@ -173,6 +204,8 @@ export function saveProgress(progress, storage = null) {
       selectedHat: progress.selectedHat,
       selectedAccessory: progress.selectedAccessory || 'none',
       selectedTrail: progress.selectedTrail,
+      selectedPet: progress.selectedPet || 'none',
+      chillMode: Boolean(progress.chillMode),
       maxStageReached: progress.maxStageReached,
       bestScore: progress.bestScore,
       gamesPlayed: progress.gamesPlayed,

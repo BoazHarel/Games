@@ -16,9 +16,45 @@ import {
   preloadSpriteArt,
   getLoadedSprite,
   drawIllustratedSprite,
+  drawCachedGlow,
+  drawCachedStar,
 } from './sprite-art.js';
 
 preloadSpriteArt();
+
+// Module-level O(1) lookup Sets (eliminates thousands of per-frame array allocations!)
+const RADIAL_HERO_SHAPES = new Set([
+  'spark_crumb', 'snowflake', 'hockey_arena', 'glacier_mountain', 'pizza_wheel',
+  'birthday_cake', 'vatican_city', 'italy_boot', 'france_hex', 'brazil_map',
+  'mega_island_continent', 'giant_russia', 'orbital_ring', 'cheese_moon',
+  'ringed_giant', 'golden_sun', 'quasar_pulsar', 'spiral_galaxy', 'galaxy_cluster',
+  'universe_bubble', 'multiverse_chomp',
+  'couch_monster', 'dust_bunny', 'sushi_roll', 'giant_snowball', 'black_hole',
+]);
+
+const RADIAL_NPC_KEYS = new Set([
+  'jelly', 'crab', 'cookie_crumb', 'lego_brick', 'couch_monster', 'plush_pillow',
+  'goalie_net', 'skyscraper', 'donut', 'burger', 'cupcake', 'taco',
+  'vatican_city', 'italy_boot', 'france_hex', 'brazil_map', 'japan_map',
+  'uk_map', 'canada_map', 'mega_island_continent', 'giant_russia',
+]);
+
+const RADIAL_NPC_SHAPES = new Set([
+  'diatom', 'planet', 'sun', 'moon', 'asteroid', 'galaxy', 'ufo', 'island', 'balloon', 'jelly', 'octopus',
+  'dew_drop', 'cookie_crumb', 'lego_brick', 'cat_bowl', 'pillow', 'lamp', 'bookshelf', 'piano',
+  'snowflake_obj', 'icicle', 'puck_obj', 'goalie_net', 'pine_tree', 'chalet', 'yeti', 'mountain_obj',
+  'cone', 'mailbox', 'hydrant', 'skyscraper', 'berry', 'dumpling', 'donut', 'cupcake', 'taco', 'burger',
+  'ferris_wheel', 'rollercoaster', 'lighthouse', 'country_blob', 'vatican_obj', 'russia_obj',
+  'kite_obj', 'cloud_obj', 'castle_obj', 'nebula_obj', 'pulsar_obj', 'mini_bh_obj', 'filament_obj', 'universe_obj',
+]);
+
+const GLOW_P1_HALO = [[0, 'rgba(56, 248, 255, 0.30)'], [0.65, 'rgba(253, 224, 71, 0.16)'], [1, 'rgba(255, 255, 255, 0)']];
+const GLOW_P2_HALO = [[0, 'rgba(255, 82, 217, 0.30)'], [0.65, 'rgba(255, 123, 84, 0.16)'], [1, 'rgba(255, 255, 255, 0)']];
+const GLOW_HERO_RIM = [[0, 'rgba(255, 255, 255, 0.22)'], [0.55, 'rgba(255, 255, 255, 0.08)'], [1, 'rgba(255, 255, 255, 0)']];
+const GLOW_INVULN_BUBBLE = [[0, 'rgba(255, 255, 255, 0.06)'], [0.75, 'rgba(120, 245, 255, 0.18)'], [1, 'rgba(210, 252, 255, 0.55)']];
+const GLOW_MEGA_RAINBOW = [[0, 'rgba(255, 236, 130, 0.72)'], [0.42, 'rgba(255, 82, 217, 0.42)'], [0.74, 'rgba(56, 248, 255, 0.24)'], [1, 'rgba(255, 255, 255, 0)']];
+const GLOW_FEVER_AURA = [[0, 'rgba(255, 230, 109, 0.62)'], [0.5, 'rgba(56, 248, 255, 0.30)'], [1, 'rgba(255, 255, 255, 0)']];
+const GLOW_BOSS_ORB = [[0, '#ffffff'], [0.45, '#ffe66d'], [1, 'rgba(255, 130, 0, 0.0)']];
 
 export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOverride = null) {
   const player = playerOverride || state.player;
@@ -56,14 +92,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     const haloR = visR * 1.48 * pulse;
     const primary = isP2 ? '#ff52d9' : '#38f8ff';
     const secondary = isP2 ? '#ff7b54' : '#fde047';
-    const haloGrad = ctx.createRadialGradient(0, 0, visR * 0.65, 0, 0, haloR * 1.25);
-    haloGrad.addColorStop(0, isP2 ? 'rgba(255, 82, 217, 0.28)' : 'rgba(56, 248, 255, 0.28)');
-    haloGrad.addColorStop(0.65, isP2 ? 'rgba(255, 123, 84, 0.16)' : 'rgba(253, 224, 71, 0.16)');
-    haloGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = haloGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, haloR * 1.25, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedGlow(ctx, isP2 ? 'coop_p2_halo' : 'coop_p1_halo', 0, 0, haloR * 1.25, isP2 ? GLOW_P2_HALO : GLOW_P1_HALO);
 
     // Crisp dual-tone outer halo ring
     ctx.strokeStyle = primary;
@@ -72,17 +101,18 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     ctx.arc(0, 0, haloR, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Rotating accent dash ring for instant brother recognition!
-    ctx.save();
-    ctx.rotate(t * (isP2 ? -1.4 : 1.4));
+    // Rotating accent segmented ring (6 crisp arcs instead of expensive CPU setLineDash tessellation!)
+    const rot = t * (isP2 ? -1.4 : 1.4);
+    const outerR = haloR + 5.5;
     ctx.strokeStyle = secondary;
     ctx.lineWidth = 2.8;
-    ctx.setLineDash([12, 10]);
     ctx.beginPath();
-    ctx.arc(0, 0, haloR + 5.5, 0, Math.PI * 2);
+    for (let seg = 0; seg < 6; seg++) {
+      const a0 = rot + seg * (Math.PI / 3);
+      ctx.moveTo(Math.cos(a0) * outerR, Math.sin(a0) * outerR);
+      ctx.arc(0, 0, outerR, a0, a0 + 0.65);
+    }
     ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.restore();
 
     // High-Five Sparkle Boost orbiting hearts/stars!
     if (isHighFive) {
@@ -92,13 +122,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
       }
     }
   } else {
-    const heroRim = ctx.createRadialGradient(0, 0, visR * 0.35, 0, 0, visR * 1.55);
-    heroRim.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-    heroRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.fillStyle = heroRim;
-    ctx.beginPath();
-    ctx.arc(0, 0, visR * 1.55, 0, Math.PI * 2);
-    ctx.fill();
+    drawCachedGlow(ctx, 'hero_rim_glow', 0, 0, visR * 1.55, GLOW_HERO_RIM);
   }
 
   // Tactile multi-phase squash-and-stretch gulp + gentle swim breath!
@@ -109,53 +133,68 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   const sx = 1 + chompPulse * 0.22 - gulpBulge * 0.7 + dashStretch;
   const sy = 1 - chompPulse * 0.12 + gulpBulge * 1.15 - dashStretch * 0.5;
 
-  // Invulnerability shimmering protective soap-bubble halo
+  // Chill Mode gentle protective sparkle ring & cartoon BOING spring ripple!
+  if (state.chillMode) {
+    const chillPulse = 0.32 + Math.sin(t * 4.2 + (isP2 ? 2 : 0)) * 0.14;
+    ctx.strokeStyle = `rgba(126, 249, 255, ${chillPulse})`;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, visR * (isCoop ? 1.62 : 1.34), 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  if (player.boingTimer > 0) {
+    const bf = player.boingTimer / 0.72;
+    const br = visR * (1.28 + (1 - bf) * 0.9);
+    ctx.strokeStyle = `hsla(${(t * 420) % 360}, 100%, 70%, ${bf * 0.9})`;
+    ctx.lineWidth = 4.2 * bf + 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, br, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let k = 0; k < 4; k++) {
+      const a = t * 9 + (k * Math.PI) / 2;
+      drawStarShape(ctx, Math.cos(a) * br, Math.sin(a) * br, 7.5 * bf + 2.5, k % 2 === 0 ? '#fde047' : '#ff52d9');
+    }
+  }
+
+  // Invulnerability shimmering protective soap-bubble halo (offscreen cached glow!)
   if (player.invulnTimer > 0) {
-    const shAlpha = 0.34 + Math.sin(t * 13) * 0.14;
-    const bubbleG = ctx.createRadialGradient(-visR * 0.3, -visR * 0.3, visR * 0.3, 0, 0, visR * 1.44);
-    bubbleG.addColorStop(0, 'rgba(255,255,255,0.06)');
-    bubbleG.addColorStop(0.75, `rgba(120, 245, 255, ${shAlpha * 0.28})`);
-    bubbleG.addColorStop(1, `rgba(210, 252, 255, ${shAlpha + 0.25})`);
-    ctx.fillStyle = bubbleG;
-    ctx.strokeStyle = `rgba(180, 252, 255, ${shAlpha + 0.32})`;
+    const shAlpha = 0.62 + Math.sin(t * 13) * 0.22;
+    drawCachedGlow(ctx, 'invuln_bubble', 0, 0, visR * 1.44, GLOW_INVULN_BUBBLE, shAlpha);
+    ctx.strokeStyle = `rgba(180, 252, 255, ${shAlpha * 0.85})`;
     ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.arc(0, 0, visR * 1.44, 0, Math.PI * 2);
-    ctx.fill();
     ctx.stroke();
   }
 
   // Rainbow Rush / Super Chomp Fever / Giant Mega-Chomp prismatic radiant aura & orbiting stars!
   if (isRainbow) {
     const hue = (t * 260) % 360;
-    const auraMult = isMegaChomp ? 2.45 : isFever ? 2.3 : 2.05;
-    const aura = ctx.createRadialGradient(0, 0, visR * 0.42, 0, 0, visR * auraMult);
-    aura.addColorStop(0, `hsla(${hue}, 100%, 74%, ${isMegaChomp ? 0.78 : 0.65})`);
-    aura.addColorStop(0.45, `hsla(${(hue + 95) % 360}, 100%, 62%, ${isMegaChomp ? 0.45 : 0.32})`);
-    aura.addColorStop(0.75, `hsla(${(hue + 210) % 360}, 100%, 60%, ${isMegaChomp ? 0.22 : 0.08})`);
-    aura.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = aura;
-    ctx.beginPath();
-    ctx.arc(0, 0, visR * auraMult, 0, Math.PI * 2);
-    ctx.fill();
+    const auraMult = isMegaChomp ? 1.92 : isFever ? 1.85 : 1.72;
+    drawCachedGlow(
+      ctx,
+      isMegaChomp ? 'mega_rainbow_aura' : 'fever_rainbow_aura',
+      0,
+      0,
+      visR * auraMult,
+      isMegaChomp ? GLOW_MEGA_RAINBOW : GLOW_FEVER_AURA,
+      0.92 + Math.sin(t * 12) * 0.08
+    );
     if (isMegaChomp) {
-      // Blazing double rainbow power ring when HUGE!
-      ctx.save();
-      ctx.rotate(t * 2.4);
-      ctx.strokeStyle = `hsla(${hue}, 100%, 70%, 0.85)`;
-      ctx.lineWidth = 4.5;
-      ctx.setLineDash([16, 12]);
+      // Crisp glowing rainbow power ring (no expensive dashed-arc tessellation!)
+      ctx.strokeStyle = `hsla(${Math.round(hue / 15) * 15}, 100%, 70%, 0.85)`;
+      ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.arc(0, 0, visR * 1.46, 0, Math.PI * 2);
+      ctx.arc(0, 0, visR * 1.4, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
     }
     if (isFever) {
-      const starCount = isMegaChomp ? 7 : 5;
+      const starPalette = ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#ff52d9'];
+      const starCount = 5;
+      const orbitR = visR * (isMegaChomp ? 1.48 : 1.35);
       for (let k = 0; k < starCount; k++) {
         const a = t * 5.2 + (k * Math.PI * 2) / starCount;
-        drawStarShape(ctx, Math.cos(a) * visR * (isMegaChomp ? 1.54 : 1.38), Math.sin(a) * visR * (isMegaChomp ? 1.54 : 1.38), isMegaChomp ? 9.5 : 7.5, `hsl(${(hue + k * (360 / starCount)) % 360}, 100%, 70%)`);
+        drawStarShape(ctx, Math.cos(a) * orbitR, Math.sin(a) * orbitR, isMegaChomp ? 9 : 7.5, starPalette[k]);
       }
     }
   }
@@ -189,14 +228,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   const hasIllustratedHero = heroArt && getLoadedSprite(heroArt.key);
 
   // Smooth orientation: 360° true top-down steering for top-down vehicles/vacuums/puck, clean left/right flip for swimmers!
-  const isRadialHero = [
-    'spark_crumb', 'snowflake', 'hockey_arena', 'glacier_mountain', 'pizza_wheel',
-    'birthday_cake', 'vatican_city', 'italy_boot', 'france_hex', 'brazil_map',
-    'mega_island_continent', 'giant_russia', 'orbital_ring', 'cheese_moon',
-    'ringed_giant', 'golden_sun', 'quasar_pulsar', 'spiral_galaxy', 'galaxy_cluster',
-    'universe_bubble', 'multiverse_chomp',
-    'couch_monster', 'dust_bunny', 'sushi_roll', 'giant_snowball',
-  ].includes(heroShape);
+  const isRadialHero = RADIAL_HERO_SHAPES.has(heroShape);
 
   const wag = Math.sin(player.swimPhase) * 0.28;
   const mouth = Math.max(player.mouthOpen * 0.78, chompPulse);
@@ -327,13 +359,30 @@ function drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, selectedHat) {
     ctx.restore();
   }
 
-  // Crisp glowing color-coded floating badge pill underneath the halo (cyan-gold ★1 vs coral-magenta ♥2)
+  // Crisp glowing color-coded floating badge pill underneath the halo (pre-cached offscreen bitmap!)
   const by = visR * 1.46;
+  const badge = getCoopBadgeSprite(isP2);
+  if (badge) {
+    ctx.drawImage(badge, -badge.width * 0.25, by - badge.height * 0.25, badge.width * 0.5, badge.height * 0.5);
+  }
+}
+
+const coopBadgeCache = new Map();
+function getCoopBadgeSprite(isP2) {
+  if (typeof document === 'undefined') return null;
+  const key = isP2 ? 'p2' : 'p1';
+  let off = coopBadgeCache.get(key);
+  if (off) return off;
+  off = document.createElement('canvas');
+  off.width = 112;
+  off.height = 56;
+  const bctx = off.getContext('2d');
+  if (!bctx) return null;
+  bctx.scale(2, 2);
+  bctx.translate(28, 14);
   const pillW = 24;
   const pillH = 22;
-  ctx.save();
-  ctx.translate(0, by);
-  const bg = ctx.createLinearGradient(-pillW, -pillH * 0.5, pillW, pillH * 0.5);
+  const bg = bctx.createLinearGradient(-pillW, -pillH * 0.5, pillW, pillH * 0.5);
   if (isP2) {
     bg.addColorStop(0, '#ff52d9');
     bg.addColorStop(1, '#ff7b54');
@@ -341,21 +390,20 @@ function drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, selectedHat) {
     bg.addColorStop(0, '#0ea5e9');
     bg.addColorStop(1, '#f59e0b');
   }
-  ctx.fillStyle = bg;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  ctx.roundRect(-pillW, -pillH * 0.5, pillW * 2, pillH, 11);
-  ctx.fill();
-  ctx.stroke();
-
-  // Cute iconic symbol + bold digit ('★1' for P1, '♥2' for P2)
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 13px "Trebuchet MS", system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(isP2 ? '♥2' : '★1', 0, 1);
-  ctx.restore();
+  bctx.fillStyle = bg;
+  bctx.strokeStyle = '#ffffff';
+  bctx.lineWidth = 2.4;
+  bctx.beginPath();
+  bctx.roundRect(-pillW, -pillH * 0.5, pillW * 2, pillH, 11);
+  bctx.fill();
+  bctx.stroke();
+  bctx.fillStyle = '#ffffff';
+  bctx.font = '900 13px "Trebuchet MS", system-ui, sans-serif';
+  bctx.textAlign = 'center';
+  bctx.textBaseline = 'middle';
+  bctx.fillText(isP2 ? '♥2' : '★1', 0, 1);
+  coopBadgeCache.set(key, off);
+  return off;
 }
 
 function drawHeroChompReactions(ctx, player, visR, t, isFever) {
@@ -539,17 +587,7 @@ function drawPlayerCapeBehind(ctx, visR, t, player, isTopDown, isP2 = false) {
   } else {
     ctx.scale(player.facing < 0 ? -1 : 1, 1);
   }
-  const capeG = ctx.createLinearGradient(-visR * 0.2, -visR * 0.4, -visR * 1.95, visR * 0.65);
-  if (isP2) {
-    capeG.addColorStop(0, '#ff4d94');
-    capeG.addColorStop(0.55, '#db2777');
-    capeG.addColorStop(1, '#831843');
-  } else {
-    capeG.addColorStop(0, '#ff4d4f');
-    capeG.addColorStop(0.55, '#dc2626');
-    capeG.addColorStop(1, '#991b1b');
-  }
-  ctx.fillStyle = capeG;
+  ctx.fillStyle = isP2 ? '#db2777' : '#dc2626';
   ctx.strokeStyle = '#fde047';
   ctx.lineWidth = Math.max(2.2, visR * 0.075);
   ctx.lineJoin = 'round';
@@ -766,14 +804,7 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
   const heroShape = stage.heroShape || 'reef_fish';
   const heroArt = HERO_SPRITE_MAP[heroShape];
   const hasSprite = heroArt && getLoadedSprite(heroArt.key);
-  const isRadialHero = [
-    'spark_crumb', 'snowflake', 'hockey_arena', 'glacier_mountain', 'pizza_wheel',
-    'birthday_cake', 'vatican_city', 'italy_boot', 'france_hex', 'brazil_map',
-    'mega_island_continent', 'giant_russia', 'orbital_ring', 'cheese_moon',
-    'ringed_giant', 'golden_sun', 'quasar_pulsar', 'spiral_galaxy', 'galaxy_cluster',
-    'universe_bubble', 'multiverse_chomp', 'black_hole',
-    'couch_monster', 'dust_bunny', 'sushi_roll', 'giant_snowball',
-  ].includes(heroShape);
+  const isRadialHero = RADIAL_HERO_SHAPES.has(heroShape);
 
   const heroR = isCoop
     ? Math.min(photoW * 0.134, photoH * 0.232)
@@ -867,6 +898,17 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
     }
 
     ctx.restore();
+  }
+
+  // Equipped Pet Sidekick(s) posing cheerfully inside the Victory Polaroid!
+  const petId = state.selectedPet;
+  if (petId && petId !== 'none') {
+    const petR = Math.max(13, heroR * 0.42);
+    for (const pose of poses) {
+      const px = pose.x + (pose.isP2 ? heroR * 1.48 : -heroR * 1.48);
+      const py = pose.y + heroR * 0.56 + Math.sin(t * 5.2 + (pose.isP2 ? 2.1 : 0)) * 4;
+      drawPetArt(ctx, petId, px, py, petR, t, pose.facing, pose.isP2, 0.25);
+    }
   }
 
   // Sparkling pink high-five heart floating between both brothers in Co-op!
@@ -977,7 +1019,7 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
   ctx.restore();
 }
 
-export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t = 0) {
+export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t = 0, petId = 'none') {
   if (!ctx) return;
   ctx.clearRect(0, 0, w, h);
 
@@ -988,12 +1030,13 @@ export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t
     drawStarShape(ctx, sx, sy, 4 + Math.sin(t * 4 + i) * 1.5, i % 2 === 0 ? '#fde047' : '#38f8ff');
   }
 
+  const hasPet = Boolean(petId && petId !== 'none');
   const buddies = [
-    { x: w * 0.3, y: h * 0.58 + Math.sin(t * 3.4) * 3, facing: 1, isP2: false, halo: '#38f8ff' },
-    { x: w * 0.7, y: h * 0.58 + Math.cos(t * 3.4) * 3, facing: -1, isP2: true, halo: '#ff52d9' },
+    { x: w * (hasPet ? 0.35 : 0.3), y: h * 0.56 + Math.sin(t * 3.4) * 3, facing: 1, isP2: false, halo: '#38f8ff' },
+    { x: w * (hasPet ? 0.65 : 0.7), y: h * 0.56 + Math.cos(t * 3.4) * 3, facing: -1, isP2: true, halo: '#ff52d9' },
   ];
 
-  const r = Math.min(23, h * 0.22);
+  const r = Math.min(22, h * 0.21);
   for (const b of buddies) {
     ctx.save();
     ctx.translate(b.x, b.y);
@@ -1002,7 +1045,7 @@ export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t
     ctx.strokeStyle = b.halo;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 1.36, 0, Math.PI * 2);
     ctx.stroke();
 
     // Fluttering cape behind!
@@ -1031,7 +1074,327 @@ export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t
       ctx.restore();
     }
     ctx.restore();
+
+    // Adorable equipped Pet Sidekick bobbing neatly beside each brother with clean clearance!
+    if (hasPet) {
+      const petX = b.x + (b.isP2 ? r * 3.05 : -r * 3.05);
+      const petY = b.y + 8 + Math.sin(t * 5.6 + (b.isP2 ? 2.0 : 0)) * 4;
+      drawPetArt(ctx, petId, petX, petY, Math.max(12, r * 0.62), t, b.facing, b.isP2, 0);
+    }
   }
+}
+
+export function drawPetSidekick(ctx, pet, r, t, isP2 = false) {
+  if (!pet || !pet.petId || pet.petId === 'none') return;
+
+  // Cute bouncy sparkle/bubble trail behind the pet sidekick
+  if (pet.trail && pet.trail.length > 1) {
+    const col = isP2 ? 'rgba(255, 121, 198, ' : 'rgba(103, 232, 249, ';
+    for (let i = 0; i < pet.trail.length; i += 2) {
+      const pt = pet.trail[i];
+      const frac = (i + 1) / pet.trail.length;
+      ctx.fillStyle = `${col}${frac * 0.48})`;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, Math.max(2.5, r * 0.24 * frac), 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  const nibblePulse = pet.nibbleTimer > 0 ? Math.sin((pet.nibbleTimer / 0.44) * Math.PI) : 0;
+  const bobY = Math.sin(pet.bobPhase || t * 7) * 4.5;
+  drawPetArt(ctx, pet.petId, pet.x, pet.y + bobY, r, t, pet.facing || 1, isP2, nibblePulse);
+}
+
+export function drawPetArt(ctx, petId, x, y, r, t, facing = 1, isP2 = false, nibblePulse = 0) {
+  ctx.save();
+  ctx.translate(x, y);
+
+  // Soft owner-matched glowing halo behind pet so it pops over every painted world!
+  drawCachedGlow(
+    ctx,
+    isP2 ? 'coop_p2_halo' : 'coop_p1_halo',
+    0,
+    0,
+    r * 1.75,
+    isP2 ? GLOW_P2_HALO : GLOW_P1_HALO,
+    0.75
+  );
+
+  // Cute sparkle pop burst when nibbling a snack!
+  if (nibblePulse > 0.1) {
+    ctx.strokeStyle = `rgba(253, 224, 71, ${nibblePulse * 0.9})`;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * (1.25 + nibblePulse * 0.55), 0, Math.PI * 2);
+    ctx.stroke();
+    drawStarShape(ctx, r * 1.15, -r * 0.9, 6.5 * nibblePulse + 2, '#fde047');
+    drawStarShape(ctx, -r * 1.05, -r * 0.75, 5 * nibblePulse + 2, '#38f8ff');
+  }
+
+  const scX = 1 + nibblePulse * 0.24;
+  const scY = 1 - nibblePulse * 0.14;
+  ctx.scale(scX, scY);
+
+  if (petId === 'ducky') {
+    ctx.scale(facing, 1);
+    ctx.rotate(Math.sin(t * 8) * 0.08);
+    // Cute golden body
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.08, r * 0.24, r * 0.86, r * 0.56, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Little wing
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.18, r * 0.28, r * 0.36, r * 0.22, -0.25, 0, Math.PI * 2);
+    ctx.fill();
+    // Round head
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(r * 0.34, -r * 0.28, r * 0.54, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Cute orange beak
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(r * 0.78, -r * 0.34);
+    ctx.lineTo(r * 1.24, -r * 0.18);
+    ctx.lineTo(r * 0.78, -r * 0.04);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Sparkly eye & rosy cheek
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(r * 0.5, -r * 0.34, r * 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(r * 0.54, -r * 0.39, r * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isP2 ? '#ff52d9' : '#fb7185';
+    ctx.beginPath();
+    ctx.ellipse(r * 0.26, -r * 0.12, r * 0.14, r * 0.09, 0, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (petId === 'baby_shark') {
+    ctx.scale(facing, 1);
+    const wag = Math.sin(t * 14) * r * 0.2;
+    // Wagging tail fin
+    ctx.fillStyle = isP2 ? '#db2777' : '#0284c7';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.68, 0);
+    ctx.lineTo(-r * 1.26, -r * 0.52 + wag);
+    ctx.lineTo(-r * 1.04, 0);
+    ctx.lineTo(-r * 1.26, r * 0.52 + wag);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Cute dorsal fin
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.16, -r * 0.5);
+    ctx.quadraticCurveTo(r * 0.05, -r * 1.12, r * 0.34, -r * 0.48);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Chubby shark body
+    ctx.fillStyle = isP2 ? '#f472b6' : '#38bdf8';
+    ctx.beginPath();
+    ctx.ellipse(r * 0.06, 0, r * 0.92, r * 0.62, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // White belly
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(r * 0.14, r * 0.28, r * 0.66, r * 0.26, 0, 0, Math.PI);
+    ctx.fill();
+    // Big cute eye & happy grin
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(r * 0.48, -r * 0.14, r * 0.23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(r * 0.53, -r * 0.14, r * 0.13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(r * 0.57, -r * 0.19, r * 0.05, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(r * 0.58, r * 0.14, r * 0.22, 0.2, Math.PI * 0.85);
+    ctx.stroke();
+  } else if (petId === 'tiny_truck') {
+    ctx.scale(facing, 1);
+    const bounce = Math.abs(Math.sin(t * 12)) * r * 0.12;
+    ctx.translate(0, -bounce);
+    // Chunky mini monster truck body
+    ctx.fillStyle = isP2 ? '#ff52d9' : '#ef4444';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.96, -r * 0.36, r * 1.92, r * 0.72, r * 0.24);
+    ctx.fill();
+    ctx.stroke();
+    // Cab roof & windshield
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.44, -r * 0.36);
+    ctx.lineTo(-r * 0.22, -r * 0.84);
+    ctx.lineTo(r * 0.44, -r * 0.84);
+    ctx.lineTo(r * 0.64, -r * 0.36);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Racing stripe
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.76, 0);
+    ctx.lineTo(r * 0.76, 0);
+    ctx.stroke();
+    // Oversized monster tires!
+    for (const wx of [-r * 0.54, r * 0.54]) {
+      ctx.fillStyle = '#1e293b';
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(wx, r * 0.52, r * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(wx, r * 0.52, r * 0.17, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Headlight gleam
+    ctx.fillStyle = '#fff9c4';
+    ctx.beginPath();
+    ctx.arc(r * 0.88, -r * 0.08, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (petId === 'happy_pizza') {
+    ctx.rotate(Math.sin(t * 7) * 0.14);
+    // Cheesy pizza slice triangle
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.96);
+    ctx.lineTo(-r * 0.88, -r * 0.64);
+    ctx.quadraticCurveTo(0, -r * 0.96, r * 0.88, -r * 0.64);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Golden crust top
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = Math.max(4, r * 0.3);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.84, -r * 0.62);
+    ctx.quadraticCurveTo(0, -r * 0.92, r * 0.84, -r * 0.62);
+    ctx.stroke();
+    // Pepperoni dots
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(-r * 0.34, -r * 0.22, r * 0.16, 0, Math.PI * 2);
+    ctx.arc(r * 0.36, -r * 0.18, r * 0.16, 0, Math.PI * 2);
+    ctx.arc(0, r * 0.42, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    // Kawaii happy eyes & smile
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-r * 0.22, r * 0.04, r * 0.11, 0, Math.PI * 2);
+    ctx.arc(r * 0.22, r * 0.04, r * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7c2d12';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, r * 0.12, r * 0.16, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  } else if (petId === 'pocket_ufo') {
+    ctx.rotate(Math.sin(t * 6) * 0.1);
+    // Translucent glass dome + tiny waving lime alien!
+    ctx.fillStyle = 'rgba(125, 249, 255, 0.65)';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.14, r * 0.56, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#84cc16';
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.3, r * 0.26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-r * 0.09, -r * 0.34, r * 0.06, 0, Math.PI * 2);
+    ctx.arc(r * 0.09, -r * 0.34, r * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+    // Glossy purple/magenta saucer hull
+    ctx.fillStyle = isP2 ? '#ec4899' : '#8b5cf6';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.1, r * 1.06, r * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Twinkling rainbow saucer lights!
+    const cols = ['#fde047', '#38f8ff', '#ff52d9', '#7bf1a8'];
+    for (let i = 0; i < 4; i++) {
+      const lx = (-0.64 + i * 0.43) * r;
+      const ly = r * 0.14 + (i === 1 || i === 2 ? r * 0.08 : 0);
+      ctx.fillStyle = cols[(i + Math.floor(t * 6)) % cols.length];
+      ctx.beginPath();
+      ctx.arc(lx, ly, r * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (petId === 'mini_planet') {
+    // Back ring half
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = Math.max(3, r * 0.2);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.24, r * 0.38, -0.32, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    // Plump lavender-pink planet sphere
+    ctx.fillStyle = isP2 ? '#f472b6' : '#c084fc';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Front cyan-gold ring arc
+    ctx.strokeStyle = '#38f8ff';
+    ctx.lineWidth = Math.max(2.6, r * 0.16);
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.24, r * 0.38, -0.32, 0, Math.PI);
+    ctx.stroke();
+    // Cute smiling face
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-r * 0.24, -r * 0.08, r * 0.11, 0, Math.PI * 2);
+    ctx.arc(r * 0.24, -r * 0.08, r * 0.11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(0, r * 0.04, r * 0.18, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+    // Orbiting tiny golden moon!
+    const ma = t * 3.8;
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(Math.cos(ma) * r * 1.1, Math.sin(ma) * r * 0.65 - r * 0.45, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
 }
 
 function drawPlayerHat(ctx, hatId, s, t) {
@@ -1950,16 +2313,19 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t, isTopDown = false)
     ctx.rotate(e.spinTimer * 14);
   }
 
-  // Crystal-clear visual affordance for Gal:
+  // Crystal-clear visual affordance for Gal (6 crisp warning arcs — avoids setLineDash overhead on every predator!):
   if (dangerous) {
     const pulse = 0.55 + Math.sin(t * 7 + e.id) * 0.25;
     ctx.strokeStyle = `rgba(255, 78, 98, ${0.42 + e.alert * 0.45 * pulse})`;
     ctx.lineWidth = Math.max(2.5, r * 0.07);
-    ctx.setLineDash([8, 6]);
+    const warnR = r * 1.24;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 1.24, 0, Math.PI * 2);
+    for (let s = 0; s < 6; s++) {
+      const a0 = s * (Math.PI / 3);
+      ctx.moveTo(Math.cos(a0) * warnR, Math.sin(a0) * warnR);
+      ctx.arc(0, 0, warnR, a0, a0 + 0.65);
+    }
     ctx.stroke();
-    ctx.setLineDash([]);
 
     if (e.alert > 0.35) {
       ctx.fillStyle = '#ff4d6d';
@@ -1996,12 +2362,7 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t, isTopDown = false)
   // Use Pixar illustrated RGBA sprite when mapped & loaded!
   const npcArt = NPC_SPECIES_SPRITE_MAP[e.speciesId];
   if (npcArt && getLoadedSprite(npcArt.key)) {
-    const isRadialNpc = [
-      'jelly', 'crab', 'cookie_crumb', 'lego_brick', 'couch_monster', 'plush_pillow',
-      'goalie_net', 'skyscraper', 'donut', 'burger', 'cupcake', 'taco',
-      'vatican_city', 'italy_boot', 'france_hex', 'brazil_map', 'japan_map',
-      'uk_map', 'canada_map', 'mega_island_continent', 'giant_russia',
-    ].includes(npcArt.key);
+    const isRadialNpc = RADIAL_NPC_KEYS.has(npcArt.key);
     if (npcArt.topDownRotate) {
       ctx.rotate(e.angle);
     } else if (!isRadialNpc) {
@@ -2016,14 +2377,7 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t, isTopDown = false)
     return;
   }
 
-  const isRadial = [
-    'diatom', 'planet', 'sun', 'moon', 'asteroid', 'galaxy', 'ufo', 'island', 'balloon', 'jelly', 'octopus',
-    'dew_drop', 'cookie_crumb', 'lego_brick', 'cat_bowl', 'pillow', 'lamp', 'bookshelf', 'piano',
-    'snowflake_obj', 'icicle', 'puck_obj', 'goalie_net', 'pine_tree', 'chalet', 'yeti', 'mountain_obj',
-    'cone', 'mailbox', 'hydrant', 'skyscraper', 'berry', 'dumpling', 'donut', 'cupcake', 'taco', 'burger',
-    'ferris_wheel', 'rollercoaster', 'lighthouse', 'country_blob', 'vatican_obj', 'russia_obj',
-    'kite_obj', 'cloud_obj', 'castle_obj', 'nebula_obj', 'pulsar_obj', 'mini_bh_obj', 'filament_obj', 'universe_obj',
-  ].includes(e.shape);
+  const isRadial = RADIAL_NPC_SHAPES.has(e.shape);
   if (!isRadial) {
     ctx.scale(e.facing, 1);
   }
@@ -3074,15 +3428,15 @@ export function drawBossEncounter(ctx, boss, t) {
   ctx.save();
   ctx.translate(boss.x, boss.y);
 
-  // Subtle boss spectacle halo ring underneath!
-  const halo = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.85);
-  halo.addColorStop(0, 'rgba(255, 255, 255, 0.14)');
-  halo.addColorStop(0.55, `${accent}33`);
-  halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2);
-  ctx.fill();
+  // Subtle boss spectacle halo ring underneath (cached offscreen glow sprite!)
+  drawCachedGlow(
+    ctx,
+    `boss_halo_${accent}`,
+    0,
+    0,
+    r * 1.85,
+    [[0, 'rgba(255, 255, 255, 0.16)'], [0.55, `${accent}33`], [1, 'rgba(0, 0, 0, 0)']]
+  );
 
   // Orbiting 3 kid-friendly glowing weak-point target stars with pulsing bullseye rings!
   for (const orb of boss.orbs) {
@@ -3092,15 +3446,13 @@ export function drawBossEncounter(ctx, boss, t) {
     const oy = Math.sin(a) * r * 1.48;
     const pulse = Math.sin(t * 8 + orb.angle);
 
-    // Glowing dashed energy tether
-    ctx.strokeStyle = 'rgba(255, 238, 128, 0.62)';
+    // Glowing energy tether (fast crisp translucent beam — avoids per-frame setLineDash!)
+    ctx.strokeStyle = 'rgba(255, 238, 128, 0.58)';
     ctx.lineWidth = 3;
-    ctx.setLineDash([7, 6]);
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.lineTo(ox, oy);
     ctx.stroke();
-    ctx.setLineDash([]);
 
     // Outer expanding target telegraph ring!
     const ringR = 30 + pulse * 5;
@@ -3110,13 +3462,11 @@ export function drawBossEncounter(ctx, boss, t) {
     ctx.arc(ox, oy, ringR, 0, Math.PI * 2);
     ctx.stroke();
 
-    const og = ctx.createRadialGradient(ox - 6, oy - 6, 4, ox, oy, 26);
-    og.addColorStop(0, '#ffffff');
-    og.addColorStop(0.45, orbCol);
-    og.addColorStop(1, 'rgba(255, 130, 0, 0.88)');
-    ctx.fillStyle = og;
+    const orbR = 24 + pulse * 2.5;
+    drawCachedGlow(ctx, `boss_orb_${orbCol}`, ox, oy, orbR * 1.3, GLOW_BOSS_ORB);
+    ctx.fillStyle = orbCol;
     ctx.beginPath();
-    ctx.arc(ox, oy, 24 + pulse * 2.5, 0, Math.PI * 2);
+    ctx.arc(ox, oy, orbR, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3.2;
@@ -4215,6 +4565,7 @@ function drawCuteMouth(ctx, x, y, r, openAmount, color, teeth = false) {
 }
 
 export function drawStarShape(ctx, x, y, outerR, color) {
+  if (drawCachedStar(ctx, x, y, outerR, color)) return;
   const innerR = outerR * 0.46;
   ctx.fillStyle = color;
   ctx.beginPath();

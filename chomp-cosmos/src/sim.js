@@ -29,8 +29,61 @@ export const TOYBOX_PARTY_GAMES = [
 export const EAT_RATIO = 0.96;      // Creature is edible if creature.radius <= player.radius * EAT_RATIO
 export const DANGER_RATIO = 1.08;   // Creature is dangerous if creature.radius >= player.radius * DANGER_RATIO
 export const MAX_ENTITIES = 64;
-export const MAX_PARTICLES = 210;
+export const MAX_PARTICLES = 135;
 export const MAX_POPUPS = 32;
+
+// Roadside props/buildings in Wheels realm that belong tucked neatly in the 4 outer grass quadrants
+export const WHEELS_ROADSIDE_SPECIES = new Set(['skyscraper', 'dumpster', 'fire_hydrant', 'mailbox']);
+const PET_NIBBLE_SPECIALS = new Set([
+  'frenzy_bubble',
+  'bonus_pearl',
+  'pinata_star',
+  'rainbow_popsicle',
+  'golden_seasoning',
+  'star_candy',
+  'parade_duck',
+]);
+
+export function isInWheelsDrivingLane(state, x, y, pad = 0) {
+  const cx = state.worldW * 0.5;
+  const cy = state.worldH * 0.5;
+  const dx = Math.abs(x - cx);
+  const dy = Math.abs(y - cy);
+  const horizLaneHalf = (state.viewportHeight <= 460 ? 155 : 220) + pad;
+  const vertLaneHalf = (state.viewportHeight <= 460 ? 175 : 245) + pad;
+  const roundaboutR = (state.viewportHeight <= 460 ? 225 : 325) + pad;
+  if (dy < horizLaneHalf) return true;
+  if (dx < vertLaneHalf) return true;
+  if (dx * dx + dy * dy < roundaboutR * roundaboutR) return true;
+  return false;
+}
+
+function placeInWheelsOuterQuadrant(state, x, y, rng, pad = 32) {
+  const cx = state.worldW * 0.5;
+  const cy = state.worldH * 0.5;
+  const horizMin = (state.viewportHeight <= 460 ? 155 : 220) + pad;
+  const vertMin = (state.viewportHeight <= 460 ? 175 : 245) + pad;
+  const roundMin = (state.viewportHeight <= 460 ? 225 : 325) + pad;
+  const margin = 72;
+  const signX = (x != null ? x >= cx : rng() < 0.5) ? 1 : -1;
+  const signY = (y != null ? y >= cy : rng() < 0.5) ? 1 : -1;
+
+  const minDistX = Math.max(vertMin, Math.round(roundMin * 0.78));
+  const minDistY = Math.max(horizMin, Math.round(roundMin * 0.72));
+  const maxDistX = Math.max(minDistX + 40, cx - margin);
+  const maxDistY = Math.max(minDistY + 40, cy - margin);
+
+  let qx = cx + signX * (minDistX + rng() * Math.max(10, maxDistX - minDistX));
+  let qy = cy + signY * (minDistY + rng() * Math.max(10, maxDistY - minDistY));
+  if (Math.hypot(qx - cx, qy - cy) < roundMin) {
+    qx = cx + signX * Math.min(maxDistX, minDistX + 55);
+    qy = cy + signY * Math.min(maxDistY, minDistY + 45);
+  }
+  return {
+    x: clamp(qx, margin, state.worldW - margin),
+    y: clamp(qy, margin, state.worldH - margin),
+  };
+}
 
 // Longer, more satisfying stage pacing across all 56 stages:
 //  - Adventure: ~12-13 typical chomps per stage (up from ~5) so Gal & Daniel savor every creature, truck, country & planet!
@@ -93,6 +146,7 @@ function createPlayerObject(x, y, size, facing = 1, playerNum = 1) {
     heartRegenProgress: 0,
     invulnTimer: 0,
     dizzyTimer: 0,
+    boingTimer: 0, // Chill Mode bouncy cartoon rainbow-ring reaction timer!
     dashTimer: 0,
     dashCooldown: 0,
     dashEnergy: 1,
@@ -102,7 +156,42 @@ function createPlayerObject(x, y, size, facing = 1, playerNum = 1) {
     swimPhase: playerNum === 2 ? Math.PI : 0,
     trail: [],
     spine: [], // Articulated swim spine history for fluid bending
+    pet: null, // Equipped Pet Sidekick state
   };
+}
+
+function createPetObject(owner, petId) {
+  if (!petId || petId === 'none') return null;
+  const offX = -(owner.facing || 1) * 72;
+  const offY = owner.playerNum === 2 ? -32 : 32;
+  return {
+    petId,
+    ownerNum: owner.playerNum || 1,
+    x: owner.x + offX,
+    y: owner.y + offY,
+    vx: 0,
+    vy: 0,
+    angle: owner.angle || 0,
+    facing: owner.facing || 1,
+    bobPhase: owner.playerNum === 2 ? Math.PI : 0,
+    nibbleTimer: 0,
+    nibbleCooldown: 0,
+    nibbleCount: 0,
+    trail: [],
+  };
+}
+
+export function syncPlayerPets(state) {
+  const petId = state.selectedPet || 'none';
+  for (const p of getActivePlayers(state)) {
+    if (!petId || petId === 'none') {
+      p.pet = null;
+    } else if (!p.pet) {
+      p.pet = createPetObject(p, petId);
+    } else if (p.pet.petId !== petId) {
+      p.pet.petId = petId;
+    }
+  }
 }
 
 export function getActivePlayers(state) {
@@ -117,6 +206,8 @@ export function createInitialState({
   selectedHat = 'crown',
   selectedAccessory = 'none',
   selectedTrail = 'bubbles',
+  selectedPet = 'ducky',
+  chillMode = false,
 } = {}) {
   const rng = createRng(seed);
   const stage = STAGES[0];
@@ -128,6 +219,9 @@ export function createInitialState({
   const state = {
     mode,
     isCoop,
+    chillMode: Boolean(chillMode),
+    chillBoingCount: 0,
+    petNibbleCount: 0,
     phase: 'title', // 'title' | 'playing' | 'victory' | 'gameover'
     time: 0,
     seed,
@@ -140,6 +234,7 @@ export function createInitialState({
     selectedHat,
     selectedAccessory,
     selectedTrail,
+    selectedPet,
 
     stageIndex: 0,
     prevStageIndex: 0,
@@ -247,6 +342,7 @@ export function createInitialState({
     entities: [],
     specials: [],
     particles: [],
+    _particlePool: [],
     popups: [],
     ambientBubbles: [],
 
@@ -254,6 +350,7 @@ export function createInitialState({
     tickEvents: [],
   };
 
+  syncPlayerPets(state);
   initAmbient(state);
   populateWorld(state, 26);
   populateRealmGimmicks(state);
@@ -285,6 +382,8 @@ export function startGame(state, mode = state.mode) {
     selectedHat: state.selectedHat,
     selectedAccessory: state.selectedAccessory,
     selectedTrail: state.selectedTrail,
+    selectedPet: state.selectedPet,
+    chillMode: state.chillMode,
   });
   fresh.phase = 'playing';
   fresh.player.invulnTimer = 1.6;
@@ -788,6 +887,16 @@ export function spawnCreature(state, opts = {}) {
     y = state.worldH * stage.surfaceYRatio - 10 + (rng() - 0.5) * 10;
   }
 
+  // Wheels Roundabout Polish: keep roadside buildings/helipads/props neatly tucked in the 4 outer grass quadrants,
+  // completely clear of the roundabout and horizontal/vertical asphalt driving lanes!
+  if (stage.realmId === 'wheels' && WHEELS_ROADSIDE_SPECIES.has(spec.id) && !opts.allowOnRoad) {
+    if (x == null || y == null || isInWheelsDrivingLane(state, x, y, 28)) {
+      const q = placeInWheelsOuterQuadrant(state, x, y, rng, 34);
+      x = q.x;
+      y = q.y;
+    }
+  }
+
   const dir = x < state.worldW * 0.5 ? 1 : -1;
   const speed = spec.speed * (state.mode === 'turbo' ? 1.14 : 0.94) * (0.85 + rng() * 0.3);
 
@@ -1204,25 +1313,41 @@ function triggerSupernovaBlast(state, x, y, depth = 0) {
 
 export function emitParticles(state, x, y, count, color, opts = {}) {
   const ringR = opts.ringRadius ?? 0;
+  const pool = state._particlePool || (state._particlePool = []);
+  const particles = state.particles;
+  const minSpeed = opts.minSpeed ?? 45;
+  const speedSpan = (opts.maxSpeed ?? 210) - minSpeed;
+  const minR = opts.minR ?? 3;
+  const rSpan = (opts.maxR ?? 9) - minR;
+  const baseLife = opts.life ?? 0.65;
+  const kind = opts.kind || 'spark';
+  const gravity = opts.gravity ?? 0;
+  const spread = opts.spread ?? 1.2;
+  const isArrColor = Array.isArray(color);
+
   for (let i = 0; i < count; i++) {
-    if (state.particles.length >= MAX_PARTICLES) {
-      state.particles.shift();
+    let p;
+    if (particles.length >= MAX_PARTICLES) {
+      // O(1) ring overwrite instead of O(N) Array.shift()!
+      const idx = (state._particleOverwriteIdx = ((state._particleOverwriteIdx || 0) + 1) % MAX_PARTICLES);
+      p = particles[idx];
+    } else {
+      p = pool.length > 0 ? pool.pop() : {};
+      particles.push(p);
     }
-    const a = opts.angle != null ? opts.angle + (state.rng() - 0.5) * (opts.spread ?? 1.2) : state.rng() * Math.PI * 2;
-    const spd = (opts.minSpeed ?? 45) + state.rng() * ((opts.maxSpeed ?? 210) - (opts.minSpeed ?? 45));
-    state.particles.push({
-      x: x + Math.cos(a) * ringR,
-      y: y + Math.sin(a) * ringR,
-      vx: Math.cos(a) * spd,
-      vy: Math.sin(a) * spd,
-      r: (opts.minR ?? 3) + state.rng() * ((opts.maxR ?? 9) - (opts.minR ?? 3)),
-      color: Array.isArray(color) ? color[i % color.length] : color,
-      alpha: 1,
-      life: (opts.life ?? 0.65) * (0.7 + state.rng() * 0.5),
-      maxLife: opts.life ?? 0.65,
-      kind: opts.kind || 'spark', // 'spark' | 'bubble' | 'ring' | 'star' | 'confetti' | 'coin' | 'heart'
-      gravity: opts.gravity ?? 0,
-    });
+    const a = opts.angle != null ? opts.angle + (state.rng() - 0.5) * spread : state.rng() * Math.PI * 2;
+    const spd = minSpeed + state.rng() * speedSpan;
+    p.x = x + Math.cos(a) * ringR;
+    p.y = y + Math.sin(a) * ringR;
+    p.vx = Math.cos(a) * spd;
+    p.vy = Math.sin(a) * spd;
+    p.r = minR + state.rng() * rSpan;
+    p.color = isArrColor ? color[i % color.length] : color;
+    p.alpha = 1;
+    p.life = baseLife * (0.7 + state.rng() * 0.5);
+    p.maxLife = baseLife;
+    p.kind = kind;
+    p.gravity = gravity;
   }
 }
 
@@ -1323,6 +1448,9 @@ export function stepSimulation(state, rawDt) {
     stepCoopBrothers(state, stage, dt);
   }
 
+  // Equipped Pet Sidekicks follow playfully behind P1 (and P2 in Co-op) and magnet-nibble nearby small snacks!
+  stepPetSidekicks(state, stage, dt);
+
   // Interactive Realm Gimmicks & World Toys!
   stepGimmicks(state, dt, {
     getActivePlayers,
@@ -1413,6 +1541,7 @@ function stepSinglePlayer(state, player, inp, stage, dt) {
   // Cooldowns & timers
   if (player.invulnTimer > 0) player.invulnTimer = Math.max(0, player.invulnTimer - dt);
   if (player.dizzyTimer > 0) player.dizzyTimer = Math.max(0, player.dizzyTimer - dt);
+  if (player.boingTimer > 0) player.boingTimer = Math.max(0, player.boingTimer - dt);
   if (player.chompTimer > 0) player.chompTimer = Math.max(0, player.chompTimer - dt);
   if (player.gulpTimer > 0) player.gulpTimer = Math.max(0, player.gulpTimer - dt);
   if (player.burpTimer > 0) player.burpTimer = Math.max(0, player.burpTimer - dt);
@@ -1640,6 +1769,166 @@ function stepCoopBrothers(state, stage, dt) {
         x: mx,
         y: my,
       });
+    }
+  }
+}
+
+function stepPetSidekicks(state, stage, dt) {
+  syncPlayerPets(state);
+  const petId = state.selectedPet;
+  if (!petId || petId === 'none') return;
+
+  const players = getActivePlayers(state);
+  const pVisR = getPlayerVisualRadius(state);
+  const petR = Math.max(15, Math.min(26, pVisR * 0.46));
+
+  for (const p of players) {
+    const pet = p.pet;
+    if (!pet) continue;
+
+    pet.bobPhase += dt * 7.2;
+    if (pet.nibbleTimer > 0) pet.nibbleTimer = Math.max(0, pet.nibbleTimer - dt);
+    if (pet.nibbleCooldown > 0) pet.nibbleCooldown = Math.max(0, pet.nibbleCooldown - dt);
+
+    // Trailing follow anchor playfully behind owner with bouncy wave motion!
+    const spd = Math.hypot(p.vx, p.vy);
+    const dirX = spd > 22 ? p.vx / spd : (p.facing || 1);
+    const dirY = spd > 22 ? p.vy / spd : 0;
+    const followDist = pVisR * 1.9 + 24;
+    const sideSign = p.playerNum === 2 ? -1 : 1;
+    let targetX = p.x - dirX * followDist + (-dirY) * (sideSign * 14 + Math.sin(pet.bobPhase * 0.65) * 14);
+    let targetY = p.y - dirY * followDist + (dirX) * (sideSign * 14 + Math.sin(pet.bobPhase * 0.65) * 14) + Math.sin(pet.bobPhase) * 8;
+
+    // Look for a nearby small edible creature OR snack special to magnet-nibble!
+    let bestEntityIdx = -1;
+    let bestSpecialIdx = -1;
+    let bestDist = 175;
+
+    if (pet.nibbleCooldown <= 0) {
+      for (let i = 0; i < state.entities.length; i++) {
+        const e = state.entities[i];
+        if (!isEntityEdible(state, e)) continue;
+        // Prefer small edible snacks (or any edible during fever/mega-chomp)
+        if (state.feverTimer <= 0 && state.megaChompTimer <= 0 && e.size > state.player.size * 0.82) continue;
+        const dPet = Math.hypot(e.x - pet.x, e.y - pet.y);
+        const dOwner = Math.hypot(e.x - p.x, e.y - p.y);
+        if (dPet < bestDist && dOwner < 250) {
+          bestDist = dPet;
+          bestEntityIdx = i;
+        }
+      }
+      if (bestEntityIdx === -1) {
+        for (let i = 0; i < state.specials.length; i++) {
+          const sp = state.specials[i];
+          if (!PET_NIBBLE_SPECIALS.has(sp.type)) continue;
+          const dPet = Math.hypot(sp.x - pet.x, sp.y - pet.y);
+          const dOwner = Math.hypot(sp.x - p.x, sp.y - p.y);
+          if (dPet < bestDist && dOwner < 250) {
+            bestDist = dPet;
+            bestSpecialIdx = i;
+          }
+        }
+      }
+    }
+
+    if (bestEntityIdx !== -1) {
+      const snack = state.entities[bestEntityIdx];
+      targetX = snack.x;
+      targetY = snack.y;
+      // Gentle cute magnet pull toward the pet sidekick!
+      const mdx = pet.x - snack.x;
+      const mdy = pet.y - snack.y;
+      const md = Math.hypot(mdx, mdy) || 1;
+      snack.vx += (mdx / md) * 290 * dt;
+      snack.vy += (mdy / md) * 290 * dt;
+    } else if (bestSpecialIdx !== -1) {
+      const snack = state.specials[bestSpecialIdx];
+      targetX = snack.x;
+      targetY = snack.y;
+      const mdx = pet.x - snack.x;
+      const mdy = pet.y - snack.y;
+      const md = Math.hypot(mdx, mdy) || 1;
+      snack.vx += (mdx / md) * 240 * dt;
+      snack.vy += (mdy / md) * 240 * dt;
+    }
+
+    // Springy joyful motion toward target!
+    const followSpeed = bestEntityIdx !== -1 || bestSpecialIdx !== -1 ? 9.5 : 6.4;
+    pet.vx += ((targetX - pet.x) * followSpeed - pet.vx) * Math.min(1, dt * 8.5);
+    pet.vy += ((targetY - pet.y) * followSpeed - pet.vy) * Math.min(1, dt * 8.5);
+    pet.x = clamp(pet.x + pet.vx * dt, 36, state.worldW - 36);
+    pet.y = clamp(pet.y + pet.vy * dt, 36, state.worldH - 36);
+
+    const pSpd = Math.hypot(pet.vx, pet.vy);
+    if (pSpd > 10) {
+      pet.angle = lerpAngle(pet.angle, Math.atan2(pet.vy, pet.vx), Math.min(1, dt * 10));
+      if (Math.abs(pet.vx) > 8) pet.facing = pet.vx >= 0 ? 1 : -1;
+    } else {
+      pet.facing = p.facing || 1;
+    }
+
+    // Compact bouncy sparkle trail
+    if (pet.trail.length < 10) {
+      pet.trail.push({ x: pet.x, y: pet.y });
+    } else {
+      const reused = pet.trail.shift();
+      reused.x = pet.x;
+      reused.y = pet.y;
+      pet.trail.push(reused);
+    }
+
+    // Check magnet-nibble completion!
+    if (bestEntityIdx !== -1 && state.entities[bestEntityIdx]) {
+      const snack = state.entities[bestEntityIdx];
+      const nd = Math.hypot(pet.x - snack.x, pet.y - snack.y);
+      if (nd < petR + snack.radius + 16) {
+        const sx = snack.x;
+        const sy = snack.y;
+        eatCreature(state, snack, bestEntityIdx, false, p);
+        pet.nibbleTimer = 0.44;
+        pet.nibbleCooldown = 0.52;
+        pet.nibbleCount = (pet.nibbleCount || 0) + 1;
+        state.petNibbleCount = (state.petNibbleCount || 0) + 1;
+        emitParticles(state, sx, sy, 10, ['#fde047', '#38f8ff', '#ff79c6', '#ffffff'], {
+          kind: 'star',
+          minSpeed: 75,
+          maxSpeed: 215,
+          minR: 4,
+          maxR: 8.5,
+          life: 0.62,
+        });
+        addPopup(state, pet.x, pet.y - 26, '✨', '#fde047', 1.15);
+        state.tickEvents.push({ type: 'pet_nibble', petId: pet.petId, ownerNum: p.playerNum || 1, realmId: stage.realmId });
+      }
+    } else if (bestSpecialIdx !== -1 && state.specials[bestSpecialIdx]) {
+      const sp = state.specials[bestSpecialIdx];
+      const nd = Math.hypot(pet.x - sp.x, pet.y - sp.y);
+      if (nd < petR + sp.radius + 16) {
+        const sx = sp.x;
+        const sy = sp.y;
+        state.specials.splice(bestSpecialIdx, 1);
+        applySpecialGrowth(state, 0.032, stage);
+        state.score += 85;
+        state.eatenCount++;
+        state.combo++;
+        state.comboTimer = 3.2;
+        if (state.activeEvent) state.activeEvent.collected++;
+        pet.nibbleTimer = 0.44;
+        pet.nibbleCooldown = 0.52;
+        pet.nibbleCount = (pet.nibbleCount || 0) + 1;
+        state.petNibbleCount = (state.petNibbleCount || 0) + 1;
+        spawnShockwave(state, sx, sy, 78, '#fde047', 3.5);
+        emitParticles(state, sx, sy, 10, ['#fde047', '#38f8ff', '#ff79c6', '#ffffff'], {
+          kind: 'star',
+          minSpeed: 75,
+          maxSpeed: 215,
+          minR: 4,
+          maxR: 8.5,
+          life: 0.62,
+        });
+        addPopup(state, pet.x, pet.y - 26, '✨', '#fde047', 1.15);
+        state.tickEvents.push({ type: 'pet_nibble', petId: pet.petId, ownerNum: p.playerNum || 1, realmId: stage.realmId });
+      }
     }
   }
 }
@@ -2358,6 +2647,35 @@ function stepCreatures(state, dt) {
       }
     }
 
+    // Wheels Roundabout Polish: keep roadside buildings/helipads/props neatly tucked in the 4 outer grass quadrants
+    // so the roundabout and driving lanes stay completely clear of roadside props!
+    if (stage.realmId === 'wheels' && WHEELS_ROADSIDE_SPECIES.has(e.speciesId) && e.vortexPull < 0.25) {
+      if (isInWheelsDrivingLane(state, e.x, e.y, 24)) {
+        const cx = state.worldW * 0.5;
+        const cy = state.worldH * 0.5;
+        const signX = e.x >= cx ? 1 : -1;
+        const signY = e.y >= cy ? 1 : -1;
+        const horizMin = (state.viewportHeight <= 460 ? 155 : 220) + 28;
+        const vertMin = (state.viewportHeight <= 460 ? 175 : 245) + 28;
+        const roundMin = (state.viewportHeight <= 460 ? 225 : 325) + 28;
+        if (Math.abs(e.x - cx) < vertMin) {
+          e.x = cx + signX * vertMin;
+          e.vx = signX * Math.abs(e.vx);
+        }
+        if (Math.abs(e.y - cy) < horizMin) {
+          e.y = cy + signY * horizMin;
+          e.vy = signY * Math.abs(e.vy);
+        }
+        const dCenter = Math.hypot(e.x - cx, e.y - cy) || 1;
+        if (dCenter < roundMin) {
+          e.x = cx + ((e.x - cx) / dCenter) * roundMin;
+          e.y = cy + ((e.y - cy) / dCenter) * roundMin;
+          e.vx = signX * Math.abs(e.vx);
+          e.vy = signY * Math.abs(e.vy);
+        }
+      }
+    }
+
     if (Math.abs(e.vx) > 6) e.facing = e.vx >= 0 ? 1 : -1;
     e.angle = Math.atan2(e.vy, e.vx);
 
@@ -2544,6 +2862,40 @@ function handlePredatorBump(state, predator, dx, dy, dist, bumpedPlayer = state.
   const stage = STAGES[state.stageIndex];
   const nx = dx / (dist || 1);
   const ny = dy / (dist || 1);
+
+  // Toddler-friendly Chill Mode: NEVER costs a heart! Triggers a hilarious bouncy cartoon BOING + rainbow stars!
+  if (state.chillMode) {
+    victim.vx = nx * 490;
+    victim.vy = ny * 490;
+    victim.invulnTimer = 2.0;
+    victim.dizzyTimer = 0;
+    victim.boingTimer = 0.72;
+    victim.joyTimer = 0.85;
+    victim.gulpTimer = 0.36;
+    if (predator) {
+      predator.vx = -nx * 310;
+      predator.vy = -ny * 310;
+      predator.spinTimer = 0.85;
+    }
+    state.chillBoingCount = (state.chillBoingCount || 0) + 1;
+    state.camera.shake = Math.max(state.camera.shake, 9);
+    state.camera.flash = Math.max(state.camera.flash, 0.22);
+    state.camera.flashColor = '#38f8ff';
+
+    spawnShockwave(state, victim.x, victim.y, 165, '#38f8ff', 6);
+    spawnShockwave(state, victim.x, victim.y, 118, '#ff52d9', 5);
+    emitParticles(state, victim.x, victim.y, 20, ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#ff52d9', '#fde047'], {
+      kind: 'star',
+      minSpeed: 110,
+      maxSpeed: 315,
+      minR: 5,
+      maxR: 11,
+      life: 0.82,
+    });
+    addPopup(state, victim.x, victim.y - getPlayerVisualRadius(state) * 1.4, '🌈⭐', '#fde047', 1.45);
+    state.tickEvents.push({ type: 'chill_boing', realmId: stage.realmId, count: state.chillBoingCount });
+    return;
+  }
 
   victim.vx = nx * 420;
   victim.vy = ny * 420;
@@ -2987,11 +3339,16 @@ function stepShockwaves(state, dt) {
 }
 
 function stepParticles(state, dt) {
-  for (let i = state.particles.length - 1; i >= 0; i--) {
-    const p = state.particles[i];
+  const particles = state.particles;
+  const pool = state._particlePool || (state._particlePool = []);
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
     p.life -= dt;
     if (p.life <= 0) {
-      state.particles.splice(i, 1);
+      const last = particles.length - 1;
+      if (i !== last) particles[i] = particles[last];
+      particles.pop();
+      if (pool.length < MAX_PARTICLES + 32) pool.push(p);
       continue;
     }
     p.vy += p.gravity * dt;
@@ -3002,11 +3359,14 @@ function stepParticles(state, dt) {
     p.alpha = Math.max(0, p.life / p.maxLife);
   }
 
-  for (let i = state.popups.length - 1; i >= 0; i--) {
-    const pop = state.popups[i];
+  const popups = state.popups;
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const pop = popups[i];
     pop.life -= dt;
     if (pop.life <= 0) {
-      state.popups.splice(i, 1);
+      const last = popups.length - 1;
+      if (i !== last) popups[i] = popups[last];
+      popups.pop();
       continue;
     }
     pop.y += pop.vy * dt;

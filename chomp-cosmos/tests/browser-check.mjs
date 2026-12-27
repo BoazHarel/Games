@@ -203,6 +203,19 @@ async function main() {
     await page.evaluate(() => window.__CHOMP__.refreshStickers());
     await page.waitForTimeout(250);
 
+    // Verify icon-only Chill Mode toggle on title screen (OFF by default, toggles cleanly, persists in localStorage!)
+    const chillDefault = await page.locator('#btn-chill-mode').getAttribute('aria-pressed');
+    assert.equal(chillDefault, 'false', 'Chill Mode toggle is OFF by default');
+    const chillBox = await page.locator('#btn-chill-mode').boundingBox();
+    assert.ok(chillBox && chillBox.width >= 48 && chillBox.height >= 40, 'Icon-only Chill Mode toggle clearly visible on Title screen');
+    await page.click('#btn-chill-mode');
+    assert.equal(await page.locator('#btn-chill-mode').getAttribute('aria-pressed'), 'true', 'Clicking #btn-chill-mode activates Chill Mode');
+
+    // Capture Title screen proof showing Chill Mode toggle cleanly alongside Adventure / Turbo / 2P Co-op + Pet picker!
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'title-chill-1340x800.png') });
+    }
+
     // Seed several earned boss trophies & milestone stickers (while leaving others as locked silhouettes!) and open Trophy Room!
     await page.evaluate(() => {
       const api = window.__CHOMP__;
@@ -219,28 +232,33 @@ async function main() {
     });
     await page.click('#btn-trophy-title');
     await page.waitForSelector('#overlay-trophy', { state: 'visible' });
-    // Equip Propeller Beanie + Superhero Cape directly inside the Trophy Room!
+    // Equip Propeller Beanie + Superhero Cape + Tiny Monster Truck Pet directly inside the Trophy Room!
     await page.click('#trophy-hat-picker [data-hat="propeller"]');
     await page.click('#trophy-accessory-picker [data-accessory="cape"]');
+    await page.click('#trophy-pet-picker [data-pet="tiny_truck"]');
     await page.waitForTimeout(250);
     const trophyStats = await page.evaluate(() => ({
       bossSlots: document.querySelectorAll('#trophy-boss-grid .trophy-slot').length,
       earnedBosses: document.querySelectorAll('#trophy-boss-grid .trophy-slot.earned').length,
       stickerSlots: document.querySelectorAll('#trophy-sticker-grid .sticker-slot').length,
       earnedStickers: document.querySelectorAll('#trophy-sticker-grid .sticker-slot.earned').length,
+      petButtons: document.querySelectorAll('#trophy-pet-picker [data-pet]').length,
       hat: window.__CHOMP__.state.selectedHat,
       acc: window.__CHOMP__.state.selectedAccessory,
+      pet: window.__CHOMP__.state.selectedPet,
     }));
     assert.equal(trophyStats.bossSlots, 10, 'Trophy Room displays all 10 realm boss trophies');
     assert.equal(trophyStats.earnedBosses, 5, '5 earned boss trophies bounce/sparkle alongside 5 locked silhouettes');
     assert.equal(trophyStats.stickerSlots, 8, 'Trophy Room displays all 8 milestone stickers');
     assert.equal(trophyStats.earnedStickers, 5, '5 earned stickers bounce alongside 3 locked silhouettes');
+    assert.equal(trophyStats.petButtons, 7, 'Trophy Room Dress-Up bar displays None + all 6 Pet Sidekicks');
     assert.equal(trophyStats.hat, 'propeller', 'Propeller beanie equipped from Trophy Room');
     assert.equal(trophyStats.acc, 'cape', 'Superhero cape equipped from Trophy Room');
+    assert.equal(trophyStats.pet, 'tiny_truck', 'Tiny Monster Truck pet equipped from Trophy Room');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'trophy-room-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'pet-sidekicks-trophy-1340x800.png') });
     }
-    // Reload page to confirm localStorage persistence of Trophies, Stickers, Hat & Accessory!
+    // Reload page to confirm localStorage persistence of Trophies, Stickers, Hat, Accessory, Pet & Chill Mode!
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('#btn-play', { state: 'visible' });
     await page.waitForFunction(() => {
@@ -251,11 +269,15 @@ async function main() {
     const persisted = await page.evaluate(() => ({
       hat: window.__CHOMP__.progress.selectedHat,
       acc: window.__CHOMP__.progress.selectedAccessory,
+      pet: window.__CHOMP__.progress.selectedPet,
+      chillMode: window.__CHOMP__.progress.chillMode,
       bosses: window.__CHOMP__.progress.bossesDefeated.length,
       stickers: window.__CHOMP__.progress.stickersEarned.length,
     }));
     assert.equal(persisted.hat, 'propeller', 'Propeller beanie persisted in localStorage');
     assert.equal(persisted.acc, 'cape', 'Superhero cape persisted in localStorage');
+    assert.equal(persisted.pet, 'tiny_truck', 'Equipped Pet Sidekick persisted in localStorage');
+    assert.equal(persisted.chillMode, true, 'Chill Mode toggle persisted in localStorage');
     assert.equal(persisted.bosses, 5, 'Earned boss trophies persisted in localStorage');
     assert.equal(persisted.stickers, 5, 'Earned milestone stickers persisted in localStorage');
 
@@ -332,13 +354,15 @@ async function main() {
     });
     assert.ok(multiTouchOk.bothActive && multiTouchOk.coordsIndependent && multiTouchOk.p2StaysActive, `Multi-touch P1/P2 pointer routing verified: ${JSON.stringify(multiTouchOk)}`);
 
-    console.log('3. Capturing Giant Mega-Chomp + Propeller Beanie & Superhero Cape on BOTH heroes in 2P Co-op...');
-    await page.evaluate(() => {
+    console.log('3. Capturing 2P Co-op with Pet Sidekicks + Chill Mode HUD badge + verifying zero heart loss on predator bump...');
+    const chillBumpCheck = await page.evaluate(() => {
       const api = window.__CHOMP__;
+      api.setChillMode(true);
       api.setStage(6); // Sunlit Coral Reef!
       api.setHat('propeller');
       api.setAccessory('cape');
       api.setTrail('rainbow');
+      api.setPet('ducky');
       api.state.score = 4280;
       api.state.combo = 5;
       api.state.comboTimer = 2.8;
@@ -346,38 +370,33 @@ async function main() {
       api.state.evoCinema = null;
       api.state.evolutionBannerTimer = 0;
       api.state.highFiveCooldown = 10;
-      const cx = api.state.worldW * 0.5;
-      const cy = api.state.worldH * 0.54;
+      api.state.player.hearts = 3;
       api.state.player.invulnTimer = 0;
       api.state.player2.invulnTimer = 0;
-      api.state.player.x = cx - 175;
-      api.state.player.y = cy - 6;
-      api.state.player.vx = 180;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.54;
+      api.state.player.x = cx - 170;
+      api.state.player.y = cy + 6;
+      api.state.player.vx = 140;
       api.state.player.vy = 0;
       api.state.player.facing = 1;
       api.state.player.angle = 0;
-      api.state.player2.x = cx + 175;
-      api.state.player2.y = cy + 10;
-      api.state.player2.vx = -180;
+      api.state.player2.x = cx + 170;
+      api.state.player2.y = cy + 12;
+      api.state.player2.vx = -140;
       api.state.player2.vy = 0;
       api.state.player2.facing = -1;
       api.state.player2.angle = Math.PI;
-      api.state.camera.x = cx;
-      api.state.camera.y = cy;
-      // Trigger Giant Mega-Chomp & step past elastic pop-in so BOTH heroes are HUGE with rainbow aura + burp bubbles!
-      api.triggerMegaChomp(5.5);
-      for (let i = 0; i < 18; i++) api.step(1 / 60);
-      api.state.popups = [];
-      // Spawn a glowing Rainbow Star-Mushroom orb + a big shark nearby + giant rainbow burp bubbles!
-      api.spawnSpecial('mega_chomp_orb', cx, cy - 122);
+      // Place a big shark right onto P1 to verify Chill Mode BOING costs 0 hearts!
+      const heartsBefore = api.state.player.hearts;
       api.state.entities.push({
         id: api.state.nextEntityId++,
         speciesId: 'hammerhead',
         shape: 'shark',
         palette: ['#38bdf8', '#1d4ed8', '#e0f2fe'],
         behavior: 'hunter',
-        x: cx,
-        y: cy + 128,
+        x: api.state.player.x + 6,
+        y: api.state.player.y,
         vx: -110,
         vy: 0,
         angle: Math.PI,
@@ -389,49 +408,63 @@ async function main() {
         phase: 0.4,
         value: 20,
         score: 220,
-        puff: 0, spinTimer: 0, scared: 1, alert: 0, vortexPull: 0, eyeLookX: 0, eyeLookY: -1,
+        puff: 0, spinTimer: 0, scared: 0, alert: 1, vortexPull: 0, eyeLookX: -1, eyeLookY: 0,
       });
-      for (let b = 0; b < 6; b++) {
-        api.state.particles.push({
-          x: cx - 95 + (b % 2) * 190 + (b - 2.5) * 14,
-          y: cy - 34 - b * 14,
-          vx: (b % 2 === 0 ? 1 : -1) * 18,
-          vy: -40,
-          r: 10 + (b % 3) * 4,
-          color: ['#5ef2ff', '#ff52d9', '#fde047'][b % 3],
-          kind: 'bubble',
-          alpha: 0.92,
-          life: 0.85,
-          maxLife: 1.0,
-          gravity: -60,
-        });
-      }
-      api.state.player.x = cx - 185;
+      api.step(0.016);
+      const heartsAfter = api.state.player.hearts;
+      const boinged = api.state.chillBoingCount >= 1;
+      // Stage clean scenic pose with BOTH brothers + trailing Pet Sidekicks clearly visible!
+      api.state.player.x = cx - 165;
       api.state.player.y = cy + 14;
-      api.state.player.vx = 180;
-      api.state.player.burpTimer = 0.36;
-      api.state.player2.x = cx + 185;
-      api.state.player2.y = cy + 18;
-      api.state.player2.vx = -180;
-      api.state.player2.burpTimer = 0.4;
+      api.state.player.vx = 150;
+      api.state.player.vy = 0;
+      api.state.player.facing = 1;
+      api.state.player.invulnTimer = 0;
+      api.state.player.boingTimer = 0.48;
+      api.state.player2.x = cx + 165;
+      api.state.player2.y = cy + 16;
+      api.state.player2.vx = -150;
+      api.state.player2.vy = 0;
+      api.state.player2.facing = -1;
+      api.state.player2.invulnTimer = 0;
+      if (api.state.player.pet) {
+        api.state.player.pet.x = cx - 265;
+        api.state.player.pet.y = cy + 36;
+        api.state.player.pet.facing = 1;
+        api.state.player.pet.nibbleTimer = 0.25;
+      }
+      if (api.state.player2.pet) {
+        api.state.player2.pet.x = cx + 265;
+        api.state.player2.pet.y = cy - 12;
+        api.state.player2.pet.facing = -1;
+        api.state.player2.pet.nibbleTimer = 0.25;
+      }
       api.state.camera.x = cx;
       api.state.camera.y = cy;
       api.step(0.001);
+      return {
+        heartsBefore,
+        heartsAfter,
+        boinged,
+        badgeVisible: !document.getElementById('hud-chill-badge').classList.contains('hidden'),
+      };
     });
-    const megaActive = await page.evaluate(() => window.__CHOMP__.state.megaChompTimer > 3.5);
-    assert.ok(megaActive, 'Giant Mega-Chomp active in browser');
-    await assertHudLayoutClean(page, '1340x800 mega-chomp');
+    assert.equal(chillBumpCheck.heartsAfter, chillBumpCheck.heartsBefore, 'Chill Mode predator bump costs 0 hearts in browser');
+    assert.ok(chillBumpCheck.boinged, 'Chill Mode triggers bouncy rainbow BOING in browser');
+    assert.ok(chillBumpCheck.badgeVisible, 'Chill Mode shield badge visible on HUD');
+    await assertHudLayoutClean(page, '1340x800 coop pets chill');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'mega-chomp-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'coop-pets-chill-1340x800.png') });
     }
 
-    console.log('4. Capturing Runaway Ice Cream Truck encounter in Wheels Roundabout with rainbow popsicles...');
-    await page.evaluate(() => {
+    console.log('4. Capturing Clean Wheels Roundabout + Top-Down Runaway Ice Cream Truck + Pet Sidekicks...');
+    const wheelsLaneCheck = await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.setStage(27); // Wheels realm: Firetruck-Garbage-Truck Mashup!
       api.setHat('firefighter');
       api.setAccessory('cape');
       api.setTrail('rainbow');
+      api.setPet('tiny_truck');
       api.state.score = 8640;
       api.state.combo = 5;
       api.state.comboTimer = 2.8;
@@ -455,6 +488,16 @@ async function main() {
       api.state.player2.vx = -200;
       api.state.player2.vy = 0;
       api.state.player2.angle = Math.PI;
+      if (api.state.player.pet) {
+        api.state.player.pet.x = cx - 320;
+        api.state.player.pet.y = cy + 92;
+        api.state.player.pet.facing = 1;
+      }
+      if (api.state.player2.pet) {
+        api.state.player2.pet.x = cx + 325;
+        api.state.player2.pet.y = cy - 88;
+        api.state.player2.pet.facing = -1;
+      }
       api.state.specials = [];
       api.triggerEncounter('ice_cream_truck');
       // Position the Runaway Ice Cream Truck right in the scenic Wheels roundabout with its rainbow popsicle trail!
@@ -469,12 +512,20 @@ async function main() {
       api.state.camera.x = cx;
       api.state.camera.y = cy;
       api.step(0.001);
+      // Verify zero skyscrapers/roadside props sit inside the roundabout driving lane!
+      const roadsideOnRoad = api.state.entities.filter((e) => {
+        if (!['skyscraper', 'dumpster', 'fire_hydrant', 'mailbox'].includes(e.speciesId)) return false;
+        const dx = Math.abs(e.x - cx);
+        const dy = Math.abs(e.y - cy);
+        return dy < 200 || dx < 220 || (dx * dx + dy * dy < 305 * 305);
+      });
+      return { truckOk: api.state.encounter?.kind === 'ice_cream_truck', roadsideOnRoadCount: roadsideOnRoad.length };
     });
-    const truckOk = await page.evaluate(() => window.__CHOMP__.state.encounter?.kind === 'ice_cream_truck');
-    assert.ok(truckOk, 'Runaway Ice Cream Truck active in Wheels realm');
-    await assertHudLayoutClean(page, '1340x800 wheels icecream');
+    assert.ok(wheelsLaneCheck.truckOk, 'Runaway Ice Cream Truck active in Wheels realm');
+    assert.equal(wheelsLaneCheck.roadsideOnRoadCount, 0, 'Wheels roundabout & driving lanes are completely clear of roadside props/helipads');
+    await assertHudLayoutClean(page, '1340x800 wheels clean roundabout');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'wheels-icecream-topdown-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'wheels-clean-roundabout-1340x800.png') });
     }
 
     console.log('4b. Testing upgraded Toybox icon tabs (Realms / Boss Rush / Party Mini-Games), direct Boss Launch & Victory Polaroid Snapshot...');
@@ -739,16 +790,34 @@ async function main() {
     const iceBossId = await page.evaluate(() => window.__CHOMP__.state.boss?.bossId);
     assert.equal(iceBossId, 'boss_ice_zamboni', 'Ice Rink spawns Giant Zamboni Signature Boss');
 
-    // Measure live smooth frame pacing (rAF perf sanity check)
+    // Measure live smooth frame pacing under heavy v10 stress load (2P Co-op + Pet Sidekicks + Mega-Chomp + Boss + Fireworks!)
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.setStage(18);
+      api.setPet('mini_planet');
+      api.setChillMode(true);
+      api.triggerMegaChomp(8.0);
+      api.triggerMiniGame('boss_encounter');
+      api.state.activeEvent.introTimer = 0;
+      api.state.snapshotActive = true;
+      api.state.finaleFireworks = [
+        { xFrac: 0.15, yFrac: 0.25, color: '#fde047', radius: 140, spokes: 16, spin: 0.2, life: 1.3, maxLife: 1.75 },
+        { xFrac: 0.85, yFrac: 0.25, color: '#38f8ff', radius: 145, spokes: 16, spin: 0.7, life: 1.1, maxLife: 1.75 },
+        { xFrac: 0.5, yFrac: 0.16, color: '#ff52d9', radius: 130, spokes: 16, spin: 1.2, life: 1.2, maxLife: 1.75 },
+      ];
+    });
     const perfStats = await page.evaluate(() => new Promise((resolve) => {
       const times = [];
       let last = performance.now();
       let count = 0;
       function sample(now) {
-        times.push(now - last);
+        const dt = now - last;
         last = now;
+        if (count >= 5) times.push(dt); // skip first 5 warm-up frames
         count++;
-        if (count >= 30) {
+        if (count >= 45) {
           const avgMs = times.reduce((a, b) => a + b, 0) / times.length;
           resolve({ avgMs: Number(avgMs.toFixed(2)), fps: Number((1000 / Math.max(1, avgMs)).toFixed(1)) });
         } else {
@@ -757,7 +826,8 @@ async function main() {
       }
       requestAnimationFrame(sample);
     }));
-    console.log(`   Perf sample (headless Chrome 1340x800): avg ${perfStats.avgMs} ms/frame (~${perfStats.fps} fps)`);
+    await page.evaluate(() => { window.__CHOMP__.state.snapshotActive = false; });
+    console.log(`   Perf sample (headless Chrome 1340x800, 2P Co-op + Pets + Mega-Chomp + Boss + Fireworks): avg ${perfStats.avgMs} ms/frame (~${perfStats.fps} fps)`);
 
     console.log('8. Checking phone-landscape viewports (844x390 and 667x375) including Co-op HUD & live Evolution Toast...');
     await page.setViewportSize({ width: 844, height: 390 });
@@ -837,7 +907,7 @@ async function main() {
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v9 (Toybox Boss Rush/Party + 10-Realm Music + Top-Down Truck + Victory Polaroid Snapshot) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v10 (Pet Sidekicks + Chill Mode + 60fps Polish + Clean Roundabout + Toybox + Music + Polaroid) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();
