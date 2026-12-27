@@ -41,23 +41,49 @@ body {
 }
 
 .grid-item-chomp {
-    gap: 10px;
+    position: relative;
+    overflow: hidden;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 10px 12px;
     color: #fffef5;
     background: linear-gradient(135deg, #0b5d85 0%, #1c246e 52%, #4a1468 100%);
-    border: 3px solid rgba(128, 245, 255, 0.72);
-    box-shadow: 0 6px 18px rgba(14, 72, 130, 0.32), inset 0 2px 10px rgba(255, 230, 109, 0.25);
-    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    border: 3px solid rgba(253, 224, 71, 0.85);
+    box-shadow: 0 8px 22px rgba(14, 72, 130, 0.36), inset 0 2px 12px rgba(255, 230, 109, 0.25);
 }
 
 .grid-item-chomp:hover {
-    box-shadow: 0 10px 26px rgba(56, 248, 255, 0.45), 0 0 18px rgba(255, 214, 102, 0.45);
+    box-shadow: 0 12px 28px rgba(56, 248, 255, 0.5), 0 0 22px rgba(255, 214, 102, 0.55);
 }
 
-.chomp-hub-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
+.chomp-hub-thumb {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 45%;
+    z-index: 0;
+    transition: transform 0.25s ease;
+}
+
+.grid-item-chomp:hover .chomp-hub-thumb {
+    transform: scale(1.06);
+}
+
+.chomp-hub-label {
+    position: relative;
+    z-index: 1;
+    padding: 4px 16px;
+    border-radius: 999px;
+    font-size: clamp(18px, 2.3vw, 32px);
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    color: #fffef5;
+    background: linear-gradient(135deg, rgba(10, 28, 72, 0.82), rgba(66, 18, 102, 0.84));
+    border: 2px solid rgba(253, 224, 71, 0.88);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
 }
 
 /* Support for portrait mode on tablets/phones */

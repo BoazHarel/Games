@@ -25,11 +25,13 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   const stage = STAGES[state.stageIndex] || STAGES[0];
   const heroShape = stage.heroShape || 'reef_fish';
   const t = state.time;
-  const isFever = (state.feverTimer || 0) > 0;
+  const isMegaChomp = (state.megaChompTimer || 0) > 0;
+  const isFever = (state.feverTimer || 0) > 0 || isMegaChomp;
   const isRainbow = state.activeEvent?.type === 'rainbow_rush' || isFever;
   const isCoop = Boolean(state.isCoop && state.player2);
   const isP2 = player.playerNum === 2;
   const isHighFive = (player.highFiveTimer || 0) > 0;
+  const accId = state.selectedAccessory || 'none';
 
   ctx.save();
   ctx.translate(screenX, screenY);
@@ -123,30 +125,56 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     ctx.stroke();
   }
 
-  // Rainbow Rush / Super Chomp Fever prismatic radiant aura & orbiting fever stars!
+  // Rainbow Rush / Super Chomp Fever / Giant Mega-Chomp prismatic radiant aura & orbiting stars!
   if (isRainbow) {
     const hue = (t * 260) % 360;
-    const aura = ctx.createRadialGradient(0, 0, visR * 0.45, 0, 0, visR * (isFever ? 2.3 : 2.05));
-    aura.addColorStop(0, `hsla(${hue}, 100%, 72%, 0.65)`);
-    aura.addColorStop(0.52, `hsla(${(hue + 95) % 360}, 100%, 62%, 0.32)`);
+    const auraMult = isMegaChomp ? 2.45 : isFever ? 2.3 : 2.05;
+    const aura = ctx.createRadialGradient(0, 0, visR * 0.42, 0, 0, visR * auraMult);
+    aura.addColorStop(0, `hsla(${hue}, 100%, 74%, ${isMegaChomp ? 0.78 : 0.65})`);
+    aura.addColorStop(0.45, `hsla(${(hue + 95) % 360}, 100%, 62%, ${isMegaChomp ? 0.45 : 0.32})`);
+    aura.addColorStop(0.75, `hsla(${(hue + 210) % 360}, 100%, 60%, ${isMegaChomp ? 0.22 : 0.08})`);
     aura.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = aura;
     ctx.beginPath();
-    ctx.arc(0, 0, visR * (isFever ? 2.3 : 2.05), 0, Math.PI * 2);
+    ctx.arc(0, 0, visR * auraMult, 0, Math.PI * 2);
     ctx.fill();
+    if (isMegaChomp) {
+      // Blazing double rainbow power ring when HUGE!
+      ctx.save();
+      ctx.rotate(t * 2.4);
+      ctx.strokeStyle = `hsla(${hue}, 100%, 70%, 0.85)`;
+      ctx.lineWidth = 4.5;
+      ctx.setLineDash([16, 12]);
+      ctx.beginPath();
+      ctx.arc(0, 0, visR * 1.46, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
     if (isFever) {
-      for (let k = 0; k < 5; k++) {
-        const a = t * 5.2 + (k * Math.PI * 2) / 5;
-        drawStarShape(ctx, Math.cos(a) * visR * 1.38, Math.sin(a) * visR * 1.38, 7.5, `hsl(${(hue + k * 72) % 360}, 100%, 70%)`);
+      const starCount = isMegaChomp ? 7 : 5;
+      for (let k = 0; k < starCount; k++) {
+        const a = t * 5.2 + (k * Math.PI * 2) / starCount;
+        drawStarShape(ctx, Math.cos(a) * visR * (isMegaChomp ? 1.54 : 1.38), Math.sin(a) * visR * (isMegaChomp ? 1.54 : 1.38), isMegaChomp ? 9.5 : 7.5, `hsl(${(hue + k * (360 / starCount)) % 360}, 100%, 70%)`);
       }
     }
   }
 
-  // Radial cosmic singularities (Black Hole, Multiverse King, Universe Orb, Galaxy Cluster, Spiral Galaxy, Quasar)
+  // Fluttering Superhero Cape behind the hero(es) — works on BOTH P1 & P2 in 1P and 2P Co-op!
+  if (accId === 'cape') {
+    drawPlayerCapeBehind(ctx, visR, t, player, stage.isTopDown, isP2);
+  }
+
+  // Radial cosmic singularities (Black Hole)
   if (heroShape === 'black_hole') {
     ctx.scale(sx, sy);
     drawBlackHolePlayer(ctx, visR, t, player, chompPulse);
-    if (state.selectedHat && state.selectedHat !== 'none') {
+    if (accId === 'shades' || accId === 'bowtie') {
+      drawPlayerAccessoryFront(ctx, accId, visR, t, 1, true);
+    }
+    if (isCoop) {
+      drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, state.selectedHat);
+    } else if (state.selectedHat && state.selectedHat !== 'none') {
       ctx.save();
       ctx.translate(0, -visR * 0.92);
       ctx.rotate(Math.sin(t * 2.4) * 0.08);
@@ -193,7 +221,12 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     });
     ctx.restore();
 
-    // Wearable hat positioned neatly above illustrated hero! (Distinct coral-magenta buddy crown for P2 in Co-op!)
+    // Front silly accessories (Cool Sunglasses / Rainbow Bowtie) on BOTH P1 & P2!
+    if (accId === 'shades' || accId === 'bowtie') {
+      drawPlayerAccessoryFront(ctx, accId, visR, t, isRadialHero ? 1 : player.facing, isRadialHero || heroArt.topDownRotate);
+    }
+
+    // Wearable hat positioned neatly above illustrated hero! (Renders equipped hat on BOTH P1 & P2 in Co-op!)
     if (isCoop) {
       drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, state.selectedHat);
     } else if (state.selectedHat && state.selectedHat !== 'none') {
@@ -201,7 +234,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
       ctx.save();
       ctx.translate(0, hatY);
       ctx.rotate(Math.sin(t * 2.8) * 0.07);
-      drawPlayerHat(ctx, state.selectedHat, visR * 0.54, t);
+      drawPlayerHat(ctx, state.selectedHat, visR * 0.56, t);
       ctx.restore();
     }
 
@@ -234,7 +267,15 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
 
   drawHeroByShape(ctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo);
 
-  // Draw chosen unlockable hat/accessory (or unmistakable Co-op P1/P2 crown + medallion badge!)
+  // Front silly accessories (Cool Sunglasses / Rainbow Bowtie) on BOTH P1 & P2!
+  if (accId === 'shades' || accId === 'bowtie') {
+    ctx.save();
+    ctx.scale(isRadialHero ? 1 : player.facing, 1);
+    drawPlayerAccessoryFront(ctx, accId, visR, t, isRadialHero ? 1 : player.facing, isRadialHero);
+    ctx.restore();
+  }
+
+  // Draw chosen unlockable hat/accessory on BOTH P1 & P2 (with Co-op P1/P2 medallion badges!)
   if (isCoop) {
     ctx.save();
     ctx.scale(isRadialHero ? 1 : player.facing, 1);
@@ -246,7 +287,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     ctx.save();
     ctx.translate(hatX, hatY);
     ctx.rotate(-0.06 + wag * 0.12);
-    drawPlayerHat(ctx, state.selectedHat, visR * 0.54, t);
+    drawPlayerHat(ctx, state.selectedHat, visR * 0.56, t);
     ctx.restore();
   }
 
@@ -265,44 +306,26 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
 
 function drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, selectedHat) {
   const bob = Math.sin(t * 4.5 + (isP2 ? 2.0 : 0)) * 2.5;
-  const hatY = -visR * 0.98 + bob;
-  ctx.save();
-  ctx.translate(0, hatY);
-  ctx.rotate(Math.sin(t * 2.8 + (isP2 ? 1.5 : 0)) * 0.06);
+  const hatY = -visR * 0.96 + bob;
 
-  if (isP2) {
-    // Player 2 (Coral-Magenta) Glossy Heart-Tiara Crown + Glowing '2' Medallion!
-    const s = visR * 0.54;
-    const g = ctx.createLinearGradient(0, -s * 0.9, 0, s * 0.2);
-    g.addColorStop(0, '#ffd6f5');
-    g.addColorStop(0.5, '#ff52d9');
-    g.addColorStop(1, '#e11d48');
-    ctx.fillStyle = g;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = Math.max(2, s * 0.09);
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.66, s * 0.14);
-    ctx.lineTo(-s * 0.78, -s * 0.58);
-    ctx.lineTo(-s * 0.28, -s * 0.22);
-    ctx.lineTo(0, -s * 0.86);
-    ctx.lineTo(s * 0.28, -s * 0.22);
-    ctx.lineTo(s * 0.78, -s * 0.58);
-    ctx.lineTo(s * 0.66, s * 0.14);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    // Glowing golden heart gem in center
-    ctx.fillStyle = '#fde047';
-    ctx.beginPath();
-    ctx.arc(0, -s * 0.14, s * 0.16, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    // Player 1 (Gold-Cyan) Crown (or chosen hat)
-    const hatToUse = selectedHat && selectedHat !== 'none' ? selectedHat : 'crown';
-    drawPlayerHat(ctx, hatToUse, visR * 0.54, t);
+  // BOTH Player 1 AND Player 2 cleanly wear the equipped Silly Dress-Up hat!
+  if (selectedHat && selectedHat !== 'none') {
+    ctx.save();
+    ctx.translate(0, hatY);
+    ctx.rotate(Math.sin(t * 2.8 + (isP2 ? 1.5 : 0)) * 0.06);
+    drawPlayerHat(ctx, selectedHat, visR * 0.56, t + (isP2 ? 0.8 : 0));
+    if (isP2) {
+      // Cute floating pink star-sparkle beside P2's hat so brothers remain unmistakable!
+      drawStarShape(ctx, visR * 0.44, -visR * 0.36, Math.max(5.5, visR * 0.14), '#ff52d9');
+    }
+    ctx.restore();
+  } else if (isP2) {
+    // When hat is 'none', give P2 a subtle tiny coral heart-sparkle above head
+    ctx.save();
+    ctx.translate(0, hatY + visR * 0.12);
+    drawStarShape(ctx, 0, 0, Math.max(6, visR * 0.16), '#ff52d9');
+    ctx.restore();
   }
-  ctx.restore();
 
   // Crisp glowing color-coded floating badge pill underneath the halo (cyan-gold ★1 vs coral-magenta ♥2)
   const by = visR * 1.46;
@@ -505,6 +528,169 @@ export function getStageStickerDataUrl(stageIndex) {
   return url;
 }
 
+function drawPlayerCapeBehind(ctx, visR, t, player, isTopDown, isP2 = false) {
+  ctx.save();
+  const speed = Math.hypot(player.vx || 0, player.vy || 0);
+  const waveAmp = 0.18 + Math.min(0.28, speed / 420);
+  const w1 = Math.sin(t * 14 + (isP2 ? 1.8 : 0)) * visR * waveAmp;
+  const w2 = Math.cos(t * 11 + (isP2 ? 1.8 : 0)) * visR * waveAmp * 0.85;
+  if (isTopDown) {
+    ctx.rotate(player.angle || 0);
+  } else {
+    ctx.scale(player.facing < 0 ? -1 : 1, 1);
+  }
+  const capeG = ctx.createLinearGradient(-visR * 0.2, -visR * 0.4, -visR * 1.95, visR * 0.65);
+  if (isP2) {
+    capeG.addColorStop(0, '#ff4d94');
+    capeG.addColorStop(0.55, '#db2777');
+    capeG.addColorStop(1, '#831843');
+  } else {
+    capeG.addColorStop(0, '#ff4d4f');
+    capeG.addColorStop(0.55, '#dc2626');
+    capeG.addColorStop(1, '#991b1b');
+  }
+  ctx.fillStyle = capeG;
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = Math.max(2.2, visR * 0.075);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-visR * 0.18, -visR * 0.54);
+  ctx.quadraticCurveTo(-visR * 1.12, -visR * 0.78 + w1, -visR * 1.86, -visR * 0.34 + w2);
+  ctx.quadraticCurveTo(-visR * 1.62, visR * 0.16 + w1 * 0.6, -visR * 1.82, visR * 0.68 - w2 * 0.7);
+  ctx.quadraticCurveTo(-visR * 1.02, visR * 0.56 - w1 * 0.5, -visR * 0.18, visR * 0.36);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden star emblem fluttering on the superhero cape!
+  drawStarShape(ctx, -visR * 1.18, visR * 0.08 + w1 * 0.45, Math.max(6, visR * 0.24), '#fde047');
+  ctx.restore();
+}
+
+function drawPlayerAccessoryFront(ctx, accId, visR, t, facing = 1, isRadial = false) {
+  ctx.save();
+  if (accId === 'shades') {
+    const ox = isRadial ? 0 : facing * visR * 0.22;
+    const oy = -visR * 0.14;
+    const w = visR * 0.92;
+    ctx.translate(ox, oy);
+    const frameG = ctx.createLinearGradient(-w * 0.5, 0, w * 0.5, 0);
+    frameG.addColorStop(0, '#38f8ff');
+    frameG.addColorStop(0.5, '#fde047');
+    frameG.addColorStop(1, '#ff52d9');
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = frameG;
+    ctx.lineWidth = Math.max(2.6, visR * 0.08);
+    ctx.beginPath();
+    ctx.roundRect(-w * 0.56, -w * 0.2, w * 0.48, w * 0.36, Math.max(4, w * 0.12));
+    ctx.roundRect(w * 0.08, -w * 0.2, w * 0.48, w * 0.36, Math.max(4, w * 0.12));
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.08, -w * 0.05);
+    ctx.lineTo(w * 0.08, -w * 0.05);
+    ctx.stroke();
+    // Sliding white specular shine across the cool shades!
+    const glint = Math.sin(t * 3.5) * w * 0.06;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = Math.max(1.8, visR * 0.055);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-w * 0.44 + glint, -w * 0.12);
+    ctx.lineTo(-w * 0.24 + glint, w * 0.08);
+    ctx.moveTo(w * 0.2 + glint, -w * 0.12);
+    ctx.lineTo(w * 0.4 + glint, w * 0.08);
+    ctx.stroke();
+  } else if (accId === 'bowtie') {
+    const ox = isRadial ? 0 : facing * visR * 0.2;
+    const oy = visR * 0.58 + Math.sin(t * 7) * 1.5;
+    const s = visR * 0.52;
+    ctx.translate(ox, oy);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, s * 0.12);
+    ctx.lineJoin = 'round';
+    ctx.fillStyle = '#ff52d9';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.95, -s * 0.55);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(-s * 0.95, s * 0.55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#38f8ff';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.95, -s * 0.55);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(s * 0.95, s * 0.55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, 0, s * 0.34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t = 0) {
+  if (!ctx) return;
+  ctx.clearRect(0, 0, w, h);
+
+  // Twinkling soft backdrop stars inside the live preview stage
+  for (let i = 0; i < 6; i++) {
+    const sx = (i + 0.5) * (w / 6) + Math.sin(t * 2 + i) * 5;
+    const sy = 16 + (i % 2) * 68;
+    drawStarShape(ctx, sx, sy, 4 + Math.sin(t * 4 + i) * 1.5, i % 2 === 0 ? '#fde047' : '#38f8ff');
+  }
+
+  const buddies = [
+    { x: w * 0.3, y: h * 0.58 + Math.sin(t * 3.4) * 3, facing: 1, isP2: false, halo: '#38f8ff' },
+    { x: w * 0.7, y: h * 0.58 + Math.cos(t * 3.4) * 3, facing: -1, isP2: true, halo: '#ff52d9' },
+  ];
+
+  const r = Math.min(23, h * 0.22);
+  for (const b of buddies) {
+    ctx.save();
+    ctx.translate(b.x, b.y);
+
+    // Buddy halo ring
+    ctx.strokeStyle = b.halo;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Fluttering cape behind!
+    if (accId === 'cape') {
+      drawPlayerCapeBehind(ctx, r, t, { facing: b.facing, vx: b.facing * 200, vy: 0 }, false, b.isP2);
+    }
+
+    // Cute Pixar clownfish / buddy fish body!
+    ctx.save();
+    ctx.scale(b.facing, 1);
+    const wag = Math.sin(t * 7 + (b.isP2 ? 2 : 0)) * 0.2;
+    drawHeroReefFish(ctx, r, t, wag, 0.18, b.isP2, { lx: 0.4, ly: -0.1, widen: 0, happy: true, blink: false });
+    ctx.restore();
+
+    // Front accessory (Shades / Bowtie)
+    if (accId === 'shades' || accId === 'bowtie') {
+      drawPlayerAccessoryFront(ctx, accId, r, t, b.facing, false);
+    }
+
+    // Equipped Silly Hat!
+    if (hatId && hatId !== 'none') {
+      ctx.save();
+      ctx.translate(0, -r * 0.92);
+      ctx.rotate(Math.sin(t * 3 + (b.isP2 ? 1.5 : 0)) * 0.08);
+      drawPlayerHat(ctx, hatId, r * 0.68, t + (b.isP2 ? 0.6 : 0));
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+}
+
 function drawPlayerHat(ctx, hatId, s, t) {
   ctx.save();
   if (hatId === 'crown') {
@@ -537,6 +723,128 @@ function drawPlayerHat(ctx, hatId, s, t) {
     ctx.arc(-s * 0.36, -s * 0.08, s * 0.1, 0, Math.PI * 2);
     ctx.arc(s * 0.36, -s * 0.08, s * 0.1, 0, Math.PI * 2);
     ctx.fill();
+  } else if (hatId === 'propeller') {
+    // Colorful Rainbow Beanie Cap + ACTIVELY SPINNING PROPELLER!
+    ctx.fillStyle = '#38bdf8';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, s * 0.08);
+    ctx.beginPath();
+    ctx.arc(0, s * 0.14, s * 0.74, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Yellow middle beanie panel & red brim
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.ellipse(0, s * 0.14, s * 0.34, s * 0.72, 0, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.roundRect(-s * 0.8, s * 0.04, s * 1.6, s * 0.22, s * 0.1);
+    ctx.fill();
+    ctx.stroke();
+    // Vertical stem
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(-s * 0.1, -s * 0.92, s * 0.2, s * 0.34);
+    // Hilarious spinning propeller blades (3D foreshortening with Math.cos!)
+    const spin = Math.cos(t * 22);
+    const bladeLen = Math.max(s * 0.18, Math.abs(spin) * s * 0.96);
+    ctx.fillStyle = spin >= 0 ? '#ff595e' : '#22c55e';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.5, s * 0.06);
+    ctx.beginPath();
+    ctx.ellipse(-bladeLen * 0.52, -s * 0.92, bladeLen * 0.54, s * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = spin >= 0 ? '#22c55e' : '#ff595e';
+    ctx.beginPath();
+    ctx.ellipse(bladeLen * 0.52, -s * 0.92, bladeLen * 0.54, s * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, -s * 0.92, s * 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  } else if (hatId === 'firefighter') {
+    // Shiny Crimson Firefighter Helmet with curved brim & golden Maltese shield!
+    const g = ctx.createLinearGradient(0, -s, 0, s * 0.3);
+    g.addColorStop(0, '#ff6b6b');
+    g.addColorStop(0.5, '#ef4444');
+    g.addColorStop(1, '#991b1b');
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.8, s * 0.075);
+    ctx.beginPath();
+    ctx.ellipse(0, s * 0.14, s * 1.05, s * 0.24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(0, s * 0.1, s * 0.72, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Raised center helmet comb
+    ctx.fillStyle = '#fca5a5';
+    ctx.beginPath();
+    ctx.roundRect(-s * 0.11, -s * 0.8, s * 0.22, s * 0.45, s * 0.08);
+    ctx.fill();
+    // Gleaming golden firefighter front shield!
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = Math.max(1.6, s * 0.07);
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.26, -s * 0.44);
+    ctx.lineTo(s * 0.26, -s * 0.44);
+    ctx.lineTo(s * 0.22, -s * 0.04);
+    ctx.lineTo(0, s * 0.12);
+    ctx.lineTo(-s * 0.22, -s * 0.04);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (hatId === 'viking') {
+    // Gleaming Horned Viking Helmet!
+    // Twin curved ivory horns
+    ctx.fillStyle = '#fffbeb';
+    ctx.strokeStyle = '#b45309';
+    ctx.lineWidth = Math.max(1.8, s * 0.07);
+    for (const side of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(side * s * 0.56, -s * 0.16);
+      ctx.quadraticCurveTo(side * s * 1.18, -s * 0.26, side * s * 0.96, -s * 0.96);
+      ctx.quadraticCurveTo(side * s * 0.82, -s * 0.54, side * s * 0.48, -s * 0.46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Brushed-steel dome
+    const sg = ctx.createLinearGradient(-s * 0.6, -s * 0.8, s * 0.6, s * 0.2);
+    sg.addColorStop(0, '#f1f5f9');
+    sg.addColorStop(0.55, '#94a3b8');
+    sg.addColorStop(1, '#475569');
+    ctx.fillStyle = sg;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.8, s * 0.075);
+    ctx.beginPath();
+    ctx.arc(0, s * 0.12, s * 0.68, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Riveted gold rim band
+    ctx.fillStyle = '#fbbf24';
+    ctx.strokeStyle = '#92400e';
+    ctx.beginPath();
+    ctx.roundRect(-s * 0.74, -s * 0.02, s * 1.48, s * 0.24, s * 0.08);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fffbeb';
+    for (const rx of [-0.46, 0, 0.46]) {
+      ctx.beginPath();
+      ctx.arc(rx * s, s * 0.1, s * 0.065, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (hatId === 'pirate') {
     ctx.fillStyle = '#1e293b';
     ctx.strokeStyle = '#f8fafc';
@@ -2871,6 +3179,430 @@ export function drawSpecialItem(ctx, sp, t) {
     }
     // Tiny sparkle party crown above each parade duck!
     drawStarShape(ctx, 0, -r * 1.02, r * 0.36, '#fde047');
+  } else if (sp.type === 'mega_chomp_orb') {
+    // Glowing Rainbow Star-Mushroom Giant Mega-Chomp Power-Up!
+    const hue = (t * 240) % 360;
+    const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 2.05);
+    glow.addColorStop(0, `hsla(${hue}, 100%, 75%, 0.9)`);
+    glow.addColorStop(0.55, `hsla(${(hue + 115) % 360}, 100%, 62%, 0.42)`);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, r * 2.05, 0, Math.PI * 2); ctx.fill();
+
+    // Orbiting mini rainbow stars!
+    for (let k = 0; k < 4; k++) {
+      const a = t * 4.2 + (k * Math.PI) / 2;
+      drawStarShape(ctx, Math.cos(a) * r * 1.32, Math.sin(a) * r * 1.32, r * 0.3, `hsl(${(hue + k * 90) % 360}, 100%, 70%)`);
+    }
+
+    // Plump smiling cream mushroom stem
+    const stemG = ctx.createLinearGradient(-r * 0.5, 0, r * 0.5, r);
+    stemG.addColorStop(0, '#fffbeb'); stemG.addColorStop(1, '#fde68a');
+    ctx.fillStyle = stemG; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.48, -r * 0.05, r * 0.96, r * 0.94, r * 0.34);
+    ctx.fill(); ctx.stroke();
+
+    // Vibrant rainbow-glowing mushroom cap!
+    const capG = ctx.createRadialGradient(-r * 0.25, -r * 0.55, r * 0.1, 0, -r * 0.2, r * 1.05);
+    capG.addColorStop(0, '#ff8fab');
+    capG.addColorStop(0.45, `hsl(${hue}, 96%, 58%)`);
+    capG.addColorStop(1, `hsl(${(hue + 55) % 360}, 92%, 44%)`);
+    ctx.fillStyle = capG; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(0, r * 0.06, r * 0.96, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // Glowing rainbow star-spots on the mushroom cap!
+    drawStarShape(ctx, -r * 0.42, -r * 0.36, r * 0.22, '#fde047');
+    drawStarShape(ctx, r * 0.42, -r * 0.34, r * 0.2, '#38f8ff');
+    drawStarShape(ctx, 0, -r * 0.62, r * 0.22, '#ffffff');
+
+    // Adorable cartoon eyes & cheeky grin on the stem!
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(-r * 0.18, r * 0.34, r * 0.1, 0, Math.PI * 2);
+    ctx.arc(r * 0.18, r * 0.34, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(-r * 0.15, r * 0.31, r * 0.038, 0, Math.PI * 2);
+    ctx.arc(r * 0.21, r * 0.31, r * 0.038, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#be123c'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, r * 0.5, r * 0.16, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+  } else if (sp.type === 'rainbow_popsicle') {
+    // Delicious Rainbow Striped Ice-Cream Popsicle!
+    ctx.rotate(Math.sin(t * 5 + sp.phase) * 0.22 - 0.25);
+    const glow = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.65);
+    glow.addColorStop(0, 'rgba(255, 121, 198, 0.7)'); glow.addColorStop(1, 'rgba(56, 248, 255, 0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
+    // Wooden stick
+    ctx.fillStyle = '#fde68a'; ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.roundRect(-r * 0.18, r * 0.42, r * 0.36, r * 0.72, 5); ctx.fill(); ctx.stroke();
+    // Rainbow frozen popsicle body clipped cleanly
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(-r * 0.58, -r * 0.95, r * 1.16, r * 1.48, [r * 0.54, r * 0.54, 8, 8]);
+    ctx.clip();
+    const bands = ['#ff595e', '#ffca3a', '#4ade80', '#38bdf8', '#c084fc'];
+    bands.forEach((col, idx) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(-r * 0.6, -r * 0.96 + idx * (r * 0.31), r * 1.2, r * 0.33);
+    });
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.beginPath(); ctx.roundRect(-r * 0.36, -r * 0.78, r * 0.2, r * 1.1, 6); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.roundRect(-r * 0.58, -r * 0.95, r * 1.16, r * 1.48, [r * 0.54, r * 0.54, 8, 8]); ctx.stroke();
+  } else if (sp.type === 'golden_seasoning') {
+    // Sparkling Golden Spice Seasoning Star Treat!
+    const glow = ctx.createRadialGradient(0, 0, r * 0.12, 0, 0, r * 1.75);
+    glow.addColorStop(0, 'rgba(255, 250, 185, 0.95)');
+    glow.addColorStop(0.55, 'rgba(245, 158, 11, 0.55)');
+    glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(t * 2.8 + sp.phase);
+    drawStarShape(ctx, 0, 0, r * 1.05, '#f59e0b');
+    drawStarShape(ctx, 0, 0, r * 0.68, '#fef08a');
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.24, 0, Math.PI * 2); ctx.fill();
+  } else if (sp.type === 'star_candy') {
+    // Glowing Cosmic Wrapped Star-Candy!
+    const hue = (sp.hue + t * 180) % 360;
+    const glow = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.85);
+    glow.addColorStop(0, `hsla(${hue}, 100%, 75%, 0.85)`); glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2); ctx.fill();
+    ctx.rotate(Math.sin(t * 4 + sp.phase) * 0.25);
+    // Candy wrapper twist ends
+    ctx.fillStyle = `hsl(${(hue + 90) % 360}, 95%, 66%)`;
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.62, 0); ctx.lineTo(-r * 1.15, -r * 0.48); ctx.lineTo(-r * 1.15, r * 0.48); ctx.closePath();
+    ctx.moveTo(r * 0.62, 0); ctx.lineTo(r * 1.15, -r * 0.48); ctx.lineTo(r * 1.15, r * 0.48); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    drawStarShape(ctx, 0, 0, r * 0.92, `hsl(${hue}, 100%, 62%)`);
+    drawStarShape(ctx, 0, 0, r * 0.48, '#fffbeb');
+  }
+
+  ctx.restore();
+}
+
+/**
+ * Draws the 3 Unforgettable Mid-Realm Random Encounters (100% Visual, Icon-Driven!):
+ *  1. Runaway Ice Cream Truck (Wheels Realm)
+ *  2. Sneezy Pepper Cloud (Kitchen Realm)
+ *  3. Cosmic Meteor Piñata (Star Ocean / Multiverse Realms)
+ */
+export function drawRealmEncounter(ctx, enc, t) {
+  if (!enc) return;
+  ctx.save();
+  ctx.translate(enc.x, enc.y);
+
+  if (enc.kind === 'ice_cream_truck') {
+    const dir = enc.vx >= 0 ? 1 : -1;
+    const bounce = Math.sin(t * 16) * 2.6;
+    const r = enc.radius;
+    // Soft road shadow
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.56, r * 1.38, r * 0.44, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Cheerful pastel rainbow halo
+    const aura = ctx.createRadialGradient(0, 0, r * 0.4, 0, 0, r * 1.85);
+    aura.addColorStop(0, 'rgba(255, 168, 226, 0.42)');
+    aura.addColorStop(1, 'rgba(56, 248, 255, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2); ctx.fill();
+
+    ctx.save();
+    ctx.translate(0, bounce);
+    ctx.scale(dir, 1);
+
+    // Main pastel cream & strawberry-pink truck body
+    const bodyG = ctx.createLinearGradient(0, -r * 0.72, 0, r * 0.55);
+    bodyG.addColorStop(0, '#fff5f8');
+    bodyG.addColorStop(0.52, '#fbcfe8');
+    bodyG.addColorStop(0.55, '#5eead4');
+    bodyG.addColorStop(1, '#14b8a6');
+    ctx.fillStyle = bodyG;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(-r * 1.24, -r * 0.52, r * 2.42, r * 0.96, [18, 26, 14, 14]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glossy cyan cab windshield
+    const winG = ctx.createLinearGradient(r * 0.4, -r * 0.4, r * 1.05, r * 0.1);
+    winG.addColorStop(0, '#e0f2fe'); winG.addColorStop(1, '#38bdf8');
+    ctx.fillStyle = winG;
+    ctx.strokeStyle = '#0284c7'; ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(r * 0.52, -r * 0.38, r * 0.54, r * 0.42, 8);
+    ctx.fill(); ctx.stroke();
+
+    // Cute striped serving window awning!
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.roundRect(-r * 0.92, -r * 0.3, r * 1.18, r * 0.38, 6); ctx.fill();
+    for (let s = 0; s < 5; s++) {
+      ctx.fillStyle = s % 2 === 0 ? '#ff4d6d' : '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-r * 0.8 + s * r * 0.24, -r * 0.28, r * 0.14, 0, Math.PI);
+      ctx.fill();
+    }
+
+    // Smiling cartoon headlights & bumper!
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath(); ctx.arc(r * 1.16, r * 0.16, r * 0.14, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(r * 1.04, r * 0.28, r * 0.16, 0.1 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+
+    // Spinning chunky wheels!
+    for (const wx of [-r * 0.68, r * 0.68]) {
+      ctx.save();
+      ctx.translate(wx, r * 0.44);
+      ctx.rotate(t * 14);
+      ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.28, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    // GIANT SWIRLING SOFT-SERVE ICE CREAM CONE ON THE ROOF!!
+    ctx.save();
+    ctx.translate(-r * 0.12, -r * 0.56);
+    ctx.rotate(Math.sin(t * 8) * 0.08);
+    // Waffle cone
+    ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#92400e'; ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.26, -r * 0.22);
+    ctx.lineTo(r * 0.26, -r * 0.22);
+    ctx.lineTo(0, r * 0.1);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    // Swirling strawberry + vanilla + mint scoops!
+    ctx.fillStyle = '#ff79c6'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, -r * 0.34, r * 0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#fffbeb';
+    ctx.beginPath(); ctx.arc(0, -r * 0.58, r * 0.24, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath(); ctx.arc(0, -r * 0.82, r * 0.11, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Flashing cheerful roof beacon
+    const blinkCol = Math.sin(t * 18) > 0 ? '#38f8ff' : '#fde047';
+    ctx.fillStyle = blinkCol;
+    ctx.beginPath(); ctx.arc(r * 0.62, -r * 0.56, r * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+
+    // Floating bobbing musical notes above the runaway truck (bright glow halo so notes pop over any road/grass!)
+    for (let m = 0; m < 3; m++) {
+      const mp = (t * 1.15 + m * 0.34) % 1;
+      const mx = -dir * (24 + m * 30) + Math.sin(t * 6 + m) * 8;
+      const my = -r * 1.18 - mp * 38;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.55, 1 - mp * 0.45);
+      const ng = ctx.createRadialGradient(mx, my - 4, 2, mx, my - 4, 20);
+      ng.addColorStop(0, m % 2 === 0 ? 'rgba(253, 224, 71, 0.72)' : 'rgba(255, 121, 198, 0.72)');
+      ng.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = ng;
+      ctx.beginPath(); ctx.arc(mx, my - 4, 20, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '900 26px "Trebuchet MS", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 5;
+      ctx.strokeText(m % 2 === 0 ? '🎵' : '🎶', mx, my);
+      ctx.fillStyle = m % 2 === 0 ? '#fde047' : '#ff52d9';
+      ctx.fillText(m % 2 === 0 ? '🎵' : '🎶', mx, my);
+      ctx.restore();
+    }
+  } else if (enc.kind === 'sneezy_pepper') {
+    const r = enc.radius;
+    const isSneezing = enc.state === 'sneeze';
+    const windupJitter = !isSneezing ? Math.sin(t * 36) * 5 : 0;
+    const swell = isSneezing ? 1.16 + (enc.sneezeBurst || 0) * 0.26 : 1 + Math.abs(Math.sin(t * 6)) * 0.14;
+
+    ctx.save();
+    ctx.translate(windupJitter, 0);
+    ctx.scale(swell, swell);
+
+    // Giant Comic Starburst Sneeze Blast (100% understandable visually without reading!)
+    if (isSneezing) {
+      const burstR = r * (2.0 + (enc.sneezeBurst || 0) * 0.65);
+      ctx.save();
+      ctx.rotate(Math.sin(t * 12) * 0.08);
+      const sg = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, burstR);
+      sg.addColorStop(0, '#fffbeb');
+      sg.addColorStop(0.55, '#fde047');
+      sg.addColorStop(1, '#f97316');
+      ctx.fillStyle = sg;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      const spikes = 16;
+      for (let i = 0; i < spikes * 2; i++) {
+        const a = (i / (spikes * 2)) * Math.PI * 2;
+        const rad = i % 2 === 0 ? burstR : burstR * 0.64;
+        const px = Math.cos(a) * rad;
+        const py = Math.sin(a) * rad;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Dynamic cartoon sneeze wind swoosh lines blowing outward!
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      for (let w = -1; w <= 1; w++) {
+        const wy = w * r * 0.42;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.9, wy);
+        ctx.quadraticCurveTo(-r * 1.65, wy - 10, -r * 2.25, wy + w * 14);
+        ctx.stroke();
+      }
+    }
+
+    // Puffy Cartoon Pepper Cloud puffs
+    const puffs = [[-0.58, 0.14, 0.56], [0.58, 0.14, 0.56], [-0.32, -0.34, 0.58], [0.34, -0.32, 0.56], [0, 0.1, 0.72]];
+    const cg = ctx.createRadialGradient(-r * 0.2, -r * 0.3, r * 0.1, 0, 0, r * 1.2);
+    cg.addColorStop(0, '#fffbeb');
+    cg.addColorStop(0.65, '#fde68a');
+    cg.addColorStop(1, '#f59e0b');
+    ctx.fillStyle = cg;
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 3.2;
+    for (const [px, py, pr] of puffs) {
+      ctx.beginPath(); ctx.arc(px * r, py * r, pr * r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
+    // Inner cream fill to seamlessly blend cloud puffs
+    ctx.fillStyle = cg;
+    for (const [px, py, pr] of puffs) {
+      ctx.beginPath(); ctx.arc(px * r, py * r, pr * r * 0.92, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Cute tilted Cartoon Pepper Shaker popping out the top of the cloud!
+    ctx.save();
+    ctx.translate(r * 0.18, -r * 0.85);
+    ctx.rotate(isSneezing ? -0.42 : 0.28 + Math.sin(t * 14) * 0.12);
+    ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.roundRect(-r * 0.24, -r * 0.32, r * 0.48, r * 0.62, 10); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath(); ctx.arc(0, -r * 0.34, r * 0.24, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    for (const dx of [-0.1, 0, 0.1]) {
+      ctx.beginPath(); ctx.arc(dx * r, -r * 0.44, 2.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+
+    // Speckled floating pepper dots around the cloud
+    ctx.fillStyle = '#451a03';
+    for (let d = 0; d < 8; d++) {
+      const a = t * 2.5 + (d * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.72, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Super expressive goofy face: scrunched `> <` sneeze eyes & open O-mouth!
+    ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3.8; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.42, -r * 0.14); ctx.lineTo(-r * 0.2, -r * 0.02); ctx.lineTo(-r * 0.42, r * 0.1);
+    ctx.moveTo(r * 0.42, -r * 0.14); ctx.lineTo(r * 0.2, -r * 0.02); ctx.lineTo(r * 0.42, r * 0.1);
+    ctx.stroke();
+    // Rosy blushing cheeks
+    ctx.fillStyle = 'rgba(251, 113, 133, 0.55)';
+    ctx.beginPath();
+    ctx.arc(-r * 0.48, r * 0.22, r * 0.14, 0, Math.PI * 2);
+    ctx.arc(r * 0.48, r * 0.22, r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    // Sneeze mouth!
+    ctx.fillStyle = '#be123c'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.34, r * (isSneezing ? 0.26 : 0.14), r * (isSneezing ? 0.22 : 0.14), 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    ctx.restore();
+  } else if (enc.kind === 'meteor_pinata') {
+    const r = enc.radius;
+    const wob = 1 + (enc.wobble || 0) * 0.22 * Math.sin(t * 36);
+
+    // Blazing rainbow comet-ribbon tail streaming behind the tumbling piñata!
+    const tailAng = Math.atan2(-(enc.vy || 0), -(enc.vx || -60));
+    ctx.save();
+    ctx.rotate(tailAng);
+    const tailCols = ['#ff595e', '#fde047', '#38f8ff', '#ff52d9'];
+    tailCols.forEach((col, idx) => {
+      const oy = (idx - 1.5) * r * 0.26;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = Math.max(5, r * 0.16);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(r * 0.2, oy);
+      ctx.quadraticCurveTo(r * 1.15, oy + Math.sin(t * 10 + idx) * 18, r * 2.1, oy + Math.cos(t * 8 + idx) * 22);
+      ctx.stroke();
+    });
+    ctx.restore();
+
+    // Cosmic aura glow
+    const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.85);
+    glow.addColorStop(0, 'rgba(255, 82, 217, 0.65)');
+    glow.addColorStop(0.6, 'rgba(56, 248, 255, 0.28)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2); ctx.fill();
+
+    // Festive Rainbow Striped Star-Meteor Piñata body!
+    ctx.save();
+    ctx.scale(wob, 2 - wob);
+    ctx.rotate(Math.sin(t * 3.5) * 0.26);
+
+    function traceStarPath(rad) {
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const rr = i % 2 === 0 ? rad * 1.18 : rad * 0.62;
+        const px = Math.cos(a) * rr;
+        const py = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+    }
+
+    ctx.save();
+    traceStarPath(r);
+    ctx.clip();
+    const stripes = ['#ff52d9', '#fde047', '#38f8ff', '#a855f7', '#4ade80', '#fb923c'];
+    stripes.forEach((col, idx) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(-r * 1.3, -r * 1.2 + idx * (r * 0.42), r * 2.6, r * 0.44);
+    });
+    ctx.restore();
+
+    traceStarPath(r);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    ctx.stroke();
+
+    // Big goofy bouncing cartoon eyes & happy smile!
+    drawExpressiveEye(ctx, -r * 0.24, -r * 0.08, r * 0.22, '#0f172a', { lx: Math.sin(t * 4) * 0.4, ly: 0, widen: enc.wobble || 0 });
+    drawExpressiveEye(ctx, r * 0.24, -r * 0.08, r * 0.22, '#0f172a', { lx: Math.sin(t * 4) * 0.4, ly: 0, widen: enc.wobble || 0 });
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3.2; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, r * 0.16, r * 0.22, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
+    ctx.restore();
+
+    // Glowing remaining boop star-pips cleanly above the piñata!
+    for (let h = 0; h < (enc.hp || 0); h++) {
+      drawStarShape(ctx, (h - ((enc.hp || 1) - 1) * 0.5) * 22, -r * 1.48, 9, '#fde047');
+    }
   }
 
   ctx.restore();

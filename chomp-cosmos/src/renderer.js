@@ -15,6 +15,7 @@ import {
   drawPlayerCreature,
   drawNpcCreature,
   drawSpecialItem,
+  drawRealmEncounter,
   drawHelperBuddy,
   drawBossEncounter,
   drawStarShape,
@@ -216,9 +217,12 @@ export function createRenderer(canvas) {
       drawSpecialItem(ctx, sp, t);
     }
 
-    // 9. Giant Boss Encounter & Friendly Helper Buddy
+    // 9. Giant Boss Encounter, Mid-Realm Random Encounter & Friendly Helper Buddy
     if (state.boss) {
       drawBossEncounter(ctx, state.boss, t);
+    }
+    if (state.encounter) {
+      drawRealmEncounter(ctx, state.encounter, t);
     }
     if (state.helper) {
       drawHelperBuddy(ctx, state.helper, t);

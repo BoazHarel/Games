@@ -662,6 +662,64 @@ export function createAudioEngine() {
           playTone(260, { type: 'triangle', duration: 0.1, gain: 0.09, endFreq: 540, delay: 0.07 });
           break;
         }
+        case 'mega_chomp_start': {
+          // Giant elastic GROW fanfare!
+          playTone(110, { type: 'sawtooth', duration: 0.32, gain: 0.14, endFreq: 440, filterFreq: 1400 });
+          [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.24, gain: 0.13, delay: idx * 0.042 });
+          });
+          break;
+        }
+        case 'mega_chomp_burp': {
+          // Comical deep GIANT chomp + bubbly burp!
+          playTone(88, { type: 'sine', duration: 0.22, gain: 0.2, endFreq: 255 });
+          playTone(195, { type: 'triangle', duration: 0.16, gain: 0.12, endFreq: 460, delay: 0.08 });
+          playTone(540, { type: 'sine', duration: 0.09, gain: 0.1, endFreq: 980, delay: 0.14 });
+          break;
+        }
+        case 'icecream_jingle': {
+          // Cheerful music-box Ice Cream Truck melody!
+          const jingle = [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33];
+          const note = jingle[(ev.step || 0) % jingle.length];
+          playTone(note, { type: 'triangle', duration: 0.22, gain: 0.11 });
+          playTone(note * 2, { type: 'sine', duration: 0.14, gain: 0.045, delay: 0.02 });
+          break;
+        }
+        case 'pepper_sneeze': {
+          // Giant cartoon AH-CHOO! sneeze burst!
+          playTone(320, { type: 'sine', duration: 0.12, gain: 0.12, endFreq: 680 });
+          playNoise({ duration: 0.26, gain: 0.19, filterType: 'bandpass', filterFreq: 2600, endFilterFreq: 650, delay: 0.1 });
+          playTone(580, { type: 'triangle', duration: 0.22, gain: 0.14, endFreq: 180, delay: 0.1 });
+          break;
+        }
+        case 'pinata_bonk': {
+          // Festive wooden bonk + sparkly chime!
+          const pitch = 360 + (3 - (ev.remaining || 1)) * 130;
+          playTone(pitch, { type: 'triangle', duration: 0.14, gain: 0.16, endFreq: pitch * 1.45 });
+          playTone(pitch * 2, { type: 'sine', duration: 0.1, gain: 0.08, delay: 0.04 });
+          break;
+        }
+        case 'pinata_burst': {
+          // Huge star-candy piñata explosion fanfare!
+          playNoise({ duration: 0.18, gain: 0.14, filterType: 'highpass', filterFreq: 1800 });
+          [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.25, gain: 0.13, delay: idx * 0.042 });
+          });
+          break;
+        }
+        case 'encounter_start': {
+          [440, 587.33, 783.99, 1046.5].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.18, gain: 0.11, delay: idx * 0.05 });
+          });
+          break;
+        }
+        case 'encounter_treat': {
+          const noteIdx = Math.min(PENTATONIC.length - 1, (ev.combo || 1) - 1);
+          const f = PENTATONIC[noteIdx] * 1.2;
+          playTone(f, { type: 'triangle', duration: 0.14, gain: 0.14, endFreq: f * 1.25 });
+          playTone(f * 1.5, { type: 'sine', duration: 0.1, gain: 0.09, delay: 0.04 });
+          break;
+        }
         case 'fever_start': {
           // Dazzling upbeat rainbow-magnet Fever stinger!
           [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, idx) => {

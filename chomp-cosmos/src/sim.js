@@ -76,6 +76,7 @@ export function createInitialState({
   viewportHeight = 800,
   seed = Date.now() & 0xfffffff,
   selectedHat = 'crown',
+  selectedAccessory = 'none',
   selectedTrail = 'bubbles',
 } = {}) {
   const rng = createRng(seed);
@@ -98,6 +99,7 @@ export function createInitialState({
     worldH,
 
     selectedHat,
+    selectedAccessory,
     selectedTrail,
 
     stageIndex: 0,
@@ -112,6 +114,9 @@ export function createInitialState({
     feverTimer: 0, // Super Chomp Fever rainbow-magnet rush timer!
     feverDuration: 6.5,
     feverCount: 0,
+    megaChompTimer: 0, // Giant Mega-Chomp rainbow mushroom/star power-up (~5.5s)!
+    megaChompDuration: 5.5,
+    megaChompCount: 0,
     slowMoTimer: 0,
     victoryTriggered: false,
     endlessMode: false,
@@ -173,6 +178,15 @@ export function createInitialState({
     discoTimer: 0, // Googly-eyed Disco Party surprise timer!
     duckParadeCount: 0, // Tracks rubber-duck conga parades triggered!
 
+    // Random Mid-Realm Encounters (Runaway Ice Cream Truck, Sneezy Pepper Cloud, Meteor Piñata!)
+    encounter: null,
+    encounterCooldown: 14,
+    encounterCounts: {
+      ice_cream_truck: 0,
+      sneezy_pepper: 0,
+      meteor_pinata: 0,
+    },
+
     // Interactive realm gimmicks & world toys (per-realm!)
     gimmicks: [],
 
@@ -230,6 +244,7 @@ export function startGame(state, mode = state.mode) {
     viewportHeight: state.viewportHeight,
     seed: (state.seed + 9973) & 0xfffffff,
     selectedHat: state.selectedHat,
+    selectedAccessory: state.selectedAccessory,
     selectedTrail: state.selectedTrail,
   });
   fresh.phase = 'playing';
@@ -274,6 +289,8 @@ export function setStageForTesting(state, stageIndex) {
   state.boss = null;
   state.helper = null;
   state.discoTimer = 0;
+  state.megaChompTimer = 0;
+  state.encounter = null;
   const initCount = stage.isBlackHole ? 34 : (stage.isSpace || stage.biome === 'kitchen' || stage.biome === 'micro' || stage.biome === 'ice' || stage.biome === 'sky') ? 30 : 26;
   populateWorld(state, initCount);
   populateRealmGimmicks(state);
@@ -344,17 +361,34 @@ export function triggerVictoryFinale(state) {
   return state;
 }
 
+export function getMegaChompScale(state) {
+  if (!state || !(state.megaChompTimer > 0)) return 1.0;
+  const dur = Math.max(0.5, state.megaChompDuration || 5.5);
+  const elapsed = dur - state.megaChompTimer;
+  if (elapsed < 0.25) {
+    const p = elapsed / 0.25;
+    return 1.0 + 0.74 * (1 - Math.pow(1 - p, 3));
+  }
+  if (state.megaChompTimer < 0.35) {
+    const p = state.megaChompTimer / 0.35;
+    return 1.0 + 0.74 * p;
+  }
+  return 1.74;
+}
+
 export function getPlayerVisualRadius(state) {
   const stage = STAGES[state.stageIndex];
   const prog = getStageProgress(state.player.size, stage);
+  const megaScale = getMegaChompScale(state);
   if (stage.isBlackHole) {
     const extra = Math.min(1.0, (state.player.size - stage.minSize) / Math.max(1, stage.nextSize - stage.minSize));
-    return 44 + extra * 12;
+    return (44 + extra * 12) * Math.min(1.42, megaScale);
   }
-  return 27 + prog * 21;
+  return (27 + prog * 21) * megaScale;
 }
 
 export function isEntityEdible(state, entity) {
+  if (state.megaChompTimer > 0) return true;
   if (state.feverTimer > 0) return true;
   if (state.activeEvent?.type === 'rainbow_rush') return true;
   if (STAGES[state.stageIndex].isBlackHole) return true;
@@ -362,11 +396,165 @@ export function isEntityEdible(state, entity) {
 }
 
 export function isEntityDangerous(state, entity) {
+  if (state.megaChompTimer > 0) return false;
   if (state.feverTimer > 0) return false;
   if (state.activeEvent?.type === 'rainbow_rush') return false;
   if (state.activeEvent?.type === 'bubble_frenzy') return false;
   if (STAGES[state.stageIndex].isBlackHole) return false;
   return entity.size >= state.player.size * DANGER_RATIO;
+}
+
+/**
+ * Giant Mega-Chomp Power-Up!
+ * Turns the hero(es) HUGE with a blazing rainbow aura for ~5.5 seconds so they
+ * can hilariously chomp even bigger predators with comic screen-shake and giant burp bubbles!
+ */
+export function triggerMegaChomp(state, duration = 5.5) {
+  state.megaChompTimer = duration;
+  state.megaChompDuration = duration;
+  state.megaChompCount = (state.megaChompCount || 0) + 1;
+  state.camera.shake = Math.max(state.camera.shake, 15);
+  state.camera.flash = Math.max(state.camera.flash, 0.42);
+  state.camera.flashColor = '#fde047';
+  const players = getActivePlayers(state);
+  for (const p of players) {
+    p.joyTimer = 1.4;
+    p.gulpTimer = 0.42;
+    p.burpTimer = 0.65;
+    spawnShockwave(state, p.x, p.y, 260, '#ff52d9', 8);
+    spawnShockwave(state, p.x, p.y, 185, '#fde047', 6);
+    emitParticles(state, p.x, p.y, 28, ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#d946ef'], {
+      kind: 'star',
+      minSpeed: 120,
+      maxSpeed: 360,
+      minR: 6,
+      maxR: 13,
+      life: 0.95,
+    });
+    emitParticles(state, p.x, p.y - 24, 9, ['#5ef2ff', '#ff8fab', '#fde047', '#ffffff'], {
+      kind: 'bubble',
+      angle: -Math.PI * 0.5,
+      spread: 1.2,
+      minSpeed: 70,
+      maxSpeed: 190,
+      minR: 8,
+      maxR: 16,
+      gravity: -90,
+      life: 1.0,
+    });
+  }
+  addPopup(state, state.player.x, state.player.y - getPlayerVisualRadius(state) * 1.95, '🍄✨', '#fde047', 1.55);
+  state.tickEvents.push({ type: 'mega_chomp_start', count: state.megaChompCount });
+  return state;
+}
+
+/**
+ * Mid-Realm Random Encounters (100% Visual, Icon-Driven, Joyful, Never Punishing!)
+ *  - 'ice_cream_truck' : Runaway Ice Cream Truck in Wheels dropping rainbow popsicles + jingle!
+ *  - 'sneezy_pepper'   : Sneezy Pepper Cloud in Kitchen doing a giant cartoon sneeze of golden seasoning!
+ *  - 'meteor_pinata'   : Cosmic Meteor Piñata in Star Ocean / Multiverse bonking open into star-candy!
+ */
+export function triggerRealmEncounter(state, kindOverride = null) {
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  let kind = kindOverride;
+  if (!kind) {
+    if (stage.realmId === 'wheels') kind = 'ice_cream_truck';
+    else if (stage.realmId === 'kitchen') kind = 'sneezy_pepper';
+    else if (stage.realmId === 'cosmos' || stage.realmId === 'multiverse') kind = 'meteor_pinata';
+    else return null;
+  }
+
+  const cx = state.camera.x || state.worldW * 0.5;
+  const cy = state.camera.y || state.worldH * 0.5;
+  state.encounterCounts = state.encounterCounts || { ice_cream_truck: 0, sneezy_pepper: 0, meteor_pinata: 0 };
+  state.encounterCounts[kind] = (state.encounterCounts[kind] || 0) + 1;
+
+  if (kind === 'ice_cream_truck') {
+    const startX = clamp(cx - 460, 80, state.worldW - 220);
+    const roadY = clamp(state.worldH * 0.5 + 34, 150, state.worldH - 130);
+    state.encounter = {
+      id: state.nextEntityId++,
+      kind: 'ice_cream_truck',
+      x: startX,
+      y: roadY,
+      vx: 225,
+      vy: 0,
+      angle: 0,
+      radius: 54,
+      phase: 0,
+      life: 11.5,
+      maxLife: 11.5,
+      dropTimer: 0.45,
+      jingleTimer: 0.1,
+      jingleStep: 0,
+      boopCooldown: 0,
+    };
+    // Seed an immediate appetizing trail of 4 rainbow popsicles right behind the truck!
+    for (let k = 1; k <= 4; k++) {
+      spawnSpecial(
+        state,
+        'rainbow_popsicle',
+        clamp(startX - k * 66 + 130, 75, state.worldW - 75),
+        clamp(roadY + Math.sin(k * 1.1) * 32, 110, state.worldH - 95)
+      );
+    }
+    spawnShockwave(state, startX, roadY, 175, '#f472b6', 6);
+    state.tickEvents.push({ type: 'encounter_start', kind, realmId: stage.realmId });
+    return state.encounter;
+  }
+
+  if (kind === 'sneezy_pepper') {
+    const px = clamp(cx + 120, 180, state.worldW - 180);
+    const py = clamp(cy - 35, 165, state.worldH - 170);
+    state.encounter = {
+      id: state.nextEntityId++,
+      kind: 'sneezy_pepper',
+      x: px,
+      y: py,
+      vx: -26,
+      vy: 0,
+      angle: 0,
+      radius: 56,
+      phase: 0,
+      life: 8.5,
+      maxLife: 8.5,
+      state: 'windup', // 'windup' -> 'sneeze'
+      stateTimer: 1.05,
+      sneezeBurst: 0,
+      sneezeCount: 0,
+      boopCooldown: 0,
+    };
+    spawnShockwave(state, px, py, 160, '#fbbf24', 5);
+    state.tickEvents.push({ type: 'encounter_start', kind, realmId: stage.realmId });
+    return state.encounter;
+  }
+
+  if (kind === 'meteor_pinata') {
+    const mx = clamp(cx + 210, 180, state.worldW - 180);
+    const my = clamp(cy - 40, 160, state.worldH - 160);
+    state.encounter = {
+      id: state.nextEntityId++,
+      kind: 'meteor_pinata',
+      x: mx,
+      y: my,
+      vx: -62,
+      vy: 28,
+      angle: 0,
+      radius: 54,
+      phase: 0,
+      life: 15.0,
+      maxLife: 15.0,
+      hp: 3,
+      maxHp: 3,
+      hitCooldown: 0,
+      wobble: 0,
+    };
+    spawnShockwave(state, mx, my, 190, '#c084fc', 6);
+    state.tickEvents.push({ type: 'encounter_start', kind, realmId: stage.realmId });
+    return state.encounter;
+  }
+
+  return null;
 }
 
 export function triggerFever(state, duration = 6.5) {
@@ -636,11 +824,11 @@ export function spawnSpecial(state, type, x, y) {
   const isCometRing = type === 'comet_ring';
   const isSupernovaNode = type === 'supernova_node';
   const isChest = type === 'treasure_chest';
-  const isBonusPearl = type === 'bonus_pearl' || type === 'pinata_star';
-  const isSurpriseItem = type === 'mystery_box' || type === 'disco_ball' || type === 'parade_duck';
+  const isBonusPearl = type === 'bonus_pearl' || type === 'pinata_star' || type === 'rainbow_popsicle' || type === 'golden_seasoning' || type === 'star_candy';
+  const isSurpriseItem = type === 'mystery_box' || type === 'disco_ball' || type === 'parade_duck' || type === 'mega_chomp_orb';
   const spec = {
     id: state.nextEntityId++,
-    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star' | 'mystery_box' | 'disco_ball' | 'parade_duck'
+    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star' | 'mystery_box' | 'disco_ball' | 'parade_duck' | 'mega_chomp_orb' | 'rainbow_popsicle' | 'golden_seasoning' | 'star_candy'
     x: sx,
     y: sy,
     vx: isCometRing ? -(240 + rng() * 90) : type === 'parade_duck' ? 195 : isSupernovaNode ? (rng() - 0.5) * 45 : isBonusPearl ? (rng() - 0.5) * 90 : (rng() - 0.5) * 58,
@@ -657,7 +845,7 @@ export function spawnSpecial(state, type, x, y) {
               : (rng() - 0.5) * 38,
     radius: isChest
       ? 42
-      : type === 'mystery_box' || type === 'disco_ball'
+      : type === 'mystery_box' || type === 'disco_ball' || type === 'mega_chomp_orb'
         ? 36
         : type === 'parade_duck'
           ? 27
@@ -668,7 +856,7 @@ export function spawnSpecial(state, type, x, y) {
               : isSupernovaNode
                 ? 26
                 : isBonusPearl
-                  ? 24
+                  ? 25
                   : type === 'frenzy_bubble'
                     ? (22 + rng() * 12)
                     : 29,
@@ -975,6 +1163,12 @@ export function stepSimulation(state, rawDt) {
       state.tickEvents.push({ type: 'fever_end' });
     }
   }
+  if (state.megaChompTimer > 0) {
+    state.megaChompTimer = Math.max(0, state.megaChompTimer - dt);
+    if (state.megaChompTimer === 0) {
+      state.tickEvents.push({ type: 'mega_chomp_end' });
+    }
+  }
   if (state.discoTimer > 0) {
     state.discoTimer = Math.max(0, state.discoTimer - dt);
   }
@@ -1035,6 +1229,9 @@ export function stepSimulation(state, rawDt) {
 
   // Giant Boss Encounter update
   stepBoss(state, dt);
+
+  // Random Mid-Realm Encounter update (Ice Cream Truck, Sneezy Pepper Cloud, Meteor Piñata!)
+  stepEncounter(state, dt);
 
   // Update creatures & check eating/predator collisions
   stepCreatures(state, dt);
@@ -1470,8 +1667,8 @@ function stepMiniGames(state, dt) {
   if (state.eventCooldown <= 0 && state.specials.length < 3) {
     const stage = STAGES[state.stageIndex];
     const cycle = stage.isSpace
-      ? ['comet_beacon', 'disco_ball', 'supernova_orb', 'mystery_box', 'treasure_chest', 'rainbow_star', 'vortex_portal', 'helper_orb']
-      : ['pearl_bubble', 'mystery_box', 'treasure_chest', 'disco_ball', 'rainbow_star', 'helper_orb', 'treasure_clam', 'supernova_orb', 'vortex_portal'];
+      ? ['mega_chomp_orb', 'comet_beacon', 'disco_ball', 'supernova_orb', 'mystery_box', 'treasure_chest', 'rainbow_star', 'vortex_portal', 'helper_orb']
+      : ['mega_chomp_orb', 'pearl_bubble', 'mystery_box', 'treasure_chest', 'disco_ball', 'rainbow_star', 'helper_orb', 'treasure_clam', 'supernova_orb', 'vortex_portal'];
     const pick = cycle[state.nextEventIndex % cycle.length];
     state.nextEventIndex++;
 
@@ -1670,10 +1867,238 @@ function stepBoss(state, dt) {
         c.vy = Math.sin(a) * 160;
       }
     }
-    state.tickEvents.push({ type: 'boss_defeat' });
+    state.tickEvents.push({ type: 'boss_defeat', bossId: b.bossId, realmId: b.realmId });
     state.boss = null;
     if (state.activeEvent?.type === 'boss_encounter') {
       state.activeEvent = null;
+    }
+  }
+}
+
+function stepEncounter(state, dt) {
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  const players = getActivePlayers(state);
+  const pVisR = getPlayerVisualRadius(state);
+
+  if (!state.encounter) {
+    if (state.phase === 'playing' && !state.boss) {
+      state.encounterCooldown = (state.encounterCooldown ?? 14) - dt;
+      if (state.encounterCooldown <= 0) {
+        if (stage.realmId === 'wheels' || stage.realmId === 'kitchen' || stage.realmId === 'cosmos' || stage.realmId === 'multiverse') {
+          triggerRealmEncounter(state);
+          state.encounterCooldown = 22 + state.rng() * 8;
+        } else {
+          state.encounterCooldown = 10;
+        }
+      }
+    }
+    return;
+  }
+
+  const enc = state.encounter;
+  enc.phase += dt * 6;
+  enc.life -= dt;
+  if (enc.boopCooldown > 0) enc.boopCooldown = Math.max(0, enc.boopCooldown - dt);
+  if (enc.hitCooldown > 0) enc.hitCooldown = Math.max(0, enc.hitCooldown - dt);
+  if (enc.wobble > 0) enc.wobble = Math.max(0, enc.wobble - dt * 3.2);
+
+  if (enc.life <= 0) {
+    state.encounter = null;
+    return;
+  }
+
+  if (enc.kind === 'ice_cream_truck') {
+    // Zoom cheerfully through the Wheels roundabout, looping gently around center & dropping rainbow popsicles!
+    enc.x += enc.vx * dt;
+    enc.y += Math.sin(enc.phase * 0.45) * 42 * dt;
+    enc.y = clamp(enc.y, 130, state.worldH - 110);
+    enc.angle = Math.atan2(Math.sin(enc.phase * 0.45) * 18, enc.vx);
+
+    if (enc.x > state.worldW - 110 && enc.vx > 0) {
+      enc.vx = -Math.abs(enc.vx);
+    } else if (enc.x < 110 && enc.vx < 0) {
+      enc.vx = Math.abs(enc.vx);
+    }
+
+    // Play cheerful procedural ice-cream-truck melody notes while zooming!
+    enc.jingleTimer -= dt;
+    if (enc.jingleTimer <= 0) {
+      enc.jingleTimer = 0.34;
+      state.tickEvents.push({ type: 'icecream_jingle', step: enc.jingleStep++, realmId: stage.realmId });
+    }
+
+    // Drop a delicious trail of Rainbow Popsicles behind the truck!
+    enc.dropTimer -= dt;
+    if (enc.dropTimer <= 0 && state.specials.length < 24) {
+      enc.dropTimer = 0.65;
+      const dir = enc.vx >= 0 ? 1 : -1;
+      const px = clamp(enc.x - dir * 56, 70, state.worldW - 70);
+      const py = clamp(enc.y + (state.rng() - 0.5) * 46, 100, state.worldH - 90);
+      const pop = spawnSpecial(state, 'rainbow_popsicle', px, py);
+      pop.vx = -dir * 24;
+      pop.vy = (state.rng() - 0.5) * 28;
+      emitParticles(state, px, py, 6, ['#ff79c6', '#38f8ff', '#fde047', '#ffffff'], {
+        kind: 'sprinkle',
+        minSpeed: 40,
+        maxSpeed: 130,
+        life: 0.55,
+      });
+    }
+
+    // Playful friendly boop on the ice cream truck pops out 2 bonus popsicles + honk!
+    if (enc.boopCooldown <= 0) {
+      for (const p of players) {
+        if (Math.hypot(p.x - enc.x, p.y - enc.y) < pVisR + enc.radius * 0.9) {
+          enc.boopCooldown = 1.1;
+          state.score += 100;
+          spawnShockwave(state, enc.x, enc.y, 145, '#ff79c6', 5);
+          for (let k = 0; k < 2; k++) {
+            const a = state.rng() * Math.PI * 2;
+            const pop = spawnSpecial(state, 'rainbow_popsicle', clamp(enc.x + Math.cos(a) * 65, 70, state.worldW - 70), clamp(enc.y + Math.sin(a) * 65, 100, state.worldH - 90));
+            pop.vx = Math.cos(a) * 90;
+            pop.vy = Math.sin(a) * 90;
+          }
+          addPopup(state, enc.x, enc.y - 54, '🍦🎵', '#fde047', 1.45);
+          state.tickEvents.push({ type: 'icecream_jingle', step: 99, realmId: stage.realmId });
+          break;
+        }
+      }
+    }
+    return;
+  }
+
+  if (enc.kind === 'sneezy_pepper') {
+    enc.x = clamp(enc.x + enc.vx * dt, 140, state.worldW - 140);
+    enc.y += Math.sin(enc.phase * 0.55) * 18 * dt;
+    if (enc.sneezeBurst > 0) enc.sneezeBurst = Math.max(0, enc.sneezeBurst - dt * 1.4);
+
+    enc.stateTimer -= dt;
+    if (enc.state === 'windup' && enc.stateTimer <= 0) {
+      // GIANT CARTOON SNEEZE!!
+      enc.state = 'sneeze';
+      enc.stateTimer = 2.6;
+      enc.sneezeBurst = 1.0;
+      enc.sneezeCount = (enc.sneezeCount || 0) + 1;
+      state.camera.shake = Math.max(state.camera.shake, 13);
+      state.camera.flash = Math.max(state.camera.flash, 0.25);
+      state.camera.flashColor = '#fde047';
+      spawnShockwave(state, enc.x, enc.y, 260, '#fde047', 8);
+      spawnShockwave(state, enc.x, enc.y, 180, '#fb923c', 5);
+      emitParticles(state, enc.x, enc.y, 32, ['#fde047', '#fb923c', '#ffffff', '#f59e0b'], {
+        kind: 'sprinkle',
+        minSpeed: 130,
+        maxSpeed: 390,
+        minR: 5,
+        maxR: 11,
+        life: 0.95,
+      });
+      // Scatter 9 sparkling Golden Seasoning treats across the kitchen!
+      for (let k = 0; k < 9; k++) {
+        const a = -0.85 + (k / 8) * 1.7 + Math.PI; // fan burst outward + all around
+        const ang = (k / 9) * Math.PI * 2;
+        const dist = 75 + (k % 3) * 42;
+        const gx = clamp(enc.x + Math.cos(ang) * dist, 80, state.worldW - 80);
+        const gy = clamp(enc.y + Math.sin(ang) * dist, 110, state.worldH - 90);
+        const treat = spawnSpecial(state, 'golden_seasoning', gx, gy);
+        treat.vx = Math.cos(ang) * 135;
+        treat.vy = Math.sin(ang) * 135;
+        void a;
+      }
+      addPopup(state, enc.x, enc.y - 68, '💨✨', '#fde047', 1.65);
+      state.tickEvents.push({ type: 'pepper_sneeze', realmId: stage.realmId });
+    } else if (enc.state === 'sneeze' && enc.stateTimer <= 0) {
+      if (enc.sneezeCount < 2) {
+        enc.state = 'windup';
+        enc.stateTimer = 1.4;
+      } else {
+        state.encounter = null;
+      }
+    }
+    return;
+  }
+
+  if (enc.kind === 'meteor_pinata') {
+    enc.x += enc.vx * dt;
+    enc.y += enc.vy * dt + Math.sin(enc.phase * 0.65) * 28 * dt;
+    if (enc.x < 110 || enc.x > state.worldW - 110) enc.vx *= -1;
+    if (enc.y < 120 || enc.y > state.worldH - 110) enc.vy *= -1;
+    enc.angle += dt * 1.4;
+
+    // Trail shimmering cosmic confetti sparks
+    if (Math.floor(enc.phase * 2) % 3 === 0 && state.particles.length < MAX_PARTICLES - 4) {
+      emitParticles(state, enc.x, enc.y, 1, ['#ff52d9', '#fde047', '#38f8ff', '#a855f7'], {
+        kind: 'star',
+        minSpeed: 20,
+        maxSpeed: 75,
+        minR: 4,
+        maxR: 8,
+        life: 0.5,
+      });
+    }
+
+    if (enc.hitCooldown <= 0) {
+      for (const p of players) {
+        if (Math.hypot(p.x - enc.x, p.y - enc.y) < pVisR + enc.radius * 0.96) {
+          const isMega = state.megaChompTimer > 0;
+          enc.hp -= isMega ? enc.hp : 1;
+          enc.hitCooldown = 0.36;
+          enc.wobble = 1.0;
+          p.chompTimer = 0.26;
+          p.joyTimer = 0.7;
+          state.camera.shake = Math.max(state.camera.shake, 9);
+          spawnShockwave(state, enc.x, enc.y, 155, '#ff52d9', 6);
+          emitParticles(state, enc.x, enc.y, 18, ['#ff52d9', '#fde047', '#38f8ff', '#a855f7', '#ffffff'], {
+            kind: 'confetti',
+            minSpeed: 90,
+            maxSpeed: 290,
+            life: 0.85,
+          });
+          // Bounce piñata playfully away slightly
+          const dx = enc.x - p.x;
+          const dy = enc.y - p.y;
+          const d = Math.hypot(dx, dy) || 1;
+          enc.vx = (dx / d) * 145;
+          enc.vy = (dy / d) * 115;
+
+          if (enc.hp > 0) {
+            // Leak 2 glowing star-candies on every bonk!
+            for (let k = 0; k < 2; k++) {
+              const a = state.rng() * Math.PI * 2;
+              const candy = spawnSpecial(state, 'star_candy', clamp(enc.x + Math.cos(a) * 58, 70, state.worldW - 70), clamp(enc.y + Math.sin(a) * 58, 100, state.worldH - 90));
+              candy.vx = Math.cos(a) * 110;
+              candy.vy = Math.sin(a) * 110;
+            }
+            state.tickEvents.push({ type: 'pinata_bonk', remaining: enc.hp, realmId: stage.realmId });
+          } else {
+            // BONKED OPEN!! Massive shower of 10 glowing Star-Candy treats!
+            state.camera.shake = 16;
+            state.camera.flash = 0.42;
+            state.camera.flashColor = '#ff52d9';
+            state.score += 420;
+            spawnShockwave(state, enc.x, enc.y, 310, '#fde047', 9);
+            spawnShockwave(state, enc.x, enc.y, 220, '#38f8ff', 6);
+            emitParticles(state, enc.x, enc.y, 40, ['#ff52d9', '#fde047', '#38f8ff', '#7bf1a8', '#c084fc'], {
+              kind: 'confetti',
+              minSpeed: 120,
+              maxSpeed: 400,
+              minR: 5,
+              maxR: 12,
+              life: 1.15,
+            });
+            for (let k = 0; k < 10; k++) {
+              const a = (k / 10) * Math.PI * 2;
+              const dist = 70 + (k % 2) * 36;
+              const candy = spawnSpecial(state, 'star_candy', clamp(enc.x + Math.cos(a) * dist, 75, state.worldW - 75), clamp(enc.y + Math.sin(a) * dist, 100, state.worldH - 90));
+              candy.vx = Math.cos(a) * 140;
+              candy.vy = Math.sin(a) * 140;
+            }
+            addPopup(state, enc.x, enc.y - 54, '🪅🌟', '#fde047', 1.65);
+            state.tickEvents.push({ type: 'pinata_burst', encounterKind: 'meteor_pinata', realmId: stage.realmId });
+            state.encounter = null;
+          }
+          break;
+        }
+      }
     }
   }
 }
@@ -1894,23 +2319,37 @@ function eatCreature(state, e, index, fromChain = false, eater = state.player) {
     triggerFever(state, 6.5);
   }
 
-  // Hilarious Burp Bubble reaction every 4th chomp or big snack!
-  if (!fromChain && (state.eatenCount % 4 === 3 || e.size >= player.size * 0.65)) {
-    actor.burpTimer = 0.56;
-    const mouthX = actor.x + Math.cos(actor.angle) * (getPlayerVisualRadius(state) * 0.85);
-    const mouthY = actor.y + Math.sin(actor.angle) * (getPlayerVisualRadius(state) * 0.85);
-    emitParticles(state, mouthX, mouthY, 4, ['#e0f9ff', '#5ef2ff', '#f9a8d4', '#ffffff'], {
-      kind: 'bubble',
-      angle: actor.angle,
-      spread: 0.75,
-      minSpeed: 65,
-      maxSpeed: 165,
-      minR: 6,
-      maxR: 13,
-      gravity: -85,
-      life: 0.85,
-    });
-    state.tickEvents.push({ type: 'burp', realmId: stage.realmId });
+  // Hilarious Burp Bubble reaction (ALWAYS giant rainbow burp bubbles + comic shake during Giant Mega-Chomp, or every 4th chomp!)
+  const isMegaChomp = state.megaChompTimer > 0;
+  if (!fromChain && (isMegaChomp || state.eatenCount % 4 === 3 || e.size >= player.size * 0.65)) {
+    actor.burpTimer = isMegaChomp ? 0.72 : 0.56;
+    const mouthX = actor.x + Math.cos(actor.angle) * (getPlayerVisualRadius(state) * 0.78);
+    const mouthY = actor.y + Math.sin(actor.angle) * (getPlayerVisualRadius(state) * 0.78);
+    emitParticles(
+      state,
+      mouthX,
+      mouthY,
+      isMegaChomp ? 9 : 4,
+      isMegaChomp ? ['#ff52d9', '#fde047', '#38f8ff', '#7bf1a8', '#ffffff'] : ['#e0f9ff', '#5ef2ff', '#f9a8d4', '#ffffff'],
+      {
+        kind: 'bubble',
+        angle: actor.angle,
+        spread: isMegaChomp ? 1.15 : 0.75,
+        minSpeed: isMegaChomp ? 85 : 65,
+        maxSpeed: isMegaChomp ? 215 : 165,
+        minR: isMegaChomp ? 9 : 6,
+        maxR: isMegaChomp ? 19 : 13,
+        gravity: -95,
+        life: isMegaChomp ? 1.05 : 0.85,
+      }
+    );
+    if (isMegaChomp) {
+      state.camera.shake = Math.max(state.camera.shake, 13);
+      addPopup(state, mouthX, mouthY - 30, '🫧💥', '#fde047', 1.4);
+      state.tickEvents.push({ type: 'mega_chomp_burp', realmId: stage.realmId });
+    } else {
+      state.tickEvents.push({ type: 'burp', realmId: stage.realmId });
+    }
   }
 
   if (player.hearts < player.maxHearts) {
@@ -2092,6 +2531,35 @@ function stepSpecials(state, dt) {
       } else if (sp.type === 'mystery_box') {
         state.specials.splice(i, 1);
         triggerMysteryBoxSurprise(state, sp.x, sp.y);
+      } else if (sp.type === 'mega_chomp_orb') {
+        state.specials.splice(i, 1);
+        triggerMegaChomp(state);
+      } else if (sp.type === 'rainbow_popsicle' || sp.type === 'golden_seasoning' || sp.type === 'star_candy') {
+        state.specials.splice(i, 1);
+        player.targetSize += (stage.nextSize - stage.minSize) * 0.072;
+        if (state.player2) state.player2.targetSize = player.targetSize;
+        state.score += sp.type === 'star_candy' ? 140 : 125;
+        state.eatenCount++;
+        state.combo++;
+        state.comboTimer = 3.2;
+        hitter.chompTimer = 0.24;
+        hitter.joyTimer = 0.6;
+        const encKind = sp.type === 'rainbow_popsicle'
+          ? 'ice_cream_truck'
+          : sp.type === 'golden_seasoning'
+            ? 'sneezy_pepper'
+            : 'meteor_pinata';
+        const popEmoji = sp.type === 'rainbow_popsicle' ? '🍦' : sp.type === 'golden_seasoning' ? '✨' : '🍬';
+        const popCol = sp.type === 'rainbow_popsicle' ? '#ff79c6' : sp.type === 'golden_seasoning' ? '#fde047' : '#38f8ff';
+        spawnShockwave(state, sp.x, sp.y, 105, popCol, 4.5);
+        emitParticles(state, sp.x, sp.y, 16, ['#fde047', '#ff79c6', '#38f8ff', '#7bf1a8', '#ffffff'], {
+          kind: sp.type === 'star_candy' ? 'star' : 'sprinkle',
+          minSpeed: 85,
+          maxSpeed: 260,
+          life: 0.72,
+        });
+        addPopup(state, sp.x, sp.y - 24, popEmoji, popCol, 1.35);
+        state.tickEvents.push({ type: 'encounter_treat', encounterKind: encKind, combo: state.combo, realmId: stage.realmId });
       } else if (sp.type === 'parade_duck') {
         state.specials.splice(i, 1);
         player.targetSize += (stage.nextSize - stage.minSize) * 0.065;

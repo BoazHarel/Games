@@ -82,6 +82,10 @@
     <div class="title-top-bar">
       <a id="btn-home-title" class="icon-btn" href="../index.html" aria-label="Games Hub"></a>
       <div class="title-top-right">
+        <button id="btn-trophy-title" class="icon-btn icon-btn-trophy" type="button" aria-label="Sticker and Trophy Room">
+          <span id="trophy-title-icon" class="trophy-btn-svg"></span>
+          <span id="trophy-title-badge" class="trophy-btn-badge">0</span>
+        </button>
         <button id="btn-atlas-title" class="icon-btn" type="button" aria-label="Evolution Atlas"></button>
         <button id="btn-mute-title" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="false" data-muted="false"></button>
       </div>
@@ -94,10 +98,14 @@
       <!-- 10-Realm Visual Highlight Strip (representing all 56 stages!) -->
       <div id="evo-strip" class="evo-strip" aria-label="10-realm 56-stage evolution journey"></div>
 
-      <!-- Compact Icon Picker for Hats & Trails (Persisted Locally) -->
-      <div class="cosmetics-panel" aria-label="Custom hats and trails">
+      <!-- Compact Icon Picker for Silly Dress-Up Hats, Accessories & Trails (Persisted Locally) -->
+      <div class="cosmetics-panel" aria-label="Custom hats, accessories and trails">
         <div id="hat-picker" class="picker-row" role="group" aria-label="Hats"></div>
-        <div id="trail-picker" class="picker-row" role="group" aria-label="Trails"></div>
+        <div class="picker-combo-row">
+          <div id="accessory-picker" class="picker-row" role="group" aria-label="Accessories"></div>
+          <span class="picker-divider" aria-hidden="true"></span>
+          <div id="trail-picker" class="picker-row" role="group" aria-label="Trails"></div>
+        </div>
       </div>
 
       <div class="title-actions">
@@ -131,6 +139,45 @@
       </div>
       <div id="atlas-realm-tabs" class="atlas-realm-tabs" role="tablist" aria-label="Realms"></div>
       <div id="atlas-stage-grid" class="atlas-stage-grid"></div>
+    </div>
+  </section>
+
+  <!-- 100% Icon-Only Sticker & Trophy Room + Live Silly Dress-Up Stage! -->
+  <section id="overlay-trophy" class="overlay hidden" aria-label="Sticker and Trophy Room">
+    <div class="trophy-card">
+      <div class="trophy-header">
+        <div class="trophy-counters">
+          <div class="trophy-counter-pill">
+            <span id="trophy-hdr-icon" class="trophy-hdr-icon"></span>
+            <span id="trophy-boss-count">0 / 10</span>
+          </div>
+          <div class="trophy-counter-pill sticker-counter-pill">
+            <span id="sticker-hdr-icon" class="trophy-hdr-icon"></span>
+            <span id="trophy-sticker-count">0 / 8</span>
+          </div>
+        </div>
+        <button id="btn-trophy-close" class="icon-btn" type="button" aria-label="Close Trophy Room"></button>
+      </div>
+
+      <!-- Live Silly Dress-Up Stage (renders BOTH P1 & P2 wearing equipped Hat + Cape/Shades live!) -->
+      <div class="trophy-dressup-bar">
+        <canvas id="trophy-preview-canvas" class="trophy-preview-canvas" width="240" height="106" aria-hidden="true"></canvas>
+        <div class="trophy-wardrobe-pickers">
+          <div id="trophy-hat-picker" class="picker-row" role="group" aria-label="Silly Hats"></div>
+          <div id="trophy-accessory-picker" class="picker-row" role="group" aria-label="Silly Accessories"></div>
+        </div>
+      </div>
+
+      <div class="trophy-sections">
+        <div class="trophy-shelf">
+          <div id="trophy-shelf-icon-boss" class="shelf-badge" aria-hidden="true"></div>
+          <div id="trophy-boss-grid" class="trophy-boss-grid"></div>
+        </div>
+        <div class="trophy-shelf">
+          <div id="trophy-shelf-icon-sticker" class="shelf-badge shelf-badge-sticker" aria-hidden="true"></div>
+          <div id="trophy-sticker-grid" class="trophy-sticker-grid"></div>
+        </div>
+      </div>
     </div>
   </section>
 
