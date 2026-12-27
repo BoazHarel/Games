@@ -47,6 +47,7 @@ const overlayAtlas = document.getElementById('overlay-atlas');
 const overlayVictory = document.getElementById('overlay-victory');
 const overlayGameOver = document.getElementById('overlay-gameover');
 const dashBtn = document.getElementById('btn-dash');
+const dashBtnP2 = document.getElementById('btn-dash-p2');
 const eventBanner = document.getElementById('event-banner');
 const eventIconEl = document.getElementById('event-icon');
 const eventBarFill = document.getElementById('event-bar-fill');
@@ -108,6 +109,7 @@ const btnVictoryHome = document.getElementById('btn-victory-home');
 const btnGameoverReplay = document.getElementById('btn-gameover-replay');
 const btnGameoverHome = document.getElementById('btn-gameover-home');
 const dashIconEl = document.getElementById('dash-icon');
+const dashIconP2El = document.getElementById('dash-icon-p2');
 const modeButtons = Array.from(document.querySelectorAll('.mode-pill'));
 
 const audio = createAudioEngine();
@@ -148,6 +150,7 @@ hudScoreStar.innerHTML = getUiIconSvg('star');
 hudComboIcon.innerHTML = getUiIconSvg('star');
 eventCountStar.innerHTML = getUiIconSvg('star');
 dashIconEl.innerHTML = getUiIconSvg('dash');
+dashIconP2El.innerHTML = getUiIconSvg('dash');
 btnPlay.innerHTML = getUiIconSvg('play');
 evoToastArrow.innerHTML = getUiIconSvg('arrow_right');
 victoryCrownTop.innerHTML = getUiIconSvg('crown');
@@ -155,6 +158,7 @@ btnVictoryToybox.innerHTML = getUiIconSvg('toybox');
 
 document.getElementById('mode-adventure').innerHTML = getUiIconSvg('mode_adventure');
 document.getElementById('mode-turbo').innerHTML = getUiIconSvg('mode_turbo');
+document.getElementById('mode-coop').innerHTML = getUiIconSvg('mode_coop');
 
 function mountTitleStickers() {
   titleBadge.innerHTML = `
@@ -212,6 +216,7 @@ let lastEventPct = -1;
 let lastEventCount = -1;
 let lastComboKey = '';
 let lastDashRecharging = null;
+let lastDashP2Recharging = null;
 
 function renderCosmeticPickers() {
   hatPicker.innerHTML = HATS.map((hat) => {
@@ -428,38 +433,49 @@ function toggleMute() {
 btnMute.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); });
 btnMuteTitle.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); });
 
+function setSelectedMode(mode) {
+  selectedMode = mode || 'adventure';
+  modeButtons.forEach((b) => {
+    const active = b.dataset.mode === selectedMode;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-pressed', String(active));
+  });
+}
+
 modeButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
     audio.unlock();
-    selectedMode = btn.dataset.mode || 'adventure';
-    modeButtons.forEach((b) => {
-      const active = b === btn;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
+    setSelectedMode(btn.dataset.mode || 'adventure');
     audio.handleEvents([{ type: 'bubble_pop', combo: 2 }]);
   });
 });
 
-function beginPlay() {
+function beginPlay(modeOverride) {
   audio.unlock();
+  if (modeOverride) {
+    setSelectedMode(modeOverride);
+  }
   atlasOpen = false;
   overlayAtlas.classList.add('hidden');
   progress.gamesPlayed = (progress.gamesPlayed || 0) + 1;
   saveProgress(progress);
+  p1PointerId = null;
+  p2PointerId = null;
   startGame(state, selectedMode);
   lastHudStageIdx = -1;
   lastHudHearts = -1;
   lastEventType = null;
   lastEvoToastStage = -1;
+  lastDashRecharging = null;
+  lastDashP2Recharging = null;
   syncOverlays();
   syncHud();
 }
 
-btnPlay.addEventListener('click', beginPlay);
+btnPlay.addEventListener('click', () => beginPlay());
 btnRestart.addEventListener('click', (e) => { e.stopPropagation(); beginPlay(); });
-btnVictoryReplay.addEventListener('click', beginPlay);
-btnGameoverReplay.addEventListener('click', beginPlay);
+btnVictoryReplay.addEventListener('click', () => beginPlay());
+btnGameoverReplay.addEventListener('click', () => beginPlay());
 btnEndless.addEventListener('click', () => {
   audio.unlock();
   continueEndless(state);
@@ -474,17 +490,81 @@ dashBtn.addEventListener('pointerdown', (e) => {
   state.input.dashRequested = true;
 });
 
-// Pointer / Touch steering on canvas
-let activePointerId = null;
+dashBtnP2.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  audio.unlock();
+  if (state.isCoop) {
+    state.input2.dashRequested = true;
+  }
+});
+
+// Multi-Touch & Mouse Steering on Canvas
+// 1-Player: single pointer steers P1, second finger dashes P1.
+// 2-Player Co-op: two simultaneous touches independently steer P1 & P2 (nearest or unclaimed, never stealing!).
+let p1PointerId = null;
+let p2PointerId = null;
+
+function screenToWorld(clientX, clientY) {
+  return {
+    x: state.camera.x + (clientX - state.viewportWidth * 0.5) / state.camera.zoom,
+    y: state.camera.y + (clientY - state.viewportHeight * 0.5) / state.camera.zoom,
+  };
+}
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (state.phase !== 'playing' || atlasOpen) return;
-  if (activePointerId !== null && e.pointerId !== activePointerId) {
+
+  if (state.isCoop && state.player2) {
+    if (e.pointerType === 'mouse') {
+      p1PointerId = e.pointerId;
+      state.input.pointerActive = true;
+      state.input.pointerScreenX = e.clientX;
+      state.input.pointerScreenY = e.clientY;
+      return;
+    }
+
+    const wpt = screenToWorld(e.clientX, e.clientY);
+    const d1 = Math.hypot(wpt.x - state.player.x, wpt.y - state.player.y);
+    const d2 = Math.hypot(wpt.x - state.player2.x, wpt.y - state.player2.y);
+
+    if (p1PointerId === null && p2PointerId === null) {
+      if (d1 <= d2) {
+        p1PointerId = e.pointerId;
+        state.input.pointerActive = true;
+        state.input.pointerScreenX = e.clientX;
+        state.input.pointerScreenY = e.clientY;
+      } else {
+        p2PointerId = e.pointerId;
+        state.input2.pointerActive = true;
+        state.input2.pointerScreenX = e.clientX;
+        state.input2.pointerScreenY = e.clientY;
+      }
+    } else if (p1PointerId === null && e.pointerId !== p2PointerId) {
+      p1PointerId = e.pointerId;
+      state.input.pointerActive = true;
+      state.input.pointerScreenX = e.clientX;
+      state.input.pointerScreenY = e.clientY;
+    } else if (p2PointerId === null && e.pointerId !== p1PointerId) {
+      p2PointerId = e.pointerId;
+      state.input2.pointerActive = true;
+      state.input2.pointerScreenX = e.clientX;
+      state.input2.pointerScreenY = e.clientY;
+    } else {
+      // Both brothers already have active touches: 3rd finger tap boosts the closer brother!
+      if (d1 <= d2) state.input.dashRequested = true;
+      else state.input2.dashRequested = true;
+    }
+    return;
+  }
+
+  // Classic 1-Player Adventure / Turbo touch & mouse handling
+  if (p1PointerId !== null && e.pointerId !== p1PointerId) {
     state.input.dashRequested = true;
     return;
   }
-  activePointerId = e.pointerId;
+  p1PointerId = e.pointerId;
   state.input.pointerActive = true;
   state.input.pointerScreenX = e.clientX;
   state.input.pointerScreenY = e.clientY;
@@ -492,7 +572,19 @@ canvas.addEventListener('pointerdown', (e) => {
 
 window.addEventListener('pointermove', (e) => {
   if (state.phase !== 'playing' || atlasOpen) return;
-  if (e.pointerType === 'mouse' || e.pointerId === activePointerId) {
+  if (state.isCoop && state.player2) {
+    if (e.pointerId === p2PointerId) {
+      state.input2.pointerActive = true;
+      state.input2.pointerScreenX = e.clientX;
+      state.input2.pointerScreenY = e.clientY;
+    } else if (e.pointerId === p1PointerId || (e.pointerType === 'mouse' && p1PointerId === null)) {
+      state.input.pointerActive = true;
+      state.input.pointerScreenX = e.clientX;
+      state.input.pointerScreenY = e.clientY;
+    }
+    return;
+  }
+  if (e.pointerType === 'mouse' || e.pointerId === p1PointerId) {
     state.input.pointerActive = true;
     state.input.pointerScreenX = e.clientX;
     state.input.pointerScreenY = e.clientY;
@@ -500,17 +592,27 @@ window.addEventListener('pointermove', (e) => {
 });
 
 window.addEventListener('pointerup', (e) => {
-  if (e.pointerId === activePointerId) {
-    activePointerId = null;
+  if (e.pointerId === p1PointerId) {
+    p1PointerId = null;
     if (e.pointerType !== 'mouse') {
       state.input.pointerActive = false;
     }
   }
+  if (e.pointerId === p2PointerId) {
+    p2PointerId = null;
+    state.input2.pointerActive = false;
+  }
 });
 
-window.addEventListener('pointercancel', () => {
-  activePointerId = null;
-  state.input.pointerActive = false;
+window.addEventListener('pointercancel', (e) => {
+  if (!e || e.pointerId === p1PointerId) {
+    p1PointerId = null;
+    state.input.pointerActive = false;
+  }
+  if (!e || e.pointerId === p2PointerId) {
+    p2PointerId = null;
+    state.input2.pointerActive = false;
+  }
 });
 
 canvas.addEventListener('contextmenu', (e) => {
@@ -518,10 +620,33 @@ canvas.addEventListener('contextmenu', (e) => {
   if (state.phase === 'playing' && !atlasOpen) state.input.dashRequested = true;
 });
 
-// Keyboard Controls (WASD / Arrows + Space/Shift for Dash)
+// Keyboard Controls:
+// 1-Player: WASD or Arrows + Space/Shift for Dash
+// 2-Player Co-op: WASD (+ Space/LeftShift) steers P1, Arrow Keys (+ Enter/RightShift) steers P2!
 const keysDown = new Set();
 
 function recomputeKeyVector() {
+  if (state.isCoop && state.player2) {
+    let kx1 = 0, ky1 = 0;
+    if (keysDown.has('KeyA')) kx1 -= 1;
+    if (keysDown.has('KeyD')) kx1 += 1;
+    if (keysDown.has('KeyW')) ky1 -= 1;
+    if (keysDown.has('KeyS')) ky1 += 1;
+    state.input.keyX = kx1;
+    state.input.keyY = ky1;
+    if (kx1 !== 0 || ky1 !== 0) state.input.pointerActive = false;
+
+    let kx2 = 0, ky2 = 0;
+    if (keysDown.has('ArrowLeft')) kx2 -= 1;
+    if (keysDown.has('ArrowRight')) kx2 += 1;
+    if (keysDown.has('ArrowUp')) ky2 -= 1;
+    if (keysDown.has('ArrowDown')) ky2 += 1;
+    state.input2.keyX = kx2;
+    state.input2.keyY = ky2;
+    if (kx2 !== 0 || ky2 !== 0) state.input2.pointerActive = false;
+    return;
+  }
+
   let kx = 0;
   let ky = 0;
   if (keysDown.has('ArrowLeft') || keysDown.has('KeyA')) kx -= 1;
@@ -548,7 +673,16 @@ window.addEventListener('keydown', (e) => {
     beginPlay();
     return;
   }
-  if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+  if (state.isCoop && state.player2) {
+    if (e.code === 'Space' || e.code === 'ShiftLeft') {
+      if (state.phase === 'playing' && !atlasOpen) state.input.dashRequested = true;
+      return;
+    }
+    if (e.code === 'Enter' || e.code === 'ShiftRight') {
+      if (state.phase === 'playing' && !atlasOpen) state.input2.dashRequested = true;
+      return;
+    }
+  } else if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
     if (state.phase === 'playing' && !atlasOpen) state.input.dashRequested = true;
     return;
   }
@@ -565,6 +699,7 @@ function syncOverlays() {
   const isPlaying = state.phase === 'playing';
   hudEl.classList.toggle('hidden', !isPlaying);
   dashBtn.classList.toggle('hidden', !isPlaying);
+  dashBtnP2.classList.toggle('hidden', !(isPlaying && state.isCoop));
   if (!isPlaying) {
     eventBanner.classList.add('hidden');
     evoToast.classList.add('hidden');
@@ -646,6 +781,13 @@ function syncHud() {
     lastDashRecharging = recharging;
     dashBtn.classList.toggle('recharging', recharging);
   }
+  if (state.player2) {
+    const recharging2 = state.player2.dashEnergy < 0.35 || state.player2.dashCooldown > 0;
+    if (recharging2 !== lastDashP2Recharging) {
+      lastDashP2Recharging = recharging2;
+      dashBtnP2.classList.toggle('recharging', recharging2);
+    }
+  }
 
   // Strict Single-Banner Rule: NEVER stack #evo-toast and #event-banner at the same time!
   if (state.evolutionBannerTimer > 0) {
@@ -720,7 +862,8 @@ window.__CHOMP__ = {
     atlasRealmIdx = Math.max(0, Math.min(REALMS.length - 1, realmIdx));
     if (atlasOpen) renderAtlas();
   },
-  start: beginPlay,
+  setMode: (mode) => setSelectedMode(mode),
+  start: (mode) => beginPlay(mode),
   openAtlas,
   closeAtlas,
   setStage: (idx) => {
@@ -792,6 +935,9 @@ window.__CHOMP__ = {
 };
 
 const params = new URLSearchParams(window.location.search);
+if (params.has('mode')) {
+  setSelectedMode(params.get('mode'));
+}
 if (params.get('autostart') === '1') {
   beginPlay();
   if (params.has('stage')) {

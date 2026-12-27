@@ -191,6 +191,7 @@ function createGimmickObject(state, kind, x, y, index, dirAngle = 0) {
  */
 export function stepGimmicks(state, dt, helpers) {
   const {
+    getActivePlayers,
     getPlayerVisualRadius,
     isEntityEdible,
     spawnShockwave,
@@ -201,14 +202,18 @@ export function stepGimmicks(state, dt, helpers) {
   } = helpers;
 
   if (!state.gimmicks || state.gimmicks.length === 0) return;
-  const player = state.player;
+  const players = getActivePlayers ? getActivePlayers(state) : [state.player];
   const pVisR = getPlayerVisualRadius(state);
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  const realmId = stage.realmId || stage.biome || 'reef';
 
-  if (player.gimmickBoostTimer > 0) {
-    player.gimmickBoostTimer = Math.max(0, player.gimmickBoostTimer - dt);
-  }
-  if (player.iceGlideTimer > 0) {
-    player.iceGlideTimer = Math.max(0, player.iceGlideTimer - dt);
+  for (const p of players) {
+    if (p.gimmickBoostTimer > 0) {
+      p.gimmickBoostTimer = Math.max(0, p.gimmickBoostTimer - dt);
+    }
+    if (p.iceGlideTimer > 0) {
+      p.iceGlideTimer = Math.max(0, p.iceGlideTimer - dt);
+    }
   }
 
   for (const g of state.gimmicks) {
@@ -217,21 +222,12 @@ export function stepGimmicks(state, dt, helpers) {
     if (g.triggerAnim > 0) g.triggerAnim = Math.max(0, g.triggerAnim - dt * 2.4);
     if (g.pearlTimer > 0) g.pearlTimer = Math.max(0, g.pearlTimer - dt);
 
-    const dx = player.x - g.x;
-    const dy = player.y - g.y;
-    const dist = Math.hypot(dx, dy) || 0.001;
-
     // 1. Directional Stream / Strip Toys (Wheels Boost Strip, Reef Updraft, World Compass Current, Ice Glide)
     if (g.kind === 'speed_strip' || g.kind === 'reef_current' || g.kind === 'ocean_current' || g.kind === 'ice_glide') {
-      // Transform player position into strip local coordinates
       const cosA = Math.cos(-g.angle);
       const sinA = Math.sin(-g.angle);
-      const lx = dx * cosA - dy * sinA;
-      const ly = dx * sinA + dy * cosA;
       const halfL = g.length * 0.5 + pVisR * 0.55;
       const halfW = g.width * 0.5 + pVisR * 0.55;
-      const inside = Math.abs(lx) <= halfL && Math.abs(ly) <= halfW;
-
       const dirX = Math.cos(g.angle);
       const dirY = Math.sin(g.angle);
 
@@ -246,7 +242,13 @@ export function stepGimmicks(state, dt, helpers) {
         }
       }
 
-      if (inside) {
+      for (const player of players) {
+        const dx = player.x - g.x;
+        const dy = player.y - g.y;
+        const lx = dx * cosA - dy * sinA;
+        const ly = dx * sinA + dy * cosA;
+        const inside = Math.abs(lx) <= halfL && Math.abs(ly) <= halfW;
+        if (!inside) continue;
         if (g.kind === 'speed_strip') {
           player.vx += dirX * 920 * dt;
           player.vy += dirY * 920 * dt;
@@ -282,7 +284,7 @@ export function stepGimmicks(state, dt, helpers) {
               life: 0.65,
             });
             addPopup(state, g.x, g.y - 34, '⚡', '#fde047', 1.35);
-            state.tickEvents.push({ type: 'gimmick_boost', kind: g.kind });
+            state.tickEvents.push({ type: 'gimmick_boost', kind: g.kind, realmId });
           } else if (g.kind === 'reef_current') {
             player.vx = dirX * 420;
             player.vy = dirY * 420;
@@ -305,7 +307,7 @@ export function stepGimmicks(state, dt, helpers) {
               spawnSpecial(state, 'bonus_pearl', px, py);
             }
             addPopup(state, g.x, g.y - 36, '🫧', '#5ef2ff', 1.3);
-            state.tickEvents.push({ type: 'gimmick_current', kind: g.kind });
+            state.tickEvents.push({ type: 'gimmick_current', kind: g.kind, realmId });
           } else if (g.kind === 'ocean_current') {
             player.vx = dirX * 480;
             player.vy = dirY * 480;
@@ -319,7 +321,7 @@ export function stepGimmicks(state, dt, helpers) {
               life: 0.72,
             });
             addPopup(state, g.x, g.y - 34, '🧭', '#fde047', 1.3);
-            state.tickEvents.push({ type: 'gimmick_current', kind: g.kind });
+            state.tickEvents.push({ type: 'gimmick_current', kind: g.kind, realmId });
           } else if (g.kind === 'ice_glide') {
             player.vx = dirX * 500;
             player.vy = dirY * 500;
@@ -333,7 +335,7 @@ export function stepGimmicks(state, dt, helpers) {
               life: 0.65,
             });
             addPopup(state, g.x, g.y - 34, '❄️', '#bae6fd', 1.3);
-            state.tickEvents.push({ type: 'gimmick_glide', kind: g.kind });
+            state.tickEvents.push({ type: 'gimmick_glide', kind: g.kind, realmId });
           }
         }
       }
@@ -343,7 +345,11 @@ export function stepGimmicks(state, dt, helpers) {
     // 2. Bouncy Toys (Living Room Quilted Cushion, Micro Dew Trampoline, Sky Cloud Trampoline, Ice Rink Bumper)
     if (g.kind === 'bouncy_cushion' || g.kind === 'dew_trampoline' || g.kind === 'cloud_trampoline' || g.kind === 'rink_bumper') {
       const hitDist = pVisR * 0.9 + g.radius * 0.92;
-      if (dist < hitDist && g.cooldown <= 0) {
+      for (const player of players) {
+        const dx = player.x - g.x;
+        const dy = player.y - g.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        if (dist < hitDist && g.cooldown <= 0) {
         g.cooldown = 0.52;
         g.triggerAnim = 1.0;
         const nx = dx / dist;
@@ -406,7 +412,8 @@ export function stepGimmicks(state, dt, helpers) {
           addPopup(state, g.x, g.y - 32, '💧', '#5ef2ff', 1.3);
         }
 
-        state.tickEvents.push({ type: 'gimmick_boing', kind: g.kind });
+        state.tickEvents.push({ type: 'gimmick_boing', kind: g.kind, realmId });
+        }
       }
       continue;
     }
@@ -433,7 +440,11 @@ export function stepGimmicks(state, dt, helpers) {
         }
       }
 
-      if (dist < g.radius + pVisR * 0.6) {
+      for (const player of players) {
+        const dx = player.x - g.x;
+        const dy = player.y - g.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        if (dist < g.radius + pVisR * 0.6) {
         // Gentle orbital slingshot swirl on player!
         const nx = dx / dist;
         const ny = dy / dist;
@@ -461,7 +472,7 @@ export function stepGimmicks(state, dt, helpers) {
               life: 0.85,
             });
             addPopup(state, g.x, g.y - 38, '✨', '#fde047', 1.35);
-            state.tickEvents.push({ type: 'gimmick_sizzle', kind: g.kind });
+            state.tickEvents.push({ type: 'gimmick_sizzle', kind: g.kind, realmId });
           } else {
             spawnShockwave(state, g.x, g.y, g.radius * 2.2, '#d946ef', 6);
             emitParticles(state, g.x, g.y, 20, ['#ff9e3d', '#d946ef', '#38f8ff', '#fde047'], {
@@ -473,8 +484,9 @@ export function stepGimmicks(state, dt, helpers) {
               life: 0.85,
             });
             addPopup(state, g.x, g.y - 40, '🌀', '#fde047', 1.35);
-            state.tickEvents.push({ type: 'gimmick_swirl', kind: g.kind });
+            state.tickEvents.push({ type: 'gimmick_swirl', kind: g.kind, realmId });
           }
+        }
         }
       }
       continue;
@@ -482,7 +494,11 @@ export function stepGimmicks(state, dt, helpers) {
 
     // 4. Warp-Star Slingshot Rings (Cosmos Star Ocean)
     if (g.kind === 'warp_ring') {
-      if (dist < g.radius + pVisR * 0.6 && g.cooldown <= 0) {
+      for (const player of players) {
+        const dx = player.x - g.x;
+        const dy = player.y - g.y;
+        const dist = Math.hypot(dx, dy) || 0.001;
+        if (dist < g.radius + pVisR * 0.6 && g.cooldown <= 0) {
         g.cooldown = 0.62;
         g.triggerAnim = 1.0;
         const dirX = Math.cos(g.angle);
@@ -503,7 +519,8 @@ export function stepGimmicks(state, dt, helpers) {
           life: 0.78,
         });
         addPopup(state, g.x, g.y - 36, '🚀', '#38f8ff', 1.35);
-        state.tickEvents.push({ type: 'gimmick_boost', kind: g.kind });
+        state.tickEvents.push({ type: 'gimmick_boost', kind: g.kind, realmId });
+        }
       }
     }
   }

@@ -1060,16 +1060,28 @@ export function drawExtendedHero(ctx, shape, r, t, wag, mouth, isRainbow, eyeInf
 
     // --- REALM 7: SKY BREACH & CLOUD KINGDOM ---
     case 'puff_cloud': {
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#7dd3fc';
-      ctx.lineWidth = Math.max(2.4, r * 0.09);
+      // Painterly sunset-kissed fluffy storybook cloud hero!
       const puffs = [[-0.68, 0.14, 0.54], [0.68, 0.14, 0.54], [-0.28, -0.32, 0.62], [0.32, -0.28, 0.6], [0, 0.18, 0.64]];
+      ctx.fillStyle = 'rgba(157, 78, 128, 0.28)';
+      for (const [px, py, pr] of puffs) {
+        ctx.beginPath(); ctx.arc(px * r, (py + 0.09) * r, pr * r, 0, Math.PI * 2); ctx.fill();
+      }
+      const cg = ctx.createLinearGradient(0, -r * 0.9, 0, r * 0.8);
+      cg.addColorStop(0, '#fffef7');
+      cg.addColorStop(0.55, '#ffedd5');
+      cg.addColorStop(1, '#fbcfe8');
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = Math.max(2.4, r * 0.08);
       for (const [px, py, pr] of puffs) {
         ctx.beginPath(); ctx.arc(px * r, py * r, pr * r, 0, Math.PI * 2); ctx.stroke();
       }
       for (const [px, py, pr] of puffs) {
         ctx.beginPath(); ctx.arc(px * r, py * r, pr * r, 0, Math.PI * 2); ctx.fill();
       }
+      // Rosy storybook cheeks
+      ctx.fillStyle = 'rgba(251, 113, 133, 0.48)';
+      ctx.beginPath(); ctx.arc(-r * 0.44, r * 0.16, r * 0.14, 0, Math.PI * 2); ctx.arc(r * 0.52, r * 0.16, r * 0.14, 0, Math.PI * 2); ctx.fill();
       drawExpressiveEye(ctx, -r * 0.22, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
       drawExpressiveEye(ctx, r * 0.32, -r * 0.08, r * 0.24, '#0f172a', eyeInfo);
       drawCuteMouth(ctx, r * 0.06, r * 0.32, r * 0.26, mouth, '#0284c7');
@@ -1503,17 +1515,24 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
 
   switch (e.shape) {
     case 'dew_drop': {
-      const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, 2, 0, 0, r);
+      // Painterly glistening botanical dewdrop with caustic inner glow & cute sparkling eyes!
+      const g = ctx.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.06, 0, r * 0.08, r * 0.96);
       g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.6, c1);
-      g.addColorStop(1, c2);
+      g.addColorStop(0.35, c1);
+      g.addColorStop(0.78, c2);
+      g.addColorStop(1, '#075985');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(224,255,255,0.92)';
+      ctx.lineWidth = 2.2;
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.3, -r * 0.32, r * 0.26, r * 0.13, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      drawExpressiveEye(ctx, r * 0.26, -r * 0.05, r * 0.18, '#0f172a', npcEye);
       return true;
     }
     case 'snail': {
@@ -2205,48 +2224,54 @@ export function drawExtendedNpc(ctx, e, r, t, wag, dangerous, npcEye, helpers) {
       return true;
     }
     case 'cloud_obj': {
-      ctx.fillStyle = c1;
-      ctx.beginPath(); ctx.arc(-r * 0.45, r * 0.1, r * 0.48, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(0, -r * 0.18, r * 0.56, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(r * 0.48, r * 0.1, r * 0.46, 0, Math.PI * 2); ctx.fill();
+      const cg = ctx.createLinearGradient(0, -r * 0.7, 0, r * 0.6);
+      cg.addColorStop(0, '#fffef7'); cg.addColorStop(0.6, '#ffedd5'); cg.addColorStop(1, '#fbcfe8');
+      ctx.fillStyle = cg;
+      ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(-r * 0.45, r * 0.1, r * 0.48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -r * 0.18, r * 0.56, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(r * 0.48, r * 0.1, r * 0.46, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       return true;
     }
     case 'plane_obj': {
-      // Sculpted toy airplane with swept wings, tail fin & glowing cockpit!
-      ctx.fillStyle = c2;
+      // Painterly shaded fallback toy airplane with warm specular highlights, ink contour & propeller!
+      const wingG = ctx.createLinearGradient(0, -r, 0, r);
+      wingG.addColorStop(0, '#fef08a'); wingG.addColorStop(0.5, c2); wingG.addColorStop(1, '#b45309');
+      ctx.fillStyle = wingG;
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.7)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(-r * 0.15, -r * 0.15);
       ctx.lineTo(-r * 0.58, -r * 0.96);
       ctx.lineTo(r * 0.08, -r * 0.96);
       ctx.lineTo(r * 0.32, -r * 0.15);
       ctx.closePath();
-      ctx.fill();
-      // Tail stabilizer
+      ctx.fill(); ctx.stroke();
       ctx.beginPath();
       ctx.moveTo(-r * 0.92, -r * 0.1);
       ctx.lineTo(-r * 1.24, -r * 0.62);
       ctx.lineTo(-r * 0.72, -r * 0.1);
       ctx.closePath();
-      ctx.fill();
-      // Fuselage
-      ctx.fillStyle = c1;
+      ctx.fill(); ctx.stroke();
+      const bodyG = ctx.createLinearGradient(0, -r * 0.4, 0, r * 0.4);
+      bodyG.addColorStop(0, '#ffffff'); bodyG.addColorStop(0.45, c1); bodyG.addColorStop(1, '#475569');
+      ctx.fillStyle = bodyG;
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.22, r * 0.36, 0, 0, Math.PI * 2);
-      ctx.fill();
-      // Cockpit window
+      ctx.ellipse(0, 0, r * 1.22, r * 0.38, 0, 0, Math.PI * 2);
+      ctx.fill(); ctx.stroke();
       ctx.fillStyle = '#38bdf8';
       ctx.beginPath();
       ctx.ellipse(r * 0.58, -r * 0.1, r * 0.32, r * 0.16, 0.15, 0, Math.PI * 2);
-      ctx.fill();
-      // Lower wing
-      ctx.fillStyle = c2;
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = wingG;
       ctx.beginPath();
       ctx.moveTo(-r * 0.1, r * 0.1);
       ctx.lineTo(-r * 0.45, r * 0.78);
       ctx.lineTo(r * 0.15, r * 0.78);
       ctx.lineTo(r * 0.35, r * 0.1);
       ctx.closePath();
-      ctx.fill();
+      ctx.fill(); ctx.stroke();
       return true;
     }
     case 'castle_obj': {

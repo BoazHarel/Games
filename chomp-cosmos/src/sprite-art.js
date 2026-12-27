@@ -14,6 +14,11 @@ export const SPRITE_KEYS = [
   // Micro & Coral Reef + Helpers (Pixar Illustrated)
   'waterdrop',
   'water_bear',
+  'amoeba_hero',
+  'pond_goldfish',
+  'pond_snail',
+  'tadpole',
+  'brine_shrimp',
   'reef_fish',
   'reef_minnow',
   'reef_seahorse',
@@ -25,6 +30,14 @@ export const SPRITE_KEYS = [
   'crab',
   'helper_dolphin',
   'helper_drone',
+
+  // Sky Breach & Cloud Kingdom (Pixar Storybook Illustrated)
+  'sky_dragon',
+  'biplane',
+  'jumbo_jet',
+  'ufo',
+  'hot_air_balloon',
+  'sky_castle',
 
   // Wheels / Vehicles / City Top-Down
   'tricycle',
@@ -92,12 +105,15 @@ export const SPRITE_KEYS = [
 // Map heroShape -> { key, scale, topDownRotate? }
 export const HERO_SPRITE_MAP = {
   waterdrop: { key: 'waterdrop', scale: 2.35 },
+  microbe: { key: 'amoeba_hero', scale: 2.45 },
   water_bear: { key: 'water_bear', scale: 2.45 },
+  pond_goldfish: { key: 'pond_goldfish', scale: 2.6 },
   reef_fish: { key: 'reef_fish', scale: 2.5 },
   puffer_hero: { key: 'puffer_hero', scale: 2.4 },
   turtle_hero: { key: 'turtle_hero', scale: 2.65 },
   ocean_shark: { key: 'ocean_shark', scale: 2.8 },
   abyss_dragon: { key: 'abyss_dragon', scale: 2.85 },
+  sky_dragon: { key: 'sky_dragon', scale: 2.95 },
 
   dust_bunny: { key: 'dust_bunny', scale: 2.4 },
   toy_duck: { key: 'rubber_duck', scale: 2.4 },
@@ -129,6 +145,10 @@ export const HERO_SPRITE_MAP = {
 
 // Map NPC speciesId (priority) -> { key, scale, topDownRotate? }
 export const NPC_SPECIES_SPRITE_MAP = {
+  amoeba: { key: 'amoeba_hero', scale: 2.35 },
+  brine_shrimp: { key: 'brine_shrimp', scale: 2.45 },
+  pond_snail: { key: 'pond_snail', scale: 2.4 },
+  tadpole: { key: 'tadpole', scale: 2.55 },
   minnow_fry: { key: 'reef_minnow', scale: 2.45 },
   neon_tetra: { key: 'reef_minnow', scale: 2.45 },
   sardine: { key: 'reef_minnow', scale: 2.5 },
@@ -178,6 +198,13 @@ export const NPC_SPECIES_SPRITE_MAP = {
   canada_npc: { key: 'canada_map', scale: 3.4 },
   australia_npc: { key: 'mega_island_continent', scale: 3.2 },
   russia_npc: { key: 'giant_russia', scale: 3.65 },
+
+  // Sky Breach & Cloud Kingdom (Pixar Storybook Illustrated!)
+  hot_air_balloon: { key: 'hot_air_balloon', scale: 2.65 },
+  biplane: { key: 'biplane', scale: 2.75 },
+  jumbo_jet: { key: 'jumbo_jet', scale: 2.85 },
+  sky_castle: { key: 'sky_castle', scale: 2.85 },
+  ufo: { key: 'ufo', scale: 2.75 },
 };
 
 const spriteImages = new Map();
@@ -311,7 +338,29 @@ export function drawIllustratedSprite(ctx, key, drawSize, t, opts = {}) {
       ctx.arc(rx * drawSize, ry * drawSize, drawSize * 0.11, t * 14, t * 14 + Math.PI * 1.2);
       ctx.stroke();
     }
-  } else if (key === 'treasure_chest' || key === 'vatican_city') {
+  } else if (key === 'ufo') {
+    // Twinkling rainbow jewel lights & subtle shimmering tractor-beam aura under the UFO!
+    const pulse = 0.45 + Math.sin(t * 10 + (opts.phase || 0)) * 0.35;
+    const bg = ctx.createRadialGradient(0, drawSize * 0.24, 2, 0, drawSize * 0.32, drawSize * 0.24);
+    bg.addColorStop(0, `rgba(103, 232, 249, ${pulse * 0.55})`);
+    bg.addColorStop(1, 'rgba(103, 232, 249, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(0, drawSize * 0.3, drawSize * 0.24, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (key === 'sky_dragon') {
+    // Warm sunlit golden sparkle trailing off the Sky Dragon's feathered sunset wings!
+    const glint = 0.45 + Math.sin(t * 8 + (opts.phase || 0)) * 0.42;
+    const gx = -drawSize * 0.16 + Math.cos(t * 3) * drawSize * 0.05;
+    const gy = -drawSize * 0.14 + Math.sin(t * 4) * drawSize * 0.05;
+    ctx.strokeStyle = `rgba(255, 250, 200, ${glint})`;
+    ctx.lineWidth = 2.2;
+    const len = drawSize * 0.075;
+    ctx.beginPath();
+    ctx.moveTo(gx - len, gy); ctx.lineTo(gx + len, gy);
+    ctx.moveTo(gx, gy - len); ctx.lineTo(gx, gy + len);
+    ctx.stroke();
+  } else if (key === 'treasure_chest' || key === 'vatican_city' || key === 'sky_castle') {
     // Twinkling golden glints!
     const glint = 0.45 + Math.sin(t * 7 + (opts.phase || 0)) * 0.45;
     ctx.fillStyle = `rgba(255, 252, 215, ${glint})`;

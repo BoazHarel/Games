@@ -9,7 +9,7 @@
  */
 
 import { REALMS, STAGES } from './stages.js';
-import { getPlayerVisualRadius, isEntityEdible, isEntityDangerous } from './sim.js';
+import { getActivePlayers, getPlayerVisualRadius, isEntityEdible, isEntityDangerous } from './sim.js';
 import { areSpritesLoaded } from './sprite-art.js';
 import {
   drawPlayerCreature,
@@ -205,8 +205,11 @@ export function createRenderer(canvas) {
     // 6. Expanding Cinematic Shockwaves
     drawShockwaves(ctx, state);
 
-    // 7. Custom Cosmetic Swim / Stardust / Rainbow Trail
-    drawPlayerTrail(ctx, state, stage);
+    // 7. Custom Cosmetic Swim / Stardust / Rainbow Trail (both brothers in Co-op!)
+    drawPlayerTrail(ctx, state, stage, state.player);
+    if (state.player2) {
+      drawPlayerTrail(ctx, state, stage, state.player2);
+    }
 
     // 8. Special Interactive Surprises (Treasure Chests, Clams, Comet Rings, Supernova Stars, Pearls)
     for (const sp of state.specials) {
@@ -241,28 +244,51 @@ export function createRenderer(canvas) {
       }
     }
 
-    // 11. Hero Player Character (56 Bespoke Forms + Wearable Hats!)
-    const pVisR = getPlayerVisualRadius(state);
-    drawPlayerCreature(ctx, state, state.player.x, state.player.y, pVisR);
-
-    // 12. Juicy Particles & Popups
+    // 10b. Juicy Particles rendered BEHIND active players so bursts NEVER hide creatures, halos, crowns or badges!
     drawParticles(ctx, state);
+
+    // 11. Hero Player Character(s) (56 Bespoke Forms + Wearable Hats + Co-op Halos!)
+    const pVisR = getPlayerVisualRadius(state);
+    if (state.isCoop && state.player2 && ((state.player.highFiveTimer || 0) > 0 || (state.highFiveFlash || 0) > 0)) {
+      drawHighFiveSparkleLink(ctx, state.player, state.player2, t, state.highFiveFlash || 0);
+    }
+    drawPlayerCreature(ctx, state, state.player.x, state.player.y, pVisR, state.player);
+    if (state.player2) {
+      drawPlayerCreature(ctx, state, state.player2.x, state.player2.y, pVisR, state.player2);
+    }
+
+    // 12. Floating Popups (auto-cleared above player crowns so labels never cover a brother!)
     drawPopups(ctx, state);
 
-    // 13. Subtle Shimmering Touch/Pointer Ripple Guide
+    // 13. Subtle Shimmering Touch/Pointer Ripple Guides (Color-coded per brother in Co-op!)
     if (state.phase === 'playing' && state.input.pointerActive) {
       const wx = state.camera.x + (state.input.pointerScreenX - width * 0.5) / state.camera.zoom;
       const wy = state.camera.y + (state.input.pointerScreenY - height * 0.5) / state.camera.zoom;
       const r = 15 + Math.sin(t * 8) * 4;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.68)';
-      ctx.lineWidth = 2.6;
+      ctx.strokeStyle = state.isCoop ? 'rgba(253, 224, 71, 0.85)' : 'rgba(255, 255, 255, 0.68)';
+      ctx.lineWidth = 2.8;
       ctx.beginPath();
       ctx.arc(wx, wy, r, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = 'rgba(94, 242, 255, 0.45)';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = 'rgba(56, 248, 255, 0.62)';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(wx, wy, r * 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (state.phase === 'playing' && state.isCoop && state.input2?.pointerActive) {
+      const wx2 = state.camera.x + (state.input2.pointerScreenX - width * 0.5) / state.camera.zoom;
+      const wy2 = state.camera.y + (state.input2.pointerScreenY - height * 0.5) / state.camera.zoom;
+      const r2 = 15 + Math.cos(t * 8) * 4;
+      ctx.strokeStyle = 'rgba(255, 123, 84, 0.88)';
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.arc(wx2, wy2, r2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255, 82, 217, 0.65)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(wx2, wy2, r2 * 1.5, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -790,52 +816,53 @@ function drawEvolutionPortalBurst(ctx, state, t) {
   if (!cin) return;
   const frac = Math.max(0, Math.min(1, cin.timer / cin.maxTimer));
   const inv = 1 - frac;
-  const px = state.player.x;
-  const py = state.player.y;
   const baseR = getPlayerVisualRadius(state);
+  const players = getActivePlayers(state);
 
-  ctx.save();
-  ctx.translate(px, py);
+  for (const p of players) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
 
-  // Swirling dimensional realm-portal ring expanding from the hero!
-  const portalR = baseR * (1.25 + inv * (cin.isRealmChange ? 3.2 : 2.1));
-  const pg = ctx.createRadialGradient(0, 0, baseR * 0.45, 0, 0, portalR);
-  pg.addColorStop(0, `rgba(255, 255, 255, ${frac * 0.55})`);
-  pg.addColorStop(0.45, `${cin.accent}88`);
-  pg.addColorStop(0.78, `${cin.accentAlt}55`);
-  pg.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = pg;
-  ctx.beginPath();
-  ctx.arc(0, 0, portalR, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Golden starburst rays spinning behind the newly evolved hero!
-  const rayCount = cin.isRealmChange ? 14 : 10;
-  ctx.rotate(t * (cin.isRealmChange ? 2.4 : 1.7));
-  for (let i = 0; i < rayCount; i++) {
-    const a = (i / rayCount) * Math.PI * 2;
-    ctx.fillStyle = i % 2 === 0
-      ? `rgba(255, 240, 130, ${frac * 0.42})`
-      : `rgba(103, 232, 249, ${frac * 0.34})`;
+    // Swirling dimensional realm-portal ring expanding cleanly behind each hero!
+    const portalR = baseR * (1.25 + inv * (cin.isRealmChange ? 2.6 : 1.85));
+    const pg = ctx.createRadialGradient(0, 0, baseR * 0.55, 0, 0, portalR);
+    pg.addColorStop(0, `rgba(255, 255, 255, ${frac * 0.36})`);
+    pg.addColorStop(0.48, `${cin.accent}66`);
+    pg.addColorStop(0.78, `${cin.accentAlt}44`);
+    pg.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = pg;
     ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(Math.cos(a - 0.11) * portalR * 1.15, Math.sin(a - 0.11) * portalR * 1.15);
-    ctx.lineTo(Math.cos(a + 0.11) * portalR * 1.15, Math.sin(a + 0.11) * portalR * 1.15);
-    ctx.closePath();
+    ctx.arc(0, 0, portalR, 0, Math.PI * 2);
     ctx.fill();
-  }
 
-  // Prismatic portal swirl arcs on realm transition!
-  if (cin.isRealmChange) {
-    for (let ring = 0; ring < 3; ring++) {
-      ctx.strokeStyle = ring === 0 ? `rgba(255, 230, 109, ${frac * 0.9})` : ring === 1 ? `rgba(56, 248, 255, ${frac * 0.85})` : `rgba(255, 82, 217, ${frac * 0.8})`;
-      ctx.lineWidth = (6 - ring) * frac + 2;
+    // Golden starburst rays spinning behind the newly evolved hero!
+    const rayCount = cin.isRealmChange ? 12 : 8;
+    ctx.rotate(t * (cin.isRealmChange ? 2.2 : 1.6));
+    for (let i = 0; i < rayCount; i++) {
+      const a = (i / rayCount) * Math.PI * 2;
+      ctx.fillStyle = i % 2 === 0
+        ? `rgba(255, 240, 130, ${frac * 0.34})`
+        : `rgba(103, 232, 249, ${frac * 0.28})`;
       ctx.beginPath();
-      ctx.arc(0, 0, portalR * (0.72 + ring * 0.16), t * 4 + ring * 1.4, t * 4 + ring * 1.4 + Math.PI * 1.35);
-      ctx.stroke();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a - 0.1) * portalR * 1.12, Math.sin(a - 0.1) * portalR * 1.12);
+      ctx.lineTo(Math.cos(a + 0.1) * portalR * 1.12, Math.sin(a + 0.1) * portalR * 1.12);
+      ctx.closePath();
+      ctx.fill();
     }
+
+    // Prismatic portal swirl arcs on realm transition!
+    if (cin.isRealmChange) {
+      for (let ring = 0; ring < 3; ring++) {
+        ctx.strokeStyle = ring === 0 ? `rgba(255, 230, 109, ${frac * 0.85})` : ring === 1 ? `rgba(56, 248, 255, ${frac * 0.8})` : `rgba(255, 82, 217, ${frac * 0.75})`;
+        ctx.lineWidth = (5 - ring) * frac + 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, portalR * (0.72 + ring * 0.15), t * 4 + ring * 1.4, t * 4 + ring * 1.4 + Math.PI * 1.35);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 function drawShockwaves(ctx, state) {
@@ -852,9 +879,35 @@ function drawShockwaves(ctx, state) {
   }
 }
 
-function drawPlayerTrail(ctx, state, stage) {
-  const trail = state.player.trail;
-  if (trail.length < 2) return;
+function drawHighFiveSparkleLink(ctx, p1, p2, t, flash) {
+  const dist = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+  if (dist > 520) return;
+  const alpha = Math.min(0.85, (1 - dist / 520) * 0.55 + flash * 0.55);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const grad = ctx.createLinearGradient(p1.x, p1.y, p2.x, p2.y);
+  grad.addColorStop(0, '#38f8ff');
+  grad.addColorStop(0.5, '#fde047');
+  grad.addColorStop(1, '#ff52d9');
+  ctx.strokeStyle = grad;
+  ctx.lineWidth = 4 + flash * 5;
+  ctx.setLineDash([12, 10]);
+  ctx.lineDashOffset = -t * 90;
+  ctx.beginPath();
+  ctx.moveTo(p1.x, p1.y);
+  ctx.lineTo(p2.x, p2.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const mx = (p1.x + p2.x) * 0.5;
+  const my = (p1.y + p2.y) * 0.5;
+  drawStarShape(ctx, mx, my, 10 + flash * 10, '#fde047');
+  ctx.restore();
+}
+
+function drawPlayerTrail(ctx, state, stage, playerObj = state.player) {
+  const trail = playerObj.trail;
+  if (!trail || trail.length < 2) return;
+  const isP2 = playerObj.playerNum === 2;
   const isRainbow = (state.feverTimer || 0) > 0 || state.activeEvent?.type === 'rainbow_rush' || state.selectedTrail === 'rainbow';
   const kind = state.selectedTrail || 'bubbles';
 
@@ -929,15 +982,17 @@ function drawPlayerTrail(ctx, state, stage) {
 
     ctx.fillStyle = isRainbow
       ? `hsla(${(state.time * 240 + i * 22) % 360}, 95%, 65%, ${frac * 0.45})`
-      : kind === 'neon'
+      : isP2
         ? `rgba(255, 82, 217, ${frac * 0.38})`
-        : kind === 'galaxy'
-          ? `rgba(192, 38, 211, ${frac * 0.4})`
-          : stage.isBlackHole
-            ? `rgba(255, 158, 61, ${frac * 0.3})`
-            : stage.isSpace
-              ? `rgba(192, 132, 252, ${frac * 0.32})`
-              : `rgba(148, 248, 255, ${frac * 0.28})`;
+        : kind === 'neon'
+          ? `rgba(255, 82, 217, ${frac * 0.38})`
+          : kind === 'galaxy'
+            ? `rgba(192, 38, 211, ${frac * 0.4})`
+            : stage.isBlackHole
+              ? `rgba(255, 158, 61, ${frac * 0.3})`
+              : stage.isSpace
+                ? `rgba(192, 132, 252, ${frac * 0.32})`
+                : `rgba(148, 248, 255, ${frac * 0.28})`;
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, pt.r * frac * 0.85, 0, Math.PI * 2);
     ctx.fill();
@@ -1003,6 +1058,19 @@ function drawParticles(ctx, state) {
       ctx.fill();
     } else if (p.kind === 'star') {
       drawStarShape(ctx, p.x, p.y, p.r * 1.28, p.color);
+    } else if (p.kind === 'heart') {
+      ctx.translate(p.x, p.y);
+      const s = p.r * 1.15;
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.72);
+      ctx.bezierCurveTo(-s * 1.1, s * 0.1, -s * 1.05, -s * 0.85, 0, -s * 0.22);
+      ctx.bezierCurveTo(s * 1.05, -s * 0.85, s * 1.1, s * 0.1, 0, s * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
     } else if (p.kind === 'coin') {
       ctx.translate(p.x, p.y);
       ctx.scale(Math.max(0.25, Math.abs(Math.cos(p.life * 10))), 1);
@@ -1029,8 +1097,18 @@ function drawParticles(ctx, state) {
 }
 
 function drawPopups(ctx, state) {
+  const players = getActivePlayers(state);
+  const pVisR = getPlayerVisualRadius(state);
+
   for (const pop of state.popups) {
     const alpha = Math.min(1, pop.life / (pop.maxLife * 0.45));
+    let drawY = pop.y;
+    // Keep floating score/combo/heart popups cleanly above every player's crown & halo!
+    for (const p of players) {
+      if (Math.abs(pop.x - p.x) < pVisR * 1.65 && drawY > p.y - pVisR * 1.85 && drawY < p.y + pVisR * 1.75) {
+        drawY = p.y - pVisR * 1.95;
+      }
+    }
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.font = `900 ${Math.round(24 * pop.scale)}px "Trebuchet MS", system-ui, sans-serif`;
@@ -1038,9 +1116,9 @@ function drawPopups(ctx, state) {
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 4;
     ctx.strokeStyle = 'rgba(6, 18, 44, 0.72)';
-    ctx.strokeText(pop.icon, pop.x, pop.y);
+    ctx.strokeText(pop.icon, pop.x, drawY);
     ctx.fillStyle = pop.color;
-    ctx.fillText(pop.icon, pop.x, pop.y);
+    ctx.fillText(pop.icon, pop.x, drawY);
     ctx.restore();
   }
 }
@@ -1060,21 +1138,21 @@ function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette) {
     ctx.restore();
   }
 
-  // Comic Zoom-Flash Radial Speed-Lines around viewport edges during Evolution Cinema!
+  // Comic Zoom-Flash Radial Speed-Lines framing the outer edges during Evolution Cinema (never slashing across players!)
   if (state.evoCinema && state.evoCinema.timer > 0) {
     const frac = Math.max(0, Math.min(1, state.evoCinema.timer / state.evoCinema.maxTimer));
     const cx = w * 0.5;
     const cy = h * 0.5;
     const maxD = Math.hypot(cx, cy) * 1.05;
-    const innerD = Math.min(w, h) * (0.34 + (1 - frac) * 0.14);
+    const innerD = Math.max(w * 0.34, Math.min(w, h) * (0.46 + (1 - frac) * 0.14));
     ctx.save();
-    for (let i = 0; i < 28; i++) {
-      const a = (i / 28) * Math.PI * 2 + (state.evoCinema.isRealmChange ? t * 0.6 : 0);
-      const lenBoost = (i % 3 === 0) ? 0.88 : 1.0;
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2 + (state.evoCinema.isRealmChange ? t * 0.6 : 0);
+      const lenBoost = (i % 3 === 0) ? 0.92 : 1.0;
       ctx.strokeStyle = i % 2 === 0
-        ? `rgba(255, 245, 175, ${frac * 0.55})`
-        : `rgba(103, 232, 249, ${frac * 0.42})`;
-      ctx.lineWidth = (i % 3 === 0 ? 5.5 : 3) * frac;
+        ? `rgba(255, 245, 175, ${frac * 0.36})`
+        : `rgba(103, 232, 249, ${frac * 0.28})`;
+      ctx.lineWidth = (i % 3 === 0 ? 4.5 : 2.5) * frac;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(cx + Math.cos(a) * innerD * lenBoost, cy + Math.sin(a) * innerD * lenBoost);

@@ -20,13 +20,16 @@ import {
 
 preloadSpriteArt();
 
-export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
-  const player = state.player;
+export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOverride = null) {
+  const player = playerOverride || state.player;
   const stage = STAGES[state.stageIndex] || STAGES[0];
   const heroShape = stage.heroShape || 'reef_fish';
   const t = state.time;
   const isFever = (state.feverTimer || 0) > 0;
   const isRainbow = state.activeEvent?.type === 'rainbow_rush' || isFever;
+  const isCoop = Boolean(state.isCoop && state.player2);
+  const isP2 = player.playerNum === 2;
+  const isHighFive = (player.highFiveTimer || 0) > 0;
 
   ctx.save();
   ctx.translate(screenX, screenY);
@@ -44,13 +47,57 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
     ctx.ellipse(0, visR * 0.88, visR * 0.92, visR * 0.28, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  const heroRim = ctx.createRadialGradient(0, 0, visR * 0.35, 0, 0, visR * 1.55);
-  heroRim.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-  heroRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = heroRim;
-  ctx.beginPath();
-  ctx.arc(0, 0, visR * 1.55, 0, Math.PI * 2);
-  ctx.fill();
+
+  // 2-Player Co-op Unmistakable Glowing Halo Ring (Gold/Cyan for P1, Coral/Magenta for P2!)
+  if (isCoop) {
+    const pulse = 1 + Math.sin(t * 5.2 + (isP2 ? Math.PI : 0)) * 0.05;
+    const haloR = visR * 1.48 * pulse;
+    const primary = isP2 ? '#ff52d9' : '#38f8ff';
+    const secondary = isP2 ? '#ff7b54' : '#fde047';
+    const haloGrad = ctx.createRadialGradient(0, 0, visR * 0.65, 0, 0, haloR * 1.25);
+    haloGrad.addColorStop(0, isP2 ? 'rgba(255, 82, 217, 0.28)' : 'rgba(56, 248, 255, 0.28)');
+    haloGrad.addColorStop(0.65, isP2 ? 'rgba(255, 123, 84, 0.16)' : 'rgba(253, 224, 71, 0.16)');
+    haloGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = haloGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloR * 1.25, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Crisp dual-tone outer halo ring
+    ctx.strokeStyle = primary;
+    ctx.lineWidth = isHighFive ? 5.2 : 4.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, haloR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Rotating accent dash ring for instant brother recognition!
+    ctx.save();
+    ctx.rotate(t * (isP2 ? -1.4 : 1.4));
+    ctx.strokeStyle = secondary;
+    ctx.lineWidth = 2.8;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.arc(0, 0, haloR + 5.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // High-Five Sparkle Boost orbiting hearts/stars!
+    if (isHighFive) {
+      for (let k = 0; k < 4; k++) {
+        const a = t * 5.8 + (k * Math.PI) / 2;
+        drawStarShape(ctx, Math.cos(a) * (haloR + 9), Math.sin(a) * (haloR + 9), 7.5, k % 2 === 0 ? '#fde047' : '#ff52d9');
+      }
+    }
+  } else {
+    const heroRim = ctx.createRadialGradient(0, 0, visR * 0.35, 0, 0, visR * 1.55);
+    heroRim.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
+    heroRim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = heroRim;
+    ctx.beginPath();
+    ctx.arc(0, 0, visR * 1.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   // Tactile multi-phase squash-and-stretch gulp + gentle swim breath!
   const chompPulse = player.chompTimer > 0 ? Math.sin((player.chompTimer / 0.26) * Math.PI) : 0;
@@ -146,8 +193,10 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
     });
     ctx.restore();
 
-    // Wearable hat positioned neatly above illustrated hero!
-    if (state.selectedHat && state.selectedHat !== 'none') {
+    // Wearable hat positioned neatly above illustrated hero! (Distinct coral-magenta buddy crown for P2 in Co-op!)
+    if (isCoop) {
+      drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, state.selectedHat);
+    } else if (state.selectedHat && state.selectedHat !== 'none') {
       const hatY = -visR * 0.88;
       ctx.save();
       ctx.translate(0, hatY);
@@ -185,8 +234,13 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
 
   drawHeroByShape(ctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo);
 
-  // Draw chosen unlockable hat/accessory!
-  if (state.selectedHat && state.selectedHat !== 'none') {
+  // Draw chosen unlockable hat/accessory (or unmistakable Co-op P1/P2 crown + medallion badge!)
+  if (isCoop) {
+    ctx.save();
+    ctx.scale(isRadialHero ? 1 : player.facing, 1);
+    drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, state.selectedHat);
+    ctx.restore();
+  } else if (state.selectedHat && state.selectedHat !== 'none') {
     const hatX = isRadialHero ? 0 : visR * 0.26;
     const hatY = heroShape === 'glacier_mountain' || heroShape === 'birthday_cake' ? -visR * 1.18 : -visR * 0.84;
     ctx.save();
@@ -206,6 +260,78 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR) {
   }
   drawHeroChompReactions(ctx, player, visR, t, isFever);
 
+  ctx.restore();
+}
+
+function drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, selectedHat) {
+  const bob = Math.sin(t * 4.5 + (isP2 ? 2.0 : 0)) * 2.5;
+  const hatY = -visR * 0.98 + bob;
+  ctx.save();
+  ctx.translate(0, hatY);
+  ctx.rotate(Math.sin(t * 2.8 + (isP2 ? 1.5 : 0)) * 0.06);
+
+  if (isP2) {
+    // Player 2 (Coral-Magenta) Glossy Heart-Tiara Crown + Glowing '2' Medallion!
+    const s = visR * 0.54;
+    const g = ctx.createLinearGradient(0, -s * 0.9, 0, s * 0.2);
+    g.addColorStop(0, '#ffd6f5');
+    g.addColorStop(0.5, '#ff52d9');
+    g.addColorStop(1, '#e11d48');
+    ctx.fillStyle = g;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, s * 0.09);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.66, s * 0.14);
+    ctx.lineTo(-s * 0.78, -s * 0.58);
+    ctx.lineTo(-s * 0.28, -s * 0.22);
+    ctx.lineTo(0, -s * 0.86);
+    ctx.lineTo(s * 0.28, -s * 0.22);
+    ctx.lineTo(s * 0.78, -s * 0.58);
+    ctx.lineTo(s * 0.66, s * 0.14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Glowing golden heart gem in center
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, -s * 0.14, s * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Player 1 (Gold-Cyan) Crown (or chosen hat)
+    const hatToUse = selectedHat && selectedHat !== 'none' ? selectedHat : 'crown';
+    drawPlayerHat(ctx, hatToUse, visR * 0.54, t);
+  }
+  ctx.restore();
+
+  // Crisp glowing color-coded floating badge pill underneath the halo (cyan-gold ★1 vs coral-magenta ♥2)
+  const by = visR * 1.46;
+  const pillW = 24;
+  const pillH = 22;
+  ctx.save();
+  ctx.translate(0, by);
+  const bg = ctx.createLinearGradient(-pillW, -pillH * 0.5, pillW, pillH * 0.5);
+  if (isP2) {
+    bg.addColorStop(0, '#ff52d9');
+    bg.addColorStop(1, '#ff7b54');
+  } else {
+    bg.addColorStop(0, '#0ea5e9');
+    bg.addColorStop(1, '#f59e0b');
+  }
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(-pillW, -pillH * 0.5, pillW * 2, pillH, 11);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cute iconic symbol + bold digit ('★1' for P1, '♥2' for P2)
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 13px "Trebuchet MS", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(isP2 ? '♥2' : '★1', 0, 1);
   ctx.restore();
 }
 
@@ -1269,9 +1395,19 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t, isTopDown = false)
   switch (e.shape) {
     case 'diatom': {
       ctx.rotate(e.phase * 0.25);
-      const g = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r);
-      g.addColorStop(0, c3);
-      g.addColorStop(0.55, c1);
+      // Soft bioluminescent crystal halo
+      const halo = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 1.25);
+      halo.addColorStop(0, 'rgba(255, 250, 210, 0.55)');
+      halo.addColorStop(1, 'rgba(255, 250, 210, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.25, 0, Math.PI * 2);
+      ctx.fill();
+
+      const g = ctx.createRadialGradient(-r * 0.25, -r * 0.25, r * 0.08, 0, 0, r);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.35, c3);
+      g.addColorStop(0.7, c1);
       g.addColorStop(1, c2);
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -1284,12 +1420,21 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t, isTopDown = false)
       }
       ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 2.4;
       ctx.stroke();
-      ctx.fillStyle = c2;
+      // Faceted inner crystal star & specular drop
+      const coreG = ctx.createRadialGradient(-r * 0.1, -r * 0.1, 1, 0, 0, r * 0.46);
+      coreG.addColorStop(0, '#ffffff');
+      coreG.addColorStop(0.55, c2);
+      coreG.addColorStop(1, '#047857');
+      ctx.fillStyle = coreG;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 0.44, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.26, -r * 0.24, r * 0.22, r * 0.11, -0.5, 0, Math.PI * 2);
       ctx.fill();
       break;
     }
@@ -1321,13 +1466,32 @@ export function drawNpcCreature(ctx, e, edible, dangerous, t, isTopDown = false)
     }
     case 'paramecium':
     case 'shrimp': {
-      const g = ctx.createLinearGradient(-r, -r * 0.5, r, r * 0.5);
-      g.addColorStop(0, c2);
-      g.addColorStop(0.6, c1);
-      g.addColorStop(1, c3);
+      // Painterly translucent jewel-jelly body with shimmering cilia & glossy rim highlight!
+      ctx.strokeStyle = 'rgba(224, 255, 252, 0.72)';
+      ctx.lineWidth = 1.6;
+      for (let c = -3; c <= 3; c++) {
+        const cx = c * r * 0.28;
+        const sw = Math.sin(t * 14 + c) * 3;
+        ctx.beginPath();
+        ctx.moveTo(cx, -r * 0.52); ctx.lineTo(cx - 2, -r * 0.74 + sw);
+        ctx.moveTo(cx, r * 0.52); ctx.lineTo(cx - 2, r * 0.74 - sw);
+        ctx.stroke();
+      }
+      const g = ctx.createRadialGradient(r * 0.15, -r * 0.2, r * 0.08, 0, 0, r * 1.15);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.32, c3);
+      g.addColorStop(0.72, c1);
+      g.addColorStop(1, c2);
       ctx.fillStyle = g;
+      ctx.strokeStyle = 'rgba(15, 76, 92, 0.55)';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(0, 0, r * 1.15, r * 0.56, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.12, -r * 0.24, r * 0.56, r * 0.14, -0.1, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = c2;
       ctx.beginPath();

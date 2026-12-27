@@ -65,6 +65,12 @@
     <span id="evo-toast-num" class="toast-num">2/56</span>
   </div>
 
+  <!-- Bottom-Left Co-op Player 2 Turbo Dash Button (Only visible in 2-Player Co-op!) -->
+  <button id="btn-dash-p2" class="dash-btn dash-btn-p2 hidden" type="button" aria-label="Player 2 Turbo Dash">
+    <span id="dash-icon-p2" class="dash-icon"></span>
+    <span id="dash-ring-p2" class="dash-ring"></span>
+  </button>
+
   <!-- Bottom-Right Turbo Dash Button -->
   <button id="btn-dash" class="dash-btn hidden" type="button" aria-label="Turbo Dash">
     <span id="dash-icon" class="dash-icon"></span>
@@ -98,6 +104,7 @@
         <div class="mode-row" role="group" aria-label="Game mode">
           <button id="mode-adventure" class="mode-pill active" type="button" data-mode="adventure" aria-pressed="true" aria-label="Friendly Adventure Mode"></button>
           <button id="mode-turbo" class="mode-pill" type="button" data-mode="turbo" aria-pressed="false" aria-label="Turbo Mode"></button>
+          <button id="mode-coop" class="mode-pill mode-pill-coop" type="button" data-mode="coop" aria-pressed="false" aria-label="2-Player Brothers Co-op Mode"></button>
         </div>
 
         <button id="btn-play" class="play-btn" type="button" aria-label="Play"></button>

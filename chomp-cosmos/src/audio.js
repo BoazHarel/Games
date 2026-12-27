@@ -12,6 +12,19 @@
 
 import { STAGES } from './stages.js';
 
+export const REALM_SFX_PROFILES = {
+  micro:      { id: 'micro',      label: 'squishy micro bloop' },
+  reef:       { id: 'reef',       label: 'reef bubble pop' },
+  livingroom: { id: 'livingroom', label: 'vacuum whir-gulp' },
+  ice:        { id: 'ice',        label: 'hockey slapshot clack' },
+  wheels:     { id: 'wheels',     label: 'truck honk-vroom' },
+  kitchen:    { id: 'kitchen',    label: 'kitchen crunch-sizzle' },
+  world:      { id: 'world',      label: 'world map chime' },
+  sky:        { id: 'sky',        label: 'sky whoosh' },
+  cosmos:     { id: 'cosmos',     label: 'cosmic bass-twinkle' },
+  multiverse: { id: 'multiverse', label: 'multiverse reality-boing' },
+};
+
 const PENTATONIC = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 
 // Realm musical themes (frequencies in Hz)
@@ -98,10 +111,67 @@ export function createAudioEngine() {
   let masterGain = null;
   let musicGain = null;
   let sfxGain = null;
+  let noiseBuffer = null;
   let muted = false;
   let unlocked = false;
   let musicAccum = 0;
   let stepIndex = 0;
+
+  function ensureNoiseBuffer(ac) {
+    if (noiseBuffer) return noiseBuffer;
+    const len = Math.floor(ac.sampleRate * 0.45);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = Math.random() * 2 - 1;
+    }
+    noiseBuffer = buf;
+    return noiseBuffer;
+  }
+
+  function playNoise({
+    duration = 0.12,
+    gain = 0.12,
+    filterType = 'bandpass',
+    filterFreq = 1200,
+    endFilterFreq = null,
+    Q = 1.6,
+    delay = 0,
+    bus = 'sfx',
+  } = {}) {
+    if (muted) return;
+    const ac = ensureContext();
+    if (!ac || !masterGain) return;
+    const now = ac.currentTime + delay;
+    const src = ac.createBufferSource();
+    src.buffer = ensureNoiseBuffer(ac);
+
+    const filter = ac.createBiquadFilter();
+    filter.type = filterType;
+    filter.frequency.setValueAtTime(Math.max(40, filterFreq), now);
+    if (endFilterFreq != null) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, endFilterFreq), now + duration);
+    }
+    filter.Q.setValueAtTime(Q, now);
+
+    const g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(gain, now + Math.min(0.015, duration * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    const targetBus = bus === 'music' ? musicGain : sfxGain;
+    src.connect(filter);
+    filter.connect(g);
+    g.connect(targetBus);
+    src.start(now);
+    src.stop(now + duration + 0.03);
+  }
+
+  function resolveRealmId(ev) {
+    if (ev && ev.realmId && REALM_SFX_PROFILES[ev.realmId]) return ev.realmId;
+    if (ev && ev.stageIndex != null && STAGES[ev.stageIndex]) return STAGES[ev.stageIndex].realmId;
+    return 'reef';
+  }
 
   function ensureContext() {
     if (!unlocked) return null;
@@ -262,18 +332,176 @@ export function createAudioEngine() {
     stepIndex = (stepIndex + 1) % 64;
   }
 
+  function playRealmEatSfx(realmId, ev) {
+    const noteIdx = Math.min(PENTATONIC.length - 1, (ev.combo || 1) - 1);
+    const base = PENTATONIC[noteIdx] * (ev.stageIndex >= 40 ? 1.1 : 1.0);
+
+    switch (realmId) {
+      case 'micro':
+        // Squishy bubbly micro BLOOP-SQUELCH!
+        playTone(base * 0.58, { type: 'sine', duration: 0.12, gain: 0.18, endFreq: base * 1.95 });
+        playTone(base * 1.15, { type: 'sine', duration: 0.09, gain: 0.1, endFreq: base * 0.72, delay: 0.045 });
+        break;
+      case 'reef':
+        // Crisp underwater BUBBLE-POP + sunny marimba plip!
+        playTone(base * 0.68, { type: 'sine', duration: 0.08, gain: 0.17, endFreq: base * 2.1 });
+        playTone(base * 1.5, { type: 'triangle', duration: 0.11, gain: 0.1, delay: 0.03 });
+        break;
+      case 'livingroom':
+        // Silly Robot-Vacuum WHIR-GULP!
+        playNoise({ duration: 0.11, gain: 0.1, filterType: 'bandpass', filterFreq: 520, endFilterFreq: 1850, Q: 3.2 });
+        playTone(170, { type: 'sawtooth', duration: 0.12, gain: 0.08, endFreq: 420, filterFreq: 1100 });
+        playTone(base * 0.7, { type: 'sine', duration: 0.09, gain: 0.15, endFreq: base * 1.6, delay: 0.045 });
+        break;
+      case 'ice':
+        // Crisp Hockey SLAPSHOT CLACK + frosty crystal chime!
+        playNoise({ duration: 0.048, gain: 0.16, filterType: 'bandpass', filterFreq: 2100, Q: 2.2 });
+        playTone(base * 1.8, { type: 'sine', duration: 0.13, gain: 0.11, delay: 0.02 });
+        playTone(base * 2.4, { type: 'triangle', duration: 0.11, gain: 0.075, delay: 0.045 });
+        break;
+      case 'wheels':
+        // Hilarious Cartoon Truck HONK-VROOM!
+        playTone(118, { type: 'sawtooth', duration: 0.12, gain: 0.09, endFreq: 215, filterFreq: 680 });
+        playTone(base * 0.85, { type: 'sawtooth', duration: 0.1, gain: 0.07, delay: 0.03, filterFreq: 1500 });
+        playTone(base * 1.07, { type: 'square', duration: 0.09, gain: 0.048, delay: 0.03, filterFreq: 1400 });
+        break;
+      case 'kitchen':
+        // Crispy Cartoon CRUNCH + bubbly pan SIZZLE!
+        playNoise({ duration: 0.055, gain: 0.16, filterType: 'bandpass', filterFreq: 1550, Q: 1.5 });
+        playNoise({ duration: 0.09, gain: 0.09, filterType: 'highpass', filterFreq: 4200, delay: 0.04 });
+        playTone(base * 0.9, { type: 'triangle', duration: 0.08, gain: 0.12, endFreq: base * 1.45, delay: 0.02 });
+        break;
+      case 'world':
+        // Cheerful World-Map Xylophone CHIME!
+        playTone(base * 1.25, { type: 'triangle', duration: 0.11, gain: 0.14 });
+        playTone(base * 1.5, { type: 'sine', duration: 0.14, gain: 0.11, delay: 0.04 });
+        playTone(base * 2.0, { type: 'sine', duration: 0.16, gain: 0.08, delay: 0.08 });
+        break;
+      case 'sky':
+        // Breezy Sky WHOOSH + sunny harp sparkle!
+        playNoise({ duration: 0.13, gain: 0.09, filterType: 'bandpass', filterFreq: 750, endFilterFreq: 2400, Q: 2.0 });
+        playTone(base * 1.0, { type: 'triangle', duration: 0.12, gain: 0.13, endFreq: base * 1.65 });
+        playTone(base * 2.0, { type: 'sine', duration: 0.14, gain: 0.08, delay: 0.04 });
+        break;
+      case 'cosmos':
+        // Cosmic BASS-TWINKLE (deep warm sub-thump + celestial shimmer)!
+        playTone(92, { type: 'sine', duration: 0.16, gain: 0.18, endFreq: 52 });
+        playTone(base * 1.5, { type: 'sine', duration: 0.15, gain: 0.11, delay: 0.025 });
+        playTone(base * 2.25, { type: 'triangle', duration: 0.16, gain: 0.09, delay: 0.06 });
+        break;
+      case 'multiverse':
+      default:
+        // Wobbly Multiverse REALITY-GULP + prismatic bell!
+        playTone(110, { type: 'sine', duration: 0.18, gain: 0.17, endFreq: 65 });
+        playTone(base * 0.85, { type: 'triangle', duration: 0.14, gain: 0.11, endFreq: base * 2.1, delay: 0.02 });
+        playTone(base * 2.5, { type: 'sine', duration: 0.18, gain: 0.09, delay: 0.055 });
+        break;
+    }
+
+    if ((ev.combo || 0) >= 3 && (ev.combo || 0) % 3 === 0) {
+      playTone(base * 2.0, { type: 'sine', duration: 0.18, gain: 0.09, delay: 0.06 });
+    }
+  }
+
+  function playRealmDashSfx(realmId) {
+    switch (realmId) {
+      case 'micro':
+        playTone(260, { type: 'sine', duration: 0.19, gain: 0.16, endFreq: 860 });
+        playTone(540, { type: 'sine', duration: 0.12, gain: 0.1, endFreq: 1120, delay: 0.04 });
+        break;
+      case 'livingroom':
+        // Turbo Vacuum Zoom!
+        playNoise({ duration: 0.24, gain: 0.11, filterType: 'bandpass', filterFreq: 420, endFilterFreq: 2100, Q: 2.5 });
+        playTone(165, { type: 'sawtooth', duration: 0.24, gain: 0.09, endFreq: 540, filterFreq: 1300 });
+        break;
+      case 'ice':
+        // Hockey Skate Scrape + Slapshot Zip!
+        playNoise({ duration: 0.18, gain: 0.13, filterType: 'highpass', filterFreq: 2600, endFilterFreq: 4800 });
+        playTone(620, { type: 'triangle', duration: 0.16, gain: 0.12, endFreq: 1240 });
+        break;
+      case 'wheels':
+        // Monster Truck VROOOM + Cheeky Horn Toot!
+        playTone(95, { type: 'sawtooth', duration: 0.26, gain: 0.12, endFreq: 265, filterFreq: 850 });
+        playTone(392, { type: 'sawtooth', duration: 0.1, gain: 0.08, delay: 0.08, filterFreq: 1500 });
+        playTone(493.88, { type: 'sawtooth', duration: 0.1, gain: 0.075, delay: 0.08, filterFreq: 1500 });
+        break;
+      case 'kitchen':
+        // Sizzling Wok Swoosh!
+        playNoise({ duration: 0.22, gain: 0.12, filterType: 'highpass', filterFreq: 3200 });
+        playTone(310, { type: 'triangle', duration: 0.18, gain: 0.12, endFreq: 780 });
+        break;
+      case 'world':
+        // Compass Wind Whoosh + Travel Chime!
+        playNoise({ duration: 0.22, gain: 0.1, filterType: 'bandpass', filterFreq: 680, endFilterFreq: 1950 });
+        playTone(523.25, { type: 'triangle', duration: 0.15, gain: 0.11, endFreq: 783.99, delay: 0.03 });
+        break;
+      case 'sky':
+        // Jet Sky WHOOSH!
+        playNoise({ duration: 0.26, gain: 0.13, filterType: 'bandpass', filterFreq: 550, endFilterFreq: 2800, Q: 1.4 });
+        playTone(340, { type: 'sine', duration: 0.2, gain: 0.11, endFreq: 980, delay: 0.03 });
+        break;
+      case 'cosmos':
+      case 'multiverse':
+        // Sci-fi Warp Bass-Zwoom!
+        playTone(115, { type: 'sine', duration: 0.24, gain: 0.16, endFreq: 420 });
+        playTone(480, { type: 'triangle', duration: 0.2, gain: 0.11, endFreq: 1320, delay: 0.04 });
+        break;
+      case 'reef':
+      default:
+        playTone(190, { type: 'triangle', duration: 0.22, gain: 0.14, endFreq: 490 });
+        playTone(340, { type: 'sine', duration: 0.18, gain: 0.09, endFreq: 720, delay: 0.04 });
+        break;
+    }
+  }
+
+  function playRealmBounceSfx(realmId) {
+    switch (realmId) {
+      case 'micro':
+        // Squishy Jelly BOIOIOING!
+        playTone(190, { type: 'sine', duration: 0.28, gain: 0.18, endFreq: 620 });
+        playTone(440, { type: 'sine', duration: 0.16, gain: 0.11, endFreq: 260, delay: 0.09 });
+        break;
+      case 'wheels':
+        // Bouncy Cartoon Honk-Boing!
+        playTone(349.23, { type: 'sawtooth', duration: 0.11, gain: 0.085, filterFreq: 1500 });
+        playTone(440.0, { type: 'sawtooth', duration: 0.13, gain: 0.08, delay: 0.11, filterFreq: 1500 });
+        playTone(160, { type: 'sine', duration: 0.22, gain: 0.14, endFreq: 460 });
+        break;
+      case 'ice':
+        // Hockey Dasher-Board THWACK-BOING!
+        playNoise({ duration: 0.06, gain: 0.16, filterType: 'bandpass', filterFreq: 1650, Q: 2.0 });
+        playTone(210, { type: 'triangle', duration: 0.2, gain: 0.14, endFreq: 640, delay: 0.02 });
+        break;
+      case 'kitchen':
+        // Comical Pan BONG-SIZZLE!
+        playTone(280, { type: 'triangle', duration: 0.22, gain: 0.15, endFreq: 560 });
+        playNoise({ duration: 0.14, gain: 0.1, filterType: 'highpass', filterFreq: 3800, delay: 0.03 });
+        break;
+      case 'sky':
+        // Fluffy Cloud POOF-BOING!
+        playNoise({ duration: 0.14, gain: 0.11, filterType: 'lowpass', filterFreq: 1100 });
+        playTone(240, { type: 'sine', duration: 0.24, gain: 0.16, endFreq: 720, delay: 0.02 });
+        break;
+      case 'cosmos':
+      case 'multiverse':
+        // Cosmic Laser-Harp BWOING!
+        playTone(125, { type: 'sine', duration: 0.26, gain: 0.17, endFreq: 580 });
+        playTone(587.33, { type: 'triangle', duration: 0.2, gain: 0.11, endFreq: 1174.66, delay: 0.04 });
+        break;
+      default:
+        playTone(165, { type: 'sine', duration: 0.26, gain: 0.18, endFreq: 540 });
+        playTone(340, { type: 'triangle', duration: 0.2, gain: 0.12, endFreq: 720, delay: 0.05 });
+        break;
+    }
+  }
+
   function handleEvents(events) {
     if (muted || !events || events.length === 0) return;
     for (const ev of events) {
+      const realmId = resolveRealmId(ev);
       switch (ev.type) {
         case 'eat': {
-          const noteIdx = Math.min(PENTATONIC.length - 1, (ev.combo || 1) - 1);
-          const base = PENTATONIC[noteIdx] * (ev.stageIndex >= 5 ? 1.12 : 1.0);
-          playTone(base * 0.72, { type: 'sine', duration: 0.11, gain: 0.16, endFreq: base * 1.5 });
-          playTone(base * 1.5, { type: 'triangle', duration: 0.1, gain: 0.085, delay: 0.028 });
-          if ((ev.combo || 0) >= 3 && (ev.combo || 0) % 3 === 0) {
-            playTone(base * 2.0, { type: 'sine', duration: 0.18, gain: 0.09, delay: 0.05 });
-          }
+          playRealmEatSfx(realmId, ev);
           break;
         }
         case 'bubble_pop': {
@@ -282,11 +510,25 @@ export function createAudioEngine() {
           break;
         }
         case 'dash': {
-          playTone(190, { type: 'triangle', duration: 0.22, gain: 0.14, endFreq: 490 });
-          playTone(340, { type: 'sine', duration: 0.18, gain: 0.09, endFreq: 720, delay: 0.04 });
+          playRealmDashSfx(realmId);
+          break;
+        }
+        case 'high_five': {
+          // Joyful Brothers High-Five! Crisp clap + twin harmonizing gold/magenta sparkle chimes!
+          playNoise({ duration: 0.065, gain: 0.16, filterType: 'bandpass', filterFreq: 1750, Q: 1.4 });
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.22, gain: 0.13, delay: 0.02 + idx * 0.036 });
+          });
+          playTone(329.63, { type: 'sine', duration: 0.26, gain: 0.13, endFreq: 659.25, delay: 0.01 });
+          if (realmId === 'wheels') {
+            // Cheeky twin truck honk on a truck high-five!
+            playTone(440, { type: 'sawtooth', duration: 0.1, gain: 0.075, delay: 0.16, filterFreq: 1500 });
+            playTone(554.37, { type: 'sawtooth', duration: 0.12, gain: 0.075, delay: 0.16, filterFreq: 1500 });
+          }
           break;
         }
         case 'splash': {
+          playNoise({ duration: 0.18, gain: 0.11, filterType: 'bandpass', filterFreq: 1300, endFilterFreq: 650 });
           playTone(260, { type: 'sine', duration: 0.18, gain: 0.13, endFreq: 95 });
           playTone(460, { type: 'triangle', duration: 0.14, gain: 0.08, endFreq: 760, delay: 0.03 });
           break;
@@ -297,9 +539,7 @@ export function createAudioEngine() {
           break;
         }
         case 'puffer_bounce': {
-          // Comical bouncy trampoline BOING!
-          playTone(180, { type: 'sine', duration: 0.24, gain: 0.18, endFreq: 520 });
-          playTone(320, { type: 'triangle', duration: 0.18, gain: 0.1, endFreq: 680, delay: 0.04 });
+          playRealmBounceSfx(realmId);
           break;
         }
         case 'comet_whoosh': {
@@ -366,25 +606,31 @@ export function createAudioEngine() {
           break;
         }
         case 'gimmick_boost': {
-          // Roaring turbo speed-strip whoosh & sci-fi warp chime!
-          playTone(210, { type: 'sawtooth', duration: 0.24, gain: 0.1, endFreq: 760, filterFreq: 1800 });
-          playTone(523.25, { type: 'triangle', duration: 0.18, gain: 0.12, endFreq: 1046.5, delay: 0.04 });
+          // Realm-flavored roaring speed boost (Wheels honk-vroom vs Cosmos warp chime!)
+          if (realmId === 'wheels') {
+            playTone(105, { type: 'sawtooth', duration: 0.28, gain: 0.13, endFreq: 310, filterFreq: 1100 });
+            playTone(440, { type: 'sawtooth', duration: 0.1, gain: 0.08, delay: 0.05, filterFreq: 1600 });
+            playTone(554.37, { type: 'sawtooth', duration: 0.13, gain: 0.08, delay: 0.15, filterFreq: 1600 });
+          } else {
+            playTone(210, { type: 'sawtooth', duration: 0.24, gain: 0.1, endFreq: 760, filterFreq: 1800 });
+            playTone(523.25, { type: 'triangle', duration: 0.18, gain: 0.12, endFreq: 1046.5, delay: 0.04 });
+          }
           break;
         }
         case 'gimmick_boing': {
-          // Joyful springy cushion / trampoline BOING!
-          playTone(165, { type: 'sine', duration: 0.26, gain: 0.18, endFreq: 540 });
-          playTone(340, { type: 'triangle', duration: 0.2, gain: 0.12, endFreq: 720, delay: 0.05 });
+          playRealmBounceSfx(realmId);
           break;
         }
         case 'gimmick_current': {
-          // Bubbly sparkling water/ocean jet-stream whoosh!
+          // Bubbly sparkling water/ocean jet-stream whoosh + travel chime!
+          playNoise({ duration: 0.2, gain: 0.09, filterType: 'bandpass', filterFreq: 850, endFilterFreq: 2100 });
           playTone(320, { type: 'sine', duration: 0.22, gain: 0.14, endFreq: 680 });
           playTone(640, { type: 'sine', duration: 0.16, gain: 0.1, endFreq: 980, delay: 0.06 });
           break;
         }
         case 'gimmick_glide': {
-          // Shimmering frosty crystalline ice-glide chime!
+          // Shimmering frosty crystalline ice-glide scrape + chime!
+          playNoise({ duration: 0.15, gain: 0.1, filterType: 'highpass', filterFreq: 3000 });
           [783.99, 987.77, 1318.5].forEach((f, idx) => {
             playTone(f, { type: 'sine', duration: 0.16, gain: 0.11, delay: idx * 0.035 });
           });
@@ -392,6 +638,7 @@ export function createAudioEngine() {
         }
         case 'gimmick_sizzle': {
           // Playful kitchen sizzle-pop & marimba swirl!
+          playNoise({ duration: 0.18, gain: 0.11, filterType: 'highpass', filterFreq: 3800 });
           [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
             playTone(f, { type: 'triangle', duration: 0.12, gain: 0.11, endFreq: f * 1.15, delay: idx * 0.032 });
           });
@@ -446,7 +693,7 @@ export function createAudioEngine() {
           break;
         }
         case 'evolve': {
-          // Cinematic orchestral bass swell + shimmering cosmic chord cascade!
+          // Cinematic orchestral bass swell + shimmering cosmic chord cascade + cheeky realm signature tail!
           playTone(130.81, { type: 'sine', duration: 0.85, gain: 0.2, endFreq: 196 });
           playTone(196.0, { type: 'triangle', duration: 0.75, gain: 0.12, endFreq: 261.63, delay: 0.08, filterFreq: 1200 });
           const chord = ev.isRealmChange
@@ -455,6 +702,16 @@ export function createAudioEngine() {
           chord.forEach((f, idx) => {
             playTone(f, { type: 'triangle', duration: 0.36, gain: 0.12, delay: idx * 0.048 });
           });
+          if (realmId === 'wheels') {
+            playTone(392, { type: 'sawtooth', duration: 0.12, gain: 0.085, delay: 0.36, filterFreq: 1600 });
+            playTone(523.25, { type: 'sawtooth', duration: 0.16, gain: 0.09, delay: 0.48, filterFreq: 1600 });
+          } else if (realmId === 'ice') {
+            playNoise({ duration: 0.06, gain: 0.12, filterType: 'bandpass', filterFreq: 2200, delay: 0.34 });
+          } else if (realmId === 'kitchen') {
+            playNoise({ duration: 0.16, gain: 0.1, filterType: 'highpass', filterFreq: 4000, delay: 0.34 });
+          } else if (realmId === 'sky') {
+            playNoise({ duration: 0.24, gain: 0.1, filterType: 'bandpass', filterFreq: 750, endFilterFreq: 2500, delay: 0.3 });
+          }
           break;
         }
         case 'victory': {
