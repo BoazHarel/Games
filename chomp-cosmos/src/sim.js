@@ -17,7 +17,7 @@ import { populateRealmGimmicks, stepGimmicks } from './gimmicks.js';
 
 export const EAT_RATIO = 0.96;      // Creature is edible if creature.radius <= player.radius * EAT_RATIO
 export const DANGER_RATIO = 1.08;   // Creature is dangerous if creature.radius >= player.radius * DANGER_RATIO
-export const MAX_ENTITIES = 52;
+export const MAX_ENTITIES = 64;
 export const MAX_PARTICLES = 210;
 export const MAX_POPUPS = 32;
 
@@ -136,6 +136,8 @@ export function createInitialState({
     eventCelebration: null, // Celebratory reward shower after a mini-game completes
     eventCooldown: 8,
     nextEventIndex: 0,
+    discoTimer: 0, // Googly-eyed Disco Party surprise timer!
+    duckParadeCount: 0, // Tracks rubber-duck conga parades triggered!
 
     // Interactive realm gimmicks & world toys (per-realm!)
     gimmicks: [],
@@ -227,7 +229,9 @@ export function setStageForTesting(state, stageIndex) {
   state.specials = [];
   state.boss = null;
   state.helper = null;
-  populateWorld(state, stage.isBlackHole ? 14 : 24);
+  state.discoTimer = 0;
+  const initCount = stage.isBlackHole ? 34 : (stage.isSpace || stage.biome === 'kitchen' || stage.biome === 'micro' || stage.biome === 'ice' || stage.biome === 'sky') ? 30 : 26;
+  populateWorld(state, initCount);
   populateRealmGimmicks(state);
   return state;
 }
@@ -337,19 +341,94 @@ export function triggerFever(state, duration = 6.5) {
   state.tickEvents.push({ type: 'fever_start', count: state.feverCount });
 }
 
+/**
+ * Weird-and-Funny Surprise #1: Googly-Eyed Disco Party!
+ * Sweeping colorful spotlights dance across the arena, every creature puts on
+ * hilarious neon party shades, and golden disco stars rain down! (100% icon-driven!)
+ */
+export function triggerDiscoParty(state, duration = 8.0) {
+  state.discoTimer = duration;
+  state.camera.shake = Math.max(state.camera.shake, 10);
+  state.camera.flash = Math.max(state.camera.flash, 0.36);
+  state.camera.flashColor = '#ff52d9';
+  state.player.joyTimer = 1.2;
+  state.score += 180;
+  spawnShockwave(state, state.player.x, state.player.y, 280, '#ff52d9', 7);
+  spawnShockwave(state, state.player.x, state.player.y, 190, '#38f8ff', 5);
+  emitParticles(state, state.player.x, state.player.y, 32, ['#ff52d9', '#38f8ff', '#fde047', '#4ade80', '#a855f7'], {
+    kind: 'confetti',
+    minSpeed: 110,
+    maxSpeed: 360,
+    minR: 5,
+    maxR: 12,
+    life: 1.05,
+  });
+  // Drop a joyful ring of gleaming disco star-treats around the hero!
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const dist = 165 + (k % 2) * 75;
+    spawnSpecial(
+      state,
+      'pinata_star',
+      clamp(state.player.x + Math.cos(a) * dist, 90, state.worldW - 90),
+      clamp(state.player.y + Math.sin(a) * dist, 110, state.worldH - 90)
+    );
+  }
+  addPopup(state, state.player.x, state.player.y - 46, '🪩', '#fde047', 1.6);
+  state.tickEvents.push({ type: 'disco_party' });
+  return state;
+}
+
+/**
+ * Weird-and-Funny Surprise #2: Mystery Polka-Dot Gift Box!
+ * Bursts open into a hilarious Rubber Duck Conga Parade + Disco/Rainbow burst!
+ */
+export function triggerMysteryBoxSurprise(state, x = state.player.x, y = state.player.y) {
+  state.duckParadeCount = (state.duckParadeCount || 0) + 1;
+  state.camera.shake = Math.max(state.camera.shake, 12);
+  state.camera.flash = Math.max(state.camera.flash, 0.34);
+  state.camera.flashColor = '#fde047';
+  state.player.joyTimer = 1.0;
+  state.score += 150;
+  spawnShockwave(state, x, y, 240, '#fde047', 7);
+  emitParticles(state, x, y, 30, ['#fde047', '#ff52d9', '#38f8ff', '#fb923c', '#7bf1a8'], {
+    kind: 'confetti',
+    minSpeed: 100,
+    maxSpeed: 340,
+    minR: 5,
+    maxR: 11,
+    life: 1.0,
+  });
+
+  // Launch a comical conga-line parade of 7 squeaky golden rubber ducks!
+  const startX = clamp(state.player.x - 360, 75, state.worldW - 520);
+  const paradeY = clamp(state.player.y + 40, 150, state.worldH - 130);
+  for (let k = 0; k < 7; k++) {
+    const duck = spawnSpecial(state, 'parade_duck', clamp(startX + k * 78, 70, state.worldW - 70), paradeY + Math.sin(k * 0.9) * 26);
+    duck.phase = k * 0.85;
+  }
+  // Alternate fun bonus: every 2nd box also sparks Disco Party spotlights!
+  if (state.duckParadeCount % 2 === 0) {
+    state.discoTimer = Math.max(state.discoTimer || 0, 6.5);
+  }
+  addPopup(state, x, y - 42, '🎁', '#ff52d9', 1.55);
+  state.tickEvents.push({ type: 'mystery_pop' });
+  return state;
+}
+
 function getEntityVisualRadius(state, entitySize) {
   const pVis = getPlayerVisualRadius(state);
   const stage = STAGES[state.stageIndex];
   const ratio = entitySize / Math.max(1, state.player.size);
   if (stage.isBlackHole) {
-    // Keep cosmic targets crisp, jewel-like, and spacious around the hero Black Hole!
-    const mapped = 0.34 + Math.min(0.42, Math.pow(Math.max(0.18, ratio), 0.7) * 0.42);
-    return Math.max(14, Math.min(36, pVis * mapped));
+    // Bold, abundant, awe-inspiring multi-scale cosmic targets (galaxies, mini-universes, pulsars, wormholes!)
+    const mapped = 0.56 + Math.min(0.68, Math.pow(Math.max(0.24, ratio), 0.72) * 0.68);
+    return Math.max(24, Math.min(64, pVis * mapped));
   }
   const mapped = ratio >= 1
     ? 1 + Math.pow(ratio - 1, 0.78) * 0.92
     : Math.pow(Math.max(0.18, ratio), 0.85);
-  return Math.max(11, Math.min(72, pVis * mapped));
+  return Math.max(13, Math.min(74, pVis * mapped));
 }
 
 export function spawnShockwave(state, x, y, maxR, color, width = 5) {
@@ -429,6 +508,10 @@ export function spawnCreature(state, opts = {}) {
       if (dx * dx + dy * dy >= safeDist * safeDist) break;
     }
   }
+  // Always keep ocean-surface species (sailboats, tropical islands) riding the waves in Sky realm!
+  if (stage.biome === 'sky' && stage.hasWaterSurface && spec.behavior === 'surface') {
+    y = state.worldH * stage.surfaceYRatio - 10 + (rng() - 0.5) * 10;
+  }
 
   const dir = x < state.worldW * 0.5 ? 1 : -1;
   const speed = spec.speed * (state.mode === 'turbo' ? 1.14 : 0.94) * (0.85 + rng() * 0.3);
@@ -466,19 +549,30 @@ export function spawnCreature(state, opts = {}) {
 }
 
 function populateWorld(state, count) {
-  // Always seed a lively neighborhood around the hero so even compact phone viewports feel lush immediately!
+  // Seed a lively, rich neighborhood right inside the player's viewport so every realm feels abundant immediately!
+  const stage = STAGES[state.stageIndex];
   const isCompact = state.viewportHeight <= 460;
   const topSafeY = isCompact ? Math.max(195, Math.round(state.worldH * 0.38)) : 75;
-  const nearCount = Math.min(8, Math.floor(count * 0.35));
+  const nearCount = stage.isSpace
+    ? Math.min(18, Math.floor(count * 0.58))
+    : Math.min(14, Math.floor(count * 0.5));
   for (let i = 0; i < nearCount; i++) {
+    const ring = i < 7 ? 0 : 1;
     const a = isCompact
-      ? (-0.18 + (i / Math.max(1, nearCount - 1)) * (Math.PI + 0.36)) // Open left/bottom/right playable carpet arc below phone HUD!
-      : ((i / nearCount) * Math.PI * 2 + state.rng() * 0.45);
-    const dist = 155 + state.rng() * 195;
+      ? (-0.18 + (i / Math.max(1, nearCount - 1)) * (Math.PI + 0.36))
+      : ((i / nearCount) * Math.PI * 2 + state.rng() * 0.38);
+    const dist = ring === 0
+      ? (145 + state.rng() * 190)
+      : (325 + state.rng() * (stage.isSpace ? 260 : 210));
+    let sy = clamp(state.player.y + Math.sin(a) * dist * 0.76, topSafeY, state.worldH - 75);
+    if (stage.biome === 'sky' && stage.hasWaterSurface) {
+      const surfY = state.worldH * stage.surfaceYRatio;
+      sy = i % 5 === 0 ? surfY - 8 : clamp(sy, topSafeY + 20, surfY - 68);
+    }
     spawnCreature(state, {
-      forcePrey: i < nearCount - 1,
-      x: clamp(state.player.x + Math.cos(a) * dist, 75, state.worldW - 75),
-      y: clamp(state.player.y + Math.sin(a) * dist, topSafeY, state.worldH - 75),
+      forcePrey: i < nearCount - 2,
+      x: clamp(state.player.x + Math.cos(a) * dist * 1.12, 75, state.worldW - 75),
+      y: sy,
     });
   }
   for (let i = nearCount; i < count; i++) {
@@ -495,38 +589,45 @@ export function spawnSpecial(state, type, x, y) {
   const isSupernovaNode = type === 'supernova_node';
   const isChest = type === 'treasure_chest';
   const isBonusPearl = type === 'bonus_pearl' || type === 'pinata_star';
+  const isSurpriseItem = type === 'mystery_box' || type === 'disco_ball' || type === 'parade_duck';
   const spec = {
     id: state.nextEntityId++,
-    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star'
+    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star' | 'mystery_box' | 'disco_ball' | 'parade_duck'
     x: sx,
     y: sy,
-    vx: isCometRing ? -(240 + rng() * 90) : isSupernovaNode ? (rng() - 0.5) * 45 : isBonusPearl ? (rng() - 0.5) * 90 : (rng() - 0.5) * 58,
+    vx: isCometRing ? -(240 + rng() * 90) : type === 'parade_duck' ? 195 : isSupernovaNode ? (rng() - 0.5) * 45 : isBonusPearl ? (rng() - 0.5) * 90 : (rng() - 0.5) * 58,
     vy: type === 'frenzy_bubble'
       ? -(85 + rng() * 75)
       : isCometRing
         ? (55 + rng() * 50)
-        : isBonusPearl
-          ? -(35 + rng() * 45)
-          : isChest
-            ? 0
-            : (rng() - 0.5) * 38,
+        : type === 'parade_duck'
+          ? 0
+          : isBonusPearl
+            ? -(35 + rng() * 45)
+            : isChest
+              ? 0
+              : (rng() - 0.5) * 38,
     radius: isChest
       ? 42
-      : type === 'treasure_clam'
+      : type === 'mystery_box' || type === 'disco_ball'
         ? 36
-        : isCometRing
-          ? 34
-          : isSupernovaNode
-            ? 26
-            : isBonusPearl
-              ? 24
-              : type === 'frenzy_bubble'
-                ? (22 + rng() * 12)
-                : 29,
+        : type === 'parade_duck'
+          ? 27
+          : type === 'treasure_clam'
+            ? 36
+            : isCometRing
+              ? 34
+              : isSupernovaNode
+                ? 26
+                : isBonusPearl
+                  ? 24
+                  : type === 'frenzy_bubble'
+                    ? (22 + rng() * 12)
+                    : 29,
     hp: (type === 'treasure_clam' || isChest) ? 3 : 1,
     hitCooldown: 0,
     phase: rng() * Math.PI * 2,
-    life: type === 'frenzy_bubble' ? 9 : isCometRing ? 8 : isSupernovaNode ? 10 : isBonusPearl ? 12 : 20,
+    life: type === 'frenzy_bubble' ? 9 : isCometRing ? 8 : isSupernovaNode ? 10 : isBonusPearl ? 12 : isSurpriseItem ? 15 : 20,
     hue: Math.floor(rng() * 360),
     isSpace: stage.isSpace,
   };
@@ -835,6 +936,9 @@ export function stepSimulation(state, rawDt) {
       state.tickEvents.push({ type: 'fever_end' });
     }
   }
+  if (state.discoTimer > 0) {
+    state.discoTimer = Math.max(0, state.discoTimer - dt);
+  }
   if (state.evoCinema) {
     state.evoCinema.timer = Math.max(0, state.evoCinema.timer - dt);
     if (state.evoCinema.timer <= 0) state.evoCinema = null;
@@ -1015,16 +1119,16 @@ export function stepSimulation(state, rawDt) {
   // Update specials (Pearls, Rainbow Stars, Treasure Chests/Clams, Comet Rings, Supernova Nodes)
   stepSpecials(state, dt);
 
-  // Maintain healthy ecosystem density (lively on phone landscape too, spacious in cosmic black-hole stages!)
+  // Maintain healthy ecosystem density (lively on phone landscape & abundant on late cosmic / kitchen / micro / ice!)
   const isCompactView = state.viewportHeight <= 460;
-  const desiredCount = stage.isBlackHole ? 16 : isCompactView ? 28 : 25;
-  if (state.entities.length < desiredCount && state.rng() < dt * 4.5) {
+  const desiredCount = stage.isBlackHole ? 34 : (stage.isSpace || stage.biome === 'kitchen' || stage.biome === 'micro' || stage.biome === 'ice' || stage.biome === 'sky') ? 30 : isCompactView ? 28 : 26;
+  if (state.entities.length < desiredCount && state.rng() < dt * 5.2) {
     spawnCreature(state, { edgeSpawn: true });
   }
 
   // Ensure there are ALWAYS plenty of edible snacks near the player (never starve!)
   const edibleCount = state.entities.filter((e) => isEntityEdible(state, e)).length;
-  if (edibleCount < (stage.isBlackHole ? 9 : isCompactView ? 12 : 10)) {
+  if (edibleCount < (stage.isBlackHole ? 18 : isCompactView ? 13 : 12)) {
     spawnCreature(state, { forcePrey: true, edgeSpawn: true });
   }
 
@@ -1197,8 +1301,8 @@ function stepMiniGames(state, dt) {
   if (state.eventCooldown <= 0 && state.specials.length < 3) {
     const stage = STAGES[state.stageIndex];
     const cycle = stage.isSpace
-      ? ['comet_beacon', 'supernova_orb', 'treasure_chest', 'rainbow_star', 'vortex_portal', 'helper_orb']
-      : ['pearl_bubble', 'treasure_chest', 'rainbow_star', 'helper_orb', 'treasure_clam', 'supernova_orb', 'vortex_portal'];
+      ? ['comet_beacon', 'disco_ball', 'supernova_orb', 'mystery_box', 'treasure_chest', 'rainbow_star', 'vortex_portal', 'helper_orb']
+      : ['pearl_bubble', 'mystery_box', 'treasure_chest', 'disco_ball', 'rainbow_star', 'helper_orb', 'treasure_clam', 'supernova_orb', 'vortex_portal'];
     const pick = cycle[state.nextEventIndex % cycle.length];
     state.nextEventIndex++;
 
@@ -1719,6 +1823,9 @@ function stepSpecials(state, dt) {
     if (sp.type === 'comet_ring') {
       sp.x += sp.vx * dt;
       sp.y += sp.vy * dt;
+    } else if (sp.type === 'parade_duck') {
+      sp.x += sp.vx * dt;
+      sp.y += Math.sin(sp.phase * 1.4) * 58 * dt;
     } else if (sp.type === 'treasure_chest') {
       sp.y += Math.sin(sp.phase * 0.6) * 8 * dt;
     } else {
@@ -1726,12 +1833,12 @@ function stepSpecials(state, dt) {
       sp.y += sp.vy * dt;
     }
 
-    if (sp.life <= 0 || sp.y < -80 || sp.x < -120) {
+    if (sp.life <= 0 || sp.y < -80 || sp.x < -120 || (sp.type === 'parade_duck' && sp.x > state.worldW + 120)) {
       state.specials.splice(i, 1);
       continue;
     }
 
-    if (sp.type !== 'frenzy_bubble' && sp.type !== 'comet_ring') {
+    if (sp.type !== 'frenzy_bubble' && sp.type !== 'comet_ring' && sp.type !== 'parade_duck') {
       if (sp.x < 70 || sp.x > state.worldW - 70) sp.vx *= -1;
       if (sp.y < 70 || sp.y > state.worldH - 70) sp.vy *= -1;
     }
@@ -1759,6 +1866,31 @@ function stepSpecials(state, dt) {
       } else if (sp.type === 'helper_orb') {
         state.specials.splice(i, 1);
         spawnHelperBuddy(state);
+      } else if (sp.type === 'disco_ball') {
+        state.specials.splice(i, 1);
+        triggerDiscoParty(state);
+      } else if (sp.type === 'mystery_box') {
+        state.specials.splice(i, 1);
+        triggerMysteryBoxSurprise(state, sp.x, sp.y);
+      } else if (sp.type === 'parade_duck') {
+        state.specials.splice(i, 1);
+        const stage = STAGES[state.stageIndex];
+        player.targetSize += (stage.nextSize - stage.minSize) * 0.065;
+        state.score += 110;
+        state.eatenCount++;
+        state.combo++;
+        state.comboTimer = 3.2;
+        player.chompTimer = 0.24;
+        player.joyTimer = 0.55;
+        spawnShockwave(state, sp.x, sp.y, 95, '#fde047', 4.5);
+        emitParticles(state, sp.x, sp.y, 14, ['#fde047', '#fb923c', '#ffffff', '#38f8ff'], {
+          kind: 'star',
+          minSpeed: 85,
+          maxSpeed: 240,
+          life: 0.7,
+        });
+        addPopup(state, sp.x, sp.y - 22, '🦆', '#fde047', 1.35);
+        state.tickEvents.push({ type: 'duck_squeak', combo: state.combo });
       } else if (sp.type === 'comet_ring') {
         state.specials.splice(i, 1);
         const stage = STAGES[state.stageIndex];

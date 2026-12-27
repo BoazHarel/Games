@@ -26,12 +26,15 @@ import {
   spawnBossEncounter,
   triggerMiniGame,
   triggerFever,
+  triggerDiscoParty,
+  triggerMysteryBoxSurprise,
   triggerVictoryFinale,
   isEntityEdible,
   isEntityDangerous,
   setStageForTesting,
 } from '../src/sim.js';
 import { REALM_GIMMICK_INFO } from '../src/gimmicks.js';
+import { STAGE_THEMES, getStageTheme } from '../src/stage-themes.js';
 import {
   HATS,
   TRAILS,
@@ -572,4 +575,47 @@ test('Stage 56/56 Grand Finale celebration triggers cosmic fireworks and endless
   assert.equal(state.endlessMode, true);
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v5 (56-stage) unit tests PASSED!`);
+test('Chomp Cosmos v6: all 56 stages have distinct per-stage visual themes & icon-driven Disco/Mystery surprises work', () => {
+  assert.equal(STAGE_THEMES.length, STAGES.length, 'STAGE_THEMES covers all 56 stages 1-to-1');
+  const motifs = new Set();
+  for (let i = 0; i < STAGES.length; i++) {
+    const theme = getStageTheme(i);
+    assert.equal(theme.id, STAGES[i].id, `Stage theme #${i} matches stage id ${STAGES[i].id}`);
+    assert.ok(theme.motif && !motifs.has(theme.motif), `Unique per-stage motif for stage ${STAGES[i].id}: ${theme.motif}`);
+    motifs.add(theme.motif);
+    assert.ok(theme.cardGrad && theme.glow && theme.accent, `Stage ${STAGES[i].id} has Atlas card gradient & glow`);
+  }
+
+  // Test Disco Ball & Mystery Box surprises!
+  const state = createInitialState({ seed: 909 });
+  startGame(state, 'adventure');
+  state.specials = [];
+
+  const disco = spawnSpecial(state, 'disco_ball', state.player.x + 2, state.player.y);
+  assert.equal(disco.type, 'disco_ball');
+  stepSimulation(state, 0.016);
+  assert.ok(state.discoTimer > 5, 'Booping Disco Ball activates Disco Party spotlight & sunglasses mode');
+  assert.ok(state.tickEvents.some((e) => e.type === 'disco_party'), 'Disco Party emits disco_party event');
+
+  state.specials = [];
+  const box = spawnSpecial(state, 'mystery_box', state.player.x + 2, state.player.y);
+  assert.equal(box.type, 'mystery_box');
+  stepSimulation(state, 0.016);
+  assert.ok(state.specials.some((sp) => sp.type === 'parade_duck'), 'Mystery Box unleashes Rubber Duck Conga Parade');
+  assert.ok(state.tickEvents.some((e) => e.type === 'mystery_pop'), 'Mystery Box emits mystery_pop event');
+
+  // Chomp a parade duck!
+  const duck = state.specials.find((sp) => sp.type === 'parade_duck');
+  duck.x = state.player.x + 2;
+  duck.y = state.player.y;
+  stepSimulation(state, 0.016);
+  assert.ok(state.tickEvents.some((e) => e.type === 'duck_squeak'), 'Chomping a parade duck emits duck_squeak event');
+
+  // Direct triggers work cleanly too
+  triggerDiscoParty(state, 6.0);
+  assert.equal(state.discoTimer, 6.0);
+  triggerMysteryBoxSurprise(state);
+  assert.ok(state.duckParadeCount >= 2);
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v6 (56-stage) unit tests PASSED!`);

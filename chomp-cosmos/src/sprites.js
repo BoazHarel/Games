@@ -2620,6 +2620,93 @@ export function drawSpecialItem(ctx, sp, t) {
     for (let h = 0; h < sp.hp; h++) {
       drawStarShape(ctx, (h - (sp.hp - 1) * 0.5) * 16, -r * 1.28, 6.5, '#ffe66d');
     }
+  } else if (sp.type === 'disco_ball') {
+    // Hilarious Googly-Eyed Rainbow Mirror Disco Ball!
+    const hue = (t * 240) % 360;
+    const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.9);
+    glow.addColorStop(0, `hsla(${hue}, 100%, 75%, 0.82)`);
+    glow.addColorStop(0.55, `hsla(${(hue + 110) % 360}, 100%, 62%, 0.34)`);
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2); ctx.fill();
+
+    // Hanging silver cord
+    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, -r * 1.45); ctx.lineTo(0, -r * 0.95); ctx.stroke();
+
+    // Sparkling faceted mirror sphere
+    const dg = ctx.createRadialGradient(-r * 0.28, -r * 0.28, r * 0.1, 0, 0, r);
+    dg.addColorStop(0, '#ffffff'); dg.addColorStop(0.55, '#cbd5e1'); dg.addColorStop(1, '#475569');
+    ctx.fillStyle = dg; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.8;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    // Shimmering colored disco mirror facets
+    const tileCols = ['#ff52d9', '#38f8ff', '#fde047', '#ffffff', '#a855f7'];
+    for (let row = -2; row <= 2; row++) {
+      for (let col = -2; col <= 2; col++) {
+        const tx = col * r * 0.3 + Math.sin(t * 4 + row) * 2;
+        const ty = row * r * 0.3;
+        if (tx * tx + ty * ty > (r * 0.78) ** 2) continue;
+        ctx.fillStyle = tileCols[(Math.abs(row * 3 + col * 2 + Math.floor(t * 6))) % tileCols.length];
+        ctx.globalAlpha = 0.72;
+        ctx.fillRect(tx - r * 0.1, ty - r * 0.1, r * 0.2, r * 0.2);
+      }
+    }
+    ctx.globalAlpha = 1;
+    // Giant goofy bouncing cartoon eyes & party smile!
+    drawExpressiveEye(ctx, -r * 0.28, -r * 0.08, r * 0.24, '#0f172a', { lx: Math.sin(t * 5) * 0.5, ly: 0, widen: 0.2 });
+    drawExpressiveEye(ctx, r * 0.28, -r * 0.08, r * 0.24, '#0f172a', { lx: Math.sin(t * 5) * 0.5, ly: 0, widen: 0.2 });
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, r * 0.2, r * 0.24, 0.12 * Math.PI, 0.88 * Math.PI); ctx.stroke();
+  } else if (sp.type === 'mystery_box') {
+    // Wobbling Polka-Dot Surprise Gift Present with bouncy golden ribbon bow & '?'!
+    const wob = Math.sin(t * 8 + sp.phase) * 0.14;
+    ctx.rotate(wob);
+    const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.75);
+    glow.addColorStop(0, 'rgba(255, 82, 217, 0.68)');
+    glow.addColorStop(0.6, 'rgba(253, 224, 71, 0.32)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.75, 0, Math.PI * 2); ctx.fill();
+
+    // Gift box base
+    const bxG = ctx.createLinearGradient(-r, -r, r, r);
+    bxG.addColorStop(0, '#f472b6'); bxG.addColorStop(1, '#be185d');
+    ctx.fillStyle = bxG; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.roundRect(-r * 0.84, -r * 0.68, r * 1.68, r * 1.48, 14); ctx.fill(); ctx.stroke();
+    // Cute polka dots
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
+    for (const [dx, dy] of [[-0.5, -0.32], [0.5, -0.32], [-0.5, 0.42], [0.5, 0.42]]) {
+      ctx.beginPath(); ctx.arc(dx * r, dy * r, r * 0.14, 0, Math.PI * 2); ctx.fill();
+    }
+    // Golden ribbon cross & bouncy bow loops on top!
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-r * 0.16, -r * 0.68, r * 0.32, r * 1.48);
+    ctx.fillRect(-r * 0.84, -r * 0.14, r * 1.68, r * 0.3);
+    ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.34, -r * 0.84, r * 0.32, r * 0.2, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.34, -r * 0.84, r * 0.32, r * 0.2, 0.35, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    // Crisp '?' emblem
+    ctx.font = `900 ${Math.round(r * 0.92)}px "Trebuchet MS", system-ui, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.lineWidth = 5; ctx.strokeStyle = '#701a75';
+    ctx.strokeText('?', 0, r * 0.08);
+    ctx.fillStyle = '#fffbeb';
+    ctx.fillText('?', 0, r * 0.08);
+  } else if (sp.type === 'parade_duck') {
+    // Squeaky Golden Rubber Duck Conga Parade star!
+    const bob = Math.sin(t * 10 + sp.phase) * 0.12;
+    ctx.rotate(bob);
+    const glow = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.45);
+    glow.addColorStop(0, 'rgba(253, 224, 71, 0.65)'); glow.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
+    if (!drawIllustratedSprite(ctx, 'rubber_duck', r * 2.35, t, { wobble: 0.06, phase: sp.phase })) {
+      ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2); ctx.fill();
+    }
+    // Tiny sparkle party crown above each parade duck!
+    drawStarShape(ctx, 0, -r * 1.02, r * 0.36, '#fde047');
   }
 
   ctx.restore();
