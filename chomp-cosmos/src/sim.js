@@ -901,6 +901,7 @@ function triggerSupernovaBlast(state, x, y, depth = 0) {
 }
 
 export function emitParticles(state, x, y, count, color, opts = {}) {
+  const ringR = opts.ringRadius ?? 0;
   for (let i = 0; i < count; i++) {
     if (state.particles.length >= MAX_PARTICLES) {
       state.particles.shift();
@@ -908,8 +909,8 @@ export function emitParticles(state, x, y, count, color, opts = {}) {
     const a = opts.angle != null ? opts.angle + (state.rng() - 0.5) * (opts.spread ?? 1.2) : state.rng() * Math.PI * 2;
     const spd = (opts.minSpeed ?? 45) + state.rng() * ((opts.maxSpeed ?? 210) - (opts.minSpeed ?? 45));
     state.particles.push({
-      x,
-      y,
+      x: x + Math.cos(a) * ringR,
+      y: y + Math.sin(a) * ringR,
       vx: Math.cos(a) * spd,
       vy: Math.sin(a) * spd,
       r: (opts.minR ?? 3) + state.rng() * ((opts.maxR ?? 9) - (opts.minR ?? 3)),
@@ -917,7 +918,7 @@ export function emitParticles(state, x, y, count, color, opts = {}) {
       alpha: 1,
       life: (opts.life ?? 0.65) * (0.7 + state.rng() * 0.5),
       maxLife: opts.life ?? 0.65,
-      kind: opts.kind || 'spark', // 'spark' | 'bubble' | 'ring' | 'star' | 'confetti' | 'coin'
+      kind: opts.kind || 'spark', // 'spark' | 'bubble' | 'ring' | 'star' | 'confetti' | 'coin' | 'heart'
       gravity: opts.gravity ?? 0,
     });
   }
@@ -1122,11 +1123,12 @@ function stepSinglePlayer(state, player, inp, stage, dt) {
     const dashCol = state.isCoop ? (player.playerNum === 2 ? '#ff52d9' : '#38f8ff') : stage.accent;
     spawnShockwave(state, player.x, player.y, getPlayerVisualRadius(state) * 2.4, dashCol, 4);
     const dashFx = getRealmParticleTheme(stage);
-    emitParticles(state, player.x, player.y, 16, dashFx.colors, {
+    emitParticles(state, player.x, player.y, 12, dashFx.colors, {
       kind: dashFx.dashKind,
-      minSpeed: 85,
+      ringRadius: getPlayerVisualRadius(state) * 0.9,
+      minSpeed: 95,
       maxSpeed: 260,
-      life: 0.58,
+      life: 0.52,
     });
   }
   inp.dashRequested = false;
@@ -1301,23 +1303,25 @@ function stepCoopBrothers(state, stage, dt) {
       const my = (p1.y + p2.y) * 0.5;
       spawnShockwave(state, mx, my, 185, '#fde047', 6);
       spawnShockwave(state, mx, my, 130, '#ff52d9', 5);
-      emitParticles(state, mx, my, 16, ['#ff4d79', '#ff79c6', '#fde047', '#38f8ff'], {
+      emitParticles(state, mx, my, 12, ['#ff4d79', '#ff79c6', '#fde047', '#38f8ff'], {
         kind: 'heart',
-        minSpeed: 85,
-        maxSpeed: 280,
-        minR: 6,
-        maxR: 12,
-        life: 0.95,
-      });
-      emitParticles(state, mx, my, 18, ['#fde047', '#38f8ff', '#ff52d9', '#ffffff'], {
-        kind: 'star',
+        ringRadius: 16,
         minSpeed: 100,
-        maxSpeed: 310,
-        minR: 5,
-        maxR: 11,
-        life: 0.9,
+        maxSpeed: 280,
+        minR: 5.5,
+        maxR: 10.5,
+        life: 0.88,
       });
-      addPopup(state, mx, my - 36, '💖', '#ff79c6', 1.55);
+      emitParticles(state, mx, my, 14, ['#fde047', '#38f8ff', '#ff52d9', '#ffffff'], {
+        kind: 'star',
+        ringRadius: 18,
+        minSpeed: 110,
+        maxSpeed: 310,
+        minR: 4.5,
+        maxR: 9.5,
+        life: 0.84,
+      });
+      addPopup(state, mx, my - pVisR * 1.45, '💖', '#ff79c6', 1.45);
       state.tickEvents.push({
         type: 'high_five',
         realmId: stage.realmId,
@@ -1963,7 +1967,7 @@ function eatCreature(state, e, index, fromChain = false, eater = state.player) {
   }
 
   if (state.combo >= 3 && state.combo % 3 === 0) {
-    addPopup(state, e.x, e.y - 20, `×${comboMult}`, '#ffe66d', 1.25);
+    addPopup(state, actor.x, actor.y - getPlayerVisualRadius(state) * 1.75, `×${comboMult}`, '#ffe66d', 1.2);
   }
 
   state.tickEvents.push({
@@ -2242,6 +2246,7 @@ function checkEvolution(state) {
     state.player.joyTimer = 1.1;
     state.player.gulpTimer = 0.36;
     state.player.hearts = state.player.maxHearts;
+    const pRing = getPlayerVisualRadius(state) * 1.05;
     if (state.player2) {
       state.player2.invulnTimer = state.player.invulnTimer;
       state.player2.joyTimer = 1.1;
@@ -2249,13 +2254,14 @@ function checkEvolution(state) {
       state.player2.size = state.player.size;
       state.player2.targetSize = state.player.targetSize;
       spawnShockwave(state, state.player2.x, state.player2.y, isRealmChange ? 380 : 250, '#ff52d9', isRealmChange ? 9 : 6);
-      emitParticles(state, state.player2.x, state.player2.y, isRealmChange ? 20 : 12, [newStage.accent, '#ff52d9', '#ffffff', '#ffe66d'], {
+      emitParticles(state, state.player2.x, state.player2.y, isRealmChange ? 16 : 10, [newStage.accent, '#ff52d9', '#ffffff', '#ffe66d'], {
         kind: 'star',
-        minSpeed: 110,
+        ringRadius: pRing,
+        minSpeed: 130,
         maxSpeed: 320,
-        minR: 5,
-        maxR: 12,
-        life: 0.95,
+        minR: 4.5,
+        maxR: 10,
+        life: 0.85,
       });
     }
     state.camera.zoomPulse = isRealmChange ? 0.28 : 0.16;
@@ -2263,28 +2269,30 @@ function checkEvolution(state) {
     state.camera.flash = isRealmChange ? 0.68 : 0.4;
     state.camera.flashColor = newStage.accent;
 
-    // Multi-ring prismatic shockwaves + celebratory confetti burst!
+    // Multi-ring prismatic shockwaves + celebratory confetti burst radiating outward from halo perimeter!
     spawnShockwave(state, state.player.x, state.player.y, isRealmChange ? 450 : 290, newStage.accent, isRealmChange ? 10 : 7);
     spawnShockwave(state, state.player.x, state.player.y, isRealmChange ? 290 : 185, '#ffe66d', 6);
     if (isRealmChange) {
       spawnShockwave(state, state.player.x, state.player.y, 180, '#ffffff', 4);
     }
 
-    emitParticles(state, state.player.x, state.player.y, isRealmChange ? 32 : 18, [newStage.accent, newStage.accentAlt, '#ffffff', '#ffe66d'], {
+    emitParticles(state, state.player.x, state.player.y, isRealmChange ? 22 : 14, [newStage.accent, newStage.accentAlt, '#ffffff', '#ffe66d'], {
       kind: 'star',
-      minSpeed: 120,
+      ringRadius: pRing,
+      minSpeed: 140,
       maxSpeed: isRealmChange ? 420 : 310,
-      minR: 5,
-      maxR: isRealmChange ? 14 : 11,
-      life: isRealmChange ? 1.15 : 0.85,
+      minR: 4.5,
+      maxR: isRealmChange ? 12 : 9.5,
+      life: isRealmChange ? 1.0 : 0.8,
     });
-    emitParticles(state, state.player.x, state.player.y, isRealmChange ? 30 : 16, ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#ff52d9'], {
+    emitParticles(state, state.player.x, state.player.y, isRealmChange ? 22 : 12, ['#ff595e', '#ffca3a', '#8ac926', '#38f8ff', '#ff52d9'], {
       kind: 'confetti',
-      minSpeed: 110,
+      ringRadius: pRing,
+      minSpeed: 130,
       maxSpeed: isRealmChange ? 400 : 290,
-      minR: 5,
-      maxR: 11,
-      life: 1.1,
+      minR: 4.5,
+      maxR: 9.5,
+      life: 0.95,
     });
 
     // Refresh ecosystem cleanly when crossing realms or advancing stages!

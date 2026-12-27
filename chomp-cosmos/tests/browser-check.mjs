@@ -94,24 +94,33 @@ async function assertHudLayoutClean(page, label) {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
     const selectors = [
-      '#btn-home',
-      '#btn-mute',
-      '#btn-atlas',
-      '#btn-restart',
-      '.evo-pill',
-      '.score-pill',
-      '.hearts-pill',
-      '#btn-dash',
+      { sel: '#btn-home', tapTarget: true },
+      { sel: '#btn-mute', tapTarget: true },
+      { sel: '#btn-atlas', tapTarget: true },
+      { sel: '#btn-restart', tapTarget: true },
+      { sel: '.evo-pill', tapTarget: false },
+      { sel: '#hud-realm-dots', tapTarget: false },
+      { sel: '.score-pill', tapTarget: false },
+      { sel: '.hearts-pill', tapTarget: false },
+      { sel: '#btn-dash', tapTarget: true },
     ];
-    const dashP2 = document.getElementById('btn-dash-p2');
-    if (dashP2 && !dashP2.classList.contains('hidden')) {
-      selectors.push('#btn-dash-p2');
+    for (const opt of [
+      { sel: '#btn-dash-p2', tapTarget: true },
+      { sel: '#hud-combo', tapTarget: false },
+      { sel: '#evo-toast', tapTarget: false },
+      { sel: '#event-banner', tapTarget: false },
+    ]) {
+      const el = document.querySelector(opt.sel);
+      if (el && !el.classList.contains('hidden')) {
+        selectors.push(opt);
+      }
     }
-    const boxes = selectors.map((sel) => {
+    const boxes = selectors.map(({ sel, tapTarget }) => {
       const el = document.querySelector(sel);
       const r = el.getBoundingClientRect();
       return {
         sel,
+        tapTarget,
         left: r.left,
         top: r.top,
         right: r.right,
@@ -130,7 +139,11 @@ async function assertHudLayoutClean(page, label) {
   assert.ok(!(report.eventVisible && report.toastVisible), `[${label}] Single-banner rule: #event-banner and #evo-toast must NEVER both be visible simultaneously!`);
 
   for (const b of report.boxes) {
-    assert.ok(b.width >= 30 && b.height >= 30, `[${label}] ${b.sel} should have adequate tap size (${b.width}x${b.height})`);
+    if (b.tapTarget) {
+      assert.ok(b.width >= 30 && b.height >= 30, `[${label}] ${b.sel} should have adequate tap size (${b.width}x${b.height})`);
+    } else {
+      assert.ok(b.width > 10 && b.height > 10, `[${label}] ${b.sel} should be visible (${b.width}x${b.height})`);
+    }
     assert.ok(b.left >= -1 && b.top >= -1, `[${label}] ${b.sel} not clipped top-left`);
     assert.ok(b.right <= report.vw + 1 && b.bottom <= report.vh + 1, `[${label}] ${b.sel} fits inside viewport ${report.vw}x${report.vh}`);
   }
@@ -138,7 +151,7 @@ async function assertHudLayoutClean(page, label) {
     for (let j = i + 1; j < report.boxes.length; j++) {
       assert.ok(
         !rectsOverlap(report.boxes[i], report.boxes[j]),
-        `[${label}] HUD elements ${report.boxes[i].sel} and ${report.boxes[j].sel} must not overlap`
+        `[${label}] HUD elements ${report.boxes[i].sel} (${Math.round(report.boxes[i].top)}..${Math.round(report.boxes[i].bottom)}) and ${report.boxes[j].sel} (${Math.round(report.boxes[j].top)}..${Math.round(report.boxes[j].bottom)}) must not overlap`
       );
     }
   }
@@ -599,7 +612,7 @@ async function main() {
     }));
     console.log(`   Perf sample (headless Chrome 1340x800): avg ${perfStats.avgMs} ms/frame (~${perfStats.fps} fps)`);
 
-    console.log('8. Checking phone-landscape viewports (844x390 and 667x375) including Co-op HUD...');
+    console.log('8. Checking phone-landscape viewports (844x390 and 667x375) including Co-op HUD & live Evolution Toast...');
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => {
       const api = window.__CHOMP__;
@@ -609,37 +622,70 @@ async function main() {
       api.state.viewportHeight = 390;
       api.state.worldW = Math.round(Math.max(1220, 844 * 1.48));
       api.state.worldH = Math.round(Math.max(600, 390 * 1.55));
-      api.setStage(6); // Coral Reef 2P Co-op on phone landscape!
+      api.setStage(6); // Coral Reef 2P Co-op -> trigger live shared evolution to Pufferfish (8/56)!
       api.setHat('crown');
       api.setTrail('bubbles');
-      api.state.score = 1820;
+      api.state.score = 2128;
       api.state.boss = null;
       api.state.activeEvent = null;
-      api.state.evolutionBannerTimer = 0;
-      api.state.combo = 0;
+      api.state.combo = 3;
+      api.state.comboTimer = 2.8;
       api.state.player.invulnTimer = 0;
       api.state.player2.invulnTimer = 0;
       api.state.realmTransition = 0;
       const cx = api.state.worldW * 0.5;
-      const cy = api.state.worldH * 0.56;
-      api.state.player.x = cx - 105;
+      const cy = api.state.worldH * 0.58;
+      api.state.player.x = cx - 125;
       api.state.player.y = cy;
-      api.state.player2.x = cx + 105;
+      api.state.player.facing = 1;
+      api.state.player2.x = cx + 125;
       api.state.player2.y = cy;
+      api.state.player2.facing = -1;
       api.state.camera.x = cx;
       api.state.camera.y = cy;
-      api.state.shockwaves = [];
-      for (let i = 0; i < 10; i++) api.step(1 / 60);
+      // Trigger a real shared evolution from Stage 7 -> Stage 8 (Pufferfish) + High-Five boost so both HUD banner clearance & player visibility under VFX are proven!
+      const st6 = api.STAGES[6];
+      api.state.player.size = st6.nextSize + 1;
+      api.state.player.targetSize = st6.nextSize + 1;
+      api.step(0.016);
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.player.x = cx - 125;
+      api.state.player.y = cy + 10;
+      api.state.player2.x = cx + 125;
+      api.state.player2.y = cy + 10;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      for (let i = 0; i < 6; i++) api.step(1 / 60);
     });
-    await page.waitForTimeout(160);
-    await assertHudLayoutClean(page, '844x390 phone-landscape coop');
+    await page.waitForSelector('#evo-toast', { state: 'visible' });
+    await page.waitForTimeout(80);
+    await assertHudLayoutClean(page, '844x390 phone-landscape coop evo');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'phone-844x390.png') });
     }
 
     await page.setViewportSize({ width: 667, height: 375 });
-    await page.waitForTimeout(120);
-    await assertHudLayoutClean(page, '667x375 phone-landscape coop');
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.state.viewportWidth = 667;
+      api.state.viewportHeight = 375;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.58;
+      api.state.player.x = cx - 110;
+      api.state.player.y = cy + 12;
+      api.state.player2.x = cx + 110;
+      api.state.player2.y = cy + 12;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.state.evolutionBannerTimer = 1.6;
+      api.step(0.016);
+    });
+    await page.waitForTimeout(100);
+    await assertHudLayoutClean(page, '667x375 phone-landscape coop evo');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'phone-667x375.png') });
+    }
 
     await page.goto(`${baseUrl}/chomp-cosmos/index.html`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#btn-play', { state: 'visible' });
