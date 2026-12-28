@@ -1469,44 +1469,43 @@ function drawPlayerTrail(ctx, state, stage, playerObj = state.player) {
   const isRainbow = (state.feverTimer || 0) > 0 || state.activeEvent?.type === 'rainbow_rush' || state.selectedTrail === 'rainbow';
   const kind = state.selectedTrail || 'bubbles';
 
-  // Realm-distinct surface trails for top-down realms!
+  // Realm-distinct surface trails for top-down realms (batched into 2 passes instead of 22 individual strokes!)
   if (!isRainbow && kind === 'bubbles') {
     if (stage.trailFx === 'ice') {
-      // Crisp twin skate / puck carve arcs on the painted hockey ice!
-      ctx.save();
+      const mid = trail.length >> 1;
       ctx.lineCap = 'round';
-      for (let i = 1; i < trail.length; i++) {
-        const a = trail[i - 1], b = trail[i];
-        const frac = i / trail.length;
-        ctx.strokeStyle = `rgba(235, 252, 255, ${frac * 0.55})`;
-        ctx.lineWidth = Math.max(1.5, frac * 6.5);
-        ctx.beginPath();
-        ctx.moveTo(a.x, a.y);
-        ctx.lineTo(b.x, b.y);
-        ctx.stroke();
-      }
-      ctx.restore();
+      ctx.strokeStyle = 'rgba(235, 252, 255, 0.22)';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(trail[0].x, trail[0].y);
+      for (let i = 1; i <= mid; i++) ctx.lineTo(trail[i].x, trail[i].y);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(235, 252, 255, 0.48)';
+      ctx.lineWidth = 5.6;
+      ctx.beginPath();
+      ctx.moveTo(trail[mid].x, trail[mid].y);
+      for (let i = mid + 1; i < trail.length; i++) ctx.lineTo(trail[i].x, trail[i].y);
+      ctx.stroke();
       return;
     }
     if (stage.trailFx === 'wheels') {
-      // Twin tire tread tracks + subtle golden exhaust shimmer!
-      ctx.save();
+      // Skip tire marks on the road while airborne off a Jump Ramp!
+      if ((playerObj.jumpTimer || 0) > 0) return;
       ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.22)';
+      ctx.lineWidth = 4.2;
+      ctx.beginPath();
       for (let i = 1; i < trail.length; i++) {
         const a = trail[i - 1], b = trail[i];
-        const frac = i / trail.length;
         const dx = b.x - a.x, dy = b.y - a.y;
         const len = Math.hypot(dx, dy) || 1;
         const nx = (-dy / len) * (b.r * 0.52);
         const ny = (dx / len) * (b.r * 0.52);
-        ctx.strokeStyle = `rgba(30, 41, 59, ${frac * 0.28})`;
-        ctx.lineWidth = Math.max(2, frac * 5.2);
-        ctx.beginPath();
         ctx.moveTo(a.x + nx, a.y + ny); ctx.lineTo(b.x + nx, b.y + ny);
         ctx.moveTo(a.x - nx, a.y - ny); ctx.lineTo(b.x - nx, b.y - ny);
-        ctx.stroke();
       }
-      ctx.restore();
+      ctx.stroke();
       return;
     }
     if (stage.trailFx === 'world') {
@@ -1775,10 +1774,9 @@ function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette, bakedVi
   }
 
   if (state.camera.flash > 0.01) {
-    ctx.save();
     ctx.globalAlpha = state.camera.flash * 0.5;
     ctx.fillStyle = state.camera.flashColor;
     ctx.fillRect(0, 0, w, h);
-    ctx.restore();
+    ctx.globalAlpha = 1;
   }
 }

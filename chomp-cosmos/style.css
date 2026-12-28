@@ -299,7 +299,7 @@ html, body {
   align-items: center;
   justify-content: center;
   margin-right: 2px;
-  filter: drop-shadow(0 0 8px rgba(126, 249, 255, 0.85));
+  will-change: transform;
   animation: comboPulse 1.1s ease-in-out infinite alternate;
 }
 

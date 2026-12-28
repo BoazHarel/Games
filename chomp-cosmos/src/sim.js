@@ -20,9 +20,24 @@ import {
   triggerHeroEmote as triggerHeroEmoteCore,
   REALM_EMOTE_INFO,
   REALM_CRITTER_INFO,
+  WORLD_LANDMARK_KINDS,
 } from './critters.js';
+import {
+  TITLE_DIORAMA_CAST,
+  createTitleDioramaState,
+  syncTitleDioramaLayout,
+  stepTitleDiorama,
+  boopTitleDioramaAt,
+} from './title-diorama.js';
 
-export { REALM_EMOTE_INFO, REALM_CRITTER_INFO };
+export {
+  REALM_EMOTE_INFO,
+  REALM_CRITTER_INFO,
+  WORLD_LANDMARK_KINDS,
+  TITLE_DIORAMA_CAST,
+  syncTitleDioramaLayout,
+  boopTitleDioramaAt,
+};
 
 export const TOYBOX_PARTY_GAMES = [
   { id: 'duck_parade', iconKind: 'sticker', iconId: 'duck_parade', accent: '#fde047', bg: 'linear-gradient(145deg, #f59e0b, #eab308)', stageIndex: null },
@@ -179,6 +194,12 @@ function createPlayerObject(x, y, size, facing = 1, playerNum = 1) {
     dashEnergy: 1,
     gimmickBoostTimer: 0,
     iceGlideTimer: 0,
+    jumpTimer: 0,      // Wheels Mega-Jump Ramp airborne wheelie-jump timer!
+    jumpDuration: 0.96,
+    jumpHeight: 0,     // 0..1 parabolic height arc while airborne
+    jumpDirX: 1,
+    jumpDirY: 0,
+    jumpCount: 0,
     highFiveTimer: 0, // Co-op Brothers High-Five Sparkle Boost timer!
     emoteTimer: 0,    // Silly Honk / Dance spin-dance timer!
     emoteDuration: 1.25,
@@ -284,6 +305,9 @@ export function createInitialState(opts = {}) {
     selectedPaint2,
     emoteCount: 0,
     critterCheerCount: 0,
+    landmarkCheerCount: 0,
+    jumpRampCount: 0,
+    airborneStarsCollected: 0,
 
     stageIndex: 0,
     prevStageIndex: 0,
@@ -391,6 +415,9 @@ export function createInitialState(opts = {}) {
     // Stage 56/56 Grand Finale fireworks state
     finaleFireworks: [],
     finaleFireworkTimer: 0,
+
+    // Interactive Title Screen Diorama ("Tap-to-Boop!") state
+    titleDiorama: createTitleDioramaState(viewportWidth, viewportHeight),
 
     // Friendly Helper Buddy (Dolphin underwater / Star-Comet in space)
     helper: null, // { x, y, vx, vy, angle, facing, timer, maxTimer, phase, kind, dropTimer }
@@ -1233,33 +1260,34 @@ export function spawnSpecial(state, type, x, y) {
   const isChest = type === 'treasure_chest';
   const isSurpriseEgg = type === 'surprise_egg';
   const isTreasureSnack = type === 'treasure_snack';
-  const isBonusPearl = type === 'bonus_pearl' || type === 'pinata_star' || type === 'rainbow_popsicle' || type === 'golden_seasoning' || type === 'star_candy' || isTreasureSnack;
+  const isAirborneStar = type === 'airborne_star';
+  const isBonusPearl = type === 'bonus_pearl' || type === 'pinata_star' || type === 'rainbow_popsicle' || type === 'golden_seasoning' || type === 'star_candy' || isTreasureSnack || isAirborneStar;
   const isSurpriseItem = type === 'mystery_box' || type === 'disco_ball' || type === 'parade_duck' || type === 'mega_chomp_orb' || isSurpriseEgg;
   const spec = {
     id: state.nextEntityId++,
-    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'surprise_egg' | 'treasure_snack' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star' | 'mystery_box' | 'disco_ball' | 'parade_duck' | 'mega_chomp_orb' | 'rainbow_popsicle' | 'golden_seasoning' | 'star_candy'
+    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'surprise_egg' | 'treasure_snack' | 'airborne_star' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star' | 'mystery_box' | 'disco_ball' | 'parade_duck' | 'mega_chomp_orb' | 'rainbow_popsicle' | 'golden_seasoning' | 'star_candy'
     x: sx,
     y: sy,
-    vx: isCometRing ? -(240 + rng() * 90) : type === 'parade_duck' ? 195 : isSupernovaNode ? (rng() - 0.5) * 45 : isSurpriseEgg ? 0 : isBonusPearl ? (rng() - 0.5) * 90 : (rng() - 0.5) * 58,
+    vx: isCometRing ? -(240 + rng() * 90) : type === 'parade_duck' ? 195 : isSupernovaNode ? (rng() - 0.5) * 45 : (isSurpriseEgg || isAirborneStar) ? 0 : isBonusPearl ? (rng() - 0.5) * 90 : (rng() - 0.5) * 58,
     vy: type === 'frenzy_bubble'
       ? -(85 + rng() * 75)
       : isCometRing
         ? (55 + rng() * 50)
-        : type === 'parade_duck'
+        : (type === 'parade_duck' || isSurpriseEgg || isAirborneStar)
           ? 0
-          : isSurpriseEgg
-            ? 0
-            : isBonusPearl
-              ? -(35 + rng() * 45)
-              : isChest
-                ? 0
-                : (rng() - 0.5) * 38,
+          : isBonusPearl
+            ? -(35 + rng() * 45)
+            : isChest
+              ? 0
+              : (rng() - 0.5) * 38,
     radius: isChest
       ? 42
       : isSurpriseEgg
         ? 38
-        : isTreasureSnack
-          ? 23
+        : isAirborneStar
+          ? 27
+          : isTreasureSnack
+            ? 23
           : type === 'mystery_box' || type === 'disco_ball' || type === 'mega_chomp_orb'
             ? 36
             : type === 'parade_duck'
@@ -1757,6 +1785,7 @@ export function stepSimulation(state, rawDt) {
   if (state.phase === 'title') {
     stepAmbient(state, dt);
     stepTitleShowcase(state, dt);
+    stepTitleDiorama(state, dt, state.viewportWidth, state.viewportHeight);
     return state;
   }
 
@@ -1949,6 +1978,49 @@ function stepSinglePlayer(state, player, inp, stage, dt) {
   if (player.highFiveTimer > 0) player.highFiveTimer = Math.max(0, player.highFiveTimer - dt);
   if (player.emoteTimer > 0) player.emoteTimer = Math.max(0, player.emoteTimer - dt);
   if (player.emoteCooldown > 0) player.emoteCooldown = Math.max(0, player.emoteCooldown - dt);
+  if (player.jumpTimer > 0) {
+    const prevJ = player.jumpTimer;
+    player.jumpTimer = Math.max(0, player.jumpTimer - dt);
+    const dur = Math.max(0.2, player.jumpDuration || 0.96);
+    const prog = 1 - player.jumpTimer / dur;
+    player.jumpHeight = player.jumpTimer > 0 ? Math.sin(prog * Math.PI) : 0;
+    // Continuous rainbow tire-spark spray while soaring off a Wheels Jump Ramp!
+    if (player.jumpTimer > 0 && state.rng() < dt * 28) {
+      const backAng = Math.atan2(-(player.vy || 0), -(player.vx || 1));
+      emitParticles(
+        state,
+        player.x + Math.cos(backAng) * 20,
+        player.y + Math.sin(backAng) * 20,
+        2,
+        ['#ff595e', '#ffca3a', '#4ade80', '#38f8ff', '#c084fc', '#ff52d9'],
+        {
+          kind: 'star',
+          angle: backAng,
+          spread: 0.95,
+          minSpeed: 55,
+          maxSpeed: 165,
+          minR: 4.5,
+          maxR: 9.5,
+          life: 0.55,
+        }
+      );
+    }
+    if (prevJ > 0 && player.jumpTimer === 0) {
+      // Soft cartoon landing squash & sparkle puff!
+      player.gulpTimer = Math.max(player.gulpTimer || 0, 0.26);
+      spawnShockwave(state, player.x, player.y, getPlayerVisualRadius(state) * 1.95, '#fde047', 4);
+      emitParticles(state, player.x, player.y, 10, ['#fde047', '#38f8ff', '#ffffff', '#ff52d9'], {
+        kind: 'spark',
+        minSpeed: 65,
+        maxSpeed: 195,
+        minR: 4,
+        maxR: 8,
+        life: 0.48,
+      });
+    }
+  } else {
+    player.jumpHeight = 0;
+  }
   player.dashEnergy = Math.min(1, player.dashEnergy + dt * 0.3);
 
   // Handle Silly Honk / Dance Emote trigger (never alters stage pacing!)
@@ -3508,8 +3580,8 @@ function stepSpecials(state, dt) {
     } else if (sp.type === 'parade_duck') {
       sp.x += sp.vx * dt;
       sp.y += Math.sin(sp.phase * 1.4) * 58 * dt;
-    } else if (sp.type === 'treasure_chest' || sp.type === 'surprise_egg') {
-      sp.y += Math.sin(sp.phase * 0.65) * 8 * dt;
+    } else if (sp.type === 'treasure_chest' || sp.type === 'surprise_egg' || sp.type === 'airborne_star') {
+      sp.y += Math.sin(sp.phase * (sp.type === 'airborne_star' ? 1.1 : 0.65)) * (sp.type === 'airborne_star' ? 5 : 8) * dt;
     } else if (sp.type === 'treasure_snack') {
       // Bouncy fountain deceleration so popped snacks fan out invitingly around the chest/egg!
       sp.vx *= Math.pow(0.26, dt);
@@ -3697,6 +3769,32 @@ function stepSpecials(state, dt) {
           life: 0.55,
         });
         state.tickEvents.push({ type: 'bubble_pop', combo: state.activeEvent?.collected || 1, realmId: stage.realmId });
+      } else if (sp.type === 'airborne_star') {
+        // Bonus airborne star grabbed off a Wheels Mega-Jump Ramp!
+        // Pure joyful score/combo/sparkles — ZERO stage-size boost so Boaz's longer pacing stays 100% intact!
+        state.specials.splice(i, 1);
+        state.score += 90;
+        state.airborneStarsCollected = (state.airborneStarsCollected || 0) + 1;
+        state.combo++;
+        state.comboTimer = 3.2;
+        hitter.chompTimer = 0.22;
+        hitter.joyTimer = 0.6;
+        spawnShockwave(state, sp.x, sp.y, 98, '#fde047', 4.5);
+        emitParticles(state, sp.x, sp.y, 14, ['#fde047', '#ff595e', '#38f8ff', '#ff52d9', '#4ade80', '#ffffff'], {
+          kind: 'star',
+          minSpeed: 85,
+          maxSpeed: 255,
+          minR: 5,
+          maxR: 10,
+          life: 0.68,
+        });
+        addPopup(state, sp.x, sp.y - 26, '⭐', '#fde047', 1.35);
+        state.tickEvents.push({
+          type: 'airborne_star',
+          combo: state.combo,
+          playerNum: hitter.playerNum || 1,
+          realmId: stage.realmId,
+        });
       } else if (sp.type === 'treasure_snack') {
         // Joyful popped snack from a Treasure Chest or Surprise Egg!
         // Gives fun score, combo, happy eyes & sparkle crunch — ZERO stage-size boost so Boaz's longer pacing is preserved!

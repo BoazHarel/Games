@@ -30,6 +30,8 @@ import {
   spawnHelperBuddy,
   spawnBossEncounter,
   triggerBossWindup,
+  boopTitleDioramaAt,
+  syncTitleDioramaLayout,
 } from './sim.js';
 import {
   WHEEL_SLICES,
@@ -80,6 +82,7 @@ import {
   getStickerSvg,
 } from './icons.js';
 import { getStageStickerDataUrl, clearStickerCache, drawDressUpPreview, drawVictorySnapshot } from './sprites.js';
+import { getPaintedSpriteCacheStats, clearPaintedSpriteCache } from './sprite-art.js';
 import { createAudioEngine } from './audio.js';
 import { createRenderer } from './renderer.js';
 
@@ -1808,8 +1811,35 @@ function screenToWorld(clientX, clientY) {
   };
 }
 
+function handleTitleDioramaTap(clientX, clientY) {
+  if (state.phase !== 'title' || atlasOpen || mapOpen || trophyOpen || snapshotOpen || wheelOpen) {
+    return { booped: false };
+  }
+  const rect = canvas.getBoundingClientRect();
+  const sx = clientX - rect.left;
+  const sy = clientY - rect.top;
+  const res = boopTitleDioramaAt(state, sx, sy, state.viewportWidth, state.viewportHeight);
+  if (res.booped) {
+    audio.handleEvents(state.tickEvents);
+    state.tickEvents = [];
+  }
+  return res;
+}
+
+if (overlayTitle) {
+  overlayTitle.addEventListener('pointerdown', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.title-card, .title-top-bar, button, a')) return;
+    audio.unlock();
+    handleTitleDioramaTap(e.clientX, e.clientY);
+  });
+}
+
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
+  if (state.phase === 'title' && !atlasOpen && !mapOpen && !trophyOpen && !snapshotOpen && !wheelOpen) {
+    handleTitleDioramaTap(e.clientX, e.clientY);
+    return;
+  }
   if (state.phase !== 'playing' || atlasOpen || mapOpen || trophyOpen || snapshotOpen || wheelOpen) return;
 
   if (state.isCoop && state.player2) {
@@ -2241,6 +2271,8 @@ window.__CHOMP__ = {
   audio,
   areImagesLoaded: () => renderer.areImagesLoaded(),
   areSpritesLoaded: () => renderer.areSpritesLoaded(),
+  getPaintedSpriteCacheStats: () => getPaintedSpriteCacheStats(),
+  clearPaintedSpriteCache: () => clearPaintedSpriteCache(),
   refreshStickers: () => {
     clearStickerCache();
     mountTitleStickers();
@@ -2408,6 +2440,28 @@ window.__CHOMP__ = {
     if (res) audio.handleEvents(state.tickEvents);
     syncHud();
     return res;
+  },
+  boopTitleAt: (x, y) => {
+    const res = boopTitleDioramaAt(state, x, y, state.viewportWidth, state.viewportHeight);
+    if (res.booped) {
+      audio.handleEvents(state.tickEvents);
+      state.tickEvents = [];
+      renderer.render(state);
+    }
+    return res;
+  },
+  getTitleActors: () => {
+    const d = syncTitleDioramaLayout(state, state.viewportWidth, state.viewportHeight);
+    return d.actors.map((a) => ({
+      id: a.id,
+      kind: a.kind,
+      key: a.key,
+      x: a.x,
+      y: a.y,
+      drawSize: a.drawSize,
+      boopTimer: a.boopTimer,
+      boopCount: a.boopCount,
+    }));
   },
   setChillMode: (val) => setChillMode(val),
   toggleChillMode: () => toggleChillMode(),

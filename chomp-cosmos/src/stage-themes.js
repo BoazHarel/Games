@@ -886,20 +886,24 @@ export function drawStageMidground(ctx, state, stage, w, h, t, skipTint = false)
  */
 export function drawStageForegroundFrame(ctx, state, stage, w, h, t) {
   const theme = getStageTheme(stage.index);
-  ctx.save();
-  // Subtle stage-colored radial corner glow halo (adds cozy depth & unmistakable per-stage identity!)
+  // Subtle stage-colored radial corner glow halos via GPU-cached offscreen glow sprites (zero per-frame gradient allocations!)
   const cornerR = Math.min(w, h) * 0.36;
-  const gTL = ctx.createRadialGradient(0, h, 10, 0, h, cornerR);
-  gTL.addColorStop(0, `${theme.glow}22`);
-  gTL.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = gTL;
-  ctx.fillRect(0, h - cornerR, cornerR, cornerR);
-
-  const gBR = ctx.createRadialGradient(w, h, 10, w, h, cornerR);
-  gBR.addColorStop(0, `${theme.accent}22`);
-  gBR.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = gBR;
-  ctx.fillRect(w - cornerR, h - cornerR, cornerR, cornerR);
+  drawCachedGlow(
+    ctx,
+    `fg_corner_${theme.glow}`,
+    0,
+    h,
+    cornerR,
+    [[0, `${theme.glow}22`], [1, 'rgba(0,0,0,0)']]
+  );
+  drawCachedGlow(
+    ctx,
+    `fg_corner_${theme.accent}`,
+    w,
+    h,
+    cornerR,
+    [[0, `${theme.accent}22`], [1, 'rgba(0,0,0,0)']]
+  );
 
   // Gently swaying foreground botanical/kelp fronds in Micro & Reef bottom corners
   if (stage.biome === 'micro' || stage.biome === 'reef') {
@@ -928,7 +932,6 @@ export function drawStageForegroundFrame(ctx, state, stage, w, h, t) {
       ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
     }
   }
-  ctx.restore();
 }
 
 function drawCornerStringLights(ctx, w, h, t, colors) {

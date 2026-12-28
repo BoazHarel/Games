@@ -218,6 +218,52 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'title-chill-1340x800.png') });
     }
 
+    // Verify v15 Interactive Title Screen Diorama ("Tap-to-Boop!") via REAL pointer click outside .title-card!
+    console.log('2-boop. Verifying v15 Interactive Title Screen Diorama ("Tap-to-Boop!") with zero UI interference...');
+    const boopTarget = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      const card = document.querySelector('.title-card').getBoundingClientRect();
+      const topBar = document.querySelector('.title-top-bar').getBoundingClientRect();
+      const actors = api.getTitleActors();
+      const isClearOfUi = (a) => {
+        if (a.x < 65 || a.x > window.innerWidth - 65 || a.y < 95 || a.y > window.innerHeight - 55) return false;
+        const inCard = a.x >= card.left - 24 && a.x <= card.right + 24 && a.y >= card.top - 24 && a.y <= card.bottom + 24;
+        const inTop = a.y <= topBar.bottom + 24;
+        return !inCard && !inTop;
+      };
+      // Prefer tapping a truck, UFO, fish, or planet visibly floating beside the Title Card!
+      const preferredOrder = ['title_truck', 'title_ufo', 'title_fish', 'title_planet', 'title_kart', 'title_dolphin'];
+      for (const id of preferredOrder) {
+        const found = actors.find((a) => a.id === id && isClearOfUi(a));
+        if (found) return found;
+      }
+      return actors.find(isClearOfUi) || null;
+    });
+    assert.ok(boopTarget, 'At least one floating title diorama actor is clearly visible outside the title card');
+    await page.mouse.click(Math.round(boopTarget.x), Math.round(boopTarget.y));
+    await page.waitForTimeout(140);
+    const titleBoopCheck = await page.evaluate(() => {
+      const d = window.__CHOMP__.state.titleDiorama;
+      return {
+        phase: window.__CHOMP__.state.phase,
+        boopCount: d?.boopCount || 0,
+        lastBoopedId: d?.lastBoopedId || null,
+        activeSpin: (d?.actors || []).some((a) => a.boopTimer > 0.2),
+        hasBubble: (d?.particles || []).some((p) => p.kind === 'bubble'),
+        hasStar: (d?.particles || []).some((p) => p.kind === 'star'),
+        hasHeart: (d?.particles || []).some((p) => p.kind === 'heart'),
+        titleStillVisible: !document.getElementById('overlay-title').classList.contains('hidden'),
+      };
+    });
+    assert.equal(titleBoopCheck.phase, 'title', 'Tap-to-Boop keeps user cleanly on title screen');
+    assert.equal(titleBoopCheck.titleStillVisible, true, 'Title overlay stays visible without button interference');
+    assert.ok(titleBoopCheck.boopCount >= 1, `Title actor booped via real pointer click (count=${titleBoopCheck.boopCount})`);
+    assert.equal(titleBoopCheck.activeSpin, true, 'Booped title actor performs silly spin animation');
+    assert.equal(titleBoopCheck.hasBubble && titleBoopCheck.hasStar && titleBoopCheck.hasHeart, true, 'Booped title actor puffs bubbles, stars & hearts');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'title-boop-1340x800.png') });
+    }
+
     // Seed several earned boss trophies & milestone stickers (while leaving others as locked silhouettes!) and open Trophy Room!
     await page.evaluate(() => {
       const api = window.__CHOMP__;
@@ -1840,6 +1886,158 @@ async function main() {
     await page.click('#btn-trophy-close');
     await page.waitForSelector('#overlay-trophy', { state: 'hidden' });
 
+    console.log('5e. Verifying v15 Wheels Mega-Jump Ramps & World Map Cheering Landmarks...');
+    // 1. Wheels Mega-Jump Ramp: launch a Firetruck-Garbage-Truck Mashup mid-air off the West approach ramp!
+    const rampCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.setStage(27); // Firetruck-Garbage-Truck Mashup in Wheels!
+      api.setPlayerLook(1, { hat: 'crown', accessory: 'shades', paint: 'original', pet: 'none' });
+      api.setPlayerLook(2, { hat: 'firefighter', accessory: 'cape', paint: 'golden', pet: 'none' });
+      api.setTrail('bubbles');
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.boss = null;
+      api.state.activeEvent = null;
+      api.state.realmTransition = 0;
+      api.state.stageTransition = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
+
+      const ramps = (api.state.gimmicks || []).filter((g) => g.kind === 'jump_ramp');
+      const westRamp = ramps[0];
+      const sizeBefore = api.state.player.targetSize;
+
+      // Drive P1 straight onto the West straightaway Jump Ramp heading East toward roundabout!
+      api.state.player.x = westRamp.x - 10;
+      api.state.player.y = westRamp.y;
+      api.state.player.vx = 280;
+      api.state.player.vy = 0;
+      api.state.player.facing = 1;
+      // Place P2 cheering from the East approach lane cleanly on screen!
+      api.state.player2.x = api.state.worldW * 0.5 + 215;
+      api.state.player2.y = api.state.worldH * 0.5 - 58;
+      api.state.player2.vx = -20;
+      api.state.player2.vy = 0;
+      api.state.player2.angle = Math.PI;
+      api.state.player2.facing = -1;
+
+      // Step 26 frames (~0.43s) so P1 clears the West ramp cleanly, soars high mid-air with crisp drop-shadow & rainbow sparks!
+      let launched = false;
+      for (let i = 0; i < 26; i++) {
+        api.step(1 / 60);
+        if (api.state.player.jumpTimer > 0) launched = true;
+      }
+      // Keep camera centered cleanly on the roundabout so all 4 straightaway Jump Ramps align with the roads!
+      api.state.camera.x = api.state.worldW * 0.5;
+      api.state.camera.y = api.state.worldH * 0.5;
+      api.state.camera.zoom = 0.90;
+      api.step(1 / 60);
+
+      const airborneStars = api.state.specials.filter((sp) => sp.type === 'airborne_star');
+      return {
+        rampCount: ramps.length,
+        launched,
+        jumpTimer: api.state.player.jumpTimer,
+        jumpHeight: api.state.player.jumpHeight,
+        airborneStarCount: airborneStars.length,
+        sparkCount: api.state.particles.length,
+        pacingUnchanged: api.state.player.targetSize === sizeBefore,
+      };
+    });
+    assert.equal(rampCheck.rampCount, 4, 'Wheels populates 4 colorful striped Jump Ramps on roundabout approaches');
+    assert.equal(rampCheck.launched, true, 'Driving onto Wheels Jump Ramp launches truck into wheelie-jump');
+    assert.ok(rampCheck.jumpHeight > 0.45, `Truck visibly flies mid-air off Jump Ramp (jumpHeight=${rampCheck.jumpHeight.toFixed(2)})`);
+    assert.ok(rampCheck.airborneStarCount >= 1, `Jump Ramp spawns bonus airborne stars (${rampCheck.airborneStarCount})`);
+    assert.ok(rampCheck.sparkCount >= 8, 'Mid-air wheelie-jump sprays rainbow tire sparks');
+    assert.equal(rampCheck.pacingUnchanged, true, 'Wheels Jump Ramp & airborne stars never shorten Boaz longer stage pacing');
+    await assertHudLayoutClean(page, '1340x800 wheels jump ramp');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'wheels-jump-ramp-1340x800.png') });
+    }
+
+    // 2. World Map Cheering Landmarks: Eiffel Tower, Pyramids, Statue of Liberty, Mount Fuji, Canada Maple Tower!
+    const landmarkCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.setStage(35); // Italy Boot on World Map (Realm 7)!
+      api.setPlayerLook(1, { hat: 'crown', accessory: 'shades', paint: 'original', pet: 'none' });
+      api.setPlayerLook(2, { hat: 'viking', accessory: 'wings', paint: 'golden', pet: 'none' });
+      api.setTrail('bubbles');
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
+      api.state.boss = null;
+      api.state.activeEvent = null;
+      api.state.realmTransition = 0;
+      api.state.stageTransition = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
+
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.52;
+      const landmarks = (api.state.critters || []).filter((c) => c.isLandmark);
+      const sizeBefore = api.state.player.targetSize;
+
+      // Position P1 & P2 over the open Atlantic/Southern ocean cleanly below all 5 geographically-accurate landmarks, then honk!
+      api.state.player.x = cx - 145;
+      api.state.player.y = cy + 165;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player.facing = 1;
+      api.state.player2.x = cx + 195;
+      api.state.player2.y = cy + 165;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      api.state.player2.facing = -1;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.state.camera.zoom = 0.88;
+
+      api.triggerEmote(1);
+      api.triggerEmote(2);
+      for (let i = 0; i < 10; i++) api.step(1 / 60);
+
+      // Re-anchor camera & heroes cleanly for crisp screenshot with all 5 landmarks cheering & confetti flying!
+      api.state.player.x = cx - 145;
+      api.state.player.y = cy + 165;
+      api.state.player2.x = cx + 195;
+      api.state.player2.y = cy + 165;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.state.camera.zoom = 0.88;
+      api.step(1 / 60);
+
+      return {
+        landmarkKinds: landmarks.map((l) => l.kind),
+        cheeringCount: landmarks.filter((l) => l.cheerTimer > 0.5).length,
+        confettiCount: api.state.particles.filter((p) => p.kind === 'confetti').length,
+        noteCount: api.state.particles.filter((p) => p.kind === 'note').length,
+        landmarkCheerCount: api.state.landmarkCheerCount || 0,
+        pacingUnchanged: api.state.player.targetSize === sizeBefore,
+      };
+    });
+    assert.equal(landmarkCheck.landmarkKinds.length, 5, 'World Map displays all 5 iconic landmarks');
+    for (const k of ['canada_maple_tower', 'statue_of_liberty', 'eiffel_tower', 'egyptian_pyramids', 'mount_fuji']) {
+      assert.ok(landmarkCheck.landmarkKinds.includes(k), `World Map renders landmark '${k}'`);
+    }
+    assert.ok(landmarkCheck.cheeringCount >= 3, `Honking makes iconic World Map landmarks bounce & cheer (${landmarkCheck.cheeringCount}/5)`);
+    assert.ok(landmarkCheck.confettiCount >= 12, `Cheering landmarks burst with festive confetti (${landmarkCheck.confettiCount})`);
+    assert.ok(landmarkCheck.noteCount >= 4, 'Cheering landmarks emit musical chime notes');
+    assert.equal(landmarkCheck.pacingUnchanged, true, 'Cheering World Map landmarks never shorten stage pacing');
+    await assertHudLayoutClean(page, '1340x800 world map landmarks');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'world-map-landmarks-1340x800.png') });
+    }
+
     console.log('6. Verifying Micro Realm & 1-Player keyboard/mute controls...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
@@ -1929,13 +2127,15 @@ async function main() {
     const iceBossId = await page.evaluate(() => window.__CHOMP__.state.boss?.bossId);
     assert.equal(iceBossId, 'boss_ice_zamboni', 'Ice Rink spawns Giant Zamboni Signature Boss');
 
-    // Measure live smooth frame pacing under heavy v10 stress load (2P Co-op + Pet Sidekicks + Mega-Chomp + Boss + Fireworks!)
+    // Measure live smooth frame pacing under heavy v15 stress load (2P Co-op + Distinct Hero Paints + Pet Sidekicks + Mega-Chomp + Boss + Fireworks!)
     await page.evaluate(() => {
       const api = window.__CHOMP__;
+      api.clearPaintedSpriteCache();
       api.setMode('coop');
       api.start('coop');
       api.setStage(18);
-      api.setPet('mini_planet');
+      api.setPlayerLook(1, { hat: 'crown', accessory: 'shades', paint: 'golden', pet: 'mini_planet' });
+      api.setPlayerLook(2, { hat: 'firefighter', accessory: 'cape', paint: 'rainbow', pet: 'pocket_ufo' });
       api.setChillMode(true);
       api.triggerMegaChomp(8.0);
       api.triggerMiniGame('boss_encounter');
@@ -1954,11 +2154,19 @@ async function main() {
       function sample(now) {
         const dt = now - last;
         last = now;
-        if (count >= 5) times.push(dt); // skip first 5 warm-up frames
+        if (count >= 10) times.push(dt); // skip first 10 warm-up frames
         count++;
-        if (count >= 45) {
+        if (count >= 60) {
           const avgMs = times.reduce((a, b) => a + b, 0) / times.length;
-          resolve({ avgMs: Number(avgMs.toFixed(2)), fps: Number((1000 / Math.max(1, avgMs)).toFixed(1)) });
+          const sorted = [...times].sort((a, b) => a - b);
+          const p50Ms = sorted[sorted.length >> 1];
+          const cache = window.__CHOMP__.getPaintedSpriteCacheStats();
+          resolve({
+            avgMs: Number(avgMs.toFixed(2)),
+            p50Ms: Number(p50Ms.toFixed(2)),
+            fps: Number((1000 / Math.max(1, avgMs)).toFixed(1)),
+            cache,
+          });
         } else {
           requestAnimationFrame(sample);
         }
@@ -1966,7 +2174,9 @@ async function main() {
       requestAnimationFrame(sample);
     }));
     await page.evaluate(() => { window.__CHOMP__.state.snapshotActive = false; });
-    console.log(`   Perf sample (headless Chrome 1340x800, 2P Co-op + Pets + Mega-Chomp + Boss + Fireworks): avg ${perfStats.avgMs} ms/frame (~${perfStats.fps} fps)`);
+    console.log(`   Perf sample (headless Chrome 1340x800, 2P Co-op + Distinct Paints + Pets + Mega-Chomp + Boss + Fireworks): avg ${perfStats.avgMs} ms/frame, p50 ${perfStats.p50Ms} ms (~${perfStats.fps} fps), paintCache hits=${perfStats.cache.hits} misses=${perfStats.cache.misses}`);
+    assert.ok(perfStats.cache.hits >= 80 && perfStats.cache.misses <= 4, `Painted-sprite cache serves steady hits with zero mid-run stalls (hits=${perfStats.cache.hits}, misses=${perfStats.cache.misses})`);
+    assert.ok(perfStats.p50Ms <= 18.5, `Stress scene median frame time locks smoothly near 60fps (p50=${perfStats.p50Ms}ms, avg=${perfStats.avgMs}ms, ~${perfStats.fps} fps)`);
 
     console.log('8. Checking phone-landscape viewports (844x390 and 667x375) including Co-op HUD & live Evolution Toast...');
     await page.setViewportSize({ width: 844, height: 390 });
@@ -2056,7 +2266,7 @@ async function main() {
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v14 (Separate P1/P2 Dress-Up + Expressive Boss Reactions + Victory Polaroid Photo Album + 60fps Polish) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v15 (Wheels Mega-Jump Ramps + World Map Landmarks + Interactive Title Boop + 60fps Painted-Sprite Cache) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();

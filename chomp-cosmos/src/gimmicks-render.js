@@ -8,6 +8,7 @@
 
 import { drawIllustratedSprite, drawCachedGlow } from './sprite-art.js';
 import { drawStarShape } from './sprites.js';
+import { syncTitleDioramaLayout } from './title-diorama.js';
 
 export function drawRealmGimmicks(ctx, state, t) {
   if (!state.gimmicks || state.gimmicks.length === 0) return;
@@ -22,6 +23,9 @@ export function drawRealmGimmicks(ctx, state, t) {
     switch (g.kind) {
       case 'speed_strip':
         drawWheelsSpeedStrip(ctx, g, t, pulse);
+        break;
+      case 'jump_ramp':
+        drawWheelsJumpRamp(ctx, g, t, pulse);
         break;
       case 'reef_current':
         drawReefUpdraftCurrent(ctx, g, t, pulse);
@@ -113,6 +117,88 @@ function drawWheelsSpeedStrip(ctx, g, t, pulse) {
     ctx.lineTo(cx - 10, chevH);
     ctx.stroke();
   }
+}
+
+function drawWheelsJumpRamp(ctx, g, t, pulse) {
+  ctx.rotate(g.angle);
+  const hl = g.length * 0.5;
+  const hw = g.width * 0.5;
+  const bounce = 1 + Math.sin(pulse * Math.PI) * 0.12;
+  ctx.scale(bounce, bounce);
+
+  // 1. Crisp elevated 3D asphalt drop-shadow cast off the high launch lip (+x)!
+  ctx.fillStyle = 'rgba(10, 18, 36, 0.42)';
+  ctx.beginPath();
+  ctx.moveTo(-hl + 4, -hw + 3);
+  ctx.lineTo(hl + 14, -hw + 8);
+  ctx.lineTo(hl + 14, hw + 9);
+  ctx.lineTo(-hl + 4, hw + 4);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2. Pulsing rainbow launch glow at the high lip!
+  const glowAlpha = 0.28 + Math.sin(t * 7 + g.phase) * 0.12 + pulse * 0.42;
+  drawCachedGlow(
+    ctx,
+    'jump_ramp_lip_glow',
+    hl * 0.75,
+    0,
+    hw * 1.65,
+    [[0, 'rgba(253, 224, 71, 0.85)'], [0.5, 'rgba(255, 82, 217, 0.42)'], [1, 'rgba(56, 248, 255, 0)']],
+    glowAlpha
+  );
+
+  // 3. Sturdy side-guard steel rails (gives immediate 3D stunt-ramp silhouette!)
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(-hl, -hw - 3, hl * 2, hw * 2 + 6, [6, 9, 9, 6]);
+  ctx.fill();
+  ctx.stroke();
+
+  // 4. Vibrant rainbow stunt-ramp stripes ascending from low entry (-hl) to high lip (+hl)!
+  const stripeCols = ['#38bdf8', '#4ade80', '#fde047', '#fb923c', '#ff595e', '#ff52d9'];
+  const rampW = hl * 2 - 14;
+  const stripeW = rampW / stripeCols.length;
+  for (let i = 0; i < stripeCols.length; i++) {
+    ctx.fillStyle = stripeCols[i];
+    ctx.fillRect(-hl + 3 + i * stripeW, -hw + 1, stripeW + 0.6, hw * 2 - 2);
+  }
+
+  // Subtle highlight bevel showing upward slope toward the high launch lip (+x)
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+  ctx.fillRect(0, -hw + 1, hl - 11, hw * 2 - 2);
+
+  // 5. Classic black-and-white checkered racing launch lip on the right (+hl) edge!
+  const lipX = hl - 11;
+  const cells = 4;
+  const cellH = (hw * 2 - 2) / cells;
+  for (let c = 0; c < cells; c++) {
+    ctx.fillStyle = c % 2 === 0 ? '#ffffff' : '#0f172a';
+    ctx.fillRect(lipX, -hw + 1 + c * cellH, 9, cellH);
+  }
+
+  // 6. Bright animated white/gold launch chevrons pointing straight off the ramp!
+  const shift = ((t * 58) % 24) - 12;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4.2;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const bx of [-hl * 0.45 + shift * 0.4, hl * 0.12 + shift * 0.4]) {
+    ctx.beginPath();
+    ctx.moveTo(bx - 7, -hw * 0.56);
+    ctx.lineTo(bx + 7, 0);
+    ctx.lineTo(bx - 7, hw * 0.56);
+    ctx.stroke();
+  }
+
+  // Glossy crisp yellow-white safety border
+  ctx.strokeStyle = pulse > 0.1 ? '#fffbeb' : '#fde047';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.roundRect(-hl, -hw, hl * 2, hw * 2, [5, 7, 7, 5]);
+  ctx.stroke();
 }
 
 function drawReefUpdraftCurrent(ctx, g, t, pulse) {
@@ -979,108 +1065,169 @@ export function drawTitleDiorama(ctx, state, w, h, t, bgImages) {
   }
   ctx.restore();
 
-  // 4. Live Parading Cast from ALL Favorite Realms (Positioned around edges & drifting across!)
+  // 4. Live Interactive Parading Cast from ALL Favorite Realms (Tap-to-Boop!)
   const compact = h <= 460;
   const sc = compact ? 0.62 : 1.0;
+  const diorama = syncTitleDioramaLayout(state, w, h);
+  const parade = diorama.actors;
 
-  // Actor helper: lively scenic lanes positioned cleanly around the Title card so every hero pops!
-  const parade = [
-    // Upper Cosmos Ring: Ringed Planet, Cosmic Dragon, Cute Black Hole & Donut!
-    { kind: 'planet', x: ((w * 0.11 + t * 18) % (w + 180)) - 90, y: h * 0.17 + Math.sin(t * 1.1) * 14, size: 78 * sc },
-    { kind: 'sprite', key: 'donut', x: ((w * 0.24 + t * 20) % (w + 180)) - 90, y: h * 0.12 + Math.sin(t * 2.1 + 3) * 10, size: 70 * sc, flip: 1 },
-    { kind: 'sprite', key: 'boss_cosmos_dragon', x: ((w * 0.86 - t * 22) % (w + 220) + w + 220) % (w + 220) - 110, y: h * 0.15 + Math.cos(t * 1.3) * 12, size: 108 * sc, flip: -1 },
-    { kind: 'blackhole', x: ((w * 0.89 + t * 12) % (w + 180)) - 90, y: h * 0.31 + Math.sin(t * 1.5 + 1) * 12, size: 56 * sc },
-
-    // Mid-Left & Mid-Right Fun Realms: World Map Countries, Firetruck-Garbage-Truck, Race Kart, Robot Vac, Zamboni!
-    { kind: 'sprite', key: 'italy_boot', x: ((w * 0.08 + t * 22) % (w + 180)) - 90, y: h * 0.36 + Math.sin(t * 1.4 + 2) * 14, size: 96 * sc, flip: 1 },
-    { kind: 'sprite', key: 'brazil_map', x: ((w * 0.91 - t * 20) % (w + 180) + w + 180) % (w + 180) - 90, y: h * 0.45 + Math.cos(t * 1.2) * 14, size: 96 * sc, flip: 1 },
-    { kind: 'sprite', key: 'fire_garbage_mashup', x: ((w * 0.11 + t * 52) % (w + 220)) - 110, y: h * 0.56 + Math.sin(t * 2.2) * 10, size: 122 * sc, flip: 1, roadSpark: true },
-    { kind: 'sprite', key: 'race_kart', x: ((w * 0.88 + t * 60) % (w + 220)) - 110, y: h * 0.64 + Math.cos(t * 2.6) * 10, size: 98 * sc, flip: 1, roadSpark: true },
-    { kind: 'sprite', key: 'robo_vac', x: ((w * 0.12 - t * 28) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.72 + Math.sin(t * 2.1 + 1) * 10, size: 86 * sc, flip: -1 },
-    { kind: 'sprite', key: 'zamboni', x: ((w * 0.86 - t * 34) % (w + 220) + w + 220) % (w + 220) - 110, y: h * 0.86 + Math.sin(t * 1.8) * 8, size: 102 * sc, flip: -1 },
-
-    // Lower Coral Reef Ocean: Clownfish, Baby Dolphin, Pufferfish, Sea Turtle!
-    { kind: 'sprite', key: 'reef_fish', x: ((w * 0.25 + t * 40) % (w + 180)) - 90, y: h * 0.88 + Math.sin(t * 2.5) * 10, size: 96 * sc, flip: 1 },
-    { kind: 'sprite', key: 'helper_dolphin', x: ((w * 0.64 - t * 44) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.89 + Math.cos(t * 2.3) * 10, size: 104 * sc, flip: -1 },
-    { kind: 'sprite', key: 'puffer_hero', x: ((w * 0.06 + t * 28) % (w + 180)) - 90, y: h * 0.89 + Math.sin(t * 2.0 + 2) * 10, size: 84 * sc, flip: 1 },
-    { kind: 'sprite', key: 'turtle_hero', x: ((w * 0.94 - t * 30) % (w + 200) + w + 200) % (w + 200) - 100, y: h * 0.77 + Math.cos(t * 1.9 + 1) * 10, size: 96 * sc, flip: -1 },
-  ];
+  // Expanding celebratory shockwaves from tapped title actors!
+  for (let i = 0; i < diorama.shockwaves.length; i++) {
+    const sw = diorama.shockwaves[i];
+    const alpha = Math.max(0, sw.life / Math.max(0.05, sw.maxLife));
+    ctx.strokeStyle = sw.color;
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.lineWidth = 4.5 * alpha + 1.5;
+    ctx.beginPath();
+    ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 
   for (let i = 0; i < parade.length; i++) {
     const a = parade[i];
+    const sz = a.drawSize || (a.size * sc);
+    const boopFrac = a.boopTimer > 0 ? Math.max(0, Math.min(1, a.boopTimer / Math.max(0.1, a.boopDuration || 1.05))) : 0;
+    const boopProg = 1 - boopFrac;
+    let boopSpin = 0;
+    let boopPop = 1;
+    let boopHop = 0;
+    if (boopFrac > 0) {
+      // Hilarious snappy 360° spin + bouncy elastic pop when tapped!
+      const easeSpin = boopProg < 0.55
+        ? Math.sin((boopProg / 0.55) * Math.PI * 0.5) * Math.PI * 2
+        : Math.PI * 2 + Math.sin((boopProg - 0.55) * Math.PI * 6) * 0.22 * boopFrac;
+      boopSpin = easeSpin * (a.boopDir || 1);
+      boopPop = 1 + Math.sin(boopProg * Math.PI * 3) * 0.22 * boopFrac + 0.14 * boopFrac;
+      boopHop = Math.abs(Math.sin(boopProg * Math.PI * 2)) * 18 * boopFrac;
+    }
+
     ctx.save();
-    ctx.translate(a.x, a.y);
+    ctx.translate(a.x, a.y - boopHop);
+
+    if (boopFrac > 0) {
+      drawCachedGlow(
+        ctx,
+        'title_boop_halo',
+        0,
+        0,
+        sz * 0.92,
+        [[0, 'rgba(255, 251, 210, 0.85)'], [0.48, 'rgba(255, 82, 217, 0.44)'], [1, 'rgba(56, 248, 255, 0)']],
+        boopFrac * 0.9
+      );
+    }
+
+    ctx.rotate(boopSpin);
+    ctx.scale(boopPop, boopPop);
 
     if (a.kind === 'planet') {
       // Painterly Saturn-style ringed planet
       ctx.strokeStyle = 'rgba(253, 224, 71, 0.82)';
       ctx.lineWidth = 6 * sc;
       ctx.beginPath();
-      ctx.ellipse(0, 0, a.size * 0.82, a.size * 0.24, -0.26, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, sz * 0.82, sz * 0.24, -0.26, 0, Math.PI * 2);
       ctx.stroke();
 
-      const pg = ctx.createRadialGradient(-a.size * 0.18, -a.size * 0.18, 4, 0, 0, a.size * 0.48);
+      const pg = ctx.createRadialGradient(-sz * 0.18, -sz * 0.18, 4, 0, 0, sz * 0.48);
       pg.addColorStop(0, '#fef08a');
       pg.addColorStop(0.55, '#fb923c');
       pg.addColorStop(1, '#c2410c');
       ctx.fillStyle = pg;
       ctx.beginPath();
-      ctx.arc(0, 0, a.size * 0.45, 0, Math.PI * 2);
+      ctx.arc(0, 0, sz * 0.45, 0, Math.PI * 2);
       ctx.fill();
     } else if (a.kind === 'blackhole') {
-      const bhG = ctx.createRadialGradient(0, 0, a.size * 0.25, 0, 0, a.size * 1.15);
+      const bhG = ctx.createRadialGradient(0, 0, sz * 0.25, 0, 0, sz * 1.15);
       bhG.addColorStop(0, 'rgba(255, 200, 95, 0.85)');
       bhG.addColorStop(0.55, 'rgba(217, 70, 239, 0.42)');
       bhG.addColorStop(1, 'rgba(217, 70, 239, 0)');
       ctx.fillStyle = bhG;
       ctx.beginPath();
-      ctx.arc(0, 0, a.size * 1.15, 0, Math.PI * 2);
+      ctx.arc(0, 0, sz * 1.15, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 4 * sc;
       ctx.beginPath();
-      ctx.ellipse(0, 0, a.size * 0.92, a.size * 0.28, -0.24 + Math.sin(t * 2) * 0.05, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, sz * 0.92, sz * 0.28, -0.24 + Math.sin(t * 2) * 0.05, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.fillStyle = '#070215';
       ctx.strokeStyle = '#fff3b0';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(0, 0, a.size * 0.42, 0, Math.PI * 2);
+      ctx.arc(0, 0, sz * 0.42, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
       // Cute smiling eyes!
       ctx.fillStyle = '#fef08a';
       ctx.beginPath();
-      ctx.arc(-a.size * 0.14, -a.size * 0.05, a.size * 0.075, 0, Math.PI * 2);
-      ctx.arc(a.size * 0.14, -a.size * 0.05, a.size * 0.075, 0, Math.PI * 2);
+      ctx.arc(-sz * 0.14, -sz * 0.05, sz * 0.075, 0, Math.PI * 2);
+      ctx.arc(sz * 0.14, -sz * 0.05, sz * 0.075, 0, Math.PI * 2);
       ctx.fill();
     } else {
       // Soft radiant backlight rim so illustrated cast pops crisply!
-      const rim = ctx.createRadialGradient(0, 0, a.size * 0.15, 0, 0, a.size * 0.65);
-      rim.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
-      rim.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = rim;
-      ctx.beginPath();
-      ctx.arc(0, 0, a.size * 0.65, 0, Math.PI * 2);
-      ctx.fill();
+      drawCachedGlow(
+        ctx,
+        'title_actor_rim',
+        0,
+        0,
+        sz * 0.65,
+        [[0, 'rgba(255, 255, 255, 0.22)'], [1, 'rgba(255, 255, 255, 0)']]
+      );
 
       if (a.roadSpark) {
         // Playful turbo sparks trailing behind trucks & karts!
         for (let k = 0; k < 3; k++) {
-          const ox = -(a.size * 0.45 + ((t * 95 + k * 24) % 48));
+          const ox = -(sz * 0.45 + ((t * 95 + k * 24) % 48));
           const oy = Math.sin(t * 14 + k * 2) * 8;
           drawStarShape(ctx, ox * (a.flip || 1), oy, 6 * sc, k % 2 === 0 ? '#fde047' : '#fb923c');
         }
       }
 
       ctx.scale(a.flip || 1, 1);
-      drawIllustratedSprite(ctx, a.key, a.size, t, { wobble: 0.04, phase: i * 1.2 });
+      drawIllustratedSprite(ctx, a.key, sz, t, { wobble: 0.04, phase: i * 1.2 });
     }
     ctx.restore();
   }
+
+  // Celebratory Tap-to-Boop bubbles, stars & hearts bursting around tapped actors!
+  for (let i = 0; i < diorama.particles.length; i++) {
+    const p = diorama.particles[i];
+    ctx.globalAlpha = p.alpha;
+    if (p.kind === 'bubble') {
+      ctx.fillStyle = 'rgba(186, 250, 255, 0.28)';
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(p.x - p.r * 0.32, p.y - p.r * 0.32, p.r * 0.26, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.kind === 'star') {
+      drawStarShape(ctx, p.x, p.y, p.r * 1.35, p.color);
+    } else if (p.kind === 'heart') {
+      const s = p.r * 1.15;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.fillStyle = p.color;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, s * 0.72);
+      ctx.bezierCurveTo(-s * 1.1, s * 0.1, -s * 1.05, -s * 0.85, 0, -s * 0.22);
+      ctx.bezierCurveTo(s * 1.05, -s * 0.85, s * 1.1, s * 0.1, 0, s * 0.72);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  ctx.globalAlpha = 1;
 
   // 5. Rising Iridescent Diorama Bubbles along left & right frame borders
   for (let i = 0; i < 24; i++) {
@@ -1105,56 +1252,59 @@ export function drawTitleDiorama(ctx, state, w, h, t, bgImages) {
  */
 export function drawVictoryFinaleCanvas(ctx, state, w, h, t) {
   const rockets = state.finaleFireworks || [];
-  for (const fw of rockets) {
-    const age = fw.maxLife - fw.life;
-    const prog = Math.max(0, Math.min(1, age / fw.maxLife));
-    const alpha = 1 - Math.pow(prog, 1.5);
-    const cx = fw.xFrac * w;
-    const cy = fw.yFrac * h;
-
-    ctx.save();
-    ctx.globalAlpha = Math.max(0, alpha);
-
-    // Expanding glowing halo ring (cached offscreen glow sprite!)
-    const ringR = 14 + prog * fw.radius;
-    drawCachedGlow(
-      ctx,
-      `fw_glow_${fw.color}`,
-      cx,
-      cy,
-      ringR * 1.05,
-      [[0, `${fw.color}aa`], [0.55, `${fw.color}33`], [1, 'rgba(0,0,0,0)']]
-    );
-
-    // Radial sparkling firework rays batched into 2 stroke passes + cached star tips!
-    const spokes = Math.min(12, fw.spokes || 12);
-    const d1 = ringR * 0.25;
-    const drop = prog * prog * 36;
-    ctx.lineWidth = Math.max(2.2, 4.8 * (1 - prog * 0.7));
+  if (rockets.length > 0) {
     ctx.lineCap = 'round';
-    for (let parity = 0; parity < 2; parity++) {
-      ctx.strokeStyle = parity === 0 ? fw.color : '#ffffff';
-      ctx.beginPath();
-      for (let i = parity; i < spokes; i += 2) {
-        const a = (i / spokes) * Math.PI * 2 + fw.spin;
-        const cosA = Math.cos(a);
-        const sinA = Math.sin(a);
-        const d2 = ringR * (0.88 + parity * 0.24);
-        ctx.moveTo(cx + cosA * d1, cy + sinA * d1 + drop * 0.3);
-        ctx.lineTo(cx + cosA * d2, cy + sinA * d2 + drop);
-      }
-      ctx.stroke();
-    }
-    const tipSize = Math.max(4.5, 10.5 * (1 - prog * 0.45));
-    for (let i = 0; i < spokes; i++) {
-      const a = (i / spokes) * Math.PI * 2 + fw.spin;
-      const d2 = ringR * (0.88 + (i % 2) * 0.24);
-      drawStarShape(ctx, cx + Math.cos(a) * d2, cy + Math.sin(a) * d2 + drop, tipSize, i % 2 === 0 ? '#fde047' : fw.color);
-    }
+    for (let rIdx = 0; rIdx < rockets.length; rIdx++) {
+      const fw = rockets[rIdx];
+      const age = fw.maxLife - fw.life;
+      const prog = Math.max(0, Math.min(1, age / fw.maxLife));
+      const alpha = 1 - Math.pow(prog, 1.5);
+      if (alpha <= 0.02) continue;
+      const cx = fw.xFrac * w;
+      const cy = fw.yFrac * h;
 
-    // Bright starburst core flash
-    drawStarShape(ctx, cx, cy, Math.max(6, 17 * (1 - prog * 0.7)), '#ffffff');
-    ctx.restore();
+      ctx.globalAlpha = alpha;
+
+      // Expanding glowing halo ring (cached offscreen glow sprite!)
+      const ringR = 14 + prog * fw.radius;
+      drawCachedGlow(
+        ctx,
+        `fw_glow_${fw.color}`,
+        cx,
+        cy,
+        ringR * 1.05,
+        [[0, `${fw.color}aa`], [0.55, `${fw.color}33`], [1, 'rgba(0,0,0,0)']]
+      );
+
+      // Radial sparkling firework rays batched into 2 stroke passes + cached star tips!
+      const spokes = Math.min(12, fw.spokes || 12);
+      const d1 = ringR * 0.25;
+      const drop = prog * prog * 36;
+      ctx.lineWidth = Math.max(2.2, 4.8 * (1 - prog * 0.7));
+      for (let parity = 0; parity < 2; parity++) {
+        ctx.strokeStyle = parity === 0 ? fw.color : '#ffffff';
+        ctx.beginPath();
+        for (let i = parity; i < spokes; i += 2) {
+          const a = (i / spokes) * Math.PI * 2 + fw.spin;
+          const cosA = Math.cos(a);
+          const sinA = Math.sin(a);
+          const d2 = ringR * (0.88 + parity * 0.24);
+          ctx.moveTo(cx + cosA * d1, cy + sinA * d1 + drop * 0.3);
+          ctx.lineTo(cx + cosA * d2, cy + sinA * d2 + drop);
+        }
+        ctx.stroke();
+      }
+      const tipSize = Math.max(4.5, 10.5 * (1 - prog * 0.45));
+      for (let i = 0; i < spokes; i++) {
+        const a = (i / spokes) * Math.PI * 2 + fw.spin;
+        const d2 = ringR * (0.88 + (i % 2) * 0.24);
+        drawStarShape(ctx, cx + Math.cos(a) * d2, cy + Math.sin(a) * d2 + drop, tipSize, i % 2 === 0 ? '#fde047' : fw.color);
+      }
+
+      // Bright starburst core flash
+      drawStarShape(ctx, cx, cy, Math.max(6, 17 * (1 - prog * 0.7)), '#ffffff');
+    }
+    ctx.globalAlpha = 1;
   }
 
   // Gentle falling golden cosmic confetti rain (zero per-piece ctx.save/restore!)
