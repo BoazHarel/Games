@@ -73,14 +73,26 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   const accId = state.selectedAccessory || 'none';
   const paintId = state.selectedPaint || 'original';
 
-  // Silly Honk / Dance Emote hilarious spin-dance & joyful bounce!
+  // Silly Honk / Dance Emote: snappy 360° celebratory twirl (0..0.34) then joyful upright boogie-wiggle!
   const emoteFrac = (player.emoteTimer || 0) > 0
     ? Math.max(0, Math.min(1, player.emoteTimer / Math.max(0.2, player.emoteDuration || 1.25)))
     : 0;
   const emoteProgress = 1 - emoteFrac;
-  const emoteSpin = emoteFrac > 0 ? Math.sin(emoteProgress * Math.PI) * Math.PI * 2 * (player.emoteDir || 1) : 0;
-  const emoteHop = emoteFrac > 0 ? Math.abs(Math.sin(emoteProgress * Math.PI * 3)) * visR * 0.36 : 0;
-  const emoteSquash = emoteFrac > 0 ? Math.sin(emoteProgress * Math.PI * 6) * 0.14 : 0;
+  let emoteSpin = 0;
+  if (emoteFrac > 0) {
+    if (emoteProgress < 0.34) {
+      // Smooth ease-in-out full 360° twirl that lands cleanly upright!
+      const u = emoteProgress / 0.34;
+      const eased = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) * 0.5;
+      emoteSpin = eased * Math.PI * 2 * (player.emoteDir || 1);
+    } else {
+      // Upright cheerful boogie-rock wiggle so hero stays crisp and 100% recognizable!
+      const w = (emoteProgress - 0.34) / 0.66;
+      emoteSpin = Math.sin(w * Math.PI * 4) * 0.24 * (1 - w * 0.45) * (player.emoteDir || 1);
+    }
+  }
+  const emoteHop = emoteFrac > 0 ? Math.abs(Math.sin(emoteProgress * Math.PI * 4)) * visR * 0.34 : 0;
+  const emoteSquash = emoteFrac > 0 ? Math.sin(emoteProgress * Math.PI * 6) * 0.11 : 0;
 
   ctx.save();
   ctx.translate(screenX, screenY - emoteHop);
@@ -136,12 +148,13 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
         drawStarShape(ctx, Math.cos(a) * (haloR + 9), Math.sin(a) * (haloR + 9), 7.5, k % 2 === 0 ? '#fde047' : '#ff52d9');
       }
     }
-  } else {
+  } else if (!paintId || paintId === 'original') {
     drawCachedGlow(ctx, 'hero_rim_glow', 0, 0, visR * 1.55, GLOW_HERO_RIM);
   }
 
   // Hero Paint Shop vivid glowing aura & paint sparkles!
-  if (paintId && paintId !== 'original') {
+  // (During Giant Mega-Chomp, skip the redundant second huge radial glow blit since mega_rainbow_aura already wraps the hero!)
+  if (paintId && paintId !== 'original' && !isMegaChomp) {
     drawPaintAura(ctx, paintId, visR, t + (isP2 ? 1.2 : 0));
   }
 

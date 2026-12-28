@@ -216,95 +216,193 @@ let paintScratchCtx = null;
 let vignetteSprite = null;
 let preloaded = false;
 
+// Vivid 3-stop shading ramps [shadow, midtone, highlight] per Hero Paint style!
+// Pixel colorizer maps original sprite luminance onto these ramps while preserving
+// razor-sharp dark outlines/eyes and crisp bright white stripes/sclera (zero muddy mixing!).
 const PAINT_STYLES = {
   golden: {
-    grad: ['#fef08a', '#facc15', '#d97706'],
-    alpha: 0.72,
-    multAlpha: 0.52,
-    glowKey: 'paint_glow_golden',
-    glowStops: [[0, 'rgba(254, 240, 138, 0.78)'], [0.5, 'rgba(245, 158, 11, 0.36)'], [1, 'rgba(245, 158, 11, 0)']],
-    ring: '#fde047',
+    ramp: [[146, 64, 14], [250, 204, 21], [255, 251, 210]],
+    glowKey: 'paint_glow_golden_v2',
+    glowStops: [
+      [0, 'rgba(254, 240, 138, 0.56)'],
+      [0.58, 'rgba(245, 158, 11, 0.22)'],
+      [0.74, 'rgba(253, 224, 71, 0.72)'],
+      [0.80, 'rgba(253, 224, 71, 0.14)'],
+      [1, 'rgba(245, 158, 11, 0)'],
+    ],
     sparkles: ['#fffbeb', '#fde047', '#f59e0b'],
   },
   rainbow: {
-    grad: ['#ff3b6b', '#ffbe0b', '#22c55e', '#06b6d4', '#a855f7'],
-    alpha: 0.68,
-    multAlpha: 0.48,
-    glowKey: 'paint_glow_rainbow',
-    glowStops: [[0, 'rgba(255, 236, 130, 0.68)'], [0.45, 'rgba(255, 82, 217, 0.36)'], [0.78, 'rgba(56, 248, 255, 0.26)'], [1, 'rgba(56, 248, 255, 0)']],
-    ring: '#ff79c6',
+    // 6-stop vivid spectrum swept smoothly across the hero body!
+    spectrum: [
+      [255, 59, 107],  // cherry pink-red
+      [255, 159, 28],  // sunny orange
+      [253, 224, 71],  // bright gold
+      [52, 211, 153],  // vibrant mint-emerald
+      [56, 189, 248],  // electric sky-cyan
+      [192, 132, 252], // radiant violet
+    ],
+    glowKey: 'paint_glow_rainbow_v2',
+    glowStops: [
+      [0, 'rgba(255, 236, 130, 0.44)'],
+      [0.54, 'rgba(255, 82, 217, 0.24)'],
+      [0.74, 'rgba(56, 248, 255, 0.72)'],
+      [0.81, 'rgba(255, 121, 198, 0.18)'],
+      [1, 'rgba(56, 248, 255, 0)'],
+    ],
     sparkles: ['#ff595e', '#fde047', '#4ade80', '#38f8ff', '#c084fc'],
   },
   cosmic_neon: {
-    grad: ['#22d3ee', '#3b82f6', '#9333ea', '#ec4899'],
-    alpha: 0.72,
-    multAlpha: 0.48,
-    glowKey: 'paint_glow_neon',
-    glowStops: [[0, 'rgba(103, 232, 249, 0.80)'], [0.5, 'rgba(168, 85, 247, 0.40)'], [1, 'rgba(168, 85, 247, 0)']],
-    ring: '#38f8ff',
+    // Vivid electric cyan -> cobalt -> hot neon magenta gradient across body!
+    spectrum: [
+      [56, 248, 255],
+      [59, 130, 246],
+      [168, 85, 247],
+      [255, 82, 217],
+    ],
+    glowKey: 'paint_glow_neon_v2',
+    glowStops: [
+      [0, 'rgba(103, 232, 249, 0.56)'],
+      [0.56, 'rgba(168, 85, 247, 0.28)'],
+      [0.74, 'rgba(56, 248, 255, 0.78)'],
+      [0.81, 'rgba(255, 82, 217, 0.18)'],
+      [1, 'rgba(168, 85, 247, 0)'],
+    ],
     sparkles: ['#38f8ff', '#ff52d9', '#c084fc'],
   },
   bubblegum: {
-    grad: ['#fbcfe8', '#ff5ca8', '#db2777'],
-    alpha: 0.72,
-    multAlpha: 0.48,
-    glowKey: 'paint_glow_bubblegum',
-    glowStops: [[0, 'rgba(255, 192, 224, 0.78)'], [0.5, 'rgba(236, 72, 153, 0.38)'], [1, 'rgba(236, 72, 153, 0)']],
-    ring: '#ff79c6',
+    ramp: [[190, 24, 93], [255, 105, 180], [255, 228, 242]],
+    glowKey: 'paint_glow_bubblegum_v2',
+    glowStops: [
+      [0, 'rgba(255, 192, 224, 0.54)'],
+      [0.56, 'rgba(236, 72, 153, 0.26)'],
+      [0.74, 'rgba(255, 121, 198, 0.75)'],
+      [0.81, 'rgba(255, 121, 198, 0.14)'],
+      [1, 'rgba(236, 72, 153, 0)'],
+    ],
     sparkles: ['#ffffff', '#fbcfe8', '#f472b6'],
   },
   slime_green: {
-    grad: ['#d9f99d', '#84cc16', '#15803d'],
-    alpha: 0.72,
-    multAlpha: 0.50,
-    glowKey: 'paint_glow_slime',
-    glowStops: [[0, 'rgba(217, 249, 157, 0.80)'], [0.5, 'rgba(34, 197, 94, 0.40)'], [1, 'rgba(34, 197, 94, 0)']],
-    ring: '#a3e635',
+    ramp: [[22, 101, 52], [132, 204, 22], [236, 252, 203]],
+    glowKey: 'paint_glow_slime_v2',
+    glowStops: [
+      [0, 'rgba(217, 249, 157, 0.56)'],
+      [0.56, 'rgba(34, 197, 94, 0.26)'],
+      [0.74, 'rgba(163, 230, 53, 0.76)'],
+      [0.81, 'rgba(74, 222, 128, 0.14)'],
+      [1, 'rgba(34, 197, 94, 0)'],
+    ],
     sparkles: ['#ecfccb', '#a3e635', '#4ade80'],
   },
 };
 
-function applyPaintOverlayOnCanvas(octx, sz, paintId, rainbowFrame = 0, sourceImg = null) {
+function sampleSpectrumRgb(stops, u) {
+  const n = stops.length;
+  const wrapped = ((u % 1) + 1) % 1;
+  const scaled = wrapped * n;
+  const i0 = Math.floor(scaled) % n;
+  const i1 = (i0 + 1) % n;
+  const f = scaled - Math.floor(scaled);
+  const c0 = stops[i0];
+  const c1 = stops[i1];
+  return [
+    c0[0] + (c1[0] - c0[0]) * f,
+    c0[1] + (c1[1] - c0[1]) * f,
+    c0[2] + (c1[2] - c0[2]) * f,
+  ];
+}
+
+function sampleLuminanceRamp(ramp, lum) {
+  if (lum < 0.5) {
+    const f = lum * 2;
+    return [
+      ramp[0][0] + (ramp[1][0] - ramp[0][0]) * f,
+      ramp[0][1] + (ramp[1][1] - ramp[0][1]) * f,
+      ramp[0][2] + (ramp[1][2] - ramp[0][2]) * f,
+    ];
+  }
+  const f = (lum - 0.5) * 2;
+  return [
+    ramp[1][0] + (ramp[2][0] - ramp[1][0]) * f,
+    ramp[1][1] + (ramp[2][1] - ramp[1][1]) * f,
+    ramp[1][2] + (ramp[2][2] - ramp[1][2]) * f,
+  ];
+}
+
+/**
+ * Crisp luminance-preserving pixel colorizer (runs ONCE per cached sprite!).
+ * Keeps dark outlines/pupils razor-sharp dark and bright white stripes/eye-sclera
+ * crisp bright white, while recoloring midtone/colored pixels cleanly with zero mud!
+ */
+function colorizeCanvasPixels(octx, sz, paintId, rainbowFrame = 0) {
   const style = PAINT_STYLES[paintId];
   if (!style) return;
-  octx.save();
-  octx.globalCompositeOperation = 'source-atop';
-  let g;
-  if (paintId === 'rainbow') {
-    const shift = (rainbowFrame / 6) * sz * 0.45;
-    g = octx.createLinearGradient(-shift, 0, sz + shift, sz);
-    const cols = style.grad;
-    for (let i = 0; i < cols.length; i++) {
-      g.addColorStop(i / (cols.length - 1), cols[(i + rainbowFrame) % cols.length]);
-    }
-  } else {
-    g = octx.createLinearGradient(0, 0, sz, sz);
-    const cols = style.grad;
-    for (let i = 0; i < cols.length; i++) {
-      g.addColorStop(i / Math.max(1, cols.length - 1), cols[i]);
-    }
+  let imgData;
+  try {
+    imgData = octx.getImageData(0, 0, sz, sz);
+  } catch {
+    return;
   }
-  octx.globalAlpha = style.alpha;
-  octx.fillStyle = g;
-  octx.fillRect(0, 0, sz, sz);
+  const data = imgData.data;
+  const isSpectrum = Array.isArray(style.spectrum);
+  const phaseShift = rainbowFrame / 6;
+  const invSz = 1 / sz;
 
-  // Restore crisp dark eyes, outlines & 3D Pixar shadows via alpha-safe multiply pass!
-  if (sourceImg) {
-    octx.globalCompositeOperation = 'multiply';
-    octx.globalAlpha = style.multAlpha || 0.48;
-    octx.drawImage(sourceImg, 0, 0, sz, sz);
+  for (let i = 0; i < data.length; i += 4) {
+    const a = data[i + 3];
+    if (a < 12) continue;
+
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+    const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+    // 1. Preserve razor-sharp dark outlines, black pupils & deep shadows!
+    if (lum < 0.18) continue;
+
+    // 2. Preserve crisp white eyes, teeth, specular shines & clownfish stripes!
+    // (Low-saturation very bright pixels stay bright white with just a subtle 14% tint shimmer)
+    const whiteGuard = (lum > 0.78 && sat < 0.22)
+      ? Math.min(1, ((lum - 0.78) / 0.16) * (1 - sat / 0.22))
+      : 0;
+    const darkGuard = lum < 0.30 ? (0.30 - lum) / 0.12 : 0;
+    const strength = Math.max(0.14, (1 - whiteGuard * 0.86) * (1 - darkGuard * 0.55));
+
+    let tr, tg, tb;
+    if (isSpectrum) {
+      const px = (i >> 2) % sz;
+      const py = ((i >> 2) * invSz) | 0;
+      // Smooth diagonal rainbow/neon sweep across the hero silhouette
+      const u = (px * invSz * 0.85 + py * invSz * 0.35 + phaseShift);
+      const base = sampleSpectrumRgb(style.spectrum, u);
+      // Apply clean 3D luminance shading curve (keeps highlights glossy & shadows rich, never muddy!)
+      if (lum < 0.52) {
+        const shade = 0.28 + (lum / 0.52) * 0.72;
+        tr = base[0] * shade;
+        tg = base[1] * shade;
+        tb = base[2] * shade;
+      } else {
+        const hi = (lum - 0.52) / 0.48;
+        tr = base[0] + (255 - base[0]) * hi * 0.62;
+        tg = base[1] + (255 - base[1]) * hi * 0.62;
+        tb = base[2] + (255 - base[2]) * hi * 0.62;
+      }
+    } else {
+      const mapped = sampleLuminanceRamp(style.ramp, Math.min(1, Math.max(0, (lum - 0.12) / 0.84)));
+      tr = mapped[0];
+      tg = mapped[1];
+      tb = mapped[2];
+    }
+
+    data[i]     = Math.min(255, Math.max(0, (r + (tr - r) * strength) | 0));
+    data[i + 1] = Math.min(255, Math.max(0, (g + (tg - g) * strength) | 0));
+    data[i + 2] = Math.min(255, Math.max(0, (b + (tb - b) * strength) | 0));
   }
 
-  // Glossy candy/metallic top-left specular gleam preserving 3D volume
-  octx.globalCompositeOperation = 'source-atop';
-  const sheen = octx.createRadialGradient(sz * 0.3, sz * 0.26, sz * 0.04, sz * 0.34, sz * 0.32, sz * 0.42);
-  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
-  sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.10)');
-  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  octx.globalAlpha = 0.82;
-  octx.fillStyle = sheen;
-  octx.fillRect(0, 0, sz, sz);
-  octx.restore();
+  octx.putImageData(imgData, 0, 0);
 }
 
 export function getTintedSprite(key, paintId, t = 0) {
@@ -313,7 +411,7 @@ export function getTintedSprite(key, paintId, t = 0) {
   if (!paintId || paintId === 'original' || !PAINT_STYLES[paintId] || typeof document === 'undefined') {
     return img;
   }
-  const rainbowFrame = paintId === 'rainbow' ? (Math.floor(Math.max(0, t) * 3.0) % 6) : 0;
+  const rainbowFrame = paintId === 'rainbow' ? (Math.floor(Math.max(0, t) * 2.5) % 6) : 0;
   const cacheKey = `${key}:${paintId}:${rainbowFrame}`;
   let off = tintedSpriteCache.get(cacheKey);
   if (off) return off;
@@ -327,54 +425,33 @@ export function getTintedSprite(key, paintId, t = 0) {
   off = document.createElement('canvas');
   off.width = sz;
   off.height = sz;
-  const octx = off.getContext('2d');
+  const octx = off.getContext('2d', { willReadFrequently: true });
   if (!octx) return img;
   octx.drawImage(img, 0, 0, sz, sz);
-  applyPaintOverlayOnCanvas(octx, sz, paintId, rainbowFrame, img);
+  colorizeCanvasPixels(octx, sz, paintId, rainbowFrame);
   tintedSpriteCache.set(cacheKey, off);
   return off;
 }
 
 /**
  * Draw a glowing Hero Paint aura + twinkling paint sparkles around any hero!
- * Fast offscreen-cached glow + cached stars -> zero GC pressure at 60fps.
+ * Pre-baked ring inside cached offscreen glow sprite + cached stars -> zero per-frame strokes/saves!
  */
 export function drawPaintAura(ctx, paintId, r, t = 0) {
   const style = PAINT_STYLES[paintId];
   if (!style) return;
-  const pulse = 0.84 + Math.sin(t * 6.5) * 0.14;
-  drawCachedGlow(ctx, style.glowKey, 0, 0, r * 1.62, style.glowStops, pulse);
+  const pulse = 0.86 + Math.sin(t * 6.0) * 0.12;
+  drawCachedGlow(ctx, style.glowKey, 0, 0, r * 1.56, style.glowStops, pulse);
 
-  ctx.save();
-  ctx.strokeStyle = paintId === 'rainbow'
-    ? `hsla(${Math.round((t * 180) % 360)}, 100%, 68%, 0.82)`
-    : style.ring;
-  ctx.globalAlpha = 0.68;
-  ctx.lineWidth = Math.max(2.2, r * 0.085);
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.24, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.restore();
-
-  const count = paintId === 'rainbow' ? 5 : 4;
+  const count = paintId === 'rainbow' ? 4 : 3;
+  const speed = paintId === 'cosmic_neon' ? 3.2 : 2.1;
+  const baseSz = Math.max(4.5, r * 0.2);
   for (let i = 0; i < count; i++) {
-    const a = t * (paintId === 'cosmic_neon' ? 3.4 : 2.2) + (i * Math.PI * 2) / count;
-    const sr = r * (1.26 + Math.sin(t * 5 + i * 1.7) * 0.1);
+    const a = t * speed + (i * Math.PI * 2) / count;
+    const sr = r * (1.28 + Math.sin(t * 5 + i * 1.7) * 0.08);
     const col = style.sparkles[i % style.sparkles.length];
-    const sz = Math.max(4.5, r * 0.21) * (0.78 + Math.sin(t * 7 + i) * 0.22);
-    if (paintId === 'slime_green' || paintId === 'bubblegum') {
-      ctx.save();
-      ctx.fillStyle = col;
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * sr, Math.sin(a) * sr, sz * 0.65, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
-    } else {
-      drawCachedStar(ctx, Math.cos(a) * sr, Math.sin(a) * sr, sz, col);
-    }
+    const sz = baseSz * (0.8 + Math.sin(t * 7 + i) * 0.2);
+    drawCachedStar(ctx, Math.cos(a) * sr, Math.sin(a) * sr, sz, col);
   }
 }
 
@@ -388,7 +465,7 @@ export function drawPaintedProcedural(ctx, r, paintId, t, drawFn) {
     drawFn(ctx);
     return;
   }
-  const sz = 192;
+  const sz = 144;
   const half = sz * 0.5;
   const maxExtent = Math.max(1, r * 2.25);
   const scale = (half * 0.86) / maxExtent;
@@ -396,7 +473,7 @@ export function drawPaintedProcedural(ctx, r, paintId, t, drawFn) {
     paintScratchCanvas = document.createElement('canvas');
     paintScratchCanvas.width = sz;
     paintScratchCanvas.height = sz;
-    paintScratchCtx = paintScratchCanvas.getContext('2d');
+    paintScratchCtx = paintScratchCanvas.getContext('2d', { willReadFrequently: true });
   }
   if (!paintScratchCtx) {
     drawFn(ctx);
@@ -410,8 +487,8 @@ export function drawPaintedProcedural(ctx, r, paintId, t, drawFn) {
   drawFn(sctx);
   sctx.restore();
 
-  const rainbowFrame = paintId === 'rainbow' ? (Math.floor(Math.max(0, t) * 3.0) % 6) : 0;
-  applyPaintOverlayOnCanvas(sctx, sz, paintId, rainbowFrame, paintScratchCanvas);
+  const rainbowFrame = paintId === 'rainbow' ? (Math.floor(Math.max(0, t) * 2.5) % 6) : 0;
+  colorizeCanvasPixels(sctx, sz, paintId, rainbowFrame);
 
   const drawHalf = half / scale;
   ctx.drawImage(paintScratchCanvas, -drawHalf, -drawHalf, drawHalf * 2, drawHalf * 2);

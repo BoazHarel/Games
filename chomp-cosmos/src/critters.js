@@ -167,15 +167,16 @@ export function triggerCritterCheer(state, critter, source, helpers) {
       maxR: 9.5,
       life: 0.95,
     });
-    helpers.emitParticles(state, critter.x, critter.y - critter.radius * 0.55, 3, cfg.colors, {
+    helpers.emitParticles(state, critter.x, critter.y - critter.radius * 0.55, 4, cfg.colors, {
       kind: 'note',
+      ringRadius: critter.radius * 0.65,
       angle: -Math.PI * 0.5,
-      spread: 1.0,
-      minSpeed: 55,
-      maxSpeed: 135,
-      minR: 7,
-      maxR: 10.5,
-      life: 1.05,
+      spread: Math.PI * 1.15,
+      minSpeed: 75,
+      maxSpeed: 155,
+      minR: 11,
+      maxR: 15,
+      life: 1.2,
     });
   }
 
@@ -222,20 +223,21 @@ export function triggerHeroEmote(state, playerNum = 1, helpers = {}) {
     helpers.spawnShockwave(state, player.x, player.y, visR * 2.8, info.accent, 5);
   }
   if (helpers.emitParticles) {
-    // Puff floating colorful musical notes & festive stars!
-    helpers.emitParticles(state, player.x, player.y - visR * 0.45, 7, info.colors, {
+    // Puff bold, colorful cartoon musical notes fanning out unmistakably around the hero!
+    helpers.emitParticles(state, player.x, player.y - visR * 0.25, 10, info.colors, {
       kind: 'note',
+      ringRadius: visR * 0.95,
       angle: -Math.PI * 0.5,
-      spread: Math.PI * 1.1,
-      minSpeed: 75,
-      maxSpeed: 185,
-      minR: 8,
-      maxR: 12,
-      life: 1.15,
+      spread: Math.PI * 1.45,
+      minSpeed: 105,
+      maxSpeed: 215,
+      minR: 13,
+      maxR: 17,
+      life: 1.4,
     });
     helpers.emitParticles(state, player.x, player.y, 8, info.colors, {
       kind: realmId === 'reef' || realmId === 'micro' ? 'bubble' : 'star',
-      ringRadius: visR * 0.8,
+      ringRadius: visR * 0.85,
       minSpeed: 80,
       maxSpeed: 210,
       minR: 4.5,

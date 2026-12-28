@@ -1365,10 +1365,13 @@ async function main() {
       // Trigger via direct deterministic input flag (matching #btn-emote / Space / H)
       api.state.input.emoteRequested = true;
       api.step(1 / 60);
-      for (let i = 0; i < 12; i++) api.step(1 / 60);
+      // Step ~0.48s (29 frames) so the snappy 360° spin completes into an upright boogie-dance
+      // while the chunky musical notes fan out vividly around the crisp Rainbow Clownfish!
+      for (let i = 0; i < 29; i++) api.step(1 / 60);
       return {
         emoteActive: api.state.player.emoteTimer > 0.5,
         hasNotes: api.state.particles.some((p) => p.kind === 'note'),
+        noteCount: api.state.particles.filter((p) => p.kind === 'note').length,
         crabCheering: api.state.critters[0]?.cheerTimer > 1.0,
         crabKind: api.state.critters[0]?.kind,
         sizeUnchanged: api.state.player.targetSize === sizeBefore,
@@ -1449,7 +1452,7 @@ async function main() {
       // Trigger BOTH brothers honking so the Wheels Traffic Lights flash bright GREEN & raise checkered flags!
       api.state.input.emoteRequested = true;
       api.state.input2.emoteRequested = true;
-      for (let i = 0; i < 6; i++) api.step(1 / 60);
+      for (let i = 0; i < 28; i++) api.step(1 / 60);
       api.state.camera.x = cx;
       api.state.camera.y = cy;
       api.step(0.001);

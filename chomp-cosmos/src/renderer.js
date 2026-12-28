@@ -337,6 +337,9 @@ export function createRenderer(canvas) {
       drawPlayerCreature(ctx, state, state.player2.x, state.player2.y, pVisR, state.player2);
     }
 
+    // 11b. Foreground Musical Notes from Honk Emotes & Critter Cheers (crisp & never hidden behind halos!)
+    drawForegroundMusicNotes(ctx, state, viewMinX, viewMaxX, viewMinY, viewMaxY);
+
     // 12. Floating Popups (auto-cleared above player crowns so labels never cover a brother!)
     drawPopups(ctx, state);
 
@@ -1595,8 +1598,8 @@ function drawParticles(ctx, state, minX = -Infinity, maxX = Infinity, minY = -In
       ctx.globalAlpha = p.alpha;
       drawStarShape(ctx, p.x, p.y, p.r * 1.28, p.color);
     } else if (kind === 'note') {
-      ctx.globalAlpha = p.alpha;
-      drawMiniNote(ctx, p.x, p.y, Math.max(6, p.r), p.color);
+      // Drawn in dedicated foreground pass after players so musical notes always pop crisply!
+      continue;
     } else if (kind === 'ice_shaving') {
       // Fast directional ice glint streak (zero ctx.save/restore!)
       ctx.globalAlpha = p.alpha;
@@ -1658,6 +1661,21 @@ function drawParticles(ctx, state, minX = -Infinity, maxX = Infinity, minY = -In
     }
   }
   ctx.globalAlpha = 1;
+}
+
+function drawForegroundMusicNotes(ctx, state, minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity) {
+  const particles = state.particles;
+  if (particles.length === 0) return;
+  let drew = false;
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    if (p.kind !== 'note') continue;
+    if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+    ctx.globalAlpha = Math.min(1, p.alpha * 1.25);
+    drawMiniNote(ctx, p.x, p.y, Math.max(10, p.r), p.color, (i & 1) === 0);
+    drew = true;
+  }
+  if (drew) ctx.globalAlpha = 1;
 }
 
 function drawPopups(ctx, state) {

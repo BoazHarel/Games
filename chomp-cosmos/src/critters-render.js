@@ -13,6 +13,89 @@ const GLOW_AMBER_LIGHT = [[0, 'rgba(253, 224, 71, 0.72)'], [0.5, 'rgba(245, 158,
 const GLOW_CHEER_GOLD = [[0, 'rgba(253, 224, 71, 0.56)'], [0.55, 'rgba(56, 248, 255, 0.22)'], [1, 'rgba(255, 255, 255, 0)']];
 const GLOW_MOON_SOFT = [[0, 'rgba(254, 240, 138, 0.58)'], [0.55, 'rgba(192, 132, 252, 0.22)'], [1, 'rgba(192, 132, 252, 0)']];
 
+const idleCritterCache = new Map();
+const noteSpriteCache = new Map();
+
+function drawCritterArt(ctx, c, t, isCheering, cheerFrac) {
+  switch (c.kind) {
+    case 'waving_crab':
+      drawWavingCrab(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'traffic_light':
+      drawTrafficLight(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'pit_cone':
+      drawPitCone(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'rink_fans':
+      drawRinkFans(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'soup_pot':
+      drawSoupPot(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'winking_moon':
+      drawWinkingMoon(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'world_penguin':
+      drawWorldPenguin(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'dew_snail':
+      drawDewSnail(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'toy_jackbox':
+      drawToyJackbox(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'cloud_buddy':
+      drawCloudBuddy(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'portal_sprite':
+    default:
+      drawPortalSprite(ctx, c, t, isCheering, cheerFrac);
+      break;
+  }
+}
+
+/**
+ * Offscreen cached bitmap for idle (non-cheering) critters (tight bounds to minimize fill-rate!).
+ * Turns 25-40 Canvas path/roundRect/stroke calls per idle critter into ONE tight drawImage!
+ */
+const IDLE_CRITTER_BOUNDS = {
+  rink_fans:     { w: 96,  h: 86,  ox: 48, oy: 34 },
+  traffic_light: { w: 76,  h: 94,  ox: 38, oy: 50 },
+  pit_cone:      { w: 68,  h: 72,  ox: 34, oy: 32 },
+  waving_crab:   { w: 94,  h: 78,  ox: 47, oy: 38 },
+  soup_pot:      { w: 78,  h: 82,  ox: 39, oy: 42 },
+  winking_moon:  { w: 100, h: 100, ox: 50, oy: 50 },
+  world_penguin: { w: 84,  h: 78,  ox: 38, oy: 38 },
+  dew_snail:     { w: 74,  h: 70,  ox: 37, oy: 30 },
+  toy_jackbox:   { w: 72,  h: 80,  ox: 36, oy: 40 },
+  cloud_buddy:   { w: 74,  h: 70,  ox: 37, oy: 30 },
+  portal_sprite: { w: 74,  h: 74,  ox: 37, oy: 34 },
+};
+
+function getIdleCritterSprite(c) {
+  if (typeof document === 'undefined') return null;
+  const key = `${c.kind}:${c.facing >= 0 ? 1 : -1}`;
+  let entry = idleCritterCache.get(key);
+  if (entry) return entry;
+  const b = IDLE_CRITTER_BOUNDS[c.kind] || { w: 96, h: 88, ox: 48, oy: 48 };
+  const off = document.createElement('canvas');
+  off.width = b.w;
+  off.height = b.h;
+  const octx = off.getContext('2d');
+  if (!octx) return null;
+  octx.translate(b.ox, b.oy);
+  // Shadow baked into idle bitmap
+  octx.fillStyle = 'rgba(4, 14, 34, 0.26)';
+  octx.beginPath();
+  octx.ellipse(0, c.radius * 0.78, c.radius * 0.92, c.radius * 0.28, 0, 0, Math.PI * 2);
+  octx.fill();
+  drawCritterArt(octx, { ...c, phase: 0 }, 0, false, 0);
+  entry = { canvas: off, w: b.w, h: b.h, ox: b.ox, oy: b.oy };
+  idleCritterCache.set(key, entry);
+  return entry;
+}
+
 /**
  * Draw all interactive background critters / props for the active realm.
  */
@@ -25,6 +108,17 @@ export function drawRealmCritters(ctx, state, t, minX = -Infinity, maxX = Infini
     if (c.x < minX || c.x > maxX || c.y < minY || c.y > maxY) continue;
     const cheerFrac = c.cheerTimer > 0 ? Math.min(1, c.cheerTimer / Math.max(0.1, c.cheerDuration || 2.4)) : 0;
     const isCheering = cheerFrac > 0.01;
+
+    // Fast path for idle critters: 1 tight cached drawImage blit (zero per-frame save/restore/strokes!)
+    if (!isCheering) {
+      const idleEntry = getIdleCritterSprite(c);
+      if (idleEntry) {
+        const bob = Math.sin(t * 2.4 + c.phase) * 2.2;
+        ctx.drawImage(idleEntry.canvas, Math.round(c.x - idleEntry.ox), Math.round(c.y - idleEntry.oy - bob));
+        continue;
+      }
+    }
+
     const bounce = isCheering ? Math.abs(Math.sin(t * 14 + c.id)) * 12 * cheerFrac : Math.sin(t * 2.4 + c.phase) * 2.2;
 
     ctx.save();
@@ -41,43 +135,7 @@ export function drawRealmCritters(ctx, state, t, minX = -Infinity, maxX = Infini
     }
 
     ctx.translate(0, -bounce);
-
-    switch (c.kind) {
-      case 'waving_crab':
-        drawWavingCrab(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'traffic_light':
-        drawTrafficLight(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'pit_cone':
-        drawPitCone(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'rink_fans':
-        drawRinkFans(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'soup_pot':
-        drawSoupPot(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'winking_moon':
-        drawWinkingMoon(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'world_penguin':
-        drawWorldPenguin(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'dew_snail':
-        drawDewSnail(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'toy_jackbox':
-        drawToyJackbox(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'cloud_buddy':
-        drawCloudBuddy(ctx, c, t, isCheering, cheerFrac);
-        break;
-      case 'portal_sprite':
-      default:
-        drawPortalSprite(ctx, c, t, isCheering, cheerFrac);
-        break;
-    }
+    drawCritterArt(ctx, c, t, isCheering, cheerFrac);
 
     // Celebratory floating sparkle stars right over the cheering critter!
     if (isCheering) {
@@ -893,26 +951,120 @@ export function drawHeroEmoteBubble(ctx, player, visR, t) {
     }
   }
 
-  // Two cute musical notes bobbing right outside the comic bubble!
-  drawMiniNote(ctx, rx + 8, -10 + Math.sin(t * 14) * 3, 7, '#fde047');
-  drawMiniNote(ctx, -rx - 7, -6 + Math.cos(t * 14) * 3, 6.5, '#38f8ff');
+  // Two bold cartoon musical notes bobbing right outside the comic bubble!
+  drawMiniNote(ctx, rx + 12, -12 + Math.sin(t * 14) * 3.5, 13, '#fde047', true);
+  drawMiniNote(ctx, -rx - 11, -8 + Math.cos(t * 14) * 3.5, 12, '#38f8ff', false);
   ctx.restore();
 }
 
-export function drawMiniNote(ctx, x, y, size, color) {
+function getCachedNoteSprite(color, isDouble) {
+  if (typeof document === 'undefined') return null;
+  const key = `${color}:${isDouble ? '2' : '1'}`;
+  let off = noteSpriteCache.get(key);
+  if (off) return off;
+  if (noteSpriteCache.size > 48) return null;
+  const sz = 64;
+  off = document.createElement('canvas');
+  off.width = sz;
+  off.height = sz;
+  const nctx = off.getContext('2d');
+  if (!nctx) return null;
+
+  nctx.translate(sz * 0.5, sz * 0.54);
+  nctx.lineCap = 'round';
+  nctx.lineJoin = 'round';
+
+  const drawShape = (strokeColor, extraW, fillIt) => {
+    if (isDouble) {
+      // Chunky beamed double eighth-note (♫)
+      if (strokeColor) {
+        nctx.strokeStyle = strokeColor;
+        nctx.lineWidth = extraW;
+        nctx.beginPath();
+        nctx.moveTo(-6, 10); nctx.lineTo(-6, -15); nctx.lineTo(15, -19); nctx.lineTo(15, 6);
+        nctx.stroke();
+        nctx.beginPath();
+        nctx.ellipse(-11, 11, 7.5, 5.5, -0.3, 0, Math.PI * 2);
+        nctx.ellipse(10, 7, 7.5, 5.5, -0.3, 0, Math.PI * 2);
+        nctx.stroke();
+      }
+      if (fillIt) {
+        nctx.strokeStyle = color;
+        nctx.lineWidth = 4.6;
+        nctx.beginPath();
+        nctx.moveTo(-6, 10); nctx.lineTo(-6, -15); nctx.lineTo(15, -19); nctx.lineTo(15, 6);
+        nctx.stroke();
+        nctx.fillStyle = color;
+        nctx.beginPath();
+        nctx.ellipse(-11, 11, 7.5, 5.5, -0.3, 0, Math.PI * 2);
+        nctx.ellipse(10, 7, 7.5, 5.5, -0.3, 0, Math.PI * 2);
+        nctx.fill();
+        // Glossy white notehead shine
+        nctx.fillStyle = 'rgba(255,255,255,0.65)';
+        nctx.beginPath();
+        nctx.arc(-13, 9.5, 2.2, 0, Math.PI * 2);
+        nctx.arc(8, 5.5, 2.2, 0, Math.PI * 2);
+        nctx.fill();
+      }
+    } else {
+      // Chunky single eighth-note (♪)
+      if (strokeColor) {
+        nctx.strokeStyle = strokeColor;
+        nctx.lineWidth = extraW;
+        nctx.beginPath();
+        nctx.moveTo(2, 10); nctx.lineTo(2, -17);
+        nctx.quadraticCurveTo(18, -13, 13, -1);
+        nctx.stroke();
+        nctx.beginPath();
+        nctx.ellipse(-4, 11, 8.2, 6, -0.35, 0, Math.PI * 2);
+        nctx.stroke();
+      }
+      if (fillIt) {
+        nctx.strokeStyle = color;
+        nctx.lineWidth = 5;
+        nctx.beginPath();
+        nctx.moveTo(2, 10); nctx.lineTo(2, -17);
+        nctx.quadraticCurveTo(18, -13, 13, -1);
+        nctx.stroke();
+        nctx.fillStyle = color;
+        nctx.beginPath();
+        nctx.ellipse(-4, 11, 8.2, 6, -0.35, 0, Math.PI * 2);
+        nctx.fill();
+        nctx.fillStyle = 'rgba(255,255,255,0.68)';
+        nctx.beginPath();
+        nctx.arc(-6.5, 9.2, 2.4, 0, Math.PI * 2);
+        nctx.fill();
+      }
+    }
+  };
+
+  // Thick glossy white sticker border -> crisp dark comic outline -> vivid fill!
+  drawShape('#ffffff', 12, false);
+  drawShape('#0f172a', 8, false);
+  drawShape(null, 0, true);
+
+  noteSpriteCache.set(key, off);
+  return off;
+}
+
+export function drawMiniNote(ctx, x, y, size, color, isDouble = false) {
+  const sprite = getCachedNoteSprite(color, isDouble);
+  if (sprite) {
+    const drawSz = Math.max(16, size * 2.45);
+    ctx.drawImage(sprite, x - drawSz * 0.5, y - drawSz * 0.5, drawSz, drawSz);
+    return;
+  }
   ctx.save();
   ctx.translate(x, y);
   ctx.fillStyle = color;
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 1.6;
-  // Note head
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
   ctx.beginPath();
-  ctx.ellipse(-size * 0.25, size * 0.35, size * 0.48, size * 0.35, -0.35, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.ellipse(-size * 0.25, size * 0.35, size * 0.5, size * 0.38, -0.35, 0, Math.PI * 2);
   ctx.stroke();
-  // Stem + curved eighth flag
+  ctx.fill();
   ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(2, size * 0.26);
+  ctx.lineWidth = Math.max(2.4, size * 0.28);
   ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(size * 0.14, size * 0.25);
