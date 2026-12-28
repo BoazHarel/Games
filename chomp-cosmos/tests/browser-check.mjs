@@ -402,14 +402,26 @@ async function main() {
       api.setTrail('rainbow');
       api.setPet('ducky');
       api.state.score = 4280;
-      api.state.combo = 5;
-      api.state.comboTimer = 2.8;
       api.state.realmTransition = 0;
       api.state.evoCinema = null;
       api.state.evolutionBannerTimer = 0;
       api.state.highFiveCooldown = 10;
+
+      // Isolate predator-bump physics so random reef prey or prior Fever/Mega-Chomp never make the shark edible!
+      api.state.feverTimer = 0;
+      api.state.megaChompTimer = 0;
+      api.state.activeEvent = null;
+      api.state.slowMoTimer = 0;
+      api.state.combo = 0;
+      api.state.comboTimer = 0;
+      api.state.chillBoingCount = 0;
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
       api.state.player.hearts = 3;
       api.state.player.invulnTimer = 0;
+      api.state.player.boingTimer = 0;
+      api.state.player.dashTimer = 0;
       api.state.player2.invulnTimer = 0;
       const cx = api.state.worldW * 0.5;
       const cy = api.state.worldH * 0.54;
@@ -427,7 +439,7 @@ async function main() {
       api.state.player2.angle = Math.PI;
       // Place a big shark right onto P1 to verify Chill Mode BOING costs 0 hearts!
       const heartsBefore = api.state.player.hearts;
-      api.state.entities.push({
+      const shark = {
         id: api.state.nextEntityId++,
         speciesId: 'hammerhead',
         shape: 'shark',
@@ -447,11 +459,19 @@ async function main() {
         value: 20,
         score: 220,
         puff: 0, spinTimer: 0, scared: 0, alert: 1, vortexPull: 0, eyeLookX: -1, eyeLookY: 0,
-      });
+      };
+      api.state.entities.push(shark);
       api.step(0.016);
       const heartsAfter = api.state.player.hearts;
-      const boinged = api.state.chillBoingCount >= 1;
-      // Stage clean scenic pose with BOTH brothers + trailing Pet Sidekicks clearly visible!
+      const boinged = api.state.chillBoingCount >= 1 && api.state.player.boingTimer > 0.4 && shark.spinTimer > 0.4;
+      // Restore lush reef ecosystem & stage clean scenic pose with BOTH brothers + trailing Pet Sidekicks!
+      api.setStage(6);
+      api.state.score = 4280;
+      api.state.combo = 5;
+      api.state.comboTimer = 2.8;
+      api.state.realmTransition = 0;
+      api.state.evoCinema = null;
+      api.state.evolutionBannerTimer = 0;
       api.state.player.x = cx - 165;
       api.state.player.y = cy + 14;
       api.state.player.vx = 150;
@@ -760,6 +780,8 @@ async function main() {
       api.state.player2.invulnTimer = 0;
       api.state.realmTransition = 0;
       api.state.evolutionBannerTimer = 0;
+      api.state.feverTimer = 0;
+      api.state.megaChompTimer = 0;
       api.state.activeEvent = null;
       api.state.encounter = null;
       api.state.boss = null;
@@ -778,7 +800,13 @@ async function main() {
       api.state.camera.x = cx;
       api.state.camera.y = cy;
 
-      // Spawn a glowing Hidden Treasure Chest right beside P1 and pop it open + place a glossy Surprise Egg nearby!
+      // Isolate entities & gimmicks during the deterministic pacing measurement so a random fish can't be eaten on the same tick!
+      const savedEntities = api.state.entities;
+      const savedGimmicks = api.state.gimmicks;
+      api.state.entities = [];
+      api.state.gimmicks = [];
+
+      // 1) Pop a glowing Hidden Treasure Chest right beside P1 and verify targetSize is 100% unchanged!
       const sizeBefore = api.state.player.targetSize;
       const chest = api.spawnHiddenTreasure({ kind: 'treasure_chest', x: cx - 55, y: cy + 16 });
       chest.hp = 1;
@@ -787,9 +815,22 @@ async function main() {
       api.state.player.y = cy + 16;
       api.step(1 / 60);
       api.state._forceTreasureReward = false;
-      api.state.__v11SizeUnchanged = (api.state.player.targetSize === sizeBefore);
+      const sizeUnchangedOnPop = (api.state.player.targetSize === sizeBefore);
 
-      // Move P1 slightly left so the open golden chest, flying snacks & sparkling Surprise Egg are crystal-clear!
+      // 2) Also verify eating showered treasure snacks awards score WITHOUT increasing targetSize!
+      const scoreAfterPop = api.state.score;
+      const poppedSnacks = api.state.specials.filter((sp) => sp.type === 'treasure_snack');
+      for (const sn of poppedSnacks.slice(0, 2)) {
+        sn.x = api.state.player.x + 2;
+        sn.y = api.state.player.y;
+        api.step(1 / 60);
+      }
+      api.state.__v11SizeUnchanged = sizeUnchangedOnPop && (api.state.player.targetSize === sizeBefore);
+      api.state.__v11SnackScoreGain = api.state.score - scoreAfterPop;
+
+      // Restore lush reef fish & gimmicks for scenic proof composition (keeping the open chest, snacks & Surprise Egg!)
+      api.state.entities = savedEntities;
+      api.state.gimmicks = savedGimmicks;
       api.state.player.x = cx - 185;
       api.state.player.y = cy + 24;
       api.state.player.facing = 1;
@@ -804,13 +845,15 @@ async function main() {
     });
     const treasureCheck = await page.evaluate(() => ({
       sizeUnchanged: window.__CHOMP__.state.__v11SizeUnchanged,
+      snackScoreGain: window.__CHOMP__.state.__v11SnackScoreGain,
       snackCount: window.__CHOMP__.state.specials.filter((sp) => sp.type === 'treasure_snack').length,
       burstCount: window.__CHOMP__.state.treasureBursts.length,
       eggPresent: window.__CHOMP__.state.specials.some((sp) => sp.type === 'surprise_egg'),
       toastVisible: !document.getElementById('treasure-unlock-toast').classList.contains('hidden'),
     }));
-    assert.equal(treasureCheck.sizeUnchanged, true, 'Popping Treasure Chest in browser must NOT shorten stage pacing');
-    assert.ok(treasureCheck.snackCount >= 8, `Popping Treasure Chest showers snacks (${treasureCheck.snackCount})`);
+    assert.equal(treasureCheck.sizeUnchanged, true, 'Popping Treasure Chest and eating its snacks in browser must NOT shorten stage pacing');
+    assert.ok(treasureCheck.snackScoreGain >= 170, `Eating popped treasure snacks awards joyful score (got +${treasureCheck.snackScoreGain})`);
+    assert.ok(treasureCheck.snackCount >= 6, `Popping Treasure Chest showers abundant snacks (${treasureCheck.snackCount} remaining after taste-test)`);
     assert.ok(treasureCheck.burstCount >= 1, 'Open Treasure Chest lid burst animation renders');
     assert.equal(treasureCheck.eggPresent, true, 'Hidden Surprise Egg spawns cleanly in realm');
     await assertHudLayoutClean(page, '1340x800 treasure chest pop');
