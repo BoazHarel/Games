@@ -3360,3 +3360,349 @@ html, body {
     height: 108px;
   }
 }
+
+/* ---------- Chomp Cosmos v14: Separate P1/P2 Dress-Up Switcher & Victory Polaroid Photo Album ---------- */
+.cosmetics-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.player-switcher-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(8, 15, 42, 0.78);
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.34), inset 0 1px 6px rgba(255, 255, 255, 0.14);
+  flex: 0 0 auto;
+}
+
+.player-switch-btn {
+  min-width: 44px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.72);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease, color 0.14s ease;
+}
+
+.player-switch-btn:hover {
+  transform: scale(1.06);
+  color: #ffffff;
+}
+
+.player-switch-btn.p1.active {
+  background: linear-gradient(135deg, #0284c7, #22d3ee);
+  border-color: #e0f2fe;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(56, 248, 255, 0.72);
+  transform: scale(1.05);
+}
+
+.player-switch-btn.p2.active {
+  background: linear-gradient(135deg, #db2777, #ff52d9);
+  border-color: #fce7f3;
+  color: #ffffff;
+  box-shadow: 0 0 16px rgba(255, 82, 217, 0.72);
+  transform: scale(1.05);
+}
+
+.cosmetics-panel.editing-p1 .cosmetic-btn.active {
+  border-color: #38f8ff;
+  background: rgba(56, 248, 255, 0.24);
+  box-shadow: 0 0 18px rgba(56, 248, 255, 0.58);
+}
+
+.cosmetics-panel.editing-p2 .cosmetic-btn.active {
+  border-color: #ff52d9;
+  background: rgba(255, 82, 217, 0.26);
+  box-shadow: 0 0 18px rgba(255, 82, 217, 0.6);
+}
+
+.trophy-dressup-bar.editing-p1 {
+  border-color: rgba(56, 248, 255, 0.68);
+  box-shadow: inset 0 2px 12px rgba(56, 248, 255, 0.18), 0 0 18px rgba(56, 248, 255, 0.18);
+}
+
+.trophy-dressup-bar.editing-p2 {
+  border-color: rgba(255, 82, 217, 0.72);
+  box-shadow: inset 0 2px 12px rgba(255, 82, 217, 0.22), 0 0 18px rgba(255, 82, 217, 0.22);
+}
+
+.trophy-dressup-bar.editing-p1 .cosmetic-btn.active {
+  border-color: #38f8ff;
+  background: rgba(56, 248, 255, 0.24);
+  box-shadow: 0 0 16px rgba(56, 248, 255, 0.58);
+}
+
+.trophy-dressup-bar.editing-p2 .cosmetic-btn.active {
+  border-color: #ff52d9;
+  background: rgba(255, 82, 217, 0.26);
+  box-shadow: 0 0 16px rgba(255, 82, 217, 0.6);
+}
+
+.trophy-wardrobe-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.player-switcher-trophy .player-switch-btn {
+  min-width: 48px;
+  height: 36px;
+  font-size: 15px;
+}
+
+/* Trophy Room Compact Icon-Only Mode Tabs (Trophies vs Camera Photo Album) */
+.trophy-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(8, 16, 44, 0.72);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+}
+
+.trophy-mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: rgba(226, 232, 240, 0.85);
+  font-size: 15px;
+  font-weight: 900;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.trophy-mode-tab:hover {
+  transform: scale(1.05);
+}
+
+.trophy-mode-tab.active {
+  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  border-color: #fffbeb;
+  color: #ffffff;
+  box-shadow: 0 0 18px rgba(253, 224, 71, 0.45);
+}
+
+.trophy-tab-svg {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.trophy-tab-num {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.3px;
+}
+
+/* Victory Polaroid Photo Album Panel (up to 6 saved snapshots) */
+.trophy-album-panel {
+  padding: 14px;
+  border-radius: 26px;
+  background: radial-gradient(circle at 50% 35%, rgba(30, 58, 118, 0.62), rgba(10, 18, 52, 0.82));
+  border: 2.5px solid rgba(253, 224, 71, 0.42);
+  box-shadow: inset 0 2px 14px rgba(255, 255, 255, 0.12);
+}
+
+.trophy-album-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.album-polaroid-card {
+  position: relative;
+  padding: 8px;
+  border-radius: 20px;
+  border: 2.5px solid rgba(253, 224, 71, 0.72);
+  background: radial-gradient(circle at 50% 40%, rgba(56, 189, 248, 0.22), rgba(15, 23, 56, 0.84));
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.36), 0 0 18px rgba(253, 224, 71, 0.22);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.album-polaroid-card:hover {
+  transform: translateY(-4px) scale(1.035);
+  border-color: #ffffff;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.45), 0 0 26px rgba(56, 248, 255, 0.45);
+}
+
+.album-polaroid-canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 280 / 214;
+  display: block;
+  border-radius: 12px;
+}
+
+.album-slot-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid #fde047;
+  color: #fffbeb;
+  font-size: 11px;
+  font-weight: 900;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.album-polaroid-empty {
+  min-height: 200px;
+  border-radius: 20px;
+  border: 2.5px dashed rgba(148, 210, 255, 0.32);
+  background: rgba(9, 18, 48, 0.46);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  opacity: 0.62;
+}
+
+.album-empty-cam {
+  width: 48px;
+  height: 48px;
+  opacity: 0.65;
+}
+
+.album-empty-num {
+  font-size: 14px;
+  font-weight: 900;
+  color: rgba(186, 230, 253, 0.72);
+}
+
+/* Tap-to-Zoom Polaroid Lightbox inside Trophy Room */
+.album-zoom-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(4, 10, 28, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.album-zoom-modal.hidden {
+  display: none;
+}
+
+.album-zoom-card {
+  width: min(620px, 94vw);
+  padding: 16px 20px 20px;
+  border-radius: 30px;
+  background: linear-gradient(155deg, rgba(16, 28, 76, 0.96), rgba(52, 16, 94, 0.96));
+  border: 3.5px solid #fde047;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 42px rgba(253, 224, 71, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.album-zoom-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.album-zoom-stage {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.album-zoom-canvas {
+  width: min(460px, 72vw);
+  height: auto;
+  aspect-ratio: 460 / 340;
+  display: block;
+}
+
+.album-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  transform: none;
+}
+
+@media (max-height: 460px) {
+  .cosmetics-top-row {
+    gap: 5px;
+  }
+  .player-switcher-pill {
+    padding: 2px;
+    gap: 2px;
+  }
+  .player-switch-btn {
+    min-width: 34px;
+    height: 24px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+  .trophy-mode-tab {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+  }
+  .trophy-tab-svg {
+    width: 18px;
+    height: 18px;
+  }
+  .trophy-album-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .album-polaroid-empty {
+    min-height: 115px;
+  }
+  .album-zoom-canvas {
+    width: min(300px, 56vw);
+  }
+}
+
+@media (max-width: 680px) {
+  .trophy-album-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+}

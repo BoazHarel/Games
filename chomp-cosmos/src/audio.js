@@ -788,6 +788,18 @@ export function createAudioEngine({ initialMusicMuted = false } = {}) {
           });
           break;
         }
+        case 'boss_windup': {
+          // Playful cartoon wiggle-whistle telegraph so a 3-year-old hears & sees the boss winding up!
+          playTone(280, { type: 'sine', duration: 0.22, gain: 0.12, endFreq: 520 });
+          playTone(520, { type: 'triangle', duration: 0.18, gain: 0.11, endFreq: 740, delay: 0.16 });
+          break;
+        }
+        case 'boss_bonk': {
+          // Silly cartoon boing-bonk sound when a boss is bonked!
+          playTone(420, { type: 'sine', duration: 0.14, gain: 0.15, endFreq: 190 });
+          playTone(220, { type: 'triangle', duration: 0.16, gain: 0.13, endFreq: 660, delay: 0.06 });
+          break;
+        }
         case 'boss_defeat': {
           [392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
             playTone(f, { type: 'triangle', duration: 0.28, gain: 0.14, delay: idx * 0.065 });

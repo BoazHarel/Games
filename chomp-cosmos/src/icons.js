@@ -307,6 +307,11 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <path d="M14 32 H48 M36 19 L49 32 L36 45" stroke="#ffe66d" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
       `, cls);
 
+    case 'arrow_left':
+      return wrap(`
+        <path d="M50 32 H16 M28 19 L15 32 L28 45" stroke="#ffe66d" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+      `, cls);
+
     case 'mode_adventure':
       return wrap(`
         <circle cx="20" cy="20" r="10" fill="#ffe66d"/>

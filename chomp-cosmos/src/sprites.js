@@ -70,8 +70,9 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   const isCoop = Boolean(state.isCoop && state.player2);
   const isP2 = player.playerNum === 2;
   const isHighFive = (player.highFiveTimer || 0) > 0;
-  const accId = state.selectedAccessory || 'none';
-  const paintId = state.selectedPaint || 'original';
+  const hatId = isP2 ? (state.selectedHat2 ?? state.selectedHat ?? 'none') : (state.selectedHat || 'none');
+  const accId = isP2 ? (state.selectedAccessory2 ?? state.selectedAccessory ?? 'none') : (state.selectedAccessory || 'none');
+  const paintId = isP2 ? (state.selectedPaint2 ?? state.selectedPaint ?? 'original') : (state.selectedPaint || 'original');
 
   // Silly Honk / Dance Emote: snappy 360° celebratory twirl (0..0.34) then joyful upright boogie-wiggle!
   const emoteFrac = (player.emoteTimer || 0) > 0
@@ -252,12 +253,12 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
       drawPlayerAccessoryFront(ctx, accId, visR, t, 1, true);
     }
     if (isCoop) {
-      drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, state.selectedHat);
-    } else if (state.selectedHat && state.selectedHat !== 'none') {
+      drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, hatId);
+    } else if (hatId && hatId !== 'none') {
       ctx.save();
       ctx.translate(0, -visR * 0.92);
       ctx.rotate(Math.sin(t * 2.4) * 0.08);
-      drawPlayerHat(ctx, state.selectedHat, visR * 0.72, t);
+      drawPlayerHat(ctx, hatId, visR * 0.72, t);
       ctx.restore();
     }
     drawHeroEmoteBubble(ctx, player, visR, t);
@@ -300,15 +301,15 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
       drawPlayerAccessoryFront(ctx, accId, visR, t, isRadialHero ? 1 : player.facing, isRadialHero || heroArt.topDownRotate);
     }
 
-    // Wearable hat positioned neatly above illustrated hero! (Renders equipped hat on BOTH P1 & P2 in Co-op!)
+    // Wearable hat positioned neatly above illustrated hero! (Renders each brother's own hat in Co-op!)
     if (isCoop) {
-      drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, state.selectedHat);
-    } else if (state.selectedHat && state.selectedHat !== 'none') {
+      drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, hatId);
+    } else if (hatId && hatId !== 'none') {
       const hatY = -visR * 0.88;
       ctx.save();
       ctx.translate(0, hatY);
       ctx.rotate(Math.sin(t * 2.8) * 0.07);
-      drawPlayerHat(ctx, state.selectedHat, visR * 0.56, t);
+      drawPlayerHat(ctx, hatId, visR * 0.56, t);
       ctx.restore();
     }
 
@@ -351,16 +352,16 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     drawPlayerAccessoryFront(ctx, accId, visR, t, isRadialHero ? 1 : player.facing, isRadialHero);
   }
 
-  // Draw chosen unlockable hat/accessory on BOTH P1 & P2 (with Co-op P1/P2 medallion badges!)
+  // Draw chosen unlockable hat/accessory on BOTH P1 & P2 (each brother wears their OWN hat!)
   if (isCoop) {
-    drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, state.selectedHat);
-  } else if (state.selectedHat && state.selectedHat !== 'none') {
+    drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, hatId);
+  } else if (hatId && hatId !== 'none') {
     const hatX = isRadialHero ? 0 : (player.facing * visR * 0.26);
     const hatY = heroShape === 'glacier_mountain' || heroShape === 'birthday_cake' ? -visR * 1.18 : -visR * 0.84;
     ctx.save();
     ctx.translate(hatX, hatY);
     ctx.rotate(-0.06 + wag * 0.12);
-    drawPlayerHat(ctx, state.selectedHat, visR * 0.56, t);
+    drawPlayerHat(ctx, hatId, visR * 0.56, t);
     ctx.restore();
   }
 
@@ -749,13 +750,42 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
   if (!ctx || !state) return;
   ctx.clearRect(0, 0, w, h);
 
-  const stage = STAGES[state.stageIndex] || STAGES[0];
-  const isCoop = Boolean(state.isCoop && state.player2);
-  const hatId = state.selectedHat || 'crown';
-  const accId = state.selectedAccessory || 'none';
-  const paintId = state.selectedPaint || 'original';
-  const isBoss = snapshotInfo.kind === 'boss';
-  const isFinale = snapshotInfo.kind === 'finale';
+  // Supports both live game state AND saved Polaroid Photo Album entries!
+  const albumEntry = snapshotInfo.albumEntry || (state.p1 ? state : null);
+  const stageIdx = albumEntry ? (albumEntry.stageIndex ?? 0) : (state.stageIndex ?? 0);
+  const stage = STAGES[stageIdx] || STAGES[0];
+  const isCoop = albumEntry ? Boolean(albumEntry.isCoop) : Boolean(state.isCoop && state.player2);
+  const p1Look = albumEntry
+    ? {
+      hat: albumEntry.p1?.hat || 'crown',
+      accessory: albumEntry.p1?.accessory || 'none',
+      paint: albumEntry.p1?.paint || 'original',
+      pet: albumEntry.p1?.pet || 'none',
+    }
+    : {
+      hat: state.selectedHat || 'crown',
+      accessory: state.selectedAccessory || 'none',
+      paint: state.selectedPaint || 'original',
+      pet: state.selectedPet || 'none',
+    };
+  const p2Look = albumEntry
+    ? {
+      hat: albumEntry.p2?.hat || 'firefighter',
+      accessory: albumEntry.p2?.accessory || 'cape',
+      paint: albumEntry.p2?.paint || 'rainbow',
+      pet: albumEntry.p2?.pet || 'baby_shark',
+    }
+    : {
+      hat: state.selectedHat2 ?? p1Look.hat,
+      accessory: state.selectedAccessory2 ?? p1Look.accessory,
+      paint: state.selectedPaint2 ?? p1Look.paint,
+      pet: state.selectedPet2 ?? p1Look.pet,
+    };
+  const snapKind = albumEntry ? albumEntry.kind : snapshotInfo.kind;
+  const bossSpriteKey = albumEntry ? albumEntry.bossSpriteKey : snapshotInfo.bossSpriteKey;
+  const snapScore = albumEntry ? (albumEntry.score ?? 0) : (state.score ?? 0);
+  const isBoss = snapKind === 'boss';
+  const isFinale = snapKind === 'finale';
 
   ctx.save();
   ctx.translate(w * 0.5, h * 0.5);
@@ -894,6 +924,10 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
     ];
 
   for (const pose of poses) {
+    const look = pose.isP2 ? p2Look : p1Look;
+    const hatId = look.hat;
+    const accId = look.accessory;
+    const paintId = look.paint;
     ctx.save();
     ctx.translate(pose.x, pose.y);
 
@@ -984,15 +1018,14 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
     ctx.restore();
   }
 
-  // Equipped Pet Sidekick(s) posing cheerfully inside the Victory Polaroid!
-  const petId = state.selectedPet;
-  if (petId && petId !== 'none') {
-    const petR = Math.max(13, heroR * 0.42);
-    for (const pose of poses) {
-      const px = pose.x + (pose.isP2 ? heroR * 1.48 : -heroR * 1.48);
-      const py = pose.y + heroR * 0.56 + Math.sin(t * 5.2 + (pose.isP2 ? 2.1 : 0)) * 4;
-      drawPetArt(ctx, petId, px, py, petR, t, pose.facing, pose.isP2, 0.25);
-    }
+  // Equipped Pet Sidekick(s) posing cheerfully inside the Victory Polaroid (each brother's OWN pet!)
+  const petR = Math.max(13, heroR * 0.42);
+  for (const pose of poses) {
+    const petId = pose.isP2 ? p2Look.pet : p1Look.pet;
+    if (!petId || petId === 'none') continue;
+    const px = pose.x + (pose.isP2 ? heroR * 1.48 : -heroR * 1.48);
+    const py = pose.y + heroR * 0.56 + Math.sin(t * 5.2 + (pose.isP2 ? 2.1 : 0)) * 4;
+    drawPetArt(ctx, petId, px, py, petR, t, pose.facing, pose.isP2, 0.25);
   }
 
   // Sparkling pink high-five heart floating between both brothers in Co-op!
@@ -1047,7 +1080,7 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
   drawStarShape(ctx, photoX + 44, botCenterY + 11, 7.5, '#38bdf8');
 
   // Center numeric score pill (icon star + digits only — zero English words!)
-  const scoreStr = String(Math.round(state.score || 0));
+  const scoreStr = String(Math.round(snapScore || 0));
   ctx.save();
   ctx.fillStyle = '#1e1b4b';
   ctx.strokeStyle = '#f59e0b';
@@ -1083,8 +1116,8 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
   ctx.arc(0, 0, stampR, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  if (isBoss && snapshotInfo.bossSpriteKey) {
-    const bImg = getLoadedSprite(snapshotInfo.bossSpriteKey);
+  if (isBoss && bossSpriteKey) {
+    const bImg = getLoadedSprite(bossSpriteKey);
     if (bImg) {
       ctx.drawImage(bImg, -stampR * 0.76, -stampR * 0.76, stampR * 1.52, stampR * 1.52);
     } else {
@@ -1103,44 +1136,91 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
   ctx.restore();
 }
 
-export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t = 0, petId = 'none', paintId = 'original') {
+export function drawDressUpPreview(
+  ctx,
+  w,
+  h,
+  hatId = 'crown',
+  accId = 'none',
+  t = 0,
+  petId = 'none',
+  paintId = 'original',
+  p2Loadout = null,
+  activePlayerNum = 1
+) {
   if (!ctx) return;
   ctx.clearRect(0, 0, w, h);
+
+  const p1Look = (hatId && typeof hatId === 'object')
+    ? {
+      hat: hatId.hat || 'none',
+      accessory: hatId.accessory || 'none',
+      pet: hatId.pet || 'none',
+      paint: hatId.paint || 'original',
+    }
+    : {
+      hat: hatId || 'none',
+      accessory: accId || 'none',
+      pet: petId || 'none',
+      paint: paintId || 'original',
+    };
+  const p2Look = p2Loadout && typeof p2Loadout === 'object'
+    ? {
+      hat: p2Loadout.hat || 'none',
+      accessory: p2Loadout.accessory || 'none',
+      pet: p2Loadout.pet || 'none',
+      paint: p2Loadout.paint || 'original',
+    }
+    : p1Look;
 
   // Twinkling soft backdrop stars inside the live preview stage
   for (let i = 0; i < 6; i++) {
     const sx = (i + 0.5) * (w / 6) + Math.sin(t * 2 + i) * 5;
-    const sy = 16 + (i % 2) * 68;
+    const sy = 14 + (i % 2) * 66;
     drawStarShape(ctx, sx, sy, 4 + Math.sin(t * 4 + i) * 1.5, i % 2 === 0 ? '#fde047' : '#38f8ff');
   }
 
-  const hasPet = Boolean(petId && petId !== 'none');
+  const anyPet = Boolean((p1Look.pet && p1Look.pet !== 'none') || (p2Look.pet && p2Look.pet !== 'none'));
   const buddies = [
-    { x: w * (hasPet ? 0.35 : 0.3), y: h * 0.56 + Math.sin(t * 3.4) * 3, facing: 1, isP2: false, halo: '#38f8ff' },
-    { x: w * (hasPet ? 0.65 : 0.7), y: h * 0.56 + Math.cos(t * 3.4) * 3, facing: -1, isP2: true, halo: '#ff52d9' },
+    { x: w * (anyPet ? 0.34 : 0.29), y: h * 0.49 + Math.sin(t * 3.4) * 2.5, facing: 1, isP2: false, halo: '#38f8ff', look: p1Look },
+    { x: w * (anyPet ? 0.66 : 0.71), y: h * 0.49 + Math.cos(t * 3.4) * 2.5, facing: -1, isP2: true, halo: '#ff52d9', look: p2Look },
   ];
 
-  const r = Math.min(22, h * 0.21);
+  const r = Math.min(21, h * 0.195);
   for (const b of buddies) {
+    const look = b.look;
+    const isEditing = (b.isP2 && activePlayerNum === 2) || (!b.isP2 && activePlayerNum === 1);
     ctx.save();
     ctx.translate(b.x, b.y);
 
-    // Hero Paint Shop vivid glowing aura & sparkles behind painted preview buddy!
-    if (paintId && paintId !== 'original') {
-      drawPaintAura(ctx, paintId, r, t + (b.isP2 ? 1.2 : 0));
+    // Subtle spotlight glow behind whichever brother is currently selected in the ★1 / ♥2 switcher!
+    if (isEditing) {
+      const spot = ctx.createRadialGradient(0, 0, r * 0.25, 0, 0, r * 2.15);
+      spot.addColorStop(0, b.isP2 ? 'rgba(255, 82, 217, 0.34)' : 'rgba(56, 248, 255, 0.34)');
+      spot.addColorStop(0.65, 'rgba(253, 224, 71, 0.14)');
+      spot.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = spot;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 2.15, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Buddy halo ring
+    // Hero Paint Shop vivid glowing aura & sparkles behind painted preview buddy!
+    if (look.paint && look.paint !== 'original') {
+      drawPaintAura(ctx, look.paint, r, t + (b.isP2 ? 1.2 : 0));
+    }
+
+    // Buddy halo ring (extra bright golden-trimmed ring on the active editor brother!)
     ctx.strokeStyle = b.halo;
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = isEditing ? 3.4 : 2.3;
     ctx.beginPath();
-    ctx.arc(0, 0, r * 1.36, 0, Math.PI * 2);
+    ctx.arc(0, 0, r * 1.38, 0, Math.PI * 2);
     ctx.stroke();
 
     // Fluttering cape or sparkly wings behind!
-    if (accId === 'cape') {
+    if (look.accessory === 'cape') {
       drawPlayerCapeBehind(ctx, r, t, { facing: b.facing, vx: b.facing * 200, vy: 0 }, false, b.isP2);
-    } else if (accId === 'wings') {
+    } else if (look.accessory === 'wings') {
       drawPlayerWingsBehind(ctx, r, t, { facing: b.facing, vx: b.facing * 200, vy: 0 }, false, b.isP2);
     }
 
@@ -1148,31 +1228,52 @@ export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t
     ctx.save();
     ctx.scale(b.facing, 1);
     const wag = Math.sin(t * 7 + (b.isP2 ? 2 : 0)) * 0.2;
-    drawPaintedProcedural(ctx, r, paintId, t + (b.isP2 ? 0.4 : 0), (pctx) => {
-      drawHeroReefFish(pctx, r, t, wag, 0.18, b.isP2 && paintId === 'original', { lx: 0.4, ly: -0.1, widen: 0, happy: true, blink: false });
+    drawPaintedProcedural(ctx, r, look.paint, t + (b.isP2 ? 0.4 : 0), (pctx) => {
+      drawHeroReefFish(pctx, r, t, wag, 0.18, b.isP2 && look.paint === 'original', { lx: 0.4, ly: -0.1, widen: 0, happy: true, blink: false });
     });
     ctx.restore();
 
     // Front accessory (Shades / Bowtie)
-    if (accId === 'shades' || accId === 'bowtie') {
-      drawPlayerAccessoryFront(ctx, accId, r, t, b.facing, false);
+    if (look.accessory === 'shades' || look.accessory === 'bowtie') {
+      drawPlayerAccessoryFront(ctx, look.accessory, r, t, b.facing, false);
     }
 
     // Equipped Silly Hat!
-    if (hatId && hatId !== 'none') {
+    if (look.hat && look.hat !== 'none') {
       ctx.save();
-      ctx.translate(0, -r * 0.92);
+      ctx.translate(0, -r * 0.94);
       ctx.rotate(Math.sin(t * 3 + (b.isP2 ? 1.5 : 0)) * 0.08);
-      drawPlayerHat(ctx, hatId, r * 0.68, t + (b.isP2 ? 0.6 : 0));
+      drawPlayerHat(ctx, look.hat, r * 0.68, t + (b.isP2 ? 0.6 : 0));
       ctx.restore();
     }
+
+    // Crisp ★1 (cyan) / ♥2 (pink) badge pill underneath each preview hero!
+    const badgeY = r * 1.82;
+    const bw = 38;
+    const bh = 17;
+    const bg = ctx.createLinearGradient(-bw * 0.5, badgeY - bh * 0.5, bw * 0.5, badgeY + bh * 0.5);
+    if (b.isP2) { bg.addColorStop(0, '#ec4899'); bg.addColorStop(1, '#ff52d9'); }
+    else { bg.addColorStop(0, '#0284c7'); bg.addColorStop(1, '#38f8ff'); }
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = isEditing ? '#fde047' : 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = isEditing ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(-bw * 0.5, badgeY - bh * 0.5, bw, bh, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 10.5px "Trebuchet MS", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(b.isP2 ? '♥2' : '★1', 0, badgeY + 0.5);
+
     ctx.restore();
 
     // Adorable equipped Pet Sidekick bobbing neatly beside each brother with clean clearance!
-    if (hasPet) {
-      const petX = b.x + (b.isP2 ? r * 3.05 : -r * 3.05);
-      const petY = b.y + 8 + Math.sin(t * 5.6 + (b.isP2 ? 2.0 : 0)) * 4;
-      drawPetArt(ctx, petId, petX, petY, Math.max(12, r * 0.62), t, b.facing, b.isP2, 0);
+    if (look.pet && look.pet !== 'none') {
+      const petX = b.x + (b.isP2 ? r * 2.95 : -r * 2.95);
+      const petY = b.y + 6 + Math.sin(t * 5.6 + (b.isP2 ? 2.0 : 0)) * 3.5;
+      drawPetArt(ctx, look.pet, petX, petY, Math.max(11.5, r * 0.58), t, b.facing, b.isP2, 0);
     }
   }
 }
@@ -3550,28 +3651,364 @@ export function drawHelperBuddy(ctx, helper, t) {
   ctx.restore();
 }
 
+function drawBossReactionOverlay(ctx, boss, r, t) {
+  const react = boss.reactionState || 'normal';
+  const isBonked = react === 'bonked' || (boss.bonkTimer || 0) > 0;
+  const isWindup = react === 'windup' || (boss.windupTimer || 0) > 0;
+  const isCharge = react === 'charge' || (boss.chargeTimer || 0) > 0;
+  const isDefeated = react === 'defeated';
+
+  if (isWindup) {
+    // 1. Kid-friendly clear glowing directional charge chevron path so a 3-year-old easily dodges!
+    const dirA = Math.atan2(boss.chargeDirY || 0, boss.chargeDirX || 1);
+    const pulse = 0.55 + Math.sin(t * 18) * 0.45;
+    ctx.save();
+    ctx.rotate(dirA);
+    // Soft glowing caution lane stripe
+    const laneG = ctx.createLinearGradient(r * 0.8, 0, r * 3.1, 0);
+    laneG.addColorStop(0, `rgba(253, 224, 71, ${0.42 + pulse * 0.25})`);
+    laneG.addColorStop(1, 'rgba(255, 145, 77, 0.0)');
+    ctx.fillStyle = laneG;
+    ctx.beginPath();
+    ctx.roundRect(r * 0.85, -r * 0.42, r * 2.25, r * 0.84, r * 0.35);
+    ctx.fill();
+
+    // 3 bouncing bright animated neon chevrons >>>
+    for (let i = 0; i < 3; i++) {
+      const shift = ((t * 5.2 + i * 0.33) % 1);
+      const cx = r * (1.15 + shift * 1.75);
+      const alpha = Math.sin(shift * Math.PI);
+      ctx.strokeStyle = `rgba(255, 250, 180, ${0.35 + alpha * 0.65})`;
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - 14, -22);
+      ctx.lineTo(cx + 8, 0);
+      ctx.lineTo(cx - 14, 22);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(249, 115, 22, ${0.3 + alpha * 0.65})`;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Playful comic "!" telegraph badge popping above boss!
+    const exY = -r * 1.24 - Math.abs(Math.sin(t * 14)) * 10;
+    ctx.save();
+    ctx.translate(0, exY);
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = '900 28px "Trebuchet MS", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 0, 1);
+    ctx.restore();
+  }
+
+  if (isCharge) {
+    // Playful comic speed streaks behind charging boss!
+    const dirA = Math.atan2(boss.chargeDirY || 0, boss.chargeDirX || 1);
+    ctx.save();
+    ctx.rotate(dirA);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    for (let k = -1; k <= 1; k++) {
+      const sy = k * r * 0.45;
+      const sx = -r * (1.1 + ((t * 12 + k * 0.4) % 0.6));
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx - 44, sy);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  if (isBonked) {
+    // 2. Funny unmistakable BONKED cartoon reaction:
+    // Comic starburst halo + cartoon bump lump on head + HUGE wide surprised googly eyes & "O" mouth!
+    const bonkFrac = Math.min(1, (boss.bonkTimer || 0.7) / Math.max(0.2, boss.bonkDuration || 0.95));
+    const jitterX = Math.sin(t * 58) * 3.5;
+    const jitterY = Math.cos(t * 52) * 2.5;
+
+    // Comic starburst spikes popping around head
+    ctx.save();
+    for (let k = 0; k < 6; k++) {
+      const sa = t * 5.2 + (k * Math.PI * 2) / 6;
+      const dist = r * (1.12 + Math.sin(t * 18 + k) * 0.08);
+      drawStarShape(ctx, Math.cos(sa) * dist, Math.sin(sa) * dist * 0.88, 11, k % 2 === 0 ? '#fde047' : '#ff52d9');
+    }
+    ctx.restore();
+
+    // Silly cartoon pink/red bump lump with radiating pain-spark zigzags on top of boss!
+    const lumpY = -r * 0.98 + Math.sin(t * 32) * 3;
+    ctx.save();
+    ctx.translate(r * 0.16, lumpY);
+    const lumpG = ctx.createRadialGradient(-4, -6, 2, 0, 0, 22);
+    lumpG.addColorStop(0, '#fecdd3');
+    lumpG.addColorStop(0.55, '#fb7185');
+    lumpG.addColorStop(1, '#e11d48');
+    ctx.fillStyle = lumpG;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 20, 16, 0.18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Little radiating comic bonk lines above the lump
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    for (let s = -1; s <= 1; s++) {
+      const a = -Math.PI * 0.5 + s * 0.52;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * 22, Math.sin(a) * 19);
+      ctx.lineTo(Math.cos(a) * 36, Math.sin(a) * 32);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // HUGE unmistakable cartoon wide surprised eyes (O _ O) & funny shocked "O" mouth!
+    ctx.save();
+    ctx.translate(jitterX, -r * 0.04 + jitterY);
+    // Soft tinted face backing so surprised eyes & mouth pop crisp over ANY of the 10 realm boss sprites without double-mouth!
+    ctx.fillStyle = 'rgba(24, 14, 52, 0.56)';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.1, r * 0.64, r * 0.48, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const eyeGap = r * 0.29;
+    const eyeR = Math.max(17, r * 0.24);
+    for (const side of [-1, 1]) {
+      const ex = side * eyeGap;
+      const ey = -r * 0.06;
+      // Raised shocked cartoon eyebrow!
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(ex, ey - eyeR * 0.62, eyeR * 0.72, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      // Giant bright white wide-open surprised sclera!
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.ellipse(ex, ey, eyeR, eyeR * 1.12, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Tiny comical jittering surprised pupil (googly wide-eyed look!)
+      const px = ex + Math.sin(t * 42 + side * 2) * 3.2;
+      const py = ey + Math.cos(t * 36 + side) * 2.5;
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(px, py, eyeR * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px - 2.5, py - 2.5, eyeR * 0.12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Rosy embarrassed cheeks!
+    ctx.fillStyle = 'rgba(255, 105, 180, 0.72)';
+    ctx.beginPath();
+    ctx.ellipse(-r * 0.46, r * 0.14, 10, 6.5, 0, 0, Math.PI * 2);
+    ctx.ellipse(r * 0.46, r * 0.14, 10, 6.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Silly shocked cartoon "O" mouth!
+    const mouthR = (11.5 + bonkFrac * 4.5) * (1 + Math.sin(t * 32) * 0.08);
+    ctx.fillStyle = '#7f1d1d';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.4;
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.27, mouthR * 0.92, mouthR * 1.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    // Cute little pink tongue inside the shocked "O"!
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.ellipse(0, r * 0.27 + mouthR * 0.5, mouthR * 0.54, mouthR * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  if (isDefeated) {
+    // 3. Defeated goofy swirling dizzy stars halo + spinning spiral eyes (@ _ @) + goofy tongue-out grin!
+    const haloY = -r * 1.06;
+    const orbitRx = r * 0.92;
+    const orbitRy = r * 0.30;
+
+    // Glowing swirling elliptical dizzy ribbon above boss's head!
+    ctx.save();
+    ctx.translate(0, haloY);
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.82)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, orbitRx, orbitRy, Math.sin(t * 4) * 0.08, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 82, 217, 0.65)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, orbitRx * 0.74, orbitRy * 0.72, -Math.sin(t * 4) * 0.08, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 5 bright swirling dizzy stars orbiting the halo!
+    const starCols = ['#fde047', '#ff52d9', '#38f8ff', '#fde047', '#7bf1a8'];
+    for (let k = 0; k < 5; k++) {
+      const a = t * 5.5 + (k * Math.PI * 2) / 5;
+      const sx = Math.cos(a) * orbitRx;
+      const sy = Math.sin(a) * orbitRy;
+      const sr = 12 + Math.sin(a) * 3.5;
+      drawStarShape(ctx, sx, sy, sr + 2.5, '#ffffff');
+      drawStarShape(ctx, sx, sy, sr, starCols[k]);
+    }
+    ctx.restore();
+
+    // Hilarious cartoon spiral dizzy eyes (@ _ @) + silly tongue-out grin!
+    ctx.save();
+    ctx.translate(0, -r * 0.06);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(0, 6, r * 0.62, r * 0.44, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const eyeGap = r * 0.29;
+    const eyeR = Math.max(17, r * 0.23);
+    for (const side of [-1, 1]) {
+      const ex = side * eyeGap;
+      const ey = -r * 0.05;
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(ex, ey, eyeR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated rotating spiral inside each dizzy eye!
+      ctx.save();
+      ctx.translate(ex, ey);
+      ctx.rotate(t * 7.5 * side);
+      ctx.strokeStyle = '#1e1b4b';
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let step = 0; step <= 26; step++) {
+        const ang = step * 0.42;
+        const rad = (step / 26) * (eyeR * 0.76);
+        const px = Math.cos(ang) * rad;
+        const py = Math.sin(ang) * rad;
+        if (step === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Silly wavy dizzy smile with goofy pink tongue poking out!
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-20, r * 0.20);
+    ctx.quadraticCurveTo(-10, r * 0.28, 0, r * 0.20);
+    ctx.quadraticCurveTo(10, r * 0.12, 20, r * 0.22);
+    ctx.stroke();
+
+    ctx.fillStyle = '#fb7185';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.ellipse(9, r * 0.28, 9, 11, 0.22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 export function drawBossEncounter(ctx, boss, t) {
   if (!boss) return;
   const r = boss.radius;
-  const bounce = boss.giggleTimer > 0 ? 1 + Math.sin(t * 36) * 0.09 : 1;
+  const react = boss.reactionState || 'normal';
+  const isBonked = react === 'bonked' || (boss.bonkTimer || 0) > 0;
+  const isWindup = react === 'windup' || (boss.windupTimer || 0) > 0;
+  const isCharge = react === 'charge' || (boss.chargeTimer || 0) > 0;
+  const isDefeated = react === 'defeated';
+
+  // Expressive jelly bump wobble when bonked, playful wiggle-coil during wind-up, woozy tilt when defeated!
+  let sx = 1;
+  let sy = 1;
+  let extraTilt = 0;
+  let fadeAlpha = 1;
+  if (isDefeated) {
+    const frac = boss.maxTimer ? Math.max(0, boss.timer / boss.maxTimer) : 1;
+    extraTilt = Math.sin(t * 10) * 0.22;
+    sx = 1 + Math.sin(t * 14) * 0.07;
+    sy = 1 - Math.sin(t * 14) * 0.07;
+    fadeAlpha = frac < 0.25 ? frac / 0.25 : 1;
+  } else if (isBonked) {
+    const decay = Math.min(1, (boss.bonkTimer || 0.6) / Math.max(0.2, boss.bonkDuration || 0.95));
+    const wob = Math.sin(t * 38) * 0.17 * (0.45 + decay * 0.55);
+    sx = 1 + wob;
+    sy = 1 - wob * 0.9;
+    extraTilt = Math.sin(t * 28) * 0.16 * decay;
+  } else if (isWindup) {
+    const wig = Math.sin(t * 30) * 0.11;
+    sx = 0.92 + wig;
+    sy = 1.09 - wig;
+    extraTilt = Math.sin(t * 36) * 0.13;
+  } else if (isCharge) {
+    sx = 1.12;
+    sy = 0.91;
+  } else if (boss.giggleTimer > 0) {
+    const bounce = 1 + Math.sin(t * 36) * 0.09;
+    sx = bounce;
+    sy = 2 - bounce;
+  }
+
   const accent = boss.accentColor || '#ff52d9';
   const orbCol = boss.orbColor || '#ffe66d';
 
   ctx.save();
+  ctx.globalAlpha = fadeAlpha;
   ctx.translate(boss.x, boss.y);
 
-  // Subtle boss spectacle halo ring underneath (cached offscreen glow sprite!)
+  // Subtle boss spectacle halo ring underneath (turns warm bright gold during wind-up telegraph!)
   drawCachedGlow(
     ctx,
-    `boss_halo_${accent}`,
+    isWindup ? 'boss_windup_halo' : `boss_halo_${accent}`,
     0,
     0,
-    r * 1.85,
-    [[0, 'rgba(255, 255, 255, 0.16)'], [0.55, `${accent}33`], [1, 'rgba(0, 0, 0, 0)']]
+    r * (isWindup ? 2.15 : 1.85),
+    isWindup
+      ? [[0, 'rgba(255, 255, 200, 0.35)'], [0.55, 'rgba(253, 224, 71, 0.36)'], [1, 'rgba(249, 115, 22, 0)']]
+      : [[0, 'rgba(255, 255, 255, 0.16)'], [0.55, `${accent}33`], [1, 'rgba(0, 0, 0, 0)']]
   );
+  if (isWindup) {
+    const ringR = r * (1.28 + Math.sin(t * 22) * 0.1);
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.92)';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringR, 0, Math.PI * 2);
+    ctx.stroke();
+  }
 
   // Orbiting 3 kid-friendly glowing weak-point target stars with pulsing bullseye rings!
-  for (const orb of boss.orbs) {
+  for (const orb of (boss.orbs || [])) {
     if (!orb.active) continue;
     const a = orb.angle + boss.phase * 0.9;
     const ox = Math.cos(a) * r * 1.48;
@@ -3621,11 +4058,12 @@ export function drawBossEncounter(ctx, boss, t) {
   if (getLoadedSprite(bossKey)) {
     ctx.save();
     if (boss.isTopDown) {
-      ctx.rotate(boss.angle || 0);
-      ctx.scale(bounce, 2 - bounce);
+      ctx.rotate((boss.angle || 0) + extraTilt);
+      ctx.scale(sx, sy);
     } else {
       const flip = (bossKey === 'boss_sky_zeppelin' || bossKey === 'boss_cosmos_dragon') ? (boss.facing || 1) : 1;
-      ctx.scale(flip * bounce, 2 - bounce);
+      ctx.rotate(extraTilt);
+      ctx.scale(flip * sx, sy);
     }
     drawIllustratedSprite(ctx, bossKey, r * 2.75, t, {
       wobble: boss.isTopDown ? 0.025 : 0.045,
@@ -3634,8 +4072,11 @@ export function drawBossEncounter(ctx, boss, t) {
     });
     ctx.restore();
 
+    // Expressive cartoon reaction overlays (wind-up telegraph, bonked surprised eyes/bump, defeated dizzy stars)!
+    drawBossReactionOverlay(ctx, boss, r, t);
+
     // Joyful hit-giggle star burst around boss when a target star is popped!
-    if (boss.giggleTimer > 0) {
+    if (boss.giggleTimer > 0 && !isBonked && !isDefeated) {
       for (let k = 0; k < 4; k++) {
         const sa = t * 8 + (k * Math.PI) / 2;
         drawStarShape(ctx, Math.cos(sa) * r * 1.05, Math.sin(sa) * r * 0.9, 9, '#ffe66d');
@@ -3645,7 +4086,9 @@ export function drawBossEncounter(ctx, boss, t) {
     return;
   }
 
-  ctx.scale(bounce, 2 - bounce);
+  ctx.save();
+  ctx.rotate(extraTilt);
+  ctx.scale(sx, sy);
 
   // 7 gracefully tapered curving tentacles with glowing suction dots!
   for (let k = -3; k <= 3; k++) {
@@ -3718,6 +4161,11 @@ export function drawBossEncounter(ctx, boss, t) {
   ctx.beginPath();
   ctx.arc(0, r * 0.2, r * (boss.giggleTimer > 0 ? 0.24 : 0.16), 0.1 * Math.PI, 0.9 * Math.PI);
   ctx.stroke();
+
+  ctx.restore();
+
+  // Expressive cartoon reaction overlays on fallback boss too!
+  drawBossReactionOverlay(ctx, boss, r, t);
 
   ctx.restore();
 }
