@@ -27,6 +27,9 @@ export function drawRealmGimmicks(ctx, state, t) {
       case 'jump_ramp':
         drawWheelsJumpRamp(ctx, g, t, pulse);
         break;
+      case 'car_wash':
+        drawWheelsCarWash(ctx, g, t, pulse);
+        break;
       case 'reef_current':
         drawReefUpdraftCurrent(ctx, g, t, pulse);
         break;
@@ -199,6 +202,194 @@ function drawWheelsJumpRamp(ctx, g, t, pulse) {
   ctx.beginPath();
   ctx.roundRect(-hl, -hw, hl * 2, hw * 2, [5, 7, 7, 5]);
   ctx.stroke();
+}
+
+function drawWheelsCarWash(ctx, g, t, pulse) {
+  const hl = (g.length || 128) * 0.5;
+  const hw = (g.width || 76) * 0.5;
+  const bounce = 1 + Math.sin(pulse * Math.PI) * 0.1;
+  const spinRate = 3.2 + (g.washSpin || 0) * 8.5;
+
+  // 1. Soft aquatic wash-bay shadow + rounded soapy sky-blue driveway tile pad
+  ctx.fillStyle = 'rgba(10, 22, 46, 0.30)';
+  ctx.beginPath();
+  ctx.roundRect(-hl - 4, -hw + 5, hl * 2 + 8, hw * 2 + 4, 22);
+  ctx.fill();
+
+  ctx.fillStyle = '#0ea5e9';
+  ctx.strokeStyle = '#e0f2fe';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.roundRect(-hl, -hw, hl * 2, hw * 2, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner shimmering wet soap-water lane bay
+  ctx.fillStyle = `rgba(186, 230, 253, ${0.42 + pulse * 0.25})`;
+  ctx.beginPath();
+  ctx.roundRect(-hl + 7, -hw + 9, hl * 2 - 14, hw * 2 - 18, 13);
+  ctx.fill();
+
+  // Subtle wet soapy puddles & drive-through chevron arrows pointing cleanly through the bay!
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+  ctx.beginPath();
+  ctx.ellipse(-hl * 0.44, 12, 22, 10, -0.15, 0, Math.PI * 2);
+  ctx.ellipse(hl * 0.42, -10, 20, 9, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  const shift = ((t * 44) % 24) - 12;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.lineWidth = 3.4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (const cx of [-hl * 0.58 + shift * 0.35, hl * 0.52 + shift * 0.35]) {
+    ctx.beginPath();
+    ctx.moveTo(cx - 7, -11);
+    ctx.lineTo(cx + 6, 0);
+    ctx.lineTo(cx - 7, 11);
+    ctx.stroke();
+  }
+
+  // 2. Soft rainbow glow halo behind the overhead car-wash arch
+  drawCachedGlow(
+    ctx,
+    'car_wash_rainbow_glow',
+    0,
+    -6,
+    hl * 1.15,
+    [[0, 'rgba(56, 248, 255, 0.55)'], [0.5, 'rgba(255, 82, 217, 0.26)'], [1, 'rgba(253, 224, 71, 0)']],
+    0.58 + pulse * 0.38
+  );
+
+  // 3. Spinning fluffy foam brush rollers flanking top & bottom of the drive-through lane!
+  const rollerCols = ['#ff52d9', '#38f8ff'];
+  for (let side = 0; side < 2; side++) {
+    const sy = side === 0 ? -hw + 4 : hw - 4;
+    ctx.save();
+    ctx.translate(0, sy);
+    ctx.rotate(t * spinRate * (side === 0 ? 1 : -1));
+    ctx.fillStyle = rollerCols[side];
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    // 8 fluffy bristle petals around each roller hub
+    for (let b = 0; b < 8; b++) {
+      const a = (b / 8) * Math.PI * 2;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 11, Math.sin(a) * 11, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, 0, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 4. Twin candy-striped wash arch pillars on top and bottom curbs!
+  for (const py of [-hw - 2, hw + 2]) {
+    ctx.fillStyle = '#ff595e';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.roundRect(-24, py - 9, 48, 18, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(-10, py - 7, 8, 14);
+    ctx.fillRect(6, py - 7, 8, 14);
+  }
+
+  // 5. Big Iconic 6-Band Bubbly Rainbow Overhead Arch!
+  ctx.save();
+  ctx.scale(bounce, bounce);
+  const archBands = ['#ff595e', '#fb923c', '#fde047', '#4ade80', '#38bdf8', '#c084fc'];
+  for (let i = 0; i < archBands.length; i++) {
+    const r = hw + 2 - i * 3.8;
+    ctx.strokeStyle = archBands[i];
+    ctx.lineWidth = 4.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(0, 2, r, Math.PI * 0.58, Math.PI * 1.42, false);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 2, r, -Math.PI * 0.42, Math.PI * 0.42, false);
+    ctx.stroke();
+  }
+
+  // Overhead central rainbow-ribbon gantry beam spanning across the arch top
+  const beamW = 24;
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(-beamW * 0.5, -hw - 12, beamW, hw * 2 + 24, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  // Rainbow stripes painted along the overhead gantry bar!
+  const segH = (hw * 2 + 12) / archBands.length;
+  for (let i = 0; i < archBands.length; i++) {
+    ctx.fillStyle = archBands[i];
+    ctx.beginPath();
+    ctx.roundRect(-beamW * 0.5 + 3, -hw - 6 + i * segH, beamW - 6, segH - 1.5, 4);
+    ctx.fill();
+  }
+
+  // Animated cyan water-spray mist jets fanning softly from the gantry!
+  const sprayPulse = 0.55 + Math.sin(t * 9) * 0.25 + pulse * 0.35;
+  ctx.strokeStyle = `rgba(125, 249, 255, ${sprayPulse})`;
+  ctx.lineWidth = 2.4;
+  for (const sy of [-22, 0, 22]) {
+    for (const dir of [-1, 1]) {
+      const len = 18 + Math.sin(t * 12 + sy) * 5 + pulse * 10;
+      ctx.beginPath();
+      ctx.moveTo(dir * 12, sy);
+      ctx.lineTo(dir * (12 + len), sy + Math.sin(t * 8 + sy) * 5);
+      ctx.stroke();
+    }
+  }
+
+  // 6. Fluffy cartoon soap-suds foam puffs & rising iridescent bubbles on the arch!
+  const foamPuffs = [
+    [-12, -hw - 10, 11], [0, -hw - 15, 13.5], [12, -hw - 9, 10.5],
+    [-11, hw + 10, 10.5], [0, hw + 14, 12.5], [12, hw + 9, 10],
+  ];
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 2;
+  for (const [fx, fy, fr] of foamPuffs) {
+    ctx.beginPath();
+    ctx.arc(fx, fy, fr + Math.sin(t * 5 + fx) * 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Floating animated iridescent soap bubbles drifting around the arch
+  for (let i = 0; i < 6; i++) {
+    const phase = (t * 0.7 + i * 0.17) % 1;
+    const bx = Math.sin(phase * 6 + i * 2.1) * (hl * 0.72);
+    const by = -hw + 6 + ((i * 29) % Math.round(hw * 1.8)) - phase * 18;
+    const br = 5.5 + (i % 3) * 2.4 + pulse * 2.2;
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(224, 249, 255, 0.72)' : 'rgba(252, 231, 243, 0.72)';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+    ctx.beginPath();
+    ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Twinkling 4-point squeaky-clean stars crowning the car-wash arch!
+  const starScale = 1 + Math.sin(t * 7) * 0.18 + pulse * 0.35;
+  drawStarShape(ctx, 0, -hw - 17, 8.5 * starScale, '#fde047');
+  drawStarShape(ctx, 18, -hw + 2, 6 * starScale, '#ffffff');
+  drawStarShape(ctx, -18, hw - 4, 6 * starScale, '#38f8ff');
+  ctx.restore();
 }
 
 function drawReefUpdraftCurrent(ctx, g, t, pulse) {

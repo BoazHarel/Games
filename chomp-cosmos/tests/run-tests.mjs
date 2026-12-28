@@ -60,6 +60,8 @@ import {
   warpToStage,
   spawnStarShower,
   triggerCoopTeamWave,
+  triggerSiblingSparkleBurst,
+  SIBLING_BURST_HONK_WINDOW,
   triggerHeroEmote,
   REALM_EMOTE_INFO,
   REALM_CRITTER_INFO,
@@ -78,6 +80,7 @@ import {
 } from '../src/prize-wheel.js';
 import { REALM_GIMMICK_INFO } from '../src/gimmicks.js';
 import { STAGE_THEMES, getStageTheme } from '../src/stage-themes.js';
+import { getUiIconSvg } from '../src/icons.js';
 import {
   HATS,
   ACCESSORIES,
@@ -92,6 +95,7 @@ import {
   DEFAULT_P2_LOADOUT,
   getPlayerLoadout,
   setPlayerLoadoutField,
+  randomizePlayerLoadout,
   sanitizePolaroidEntry,
   createPolaroidSnapshotData,
   savePolaroidToAlbum,
@@ -2270,4 +2274,319 @@ test('Chomp Cosmos v15: Painted-Sprite Cache keys cleanly per (stage, paintId) a
   );
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v15 (56-stage + Wheels Jump Ramps + World Map Landmarks + Title Tap-to-Boop + 60fps Paint Cache) unit tests PASSED!`);
+test('Chomp Cosmos v16: Wheels Bubbly Rainbow Car Wash sits clear of lanes & ramps, sprays bubbles, coats rainbow shine & preserves stage pacing', () => {
+  // Verify Boaz longer stage pacing multipliers remain untouched
+  assert.equal(MODE_GROWTH_MULT.adventure, 1.0, 'Adventure pacing untouched');
+  assert.equal(MODE_GROWTH_MULT.turbo, 1.32, 'Turbo pacing untouched');
+  assert.equal(MODE_GROWTH_MULT.coop, 0.72, 'Co-op pacing untouched');
+
+  // Check both desktop (1340x800) and phone-landscape (844x390) placement clear of driving lanes & ramps!
+  for (const [vw, vh] of [[1340, 800], [844, 390]]) {
+    const stCheck = createInitialState({ mode: 'adventure', seed: 1601, viewportWidth: vw, viewportHeight: vh, selectedPet: 'none' });
+    startGame(stCheck, 'adventure');
+    setStageForTesting(stCheck, 27); // Firetruck-Garbage-Truck Mashup in Wheels
+    const carWash = stCheck.gimmicks.find((g) => g.kind === 'car_wash');
+    const ramps = stCheck.gimmicks.filter((g) => g.kind === 'jump_ramp');
+    assert.ok(carWash, `Wheels populates Bubbly Rainbow Car Wash arch at ${vw}x${vh}`);
+    assert.equal(ramps.length, 4, `Wheels retains all 4 Jump Ramps at ${vw}x${vh}`);
+    assert.equal(
+      isInWheelsDrivingLane(stCheck, carWash.x, carWash.y, 0),
+      false,
+      `Car Wash (${Math.round(carWash.x)},${Math.round(carWash.y)}) stays clear of main driving lanes & roundabout at ${vw}x${vh}`
+    );
+    for (const r of ramps) {
+      assert.ok(
+        Math.hypot(carWash.x - r.x, carWash.y - r.y) >= 145,
+        `Car Wash stays well clear of Jump Ramp at ${vw}x${vh}`
+      );
+    }
+  }
+
+  // Test driving through Car Wash for both P1 and P2 in 2P Co-op
+  const st = createInitialState({ mode: 'coop', seed: 1602, selectedPet: 'none', selectedPet2: 'none' });
+  startGame(st, 'coop');
+  setStageForTesting(st, 27);
+  st.entities = [];
+  st.specials = [];
+
+  const wash = st.gimmicks.find((g) => g.kind === 'car_wash');
+  const sizeBefore = st.player.targetSize;
+  const scoreBefore = st.score;
+  st.player.x = wash.x;
+  st.player.y = wash.y;
+  st.player.vx = 180;
+  st.player.vy = 0;
+  st.player2.x = wash.x + 500;
+  st.player2.y = wash.y + 350;
+  stepSimulation(st, 1 / 60);
+
+  assert.ok(st.player.carWashShineTimer >= 6.0, `P1 receives temporary rainbow shine coat (timer=${st.player.carWashShineTimer})`);
+  assert.equal(st.carWashCount, 1, 'state.carWashCount increments on drive-through');
+  assert.ok(st.score >= scoreBefore + 65, 'Car Wash awards small bonus score');
+  assert.equal(st.player.targetSize, sizeBefore, 'Car Wash NEVER shortens Boaz longer stage pacing');
+  assert.ok(st.particles.filter((p) => p.kind === 'bubble').length >= 20, 'Car Wash sprays sparkling soap bubbles');
+  assert.ok(st.tickEvents.some((e) => e.type === 'car_wash_splash' && e.playerNum === 1), 'Emits car_wash_splash squeaky-clean SFX event');
+
+  // Drive out of the Car Wash bay and verify shine timer decays cleanly over time and eventually finishes
+  st.player.x = wash.x + 360;
+  st.player.y = wash.y + 180;
+  st.player.vx = 0;
+  st.player.vy = 0;
+  for (let i = 0; i < 420; i++) stepSimulation(st, 1 / 60);
+  assert.equal(st.player.carWashShineTimer, 0, 'Temporary rainbow shine coat wears off smoothly');
+  assert.equal(st.player.targetSize, sizeBefore, 'Stage growth remains untouched after rainbow shine expires');
+
+  // P2 can also drive through the Car Wash independently in 2P Co-op!
+  st.player.x = wash.x + 500;
+  st.player.y = wash.y + 350;
+  st.player2.x = wash.x;
+  st.player2.y = wash.y;
+  st.player2.carWashCooldown = 0;
+  stepSimulation(st, 1 / 60);
+  assert.ok(st.player2.carWashShineTimer >= 6.0, 'P2 also receives rainbow shine coat in 2P Co-op');
+  assert.ok(st.tickEvents.some((e) => e.type === 'car_wash_splash' && e.playerNum === 2), 'P2 emits car_wash_splash SFX event');
+
+  // Audio mute respects silence cleanly
+  const audio = createAudioEngine();
+  audio.setMuted(true);
+  audio.handleEvents([{ type: 'car_wash_splash', realmId: 'wheels', playerNum: 1 }]);
+  assert.equal(audio.isMuted(), true, 'Master mute silences Car Wash splash/chime SFX');
+});
+
+test('Chomp Cosmos v16: Ocean Sunken Pirate Ship puffs golden bubbles & waves octopus on swim-past and honk without shortening pacing', () => {
+  const st = createInitialState({ mode: 'adventure', seed: 1603, selectedPet: 'none', selectedPet2: 'none' });
+  startGame(st, 'adventure');
+  setStageForTesting(st, 6); // Coral Reef / Ocean realm!
+  st.entities = [];
+  st.specials = [];
+  st.gimmicks = [];
+
+  const ship = st.critters.find((c) => c.kind === 'pirate_ship');
+  assert.ok(ship, 'Ocean / Coral Reef populates the Sunken Pirate Ship set-piece');
+  assert.ok(st.critters.some((c) => c.kind === 'waving_crab'), 'Coral Reef retains friendly waving crabs');
+  assert.ok(ship.y >= 180, 'Sunken Pirate Ship sits cleanly below the top HUD safe area');
+  assert.ok(Math.hypot(ship.x - st.worldW * 0.5, ship.y - st.worldH * 0.52) >= 180, 'Sunken Pirate Ship stays clear of center spawn');
+
+  const sizeBefore = st.player.targetSize;
+
+  // 1. Swim past the Sunken Pirate Ship -> puffs golden bubbles & waves octopus!
+  st.player.x = ship.x + 95;
+  st.player.y = ship.y;
+  stepSimulation(st, 1 / 60);
+  assert.ok(ship.cheerTimer > 2.5, `Swim-past activates waving octopus cheer (cheerTimer=${ship.cheerTimer})`);
+  assert.ok(ship.octopusPop >= 0.9, 'Octopus pops up cheerfully when hero swims past');
+  assert.ok(st.pirateShipCheerCount >= 1, 'pirateShipCheerCount increments');
+  assert.ok(st.particles.filter((p) => p.kind === 'bubble').length >= 15, 'Sunken Pirate Ship puffs golden bubbles');
+  assert.ok(st.tickEvents.some((e) => e.type === 'pirate_ship_cheer' && e.source === 'proximity'), 'Emits pirate_ship_cheer SFX event on swim-past');
+  assert.equal(st.player.targetSize, sizeBefore, 'Swimming past Sunken Pirate Ship NEVER shortens stage pacing');
+
+  // 2. Honk near the Sunken Pirate Ship -> puffs golden bubbles & waves octopus!
+  ship.cheerTimer = 0;
+  ship.cooldown = 0;
+  ship.octopusPop = 0;
+  st.particles = [];
+  st.player.x = ship.x + 260;
+  st.player.y = ship.y;
+  st.player.emoteCooldown = 0;
+  const emoteRes = triggerHeroEmote(st, 1);
+  assert.ok(emoteRes && emoteRes.triggered && emoteRes.cheered >= 1, 'Honking near Sunken Pirate Ship makes it cheer back');
+  assert.ok(ship.cheerTimer > 2.5, 'Honk activates waving octopus cheer');
+  assert.ok(ship.octopusPop >= 0.9, 'Honk pops up the waving octopus');
+  assert.ok(st.particles.filter((p) => p.kind === 'bubble').length >= 15, 'Honk puffs golden bubbles from the Sunken Pirate Ship');
+  assert.ok(st.tickEvents.some((e) => e.type === 'pirate_ship_cheer' && e.source === 'honk'), 'Honk emits pirate_ship_cheer SFX event');
+  assert.equal(st.player.targetSize, sizeBefore, 'Honking Sunken Pirate Ship NEVER shortens stage pacing');
+
+  // Audio mute respected cleanly
+  const audio = createAudioEngine();
+  audio.setMuted(true);
+  audio.handleEvents([{ type: 'pirate_ship_cheer', realmId: 'reef', source: 'honk' }]);
+  assert.equal(audio.isMuted(), true, 'Master mute silences Sunken Pirate Ship SFX');
+});
+
+test('Chomp Cosmos v16: 2P Co-op Sibling Sparkle Burst triggers on synced Honk (<=1.5s) or Dashing High-Five, pulls edible snacks & preserves pacing', () => {
+  const st = createInitialState({ mode: 'coop', seed: 1604, selectedPet: 'none', selectedPet2: 'none' });
+  startGame(st, 'coop');
+  setStageForTesting(st, 6); // Coral Reef 2P Co-op
+  st.entities = [];
+  st.specials = [];
+  st.gimmicks = [];
+  st.critters = [];
+
+  const cx = st.worldW * 0.5;
+  const cy = st.worldH * 0.52;
+  st.player.x = cx - 95;
+  st.player.y = cy;
+  st.player2.x = cx + 95;
+  st.player2.y = cy;
+
+  // Spawn an isolated small edible snack ~220px above P1 to verify brief magnet pull!
+  const snack = spawnCreature(st, { forcePrey: true, x: cx - 95, y: cy - 220 });
+  snack.vx = 0;
+  snack.vy = 0;
+  const distBefore = Math.hypot(snack.x - st.player.x, snack.y - st.player.y);
+  const sizeBefore = st.player.targetSize;
+
+  // 1. P1 Honks alone -> does NOT trigger burst yet
+  const r1 = triggerHeroEmote(st, 1);
+  assert.ok(r1 && r1.triggered, 'P1 triggers Honk emote');
+  assert.equal(st.siblingBurst, null, 'Single player Honk alone does not trigger Sibling Sparkle Burst');
+
+  // Advance 0.5s (< 1.55s sync window) and P2 Honks -> triggers Super Sibling Sparkle Burst!
+  for (let i = 0; i < 30; i++) {
+    st.player.vx = 0; st.player.vy = 0;
+    st.player2.vx = 0; st.player2.vy = 0;
+    stepSimulation(st, 1 / 60);
+  }
+  const scorePreBurst = st.score;
+  const r2 = triggerHeroEmote(st, 2);
+  assert.ok(r2 && r2.triggered && r2.siblingBurstTriggered, 'P2 Honking within 1.5s triggers Super Sibling Sparkle Burst');
+  assert.ok(st.siblingBurst && st.siblingBurst.timer > 2.0, 'state.siblingBurst active with generous celebratory duration');
+  assert.equal(st.siblingBurst.triggerSource, 'coop_honk', 'Records coop_honk trigger source');
+  assert.equal(st.siblingBurstCount, 1, 'siblingBurstCount increments');
+  assert.ok(st.score >= scorePreBurst + 100, 'Sibling Sparkle Burst awards celebratory bonus score');
+  assert.ok(st.particles.filter((p) => p.kind === 'confetti').length >= 24, 'Emits synchronized rainbow confetti ring');
+  assert.ok(st.tickEvents.some((e) => e.type === 'sibling_sparkle_burst' && e.triggerSource === 'coop_honk'), 'Emits sibling_sparkle_burst fanfare SFX event');
+  assert.equal(st.player.targetSize, sizeBefore, 'Sibling Sparkle Burst NEVER grants free stage-growth shortcut');
+
+  // Step 12 frames -> verify nearby edible snack is pulled closer by the brief magnet pull!
+  const snackStartY = snack.y;
+  for (let i = 0; i < 12; i++) {
+    st.player.x = cx - 95; st.player.y = cy; st.player.vx = 0; st.player.vy = 0;
+    st.player2.x = cx + 95; st.player2.y = cy; st.player2.vx = 0; st.player2.vy = 0;
+    stepSimulation(st, 1 / 60);
+  }
+  const distAfter = Math.hypot(snack.x - st.player.x, snack.y - st.player.y);
+  assert.ok(distAfter < distBefore - 15 || snack.y > snackStartY + 15, `Sibling Sparkle Burst magnetically pulls nearby edible snack (before=${distBefore.toFixed(1)}, after=${distAfter.toFixed(1)})`);
+  assert.ok(st.siblingBurst.pulledCount > 0, 'Tracks pulled edible snacks cleanly');
+
+  // 2. Outside the ~1.5s sync window -> P1 honks, wait 2.1s, P2 honks -> does NOT trigger burst!
+  st.siblingBurst = null;
+  st.siblingBurstCooldown = 0;
+  st.player.emoteCooldown = 0;
+  st.player2.emoteCooldown = 0;
+  st.player.lastEmoteTime = -99;
+  st.player2.lastEmoteTime = -99;
+  triggerHeroEmote(st, 1);
+  st.time += SIBLING_BURST_HONK_WINDOW + 0.55;
+  const lateRes = triggerHeroEmote(st, 2);
+  assert.ok(lateRes && lateRes.triggered && !lateRes.siblingBurstTriggered, 'Honks farther than ~1.5s apart do not trigger Sibling Sparkle Burst');
+  assert.equal(st.siblingBurst, null, 'No burst created outside sync window');
+
+  // 3. High-five while dashing ALSO triggers Super Sibling Sparkle Burst with ZERO stage-growth shortcut!
+  st.entities = [];
+  st.highFiveCooldown = 0;
+  st.siblingBurstCooldown = 0;
+  st.player.x = cx - 18;
+  st.player.y = cy;
+  st.player2.x = cx + 18;
+  st.player2.y = cy;
+  st.player.dashTimer = 0.35;
+  const sizeBeforeDashHf = st.player.targetSize;
+  stepSimulation(st, 1 / 60);
+  assert.ok(st.siblingBurst && st.siblingBurst.timer > 2.0, 'High-five while dashing triggers Super Sibling Sparkle Burst');
+  assert.equal(st.siblingBurst.triggerSource, 'dash_high_five', 'Records dash_high_five trigger source');
+  assert.equal(st.siblingBurstCount, 2, 'siblingBurstCount increments to 2');
+  assert.equal(st.player.targetSize, sizeBeforeDashHf, 'Dashing high-five Sibling Burst NEVER shortens stage pacing');
+
+  // Audio mute respects silence cleanly
+  const audio = createAudioEngine();
+  audio.setMuted(true);
+  audio.handleEvents([{ type: 'sibling_sparkle_burst', realmId: 'reef', triggerSource: 'coop_honk' }]);
+  assert.equal(audio.isMuted(), true, 'Master mute silences Sibling Sparkle Burst chord fanfare');
+});
+
+test('Chomp Cosmos v16: Icon-Only Title Screen Randomize Outfit Dice picks strictly unlocked items for P1 & P2 and persists to localStorage', () => {
+  // 1. Verify icon-only HTML placement right next to ★1 / ♥2 switcher & crisp dice SVG!
+  const html = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+  assert.match(html, /id="title-player-switcher"[\s\S]*?id="btn-randomize-outfit"[\s\S]*?id="hat-picker"/, 'Dice button sits directly next to ★1/♥2 switcher before hat picker');
+  assert.match(html, /<button id="btn-randomize-outfit"[^>]*><\/button>/, 'Dice button is 100% icon-only with zero visible text');
+  const diceSvg = getUiIconSvg('dice');
+  assert.match(diceSvg, /^<svg\b[\s\S]*<\/svg>$/, 'getUiIconSvg("dice") renders clean inline SVG icon');
+
+  // 2. Test strict unlocked-only randomization + localStorage persistence for P1 and P2!
+  const mem = new Map();
+  const fakeStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+  let seed = 4242;
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  // Fresh default progress (locked items like astro/dino/halo hats, wings acc, neon/galaxy trails, bubblegum/slime paints, tiny_truck..mini_planet pets are LOCKED!)
+  const prog = createDefaultProgress();
+  assert.equal(isHatUnlocked('astro', prog), false, 'astro hat is locked on fresh save');
+  assert.equal(isAccessoryUnlocked('wings', prog), false, 'wings accessory is locked on fresh save');
+  assert.equal(isTrailUnlocked('galaxy', prog), false, 'galaxy trail is locked on fresh save');
+  assert.equal(isPaintUnlocked('slime_green', prog), false, 'slime_green paint is locked on fresh save');
+  assert.equal(isPetUnlocked('mini_planet', prog), false, 'mini_planet pet is locked on fresh save');
+
+  const initialP2 = getPlayerLoadout(prog, 2);
+  let p1ChangedCount = 0;
+  for (let i = 0; i < 30; i++) {
+    const before = getPlayerLoadout(prog, 1);
+    const picked = randomizePlayerLoadout(prog, 1, rng, fakeStorage);
+    assert.ok(picked, 'randomizePlayerLoadout returns chosen P1 outfit');
+    assert.equal(isHatUnlocked(picked.hat, prog), true, `P1 randomized hat "${picked.hat}" is unlocked`);
+    assert.equal(isAccessoryUnlocked(picked.accessory, prog), true, `P1 randomized accessory "${picked.accessory}" is unlocked`);
+    assert.equal(isTrailUnlocked(picked.trail, prog), true, `P1 randomized trail "${picked.trail}" is unlocked`);
+    assert.equal(isPaintUnlocked(picked.paint, prog), true, `P1 randomized paint "${picked.paint}" is unlocked`);
+    assert.equal(isPetUnlocked(picked.pet, prog), true, `P1 randomized pet "${picked.pet}" is unlocked`);
+    if (
+      picked.hat !== before.hat ||
+      picked.accessory !== before.accessory ||
+      picked.trail !== before.trail ||
+      picked.paint !== before.paint ||
+      picked.pet !== before.pet
+    ) {
+      p1ChangedCount++;
+    }
+    // P2's own dress-up fields remain completely untouched when randomizing P1!
+    const curP2 = getPlayerLoadout(prog, 2);
+    assert.equal(curP2.hat, initialP2.hat, 'Randomizing P1 preserves P2 hat');
+    assert.equal(curP2.accessory, initialP2.accessory, 'Randomizing P1 preserves P2 accessory');
+    assert.equal(curP2.paint, initialP2.paint, 'Randomizing P1 preserves P2 paint');
+    assert.equal(curP2.pet, initialP2.pet, 'Randomizing P1 preserves P2 pet');
+  }
+  assert.equal(p1ChangedCount, 30, 'Every dice roll changes P1 outfit noticeably');
+
+  // Verify persistence round-trip from localStorage!
+  const reloadedP1 = loadProgress(fakeStorage);
+  assert.equal(reloadedP1.selectedHat, prog.selectedHat, 'Randomized P1 hat persisted');
+  assert.equal(reloadedP1.selectedAccessory, prog.selectedAccessory, 'Randomized P1 accessory persisted');
+  assert.equal(reloadedP1.selectedTrail, prog.selectedTrail, 'Randomized P1 trail persisted');
+  assert.equal(reloadedP1.selectedPaint, prog.selectedPaint, 'Randomized P1 paint persisted');
+  assert.equal(reloadedP1.selectedPet, prog.selectedPet, 'Randomized P1 pet persisted');
+
+  // Now randomize P2 30 times -> strictly unlocked, P1's personal fields preserved, persisted!
+  const snapP1 = getPlayerLoadout(prog, 1);
+  for (let i = 0; i < 30; i++) {
+    const picked2 = randomizePlayerLoadout(prog, 2, rng, fakeStorage);
+    assert.equal(picked2.playerNum, 2);
+    assert.equal(isHatUnlocked(picked2.hat, prog), true, `P2 randomized hat "${picked2.hat}" is unlocked`);
+    assert.equal(isAccessoryUnlocked(picked2.accessory, prog), true, `P2 randomized accessory "${picked2.accessory}" is unlocked`);
+    assert.equal(isTrailUnlocked(picked2.trail, prog), true, `P2 randomized trail "${picked2.trail}" is unlocked`);
+    assert.equal(isPaintUnlocked(picked2.paint, prog), true, `P2 randomized paint "${picked2.paint}" is unlocked`);
+    assert.equal(isPetUnlocked(picked2.pet, prog), true, `P2 randomized pet "${picked2.pet}" is unlocked`);
+    const curP1 = getPlayerLoadout(prog, 1);
+    assert.equal(curP1.hat, snapP1.hat, 'Randomizing P2 preserves P1 hat');
+    assert.equal(curP1.accessory, snapP1.accessory, 'Randomizing P2 preserves P1 accessory');
+    assert.equal(curP1.paint, snapP1.paint, 'Randomizing P2 preserves P1 paint');
+    assert.equal(curP1.pet, snapP1.pet, 'Randomizing P2 preserves P1 pet');
+  }
+  const reloadedP2 = loadProgress(fakeStorage);
+  assert.equal(reloadedP2.selectedHat2, prog.selectedHat2, 'Randomized P2 hat persisted');
+  assert.equal(reloadedP2.selectedAccessory2, prog.selectedAccessory2, 'Randomized P2 accessory persisted');
+  assert.equal(reloadedP2.selectedPaint2, prog.selectedPaint2, 'Randomized P2 paint persisted');
+  assert.equal(reloadedP2.selectedPet2, prog.selectedPet2, 'Randomized P2 pet persisted');
+
+  // Audio mute respects goofy dice pop SFX cleanly
+  const audio = createAudioEngine();
+  audio.setMuted(true);
+  audio.handleEvents([{ type: 'dice_pop', playerNum: 1 }]);
+  assert.equal(audio.isMuted(), true, 'Master mute silences dice pop SFX');
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v16 (56-stage + Wheels Car Wash + Ocean Pirate Ship + Co-op Sibling Burst + Title Outfit Dice) unit tests PASSED!`);

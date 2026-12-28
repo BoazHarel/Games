@@ -484,6 +484,28 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <path d="M25 26 L39 34 L25 42 Z" fill="#ff52d9" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
       `, cls);
 
+    case 'dice':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="60%" stop-color="#fef9c3"/>
+            <stop offset="100%" stop-color="#fde68a"/>
+          </linearGradient>
+        </defs>
+        <!-- Glossy rounded playful cartoon die with rainbow pips & sparkle glint! -->
+        <rect x="9" y="11" width="46" height="46" rx="12" fill="url(#${g1})" stroke="#ffffff" stroke-width="3.2"/>
+        <rect x="12" y="14" width="40" height="40" rx="9" fill="none" stroke="#f59e0b" stroke-width="2" opacity="0.45"/>
+        <!-- 5 cheerful colorful pips -->
+        <circle cx="22" cy="24" r="4.4" fill="#ff595e"/>
+        <circle cx="42" cy="24" r="4.4" fill="#38bdf8"/>
+        <circle cx="32" cy="34" r="4.8" fill="#a855f7"/>
+        <circle cx="22" cy="44" r="4.4" fill="#22c55e"/>
+        <circle cx="42" cy="44" r="4.4" fill="#ec4899"/>
+        <!-- Tiny golden sparkle at top-right corner -->
+        <path d="M53 5 L54.8 9.8 L59.5 11.5 L54.8 13.2 L53 18 L51.2 13.2 L46.5 11.5 L51.2 9.8 Z" fill="#fde047" stroke="#ffffff" stroke-width="1"/>
+      `, cls);
+
     case 'portal':
       return wrap(`
         <defs>

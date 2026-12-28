@@ -355,6 +355,9 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
         drawStarShape(ctx, Math.cos(a) * visR * 0.85, -visR * 0.95 + Math.sin(a) * 9, 7, '#ffe66d');
       }
     }
+    if ((player.carWashShineTimer || 0) > 0) {
+      drawCarWashRainbowShine(ctx, player, visR, t);
+    }
     drawHeroChompReactions(ctx, player, visR, t, isFever);
     drawHeroEmoteBubble(ctx, player, visR, t);
     ctx.restore();
@@ -408,9 +411,65 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
       drawStarShape(ctx, Math.cos(a) * visR * 0.85, -visR * 0.95 + Math.sin(a) * 9, 7, '#ffe66d');
     }
   }
+  if ((player.carWashShineTimer || 0) > 0) {
+    drawCarWashRainbowShine(ctx, player, visR, t);
+  }
   drawHeroChompReactions(ctx, player, visR, t, isFever);
   drawHeroEmoteBubble(ctx, player, visR, t);
 
+  ctx.restore();
+}
+
+function drawCarWashRainbowShine(ctx, player, visR, t) {
+  const fade = Math.min(1, (player.carWashShineTimer || 0) / 0.9);
+  const hue = (t * 210 + (player.playerNum === 2 ? 120 : 0)) % 360;
+  const r = visR * 1.18;
+
+  ctx.save();
+  ctx.globalAlpha = fade;
+
+  // Lightweight shimmering iridescent rainbow soap-sheen ring around the squeaky-clean vehicle!
+  ctx.strokeStyle = `hsla(${hue}, 100%, 72%, 0.78)`;
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = `hsla(${(hue + 140) % 360}, 100%, 78%, 0.56)`;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, r + 5.5, t * 2.4, t * 2.4 + Math.PI * 1.45);
+  ctx.stroke();
+
+  // Diagonal glossy wet-wax sheen glint sweeping across the body!
+  const glintShift = Math.sin(t * 4.2) * visR * 0.45;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.lineWidth = 4.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-visR * 0.55 + glintShift * 0.5, -visR * 0.42);
+  ctx.lineTo(visR * 0.12 + glintShift * 0.5, visR * 0.25);
+  ctx.stroke();
+
+  // 4 orbiting iridescent soap bubbles + crisp 4-point squeaky-clean sparkle glints!
+  for (let k = 0; k < 4; k++) {
+    const a = t * 3.1 + (k * Math.PI) / 2;
+    const bx = Math.cos(a) * (r + 8);
+    const by = Math.sin(a) * (r + 8);
+    if (k % 2 === 0) {
+      const br = 5.2 + Math.sin(t * 8 + k) * 1.2;
+      ctx.fillStyle = `hsla(${(hue + k * 75) % 360}, 100%, 84%, 0.65)`;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      const spR = 7.5 + Math.sin(t * 9 + k) * 2.2;
+      drawStarShape(ctx, bx, by, spR, k === 1 ? '#ffffff' : '#fde047');
+    }
+  }
   ctx.restore();
 }
 

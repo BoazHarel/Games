@@ -14,6 +14,7 @@ import {
   warpToStage,
   spawnStarShower,
   triggerCoopTeamWave,
+  triggerSiblingSparkleBurst,
   syncPlayerPets,
   triggerHeroEmote,
   triggerMiniGame,
@@ -54,6 +55,7 @@ import {
   MAX_POLAROID_ALBUM,
   getPlayerLoadout,
   setPlayerLoadoutField,
+  randomizePlayerLoadout,
   createPolaroidSnapshotData,
   savePolaroidToAlbum,
   loadProgress,
@@ -168,6 +170,7 @@ const gameoverScore = document.getElementById('gameover-score');
 const titleBadge = document.getElementById('title-badge');
 const evoStrip = document.getElementById('evo-strip');
 const titleCosmeticsPanel = document.getElementById('title-cosmetics-panel');
+const btnRandomizeOutfit = document.getElementById('btn-randomize-outfit');
 const hatPicker = document.getElementById('hat-picker');
 const accessoryPicker = document.getElementById('accessory-picker');
 const trailPicker = document.getElementById('trail-picker');
@@ -311,6 +314,7 @@ function makeStickerImg(stageIndex) {
 // Mount all static crisp custom SVG icons once!
 btnHome.innerHTML = getUiIconSvg('home');
 btnHomeTitle.innerHTML = getUiIconSvg('home');
+if (btnRandomizeOutfit) btnRandomizeOutfit.innerHTML = getUiIconSvg('dice');
 btnAtlas.innerHTML = getUiIconSvg('toybox');
 btnAtlasTitle.innerHTML = getUiIconSvg('toybox');
 btnToyboxTitle.innerHTML = getUiIconSvg('toybox');
@@ -484,6 +488,34 @@ playerSwitchButtons.forEach((btn) => {
     audio.handleEvents([{ type: 'bubble_pop', combo: activeDressUpPlayer === 2 ? 5 : 2 }]);
   });
 });
+
+function randomizeSelectedPlayerOutfit(playerNum = activeDressUpPlayer) {
+  const targetP = playerNum === 2 ? 2 : 1;
+  const picked = randomizePlayerLoadout(progress, targetP, state.rng);
+  if (!picked) return null;
+  setPlayerLoadoutField(state, targetP, 'hat', picked.hat);
+  setPlayerLoadoutField(state, targetP, 'accessory', picked.accessory);
+  setPlayerLoadoutField(state, targetP, 'trail', picked.trail);
+  setPlayerLoadoutField(state, targetP, 'paint', picked.paint);
+  setPlayerLoadoutField(state, targetP, 'pet', picked.pet);
+  syncPlayerPets(state);
+  renderCosmeticPickers();
+  if (trophyOpen && trophyTab === 'trophies') {
+    renderTrophyPreview();
+  }
+  return picked;
+}
+
+if (btnRandomizeOutfit) {
+  btnRandomizeOutfit.addEventListener('click', () => {
+    audio.unlock();
+    randomizeSelectedPlayerOutfit(activeDressUpPlayer);
+    btnRandomizeOutfit.classList.remove('dice-rolling');
+    void btnRandomizeOutfit.offsetWidth;
+    btnRandomizeOutfit.classList.add('dice-rolling');
+    audio.handleEvents([{ type: 'dice_pop', playerNum: activeDressUpPlayer }]);
+  });
+}
 
 function buildHatButtonsHtml() {
   const curLook = getPlayerLoadout(state, activeDressUpPlayer);
@@ -2328,6 +2360,17 @@ window.__CHOMP__ = {
     if (ok) audio.handleEvents(state.tickEvents);
     syncHud();
     return ok;
+  },
+  triggerSiblingSparkleBurst: (duration = 2.8, triggerSource = 'coop_honk') => {
+    const ok = triggerSiblingSparkleBurst(state, { duration, triggerSource });
+    if (ok) audio.handleEvents(state.tickEvents);
+    syncHud();
+    return ok;
+  },
+  randomizeOutfit: (playerNum = activeDressUpPlayer) => {
+    const picked = randomizeSelectedPlayerOutfit(playerNum);
+    if (picked) audio.handleEvents([{ type: 'dice_pop', playerNum: picked.playerNum }]);
+    return picked;
   },
   launchBossRush: (realmIdx) => {
     if (state.phase !== 'playing') startGame(state, selectedMode);

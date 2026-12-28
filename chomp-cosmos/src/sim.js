@@ -200,10 +200,15 @@ function createPlayerObject(x, y, size, facing = 1, playerNum = 1) {
     jumpDirX: 1,
     jumpDirY: 0,
     jumpCount: 0,
+    carWashShineTimer: 0, // Wheels Bubbly Rainbow Car Wash sparkling shine coat timer!
+    carWashShineDuration: 6.5,
+    carWashCooldown: 0,
     highFiveTimer: 0, // Co-op Brothers High-Five Sparkle Boost timer!
+    siblingBurstTimer: 0, // 2P Co-op Super Sibling Sparkle Burst celebration timer!
     emoteTimer: 0,    // Silly Honk / Dance spin-dance timer!
     emoteDuration: 1.25,
     emoteCooldown: 0,
+    lastEmoteTime: -99,
     emoteKind: 'bubble_giggle',
     emoteBubble: 'bubble_giggle',
     emoteDir: 1,
@@ -306,7 +311,9 @@ export function createInitialState(opts = {}) {
     emoteCount: 0,
     critterCheerCount: 0,
     landmarkCheerCount: 0,
+    pirateShipCheerCount: 0,
     jumpRampCount: 0,
+    carWashCount: 0,
     airborneStarsCollected: 0,
 
     stageIndex: 0,
@@ -330,12 +337,15 @@ export function createInitialState(opts = {}) {
     victoryTriggered: false,
     endlessMode: false,
 
-    // 2-Player Co-op Brothers Together! High-Five & Rainbow Team Magnet Wave state
+    // 2-Player Co-op Brothers Together! High-Five, Rainbow Team Magnet Wave & Sibling Sparkle Burst state
     highFiveCooldown: 0,
     highFiveCount: 0,
     highFiveFlash: 0,
     teamWave: null,
     teamWaveCount: 0,
+    siblingBurst: null,
+    siblingBurstCount: 0,
+    siblingBurstCooldown: 0,
 
     score: 0,
     eatenCount: 0,
@@ -549,12 +559,135 @@ export function setStageForTesting(state, stageIndex) {
   return state;
 }
 
+export const SIBLING_BURST_HONK_WINDOW = 1.55;
+
 export function triggerHeroEmote(state, playerNum = 1) {
-  return triggerHeroEmoteCore(state, playerNum, {
+  const res = triggerHeroEmoteCore(state, playerNum, {
     getPlayerVisualRadius,
     spawnShockwave,
     emitParticles,
   });
+  if (res && res.triggered && state.isCoop && state.player2) {
+    const acting = playerNum === 2 ? state.player2 : state.player;
+    const other = playerNum === 2 ? state.player : state.player2;
+    acting.lastEmoteTime = state.time;
+    if (
+      other &&
+      typeof other.lastEmoteTime === 'number' &&
+      other.lastEmoteTime >= 0 &&
+      Math.abs(state.time - other.lastEmoteTime) <= SIBLING_BURST_HONK_WINDOW &&
+      (state.siblingBurstCooldown || 0) <= 0
+    ) {
+      acting.lastEmoteTime = -99;
+      other.lastEmoteTime = -99;
+      if (triggerSiblingSparkleBurst(state, { triggerSource: 'coop_honk' })) {
+        res.siblingBurstTriggered = true;
+      }
+    }
+  }
+  return res;
+}
+
+/**
+ * 2-Player Co-op Super Sibling Sparkle Burst!
+ * Triggered when P1 and P2 both Honk/Emote within ~1.5s of each other OR high-five while dashing.
+ * Unleashes a synchronized rainbow confetti ring, happy chord fanfare, and brief magnet pull
+ * of nearby edible snacks — ZERO stage-growth shortcut (never alters player.size/targetSize!).
+ */
+export function triggerSiblingSparkleBurst(state, { duration = 2.8, triggerSource = 'coop_honk' } = {}) {
+  if (!state.isCoop || !state.player2) return false;
+  const p1 = state.player;
+  const p2 = state.player2;
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  const mx = (p1.x + p2.x) * 0.5;
+  const my = (p1.y + p2.y) * 0.5;
+
+  state.siblingBurst = {
+    timer: duration,
+    maxTimer: duration,
+    x: mx,
+    y: my,
+    ringProgress: 0,
+    triggerSource,
+    pulledCount: 0,
+  };
+  state.siblingBurstCooldown = Math.max(state.siblingBurstCooldown || 0, 2.5);
+  state.siblingBurstCount = (state.siblingBurstCount || 0) + 1;
+  state.score = (state.score || 0) + 100;
+
+  p1.siblingBurstTimer = Math.max(p1.siblingBurstTimer || 0, duration);
+  p2.siblingBurstTimer = Math.max(p2.siblingBurstTimer || 0, duration);
+  p1.joyTimer = Math.max(p1.joyTimer || 0, 1.45);
+  p2.joyTimer = Math.max(p2.joyTimer || 0, 1.45);
+  p1.gulpTimer = Math.max(p1.gulpTimer || 0, 0.32);
+  p2.gulpTimer = Math.max(p2.gulpTimer || 0, 0.32);
+  state.camera.shake = Math.max(state.camera.shake, 7.5);
+  state.camera.flash = Math.max(state.camera.flash, 0.24);
+  state.camera.flashColor = '#fde047';
+
+  // Synchronized expanding rainbow shockwave rings around the brothers' midpoint & both heroes!
+  spawnShockwave(state, mx, my, 275, '#ff4d79', 6.5);
+  spawnShockwave(state, mx, my, 225, '#fde047', 6);
+  spawnShockwave(state, mx, my, 175, '#4ade80', 5.5);
+  spawnShockwave(state, mx, my, 130, '#38f8ff', 5);
+  spawnShockwave(state, p1.x, p1.y, 125, '#38f8ff', 4.5);
+  spawnShockwave(state, p2.x, p2.y, 125, '#ff52d9', 4.5);
+
+  // Synchronized Rainbow Confetti Ring (32 crisp confetti tiles fanning evenly around 360°!)
+  const rainbow = ['#ff4d79', '#ff9e3d', '#fde047', '#4ade80', '#38f8ff', '#c084fc', '#ff52d9'];
+  for (let i = 0; i < 32; i++) {
+    const a = (i / 32) * Math.PI * 2;
+    const spd = 165 + (i % 3) * 48;
+    state.particles.push({
+      x: mx + Math.cos(a) * 32,
+      y: my + Math.sin(a) * 32,
+      vx: Math.cos(a) * spd,
+      vy: Math.sin(a) * spd,
+      r: 6 + (i % 3) * 2,
+      color: rainbow[i % rainbow.length],
+      life: 1.05,
+      maxLife: 1.05,
+      gravity: 0,
+      kind: 'confetti',
+      rot: a,
+      vrot: (i % 2 === 0 ? 1 : -1) * 5.2,
+    });
+  }
+  if (state.particles.length > 260) {
+    state.particles.splice(0, state.particles.length - 260);
+  }
+
+  // Extra joyous sparkle stars & sibling hearts around both P1 and P2!
+  emitParticles(state, p1.x, p1.y, 10, ['#38f8ff', '#fde047', '#ffffff', '#4ade80'], {
+    kind: 'star',
+    ringRadius: 24,
+    minSpeed: 95,
+    maxSpeed: 245,
+    minR: 5,
+    maxR: 10,
+    life: 0.9,
+  });
+  emitParticles(state, p2.x, p2.y, 10, ['#ff52d9', '#fde047', '#ffffff', '#ff7b54'], {
+    kind: 'heart',
+    ringRadius: 24,
+    minSpeed: 95,
+    maxSpeed: 245,
+    minR: 5.5,
+    maxR: 10.5,
+    life: 0.92,
+  });
+
+  const pVisR = getPlayerVisualRadius(state);
+  addPopup(state, mx, my - pVisR * 2.55, '🌈✨💖', '#fde047', 1.45);
+  state.tickEvents.push({
+    type: 'sibling_sparkle_burst',
+    realmId: stage.realmId,
+    triggerSource,
+    count: state.siblingBurstCount,
+    x: mx,
+    y: my,
+  });
+  return true;
 }
 
 /**
@@ -1831,6 +1964,21 @@ export function stepSimulation(state, rawDt) {
     state.teamWave.pulsePhase = (state.teamWave.pulsePhase || 0) + dt * 4.8;
     if (state.teamWave.timer <= 0) state.teamWave = null;
   }
+  if (state.siblingBurstCooldown > 0) {
+    state.siblingBurstCooldown = Math.max(0, state.siblingBurstCooldown - dt);
+  }
+  if (state.siblingBurst) {
+    state.siblingBurst.timer = Math.max(0, state.siblingBurst.timer - dt);
+    state.siblingBurst.ringProgress = Math.min(
+      1,
+      1 - state.siblingBurst.timer / Math.max(0.1, state.siblingBurst.maxTimer || 2.8)
+    );
+    if (state.player2) {
+      state.siblingBurst.x = (state.player.x + state.player2.x) * 0.5;
+      state.siblingBurst.y = (state.player.y + state.player2.y) * 0.5;
+    }
+    if (state.siblingBurst.timer <= 0) state.siblingBurst = null;
+  }
 
   if (state.comboTimer > 0) {
     state.comboTimer = Math.max(0, state.comboTimer - dt);
@@ -1976,6 +2124,29 @@ function stepSinglePlayer(state, player, inp, stage, dt) {
   if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
   if (player.recentDashTimer > 0) player.recentDashTimer = Math.max(0, player.recentDashTimer - dt);
   if (player.highFiveTimer > 0) player.highFiveTimer = Math.max(0, player.highFiveTimer - dt);
+  if (player.siblingBurstTimer > 0) player.siblingBurstTimer = Math.max(0, player.siblingBurstTimer - dt);
+  if (player.carWashCooldown > 0) player.carWashCooldown = Math.max(0, player.carWashCooldown - dt);
+  if (player.carWashShineTimer > 0) {
+    player.carWashShineTimer = Math.max(0, player.carWashShineTimer - dt);
+    // Gleaming soap bubbles & sparkles gently trail off a squeaky-clean car-washed vehicle!
+    if (player.carWashShineTimer > 0 && state.rng() < dt * 11) {
+      emitParticles(
+        state,
+        player.x + (state.rng() - 0.5) * 34,
+        player.y + (state.rng() - 0.5) * 28,
+        1,
+        ['#ffffff', '#bae6fd', '#38f8ff', '#fde047', '#f9a8d4'],
+        {
+          kind: state.rng() < 0.65 ? 'bubble' : 'star',
+          minSpeed: 22,
+          maxSpeed: 88,
+          minR: 3.5,
+          maxR: 8.5,
+          life: 0.68,
+        }
+      );
+    }
+  }
   if (player.emoteTimer > 0) player.emoteTimer = Math.max(0, player.emoteTimer - dt);
   if (player.emoteCooldown > 0) player.emoteCooldown = Math.max(0, player.emoteCooldown - dt);
   if (player.jumpTimer > 0) {
@@ -2250,9 +2421,16 @@ function stepCoopBrothers(state, stage, dt) {
       });
       // Unleash the glowing 2P Co-op Rainbow Team Magnet Wave on High-Five!
       triggerCoopTeamWave(state, { duration: 3.8 });
+      // If either brother is dashing during the High-Five, also trigger Super Sibling Sparkle Burst!
+      const isDashingHighFive =
+        (p1.dashTimer || 0) > 0 || (p2.dashTimer || 0) > 0 ||
+        (p1.recentDashTimer || 0) > 0 || (p2.recentDashTimer || 0) > 0;
+      if (isDashingHighFive && (state.siblingBurstCooldown || 0) <= 0) {
+        triggerSiblingSparkleBurst(state, { triggerSource: 'dash_high_five' });
+      }
     }
   } else {
-    // Also unleash Rainbow Team Magnet Wave when BOTH brothers dash near each other!
+    // Also unleash Rainbow Team Magnet Wave + Super Sibling Sparkle Burst when BOTH brothers dash near each other!
     const dualDashRange = Math.max(360, pVisR * 8.5);
     const bothDashingNear =
       (p1.dashTimer > 0 || p1.recentDashTimer > 0) &&
@@ -2273,6 +2451,9 @@ function stepCoopBrothers(state, stage, dt) {
         y: my,
       });
       triggerCoopTeamWave(state, { duration: 3.8 });
+      if ((state.siblingBurstCooldown || 0) <= 0) {
+        triggerSiblingSparkleBurst(state, { triggerSource: 'dash_high_five' });
+      }
     }
   }
 }
@@ -3169,10 +3350,11 @@ function stepCreatures(state, dt) {
       e.eyeLookY = 0;
     }
 
-    // Black Hole / Vortex Feast / High-Five / Co-op Rainbow Team Magnet Wave graceful pull!
+    // Black Hole / Vortex Feast / High-Five / Co-op Rainbow Team Magnet Wave / Sibling Sparkle Burst graceful pull!
     const teamWaveActive = Boolean(state.isCoop && state.player2 && state.teamWave && state.teamWave.timer > 0);
+    const siblingBurstActive = Boolean(state.isCoop && state.player2 && state.siblingBurst && state.siblingBurst.timer > 0);
     let teamWaveDist = dist;
-    if (teamWaveActive && edible) {
+    if ((teamWaveActive || siblingBurstActive) && edible) {
       // Also measure distance to the glowing rainbow bridge between P1 and P2!
       const p1 = state.player;
       const p2 = state.player2;
@@ -3187,22 +3369,26 @@ function stepCreatures(state, dt) {
       }
     }
     const teamWaveRange = Math.max(260, pVisR * 7.8);
+    const siblingBurstRange = Math.max(295, pVisR * 8.2);
     const inTeamWave = teamWaveActive && edible && teamWaveDist < teamWaveRange;
-    const hasMagnet = baseVortex || (nearestP.highFiveTimer || 0) > 0 || inTeamWave;
-    const magnetRange = inTeamWave
-      ? Math.max(teamWaveRange, dist + 1)
+    const inSiblingBurst = siblingBurstActive && edible && teamWaveDist < siblingBurstRange;
+    const inCoopPull = inTeamWave || inSiblingBurst;
+    const coopPullRange = inSiblingBurst ? siblingBurstRange : teamWaveRange;
+    const hasMagnet = baseVortex || (nearestP.highFiveTimer || 0) > 0 || inCoopPull;
+    const magnetRange = inCoopPull
+      ? Math.max(coopPullRange, dist + 1)
       : ((nearestP.highFiveTimer || 0) > 0 && !baseVortex ? pVisR * 4.4 : pVisR * 5.0);
-    if (hasMagnet && edible && (inTeamWave || dist < magnetRange)) {
-      const effDist = inTeamWave ? Math.min(dist, teamWaveDist) : dist;
-      const effRange = inTeamWave ? teamWaveRange : magnetRange;
+    if (hasMagnet && edible && (inCoopPull || dist < magnetRange)) {
+      const effDist = inCoopPull ? Math.min(dist, teamWaveDist) : dist;
+      const effRange = inCoopPull ? coopPullRange : magnetRange;
       const pullFactor = Math.max(0.32, 1 - effDist / effRange);
-      const strength = pullFactor * (stage.isBlackHole ? 340 : inTeamWave ? 480 : 295);
+      const strength = pullFactor * (stage.isBlackHole ? 340 : inCoopPull ? 480 : 295);
       const nx = dx / dist;
       const ny = dy / dist;
-      const swirl = inTeamWave ? 0.14 : 0.42;
+      const swirl = inCoopPull ? 0.14 : 0.42;
       e.vx += (nx * strength - ny * strength * swirl) * dt * 2.2;
       e.vy += (ny * strength + nx * strength * swirl) * dt * 2.2;
-      if (inTeamWave) {
+      if (inCoopPull) {
         e.x += nx * (135 * pullFactor) * dt;
         e.y += ny * (135 * pullFactor) * dt;
       }
@@ -3214,9 +3400,17 @@ function stepCreatures(state, dt) {
       } else {
         e.teamWavePull = Math.max(0, (e.teamWavePull || 0) - dt * 2.5);
       }
+      if (inSiblingBurst) {
+        e.siblingBurstPull = Math.min(1, (e.siblingBurstPull || 0) + dt * 4.5);
+        e.siblingBurstTarget = nearestP.playerNum || 1;
+        state.siblingBurst.pulledCount = (state.siblingBurst.pulledCount || 0) + 1;
+      } else {
+        e.siblingBurstPull = Math.max(0, (e.siblingBurstPull || 0) - dt * 2.5);
+      }
     } else {
       e.vortexPull = Math.max(0, e.vortexPull - dt * 2);
       e.teamWavePull = Math.max(0, (e.teamWavePull || 0) - dt * 2.5);
+      e.siblingBurstPull = Math.max(0, (e.siblingBurstPull || 0) - dt * 2.5);
 
       if (dangerous && dist < 340 && nearestP.invulnTimer <= 0 && e.spinTimer <= 0) {
         const chaseSpeed = e.baseSpeed * (state.mode === 'turbo' ? 1.18 : 0.98);
@@ -3602,7 +3796,13 @@ function stepSpecials(state, dt) {
       sp.type === 'golden_seasoning' ||
       sp.type === 'star_candy' ||
       sp.type === 'parade_duck';
-    if (snackWaveEligible && state.isCoop && state.player2 && state.teamWave && state.teamWave.timer > 0) {
+    const coopSpecialPullActive = Boolean(
+      snackWaveEligible &&
+      state.isCoop &&
+      state.player2 &&
+      ((state.teamWave && state.teamWave.timer > 0) || (state.siblingBurst && state.siblingBurst.timer > 0))
+    );
+    if (coopSpecialPullActive) {
       let closestP = state.player;
       let cdx = closestP.x - sp.x;
       let cdy = closestP.y - sp.y;
@@ -3614,18 +3814,27 @@ function stepSpecials(state, dt) {
         cdy = closestP.y - sp.y;
         cdist = d2;
       }
-      const waveRange = pVisR * 7.2;
+      const waveRange = pVisR * 7.6;
       if (cdist < waveRange) {
         const pull = (0.35 + (1 - cdist / waveRange) * 0.65) * 340;
         sp.x += (cdx / cdist) * pull * dt;
         sp.y += (cdy / cdist) * pull * dt;
-        sp.teamWavePull = Math.min(1, (sp.teamWavePull || 0) + dt * 4.5);
-        sp.teamWaveTarget = closestP.playerNum || 1;
+        if (state.teamWave && state.teamWave.timer > 0) {
+          sp.teamWavePull = Math.min(1, (sp.teamWavePull || 0) + dt * 4.5);
+          sp.teamWaveTarget = closestP.playerNum || 1;
+        }
+        if (state.siblingBurst && state.siblingBurst.timer > 0) {
+          sp.siblingBurstPull = Math.min(1, (sp.siblingBurstPull || 0) + dt * 4.5);
+          sp.siblingBurstTarget = closestP.playerNum || 1;
+          state.siblingBurst.pulledCount = (state.siblingBurst.pulledCount || 0) + 1;
+        }
       } else {
         sp.teamWavePull = Math.max(0, (sp.teamWavePull || 0) - dt * 2.5);
+        sp.siblingBurstPull = Math.max(0, (sp.siblingBurstPull || 0) - dt * 2.5);
       }
-    } else if (sp.teamWavePull) {
-      sp.teamWavePull = Math.max(0, sp.teamWavePull - dt * 2.5);
+    } else {
+      if (sp.teamWavePull) sp.teamWavePull = Math.max(0, sp.teamWavePull - dt * 2.5);
+      if (sp.siblingBurstPull) sp.siblingBurstPull = Math.max(0, sp.siblingBurstPull - dt * 2.5);
     }
 
     if (sp.life <= 0 || sp.y < -80 || sp.x < -120 || (sp.type === 'parade_duck' && sp.x > state.worldW + 120)) {
