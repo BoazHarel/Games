@@ -14,6 +14,15 @@
 
 import { REALMS, STAGES, REALM_BOSSES, SPECIES, getStageForSize, getStageProgress } from './stages.js';
 import { populateRealmGimmicks, stepGimmicks } from './gimmicks.js';
+import {
+  populateRealmCritters,
+  stepCritters,
+  triggerHeroEmote as triggerHeroEmoteCore,
+  REALM_EMOTE_INFO,
+  REALM_CRITTER_INFO,
+} from './critters.js';
+
+export { REALM_EMOTE_INFO, REALM_CRITTER_INFO };
 
 export const TOYBOX_PARTY_GAMES = [
   { id: 'duck_parade', iconKind: 'sticker', iconId: 'duck_parade', accent: '#fde047', bg: 'linear-gradient(145deg, #f59e0b, #eab308)', stageIndex: null },
@@ -171,6 +180,13 @@ function createPlayerObject(x, y, size, facing = 1, playerNum = 1) {
     gimmickBoostTimer: 0,
     iceGlideTimer: 0,
     highFiveTimer: 0, // Co-op Brothers High-Five Sparkle Boost timer!
+    emoteTimer: 0,    // Silly Honk / Dance spin-dance timer!
+    emoteDuration: 1.25,
+    emoteCooldown: 0,
+    emoteKind: 'bubble_giggle',
+    emoteBubble: 'bubble_giggle',
+    emoteDir: 1,
+    emoteCount: 0,
     swimPhase: playerNum === 2 ? Math.PI : 0,
     trail: [],
     spine: [], // Articulated swim spine history for fluid bending
@@ -225,6 +241,7 @@ export function createInitialState({
   selectedAccessory = 'none',
   selectedTrail = 'bubbles',
   selectedPet = 'ducky',
+  selectedPaint = 'original',
   chillMode = false,
 } = {}) {
   const rng = createRng(seed);
@@ -253,6 +270,9 @@ export function createInitialState({
     selectedAccessory,
     selectedTrail,
     selectedPet,
+    selectedPaint,
+    emoteCount: 0,
+    critterCheerCount: 0,
 
     stageIndex: 0,
     prevStageIndex: 0,
@@ -316,6 +336,7 @@ export function createInitialState({
       keyX: 0,
       keyY: 0,
       dashRequested: false,
+      emoteRequested: false,
     },
     input2: {
       pointerActive: false,
@@ -324,6 +345,7 @@ export function createInitialState({
       keyX: 0,
       keyY: 0,
       dashRequested: false,
+      emoteRequested: false,
     },
 
     // Active twist / mini-game state
@@ -345,6 +367,9 @@ export function createInitialState({
 
     // Interactive realm gimmicks & world toys (per-realm!)
     gimmicks: [],
+
+    // Interactive background critters / props (per-realm, pure visual/score joy!)
+    critters: [],
 
     // Hidden Treasure Chests & Surprise Eggs (v11 — joyful snack showers & occasional unlocks, zero stage-pacing shortcut!)
     hiddenTreasureCooldown: 11,
@@ -382,6 +407,7 @@ export function createInitialState({
   initAmbient(state);
   populateWorld(state, 26);
   populateRealmGimmicks(state);
+  populateRealmCritters(state);
   return state;
 }
 
@@ -412,6 +438,7 @@ export function startGame(state, mode = state.mode) {
     selectedAccessory: state.selectedAccessory,
     selectedTrail: state.selectedTrail,
     selectedPet: state.selectedPet,
+    selectedPaint: state.selectedPaint,
     chillMode: state.chillMode,
   });
   fresh.phase = 'playing';
@@ -474,7 +501,16 @@ export function setStageForTesting(state, stageIndex) {
   const initCount = stage.isBlackHole ? 34 : (stage.isSpace || stage.biome === 'kitchen' || stage.biome === 'micro' || stage.biome === 'ice' || stage.biome === 'sky') ? 30 : 26;
   populateWorld(state, initCount);
   populateRealmGimmicks(state);
+  populateRealmCritters(state);
   return state;
+}
+
+export function triggerHeroEmote(state, playerNum = 1) {
+  return triggerHeroEmoteCore(state, playerNum, {
+    getPlayerVisualRadius,
+    spawnShockwave,
+    emitParticles,
+  });
 }
 
 /**
@@ -1754,6 +1790,13 @@ export function stepSimulation(state, rawDt) {
     addPopup,
   });
 
+  // Interactive Background Critters / Props (pure visual & score joy!)
+  stepCritters(state, dt, {
+    getActivePlayers,
+    spawnShockwave,
+    emitParticles,
+  });
+
   // Active Mini-Game / Twist update
   stepMiniGames(state, dt);
 
@@ -1844,7 +1887,15 @@ function stepSinglePlayer(state, player, inp, stage, dt) {
   if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
   if (player.recentDashTimer > 0) player.recentDashTimer = Math.max(0, player.recentDashTimer - dt);
   if (player.highFiveTimer > 0) player.highFiveTimer = Math.max(0, player.highFiveTimer - dt);
+  if (player.emoteTimer > 0) player.emoteTimer = Math.max(0, player.emoteTimer - dt);
+  if (player.emoteCooldown > 0) player.emoteCooldown = Math.max(0, player.emoteCooldown - dt);
   player.dashEnergy = Math.min(1, player.dashEnergy + dt * 0.3);
+
+  // Handle Silly Honk / Dance Emote trigger (never alters stage pacing!)
+  if (inp.emoteRequested) {
+    triggerHeroEmote(state, player.playerNum || 1);
+    inp.emoteRequested = false;
+  }
 
   // Handle Dash trigger (also skips evoCinema flourish early if eager!)
   if (inp.dashRequested && state.evoCinema && state.evoCinema.timer > 0.18) {
@@ -3747,6 +3798,7 @@ function checkEvolution(state) {
     state.entities = isRealmChange ? [] : state.entities.slice(0, 8);
     if (isRealmChange) {
       populateRealmGimmicks(state);
+      populateRealmCritters(state);
     }
     const spawnCount = isRealmChange ? 26 : 18;
     for (let i = 0; i < spawnCount; i++) {

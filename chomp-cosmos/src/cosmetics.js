@@ -37,6 +37,57 @@ export const TRAILS = [
   { id: 'galaxy', unlockStage: 45 },
 ];
 
+export const PAINTS = [
+  {
+    id: 'original',
+    unlockStage: 0,
+    swatchA: '#e0f2fe',
+    swatchB: '#38bdf8',
+    glow: 'rgba(255, 255, 255, 0.35)',
+    sparkle: '#ffffff',
+  },
+  {
+    id: 'golden',
+    unlockStage: 0,
+    swatchA: '#fff7b0',
+    swatchB: '#f59e0b',
+    glow: 'rgba(253, 224, 71, 0.65)',
+    sparkle: '#fde047',
+  },
+  {
+    id: 'rainbow',
+    unlockStage: 0,
+    swatchA: '#ff595e',
+    swatchB: '#38f8ff',
+    glow: 'rgba(255, 130, 220, 0.62)',
+    sparkle: '#fde047',
+  },
+  {
+    id: 'cosmic_neon',
+    unlockStage: 0,
+    swatchA: '#38f8ff',
+    swatchB: '#a855f7',
+    glow: 'rgba(56, 248, 255, 0.72)',
+    sparkle: '#38f8ff',
+  },
+  {
+    id: 'bubblegum',
+    unlockStage: 6,
+    swatchA: '#ff9ebb',
+    swatchB: '#ec4899',
+    glow: 'rgba(244, 114, 182, 0.68)',
+    sparkle: '#fbcfe8',
+  },
+  {
+    id: 'slime_green',
+    unlockStage: 12,
+    swatchA: '#bef264',
+    swatchB: '#22c55e',
+    glow: 'rgba(132, 204, 22, 0.70)',
+    sparkle: '#d9f99d',
+  },
+];
+
 export const PETS = [
   { id: 'none', unlockCount: 0, unlockTrophies: [], unlockStickers: [], accent: '#94a3b8' },
   { id: 'ducky', unlockCount: 0, unlockTrophies: [], unlockStickers: [], accent: '#fde047' },
@@ -74,6 +125,7 @@ const VALID_DRESSUP_KEYS = new Set([
   ...HATS.filter((h) => h.id !== 'none').map((h) => `hat:${h.id}`),
   ...ACCESSORIES.filter((a) => a.id !== 'none').map((a) => `accessory:${a.id}`),
   ...TRAILS.map((t) => `trail:${t.id}`),
+  ...PAINTS.filter((p) => p.id !== 'original').map((p) => `paint:${p.id}`),
 ]);
 
 export function createDefaultProgress() {
@@ -82,6 +134,7 @@ export function createDefaultProgress() {
     selectedAccessory: 'none',
     selectedTrail: 'bubbles',
     selectedPet: 'ducky',
+    selectedPaint: 'original',
     chillMode: false,
     maxStageReached: 0,
     bestScore: 0,
@@ -128,6 +181,14 @@ export function isTrailUnlocked(trailId, progress) {
   const item = TRAILS.find((t) => t.id === trailId);
   if (!item) return false;
   if (Array.isArray(progress?.unlockedDressUps) && progress.unlockedDressUps.includes(`trail:${trailId}`)) return true;
+  return (progress?.maxStageReached ?? 0) >= item.unlockStage;
+}
+
+export function isPaintUnlocked(paintId, progress) {
+  if (progress?.sandboxAllUnlocked) return true;
+  const item = PAINTS.find((p) => p.id === paintId);
+  if (!item) return false;
+  if (Array.isArray(progress?.unlockedDressUps) && progress.unlockedDressUps.includes(`paint:${paintId}`)) return true;
   return (progress?.maxStageReached ?? 0) >= item.unlockStage;
 }
 
@@ -198,6 +259,11 @@ export function rollTreasureReward(progress, rng = Math.random, { forceReward = 
       lockedDressUps.push({ kind: 'trail', id: t.id });
     }
   }
+  for (const p of PAINTS) {
+    if (p.unlockStage > 0 && !isPaintUnlocked(p.id, { ...progress, sandboxAllUnlocked: false })) {
+      lockedDressUps.push({ kind: 'paint', id: p.id });
+    }
+  }
   const lockedStickers = MILESTONE_STICKERS
     .filter((s) => s.id !== 'stage_56_finale' && !hasMilestoneSticker(progress, s.id))
     .map((s) => ({ kind: 'sticker', id: s.id }));
@@ -262,6 +328,9 @@ export function loadProgress(storage = null) {
     if (typeof parsed.selectedPet === 'string' && isPetUnlocked(parsed.selectedPet, merged)) {
       merged.selectedPet = parsed.selectedPet;
     }
+    if (typeof parsed.selectedPaint === 'string' && isPaintUnlocked(parsed.selectedPaint, merged)) {
+      merged.selectedPaint = parsed.selectedPaint;
+    }
     return merged;
   } catch {
     return base;
@@ -277,6 +346,7 @@ export function saveProgress(progress, storage = null) {
       selectedAccessory: progress.selectedAccessory || 'none',
       selectedTrail: progress.selectedTrail,
       selectedPet: progress.selectedPet || 'none',
+      selectedPaint: progress.selectedPaint || 'original',
       chillMode: Boolean(progress.chillMode),
       maxStageReached: progress.maxStageReached,
       bestScore: progress.bestScore,
@@ -309,6 +379,11 @@ export function recordRunProgress(progress, { stageIndex = 0, score = 0 } = {}, 
     for (const tr of TRAILS) {
       if (tr.unlockStage > prevMax && tr.unlockStage <= progress.maxStageReached) {
         newlyUnlocked.push({ kind: 'trail', id: tr.id });
+      }
+    }
+    for (const pt of PAINTS) {
+      if (pt.unlockStage > prevMax && pt.unlockStage <= progress.maxStageReached) {
+        newlyUnlocked.push({ kind: 'paint', id: pt.id });
       }
     }
   }

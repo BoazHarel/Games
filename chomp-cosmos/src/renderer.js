@@ -28,6 +28,7 @@ import {
   drawTitleDiorama,
   drawVictoryFinaleCanvas,
 } from './gimmicks-render.js';
+import { drawRealmCritters, drawMiniNote } from './critters-render.js';
 import {
   getStageTheme,
   drawStageMidground,
@@ -250,6 +251,9 @@ export function createRenderer(canvas) {
     // 4b. Interactive Realm Gimmicks & World Toys (Boost Strips, Reef Currents, Cushions, Swirl Wells!)
     drawRealmGimmicks(ctx, state, t);
 
+    // 4c. Interactive Background Critters / Props (Waving Crab, Traffic Light, Soup Pot, Winking Moon, etc.)
+    drawRealmCritters(ctx, state, t, viewMinX, viewMaxX, viewMinY, viewMaxY);
+
     // 5. Vortex Gravity Ripples & Rainbow-Magnet Streams (Black Hole / Vortex Feast / Super Chomp Fever!)
     if (stage.isBlackHole || state.activeEvent?.type === 'vortex_feast' || (state.feverTimer || 0) > 0) {
       drawGravityRipplesAndStreams(ctx, state, t);
@@ -332,6 +336,9 @@ export function createRenderer(canvas) {
     if (state.player2) {
       drawPlayerCreature(ctx, state, state.player2.x, state.player2.y, pVisR, state.player2);
     }
+
+    // 11b. Foreground Musical Notes from Honk Emotes & Critter Cheers (crisp & never hidden behind halos!)
+    drawForegroundMusicNotes(ctx, state, viewMinX, viewMaxX, viewMinY, viewMaxY);
 
     // 12. Floating Popups (auto-cleared above player crowns so labels never cover a brother!)
     drawPopups(ctx, state);
@@ -1590,6 +1597,9 @@ function drawParticles(ctx, state, minX = -Infinity, maxX = Infinity, minY = -In
     } else if (kind === 'star') {
       ctx.globalAlpha = p.alpha;
       drawStarShape(ctx, p.x, p.y, p.r * 1.28, p.color);
+    } else if (kind === 'note') {
+      // Drawn in dedicated foreground pass after players so musical notes always pop crisply!
+      continue;
     } else if (kind === 'ice_shaving') {
       // Fast directional ice glint streak (zero ctx.save/restore!)
       ctx.globalAlpha = p.alpha;
@@ -1651,6 +1661,21 @@ function drawParticles(ctx, state, minX = -Infinity, maxX = Infinity, minY = -In
     }
   }
   ctx.globalAlpha = 1;
+}
+
+function drawForegroundMusicNotes(ctx, state, minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity) {
+  const particles = state.particles;
+  if (particles.length === 0) return;
+  let drew = false;
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    if (p.kind !== 'note') continue;
+    if (p.x < minX || p.x > maxX || p.y < minY || p.y > maxY) continue;
+    ctx.globalAlpha = Math.min(1, p.alpha * 1.25);
+    drawMiniNote(ctx, p.x, p.y, Math.max(10, p.r), p.color, (i & 1) === 0);
+    drew = true;
+  }
+  if (drew) ctx.globalAlpha = 1;
 }
 
 function drawPopups(ctx, state) {

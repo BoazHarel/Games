@@ -52,6 +52,9 @@ import {
   warpToStage,
   spawnStarShower,
   triggerCoopTeamWave,
+  triggerHeroEmote,
+  REALM_EMOTE_INFO,
+  REALM_CRITTER_INFO,
 } from '../src/sim.js';
 import {
   WHEEL_SLICES,
@@ -67,6 +70,7 @@ import {
   HATS,
   ACCESSORIES,
   TRAILS,
+  PAINTS,
   PETS,
   PET_SIDEKICKS,
   BOSS_TROPHIES,
@@ -78,6 +82,7 @@ import {
   isHatUnlocked,
   isAccessoryUnlocked,
   isTrailUnlocked,
+  isPaintUnlocked,
   isPetUnlocked,
   isStageUnlocked,
   hasBossTrophy,
@@ -1646,4 +1651,145 @@ test('Chomp Cosmos v12: 2-Player Co-op Rainbow Team Magnet Wave triggers on dual
   assert.equal(triggerCoopTeamWave(solo), false, '1-Player mode never activates Co-op Rainbow Team Wave');
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v12 (56-stage + Prize Wheel + Tap-to-Warp Journey Map + Co-op Rainbow Team Wave) unit tests PASSED!`);
+test('Chomp Cosmos v13: Silly Honk / Dance Emote works across all 10 realms for P1 & P2, emits SFX & musical notes, and never shortens stage pacing', () => {
+  const audio = createAudioEngine();
+  assert.equal(Object.keys(REALM_EMOTE_INFO).length, 10, 'All 10 realms define unique Silly Honk / Dance Emote profiles');
+
+  for (const r of REALMS) {
+    const info = REALM_EMOTE_INFO[r.id];
+    assert.ok(info && info.kind && info.bubbleKind, `Realm ${r.id} has emote kind and cartoon bubble style`);
+
+    const st = createInitialState({ mode: 'coop', seed: 1300 + r.index, selectedPet: 'none' });
+    startGame(st, 'coop');
+    setStageForTesting(st, r.iconStageIndex);
+    st.entities = [];
+    st.specials = [];
+    st.gimmicks = [];
+    const sizeBefore = st.player.targetSize;
+    const scoreBefore = st.score;
+
+    // P1 Honk/Dance via input flag (Space/H / #btn-emote)
+    st.input.emoteRequested = true;
+    stepSimulation(st, 1 / 60);
+    assert.ok(st.player.emoteTimer > 0.8, `[${r.id}] P1 emoteTimer activated`);
+    assert.equal(st.player.emoteBubble, info.bubbleKind, `[${r.id}] P1 emoteBubble matches realm`);
+    assert.ok(st.particles.some((p) => p.kind === 'note'), `[${r.id}] Honk puffs floating musical notes`);
+    assert.ok(st.tickEvents.some((e) => e.type === 'emote_honk' && e.playerNum === 1 && e.realmId === r.id), `[${r.id}] Emits P1 emote_honk SFX event`);
+    assert.ok(st.score > scoreBefore, `[${r.id}] Emote adds tiny cheerful score joy`);
+    assert.equal(st.player.targetSize, sizeBefore, `[${r.id}] P1 Emote NEVER alters targetSize (stage pacing intact)`);
+    assert.equal(st.player2.targetSize, sizeBefore, `[${r.id}] P1 Emote NEVER alters P2 targetSize`);
+    audio.handleEvents(st.tickEvents);
+
+    // P2 Honk/Dance independently in 2P Co-op!
+    st.input2.emoteRequested = true;
+    stepSimulation(st, 1 / 60);
+    assert.ok(st.player2.emoteTimer > 0.8, `[${r.id}] P2 emoteTimer activated independently in Co-op`);
+    assert.ok(st.tickEvents.some((e) => e.type === 'emote_honk' && e.playerNum === 2 && e.realmId === r.id), `[${r.id}] Emits P2 emote_honk SFX event`);
+    assert.equal(st.player.targetSize, sizeBefore, `[${r.id}] P2 Emote NEVER shortens stage pacing`);
+  }
+
+  // Mute respected cleanly
+  audio.setMuted(true);
+  audio.handleEvents([{ type: 'emote_honk', realmId: 'wheels', playerNum: 1 }, { type: 'critter_cheer', realmId: 'wheels' }]);
+  assert.equal(audio.isMuted(), true, 'Master mute silences emote & critter SFX cleanly');
+});
+
+test('Chomp Cosmos v13: Interactive Background Critters populate all 10 realms, react to honk & proximity, keep Wheels lanes clear, and never shorten stage pacing', () => {
+  assert.equal(Object.keys(REALM_CRITTER_INFO).length, 10, 'All 10 realms define interactive background critters');
+
+  for (const r of REALMS) {
+    const st = createInitialState({ mode: 'adventure', seed: 1350 + r.index, selectedPet: 'none' });
+    startGame(st, 'adventure');
+    setStageForTesting(st, r.iconStageIndex);
+    st.entities = [];
+    st.specials = [];
+    st.gimmicks = [];
+
+    assert.ok(Array.isArray(st.critters) && st.critters.length >= 2, `[${r.id}] Populates at least 2 interactive critters`);
+    const critter = st.critters[0];
+    assert.equal(critter.cheerTimer, 0, `[${r.id}] Critter starts calm before interaction`);
+
+    if (r.id === 'wheels') {
+      assert.ok(st.critters.some((c) => c.kind === 'traffic_light'), 'Wheels realm includes interactive Honking Traffic Light');
+      for (const c of st.critters) {
+        assert.equal(isInWheelsDrivingLane(st, c.x, c.y, 4), false, `Wheels critter (${c.kind}) stays strictly clear of driving lanes`);
+      }
+    }
+
+    const sizeBefore = st.player.targetSize;
+    // 1. Trigger critter cheer via Silly Honk Emote nearby!
+    st.player.x = critter.x - 195;
+    st.player.y = critter.y;
+    const res = triggerHeroEmote(st, 1);
+    assert.ok(res && res.triggered && res.cheered >= 1, `[${r.id}] Honking near critter cheers it back`);
+    assert.ok(critter.cheerTimer > 1.5, `[${r.id}] Critter cheerTimer activates on honk`);
+    assert.ok(st.tickEvents.some((e) => e.type === 'critter_cheer' && e.realmId === r.id), `[${r.id}] Emits critter_cheer event`);
+    if (critter.kind === 'traffic_light') {
+      assert.equal(critter.lightState, 'green', 'Wheels Traffic Light flashes bright GREEN when honked!');
+    }
+    assert.equal(st.player.targetSize, sizeBefore, `[${r.id}] Honking critter NEVER alters stage pacing`);
+
+    // 2. Trigger critter cheer via swimming/driving nearby (proximity)!
+    critter.cheerTimer = 0;
+    critter.cooldown = 0;
+    if (critter.kind === 'traffic_light') critter.lightState = 'amber';
+    st.player.x = critter.x + 60;
+    st.player.y = critter.y;
+    st.player.vx = 0;
+    st.player.vy = 0;
+    stepSimulation(st, 1 / 60);
+    assert.ok(critter.cheerTimer > 1.5, `[${r.id}] Swimming/driving near critter triggers happy proximity wave`);
+    if (critter.kind === 'traffic_light') {
+      assert.equal(critter.lightState, 'green', 'Wheels Traffic Light flashes bright GREEN on drive-by!');
+    }
+    assert.equal(st.player.targetSize, sizeBefore, `[${r.id}] Proximity critter cheer NEVER alters stage pacing`);
+  }
+});
+
+test('Chomp Cosmos v13: Icon-Only Hero Paint Shop has 6 styles (>=3 unlocked by default), persists in localStorage, and carries into gameplay', () => {
+  const expectedIds = ['original', 'golden', 'rainbow', 'cosmic_neon', 'bubblegum', 'slime_green'];
+  assert.deepEqual(PAINTS.map((p) => p.id), expectedIds, 'Hero Paint Shop exposes all 6 paint styles');
+
+  const fresh = createDefaultProgress();
+  assert.equal(fresh.selectedPaint, 'original', 'Default hero paint is original');
+  const defaultUnlocked = PAINTS.filter((p) => isPaintUnlocked(p.id, fresh));
+  assert.ok(defaultUnlocked.length >= 3, `At least 3 Hero Paints unlocked by default (found ${defaultUnlocked.length})`);
+
+  // Persistence round-trip via mock localStorage
+  const store = new Map();
+  const mockStorage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+
+  fresh.selectedPaint = 'cosmic_neon';
+  saveProgress(fresh, mockStorage);
+  const loaded = loadProgress(mockStorage);
+  assert.equal(loaded.selectedPaint, 'cosmic_neon', 'Selected Hero Paint persists cleanly in localStorage');
+
+  // Unlocking locked paints (Bubblegum Pink & Slime Green) via progression & dress-up unlock!
+  assert.equal(isPaintUnlocked('bubblegum', loaded), false, 'Bubblegum Pink starts locked before Stage 7');
+  assert.equal(awardDressUpUnlock(loaded, 'paint', 'bubblegum', mockStorage), true, 'awardDressUpUnlock unlocks paint cleanly');
+  assert.equal(isPaintUnlocked('bubblegum', loaded), true, 'Unlocked Bubblegum Pink is now usable');
+
+  recordRunProgress(loaded, { stageIndex: 14, score: 5000 }, mockStorage);
+  assert.equal(isPaintUnlocked('slime_green', loaded), true, 'Slime Green unlocks via stage progression');
+  loaded.selectedPaint = 'slime_green';
+  saveProgress(loaded, mockStorage);
+  assert.equal(loadProgress(mockStorage).selectedPaint, 'slime_green', 'Unlocked Slime Green persists cleanly');
+
+  // Gameplay state carries selectedPaint across startGame()!
+  const st = createInitialState({ mode: 'coop', selectedPaint: 'golden', seed: 1399 });
+  assert.equal(st.selectedPaint, 'golden', 'createInitialState applies selectedPaint');
+  startGame(st, 'coop');
+  assert.equal(st.selectedPaint, 'golden', 'startGame preserves selectedPaint into active 2P Co-op run');
+
+  // Verify zero-prose icon-only HTML includes Paint Shop & Emote buttons
+  const html = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+  assert.match(html, /id="btn-emote"/, 'P1 Emote button present in index.html');
+  assert.match(html, /id="btn-emote-p2"/, 'P2 Emote button present in index.html');
+  assert.match(html, /id="paint-picker"/, 'Title Dress-Up Hero Paint picker present in index.html');
+  assert.match(html, /id="trophy-paint-picker"/, 'Trophy Room Hero Paint picker present in index.html');
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v13 (56-stage + Silly Honk Emote + Interactive Critters + Hero Paint Shop) unit tests PASSED!`);

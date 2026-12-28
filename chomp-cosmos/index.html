@@ -77,13 +77,19 @@
     <span id="treasure-unlock-star" class="treasure-toast-star"></span>
   </div>
 
-  <!-- Bottom-Left Co-op Player 2 Turbo Dash Button (Only visible in 2-Player Co-op!) -->
+  <!-- Bottom-Left Co-op Player 2 Turbo Dash & Silly Honk Emote Buttons (Only visible in 2-Player Co-op!) -->
   <button id="btn-dash-p2" class="dash-btn dash-btn-p2 hidden" type="button" aria-label="Player 2 Turbo Dash">
     <span id="dash-icon-p2" class="dash-icon"></span>
     <span id="dash-ring-p2" class="dash-ring"></span>
   </button>
+  <button id="btn-emote-p2" class="emote-btn emote-btn-p2 hidden" type="button" aria-label="Player 2 Silly Honk Dance Emote">
+    <span id="emote-icon-p2" class="emote-icon"></span>
+  </button>
 
-  <!-- Bottom-Right Turbo Dash Button -->
+  <!-- Bottom-Right Silly Honk / Dance Emote & Turbo Dash Buttons -->
+  <button id="btn-emote" class="emote-btn hidden" type="button" aria-label="Silly Honk Dance Emote">
+    <span id="emote-icon" class="emote-icon"></span>
+  </button>
   <button id="btn-dash" class="dash-btn hidden" type="button" aria-label="Turbo Dash">
     <span id="dash-icon" class="dash-icon"></span>
     <span id="dash-ring" class="dash-ring"></span>
@@ -112,15 +118,19 @@
       <!-- 10-Realm Visual Highlight Strip (representing all 56 stages!) -->
       <div id="evo-strip" class="evo-strip" aria-label="10-realm 56-stage evolution journey"></div>
 
-      <!-- Compact Icon Picker for Silly Dress-Up Hats, Accessories, Trails & Pet Sidekicks (Persisted Locally) -->
-      <div class="cosmetics-panel" aria-label="Custom hats, accessories, trails and pets">
+      <!-- Compact Icon Picker for Silly Dress-Up Hats, Accessories, Trails, Hero Paint & Pet Sidekicks (Persisted Locally) -->
+      <div class="cosmetics-panel" aria-label="Custom hats, accessories, trails, paint and pets">
         <div id="hat-picker" class="picker-row" role="group" aria-label="Hats"></div>
         <div class="picker-combo-row">
           <div id="accessory-picker" class="picker-row" role="group" aria-label="Accessories"></div>
           <span class="picker-divider" aria-hidden="true"></span>
           <div id="trail-picker" class="picker-row" role="group" aria-label="Trails"></div>
         </div>
-        <div id="pet-picker" class="picker-row" role="group" aria-label="Pet Sidekicks"></div>
+        <div class="picker-combo-row">
+          <div id="paint-picker" class="picker-row" role="group" aria-label="Hero Paint"></div>
+          <span class="picker-divider" aria-hidden="true"></span>
+          <div id="pet-picker" class="picker-row" role="group" aria-label="Pet Sidekicks"></div>
+        </div>
       </div>
 
       <div class="title-actions">
@@ -230,12 +240,13 @@
         </div>
       </div>
 
-      <!-- Live Silly Dress-Up Stage (renders BOTH P1 & P2 wearing equipped Hat + Cape/Shades + Pet Sidekicks live!) -->
+      <!-- Live Silly Dress-Up Stage (renders BOTH P1 & P2 wearing equipped Hat + Cape/Shades + Hero Paint + Pet Sidekicks live!) -->
       <div class="trophy-dressup-bar">
-        <canvas id="trophy-preview-canvas" class="trophy-preview-canvas" width="286" height="122" aria-hidden="true"></canvas>
+        <canvas id="trophy-preview-canvas" class="trophy-preview-canvas" width="286" height="142" aria-hidden="true"></canvas>
         <div class="trophy-wardrobe-pickers">
           <div id="trophy-hat-picker" class="picker-row" role="group" aria-label="Silly Hats"></div>
           <div id="trophy-accessory-picker" class="picker-row" role="group" aria-label="Silly Accessories"></div>
+          <div id="trophy-paint-picker" class="picker-row" role="group" aria-label="Hero Paint"></div>
           <div id="trophy-pet-picker" class="picker-row" role="group" aria-label="Pet Sidekicks"></div>
         </div>
       </div>
