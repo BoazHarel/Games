@@ -166,6 +166,7 @@ function createPlayerObject(x, y, size, facing = 1, playerNum = 1) {
     boingTimer: 0, // Chill Mode bouncy cartoon rainbow-ring reaction timer!
     dashTimer: 0,
     dashCooldown: 0,
+    recentDashTimer: 0,
     dashEnergy: 1,
     gimmickBoostTimer: 0,
     iceGlideTimer: 0,
@@ -262,6 +263,8 @@ export function createInitialState({
     evolutionBannerStage: 0,
     evolutionBannerFrom: 0,
     evoCinema: null, // Fast (~1.0-1.2s) non-blocking/skippable comic zoom-flash & realm-portal transition!
+    warpPortal: null, // Swirling rainbow portal arrival animation from Tap-to-Warp Journey Map!
+    pendingWheelBonus: null, // Banked Prize Wheel bonus triggered on next play start!
     feverTimer: 0, // Super Chomp Fever rainbow-magnet rush timer!
     feverDuration: 6.5,
     feverCount: 0,
@@ -272,10 +275,12 @@ export function createInitialState({
     victoryTriggered: false,
     endlessMode: false,
 
-    // 2-Player Co-op Brothers Together! High-Five state
+    // 2-Player Co-op Brothers Together! High-Five & Rainbow Team Magnet Wave state
     highFiveCooldown: 0,
     highFiveCount: 0,
     highFiveFlash: 0,
+    teamWave: null,
+    teamWaveCount: 0,
 
     score: 0,
     eatenCount: 0,
@@ -397,6 +402,7 @@ function initAmbient(state) {
 }
 
 export function startGame(state, mode = state.mode) {
+  const bankedBonus = state.pendingWheelBonus || null;
   const fresh = createInitialState({
     mode,
     viewportWidth: state.viewportWidth,
@@ -415,6 +421,16 @@ export function startGame(state, mode = state.mode) {
   }
   Object.assign(state, fresh);
   state.tickEvents.push({ type: 'start', mode });
+
+  // Apply any banked Prize Wheel bonus cleanly (never skips stages!)
+  if (bankedBonus === 'mega_chomp') {
+    triggerMegaChomp(state, 6.0);
+  } else if (bankedBonus === 'disco_party') {
+    triggerDiscoParty(state, 8.0);
+  } else if (bankedBonus === 'rainbow_fever') {
+    triggerFever(state, 6.5);
+  }
+  state.pendingWheelBonus = null;
   return state;
 }
 
@@ -459,6 +475,169 @@ export function setStageForTesting(state, stageIndex) {
   populateWorld(state, initCount);
   populateRealmGimmicks(state);
   return state;
+}
+
+/**
+ * Tap-to-Warp Journey Map transition: jumps directly into any realm/stage
+ * in both 1-Player and 2-Player Co-op with a colorful swirling portal arrival,
+ * starting cleanly at stage.minSize so Boaz's longer stage pacing stays intact!
+ */
+export function warpToStage(state, stageIndex) {
+  const clamped = Math.max(0, Math.min(STAGES.length - 1, Number(stageIndex) || 0));
+  const prevStage = STAGES[state.stageIndex] || STAGES[0];
+  const stage = STAGES[clamped];
+
+  setStageForTesting(state, clamped);
+  state.player.size = stage.minSize;
+  state.player.targetSize = stage.minSize;
+  state.player.invulnTimer = 1.65;
+  state.player.joyTimer = 1.1;
+  state.player.x = state.isCoop ? state.worldW * 0.5 - 105 : state.worldW * 0.5;
+  state.player.y = state.worldH * 0.52;
+  state.player.vx = 0;
+  state.player.vy = 0;
+  if (state.player2) {
+    state.player2.size = stage.minSize;
+    state.player2.targetSize = stage.minSize;
+    state.player2.invulnTimer = 1.65;
+    state.player2.joyTimer = 1.1;
+    state.player2.x = state.worldW * 0.5 + 105;
+    state.player2.y = state.worldH * 0.52;
+    state.player2.vx = 0;
+    state.player2.vy = 0;
+  }
+  syncPlayerPets(state);
+  state.camera.x = state.worldW * 0.5;
+  state.camera.y = state.worldH * 0.52;
+  state.camera.flash = 0.28;
+  state.camera.flashColor = '#38f8ff';
+  state.camera.zoomPulse = 0.14;
+
+  state.warpPortal = {
+    timer: 1.15,
+    maxTimer: 1.15,
+    fromStage: prevStage.index,
+    toStage: clamped,
+    fromRealm: prevStage.realmIndex,
+    toRealm: stage.realmIndex,
+    accent: stage.accent,
+    accentAlt: stage.accentAlt,
+  };
+
+  for (const p of getActivePlayers(state)) {
+    spawnShockwave(state, p.x, p.y, 290, '#38f8ff', 8);
+    spawnShockwave(state, p.x, p.y, 210, '#ff52d9', 6);
+    emitParticles(state, p.x, p.y, 22, ['#38f8ff', '#fde047', '#ff52d9', '#c084fc', '#ffffff'], {
+      kind: 'star',
+      ringRadius: 24,
+      minSpeed: 120,
+      maxSpeed: 340,
+      minR: 5,
+      maxR: 11,
+      life: 0.9,
+    });
+  }
+
+  state.tickEvents.push({
+    type: 'portal_warp',
+    stageIndex: clamped,
+    realmIndex: stage.realmIndex,
+    realmId: stage.realmId,
+    isCoop: Boolean(state.isCoop),
+  });
+  return state;
+}
+
+/**
+ * Joyful bonus star shower triggered from the Surprise Prize Wheel!
+ * Spawns sparkling collectible bonus snacks (zero stage-pacing shortcut!).
+ */
+export function spawnStarShower(state, count = 10) {
+  const players = getActivePlayers(state);
+  const cx = players.length > 1 ? (players[0].x + players[1].x) * 0.5 : players[0].x;
+  const cy = players.length > 1 ? (players[0].y + players[1].y) * 0.5 : players[0].y;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + 0.25;
+    const dist = 105 + (i % 3) * 34;
+    const x = clamp(cx + Math.cos(a) * dist, 95, state.worldW - 95);
+    const y = clamp(cy + Math.sin(a) * dist, 95, state.worldH - 95);
+    const sp = spawnSpecial(state, 'treasure_snack', x, y);
+    sp.vx = Math.cos(a) * 140;
+    sp.vy = Math.sin(a) * 140;
+    sp.snackHue = (i * 42) % 360;
+  }
+  spawnShockwave(state, cx, cy, 240, '#fde047', 7);
+  emitParticles(state, cx, cy, 24, ['#fde047', '#38f8ff', '#ff52d9', '#4ade80', '#ffffff'], {
+    kind: 'confetti',
+    minSpeed: 110,
+    maxSpeed: 330,
+    minR: 5,
+    maxR: 10,
+    life: 0.95,
+  });
+}
+
+/**
+ * Unleash the 2-Player Co-op Rainbow Team Magnet Wave connecting P1 and P2!
+ * Gently draws nearby edible snacks toward BOTH brothers with cheerful chimes.
+ * Never grants free stage jumps or inflates player.targetSize.
+ */
+export function triggerCoopTeamWave(state, { duration = 3.8 } = {}) {
+  if (!state.isCoop || !state.player2) return false;
+  const p1 = state.player;
+  const p2 = state.player2;
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  const mx = (p1.x + p2.x) * 0.5;
+  const my = (p1.y + p2.y) * 0.5;
+
+  state.teamWave = {
+    timer: duration,
+    maxTimer: duration,
+    pulsePhase: 0,
+    pulledCount: 0,
+  };
+  state.teamWaveCount = (state.teamWaveCount || 0) + 1;
+  state.highFiveCooldown = Math.max(state.highFiveCooldown || 0, 2.2);
+  state.highFiveFlash = 1.0;
+  p1.highFiveTimer = Math.max(p1.highFiveTimer || 0, duration);
+  p2.highFiveTimer = Math.max(p2.highFiveTimer || 0, duration);
+  p1.joyTimer = Math.max(p1.joyTimer || 0, 1.2);
+  p2.joyTimer = Math.max(p2.joyTimer || 0, 1.2);
+  p1.dashEnergy = Math.min(1, p1.dashEnergy + 0.45);
+  p2.dashEnergy = Math.min(1, p2.dashEnergy + 0.45);
+  state.camera.shake = Math.max(state.camera.shake, 8);
+  state.camera.flash = Math.max(state.camera.flash, 0.22);
+  state.camera.flashColor = '#ff79c6';
+
+  spawnShockwave(state, mx, my, 240, '#38f8ff', 6.5);
+  spawnShockwave(state, mx, my, 185, '#fde047', 6);
+  spawnShockwave(state, mx, my, 135, '#ff52d9', 5.5);
+  emitParticles(state, mx, my, 16, ['#ff4d79', '#ff79c6', '#fde047', '#38f8ff', '#4ade80', '#c084fc'], {
+    kind: 'heart',
+    ringRadius: 20,
+    minSpeed: 105,
+    maxSpeed: 295,
+    minR: 6,
+    maxR: 11,
+    life: 0.92,
+  });
+  emitParticles(state, mx, my, 18, ['#fde047', '#38f8ff', '#ff52d9', '#ffffff'], {
+    kind: 'star',
+    ringRadius: 22,
+    minSpeed: 115,
+    maxSpeed: 320,
+    minR: 5,
+    maxR: 10,
+    life: 0.88,
+  });
+  state.tickEvents.push({
+    type: 'team_wave',
+    realmId: stage.realmId,
+    count: state.teamWaveCount,
+    x: mx,
+    y: my,
+  });
+  return true;
 }
 
 export function triggerVictoryFinale(state) {
@@ -1077,16 +1256,42 @@ export function spawnHiddenTreasure(state, { kind = null, x = null, y = null } =
   let tx = x;
   let ty = y;
   if (tx == null || ty == null) {
+    const players = getActivePlayers(state);
     if (realmId === 'wheels') {
-      const q = placeInWheelsOuterQuadrant(state, null, null, rng, 46);
-      tx = x ?? q.x;
-      ty = y ?? clamp(q.y, topSafe, maxY);
+      let bestQ = null;
+      let bestMinD = -1;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const q = placeInWheelsOuterQuadrant(state, null, null, rng, 46);
+        const cyCand = clamp(q.y, topSafe, maxY);
+        const minD = Math.min(...players.map((p) => Math.hypot(q.x - p.x, cyCand - p.y)));
+        if (minD > bestMinD) {
+          bestMinD = minD;
+          bestQ = { x: q.x, y: cyCand };
+        }
+        if (minD >= 220) break;
+      }
+      tx = x ?? bestQ.x;
+      ty = y ?? bestQ.y;
     } else {
-      // Tuck into an inviting scenic off-center nook (~260–440px away from player so kids spot the glow!)
-      const angle = rng() * Math.PI * 2;
-      const dist = (isCompact ? 220 : 280) + rng() * 150;
-      tx = x ?? clamp(state.player.x + Math.cos(angle) * dist, 130, state.worldW - 130);
-      ty = y ?? clamp(state.player.y + Math.sin(angle) * dist, topSafe, maxY);
+      // Tuck into an inviting scenic off-center nook (~260–440px away from P1 & clear of BOTH P1 and P2 in Co-op!)
+      let bestX = clamp(state.player.x + 300, 130, state.worldW - 130);
+      let bestY = clamp(state.player.y, topSafe, maxY);
+      let bestMinD = -1;
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const angle = rng() * Math.PI * 2;
+        const dist = (isCompact ? 220 : 280) + rng() * 150;
+        const cxCand = clamp(state.player.x + Math.cos(angle) * dist, 130, state.worldW - 130);
+        const cyCand = clamp(state.player.y + Math.sin(angle) * dist, topSafe, maxY);
+        const minD = Math.min(...players.map((p) => Math.hypot(cxCand - p.x, cyCand - p.y)));
+        if (minD > bestMinD) {
+          bestMinD = minD;
+          bestX = cxCand;
+          bestY = cyCand;
+        }
+        if (minD >= (isCompact ? 175 : 210)) break;
+      }
+      tx = x ?? bestX;
+      ty = y ?? bestY;
     }
   }
 
@@ -1492,6 +1697,15 @@ export function stepSimulation(state, rawDt) {
     state.evoCinema.timer = Math.max(0, state.evoCinema.timer - dt);
     if (state.evoCinema.timer <= 0) state.evoCinema = null;
   }
+  if (state.warpPortal) {
+    state.warpPortal.timer = Math.max(0, state.warpPortal.timer - dt);
+    if (state.warpPortal.timer <= 0) state.warpPortal = null;
+  }
+  if (state.teamWave) {
+    state.teamWave.timer = Math.max(0, state.teamWave.timer - dt);
+    state.teamWave.pulsePhase = (state.teamWave.pulsePhase || 0) + dt * 4.8;
+    if (state.teamWave.timer <= 0) state.teamWave = null;
+  }
 
   if (state.comboTimer > 0) {
     state.comboTimer = Math.max(0, state.comboTimer - dt);
@@ -1628,6 +1842,7 @@ function stepSinglePlayer(state, player, inp, stage, dt) {
   if (player.joyTimer > 0) player.joyTimer = Math.max(0, player.joyTimer - dt);
   if (player.dashTimer > 0) player.dashTimer = Math.max(0, player.dashTimer - dt);
   if (player.dashCooldown > 0) player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  if (player.recentDashTimer > 0) player.recentDashTimer = Math.max(0, player.recentDashTimer - dt);
   if (player.highFiveTimer > 0) player.highFiveTimer = Math.max(0, player.highFiveTimer - dt);
   player.dashEnergy = Math.min(1, player.dashEnergy + dt * 0.3);
 
@@ -1638,6 +1853,7 @@ function stepSinglePlayer(state, player, inp, stage, dt) {
   if (inp.dashRequested && player.dashCooldown <= 0 && player.dashEnergy >= 0.35) {
     player.dashTimer = 0.44;
     player.dashCooldown = 0.68;
+    player.recentDashTimer = 0.78;
     player.dashEnergy = Math.max(0, player.dashEnergy - 0.46);
     state.tickEvents.push({ type: 'dash', realmId: stage.realmId, playerNum: player.playerNum });
     const dashCol = state.isCoop ? (player.playerNum === 2 ? '#ff52d9' : '#38f8ff') : stage.accent;
@@ -1849,6 +2065,31 @@ function stepCoopBrothers(state, stage, dt) {
         x: mx,
         y: my,
       });
+      // Unleash the glowing 2P Co-op Rainbow Team Magnet Wave on High-Five!
+      triggerCoopTeamWave(state, { duration: 3.8 });
+    }
+  } else {
+    // Also unleash Rainbow Team Magnet Wave when BOTH brothers dash near each other!
+    const dualDashRange = Math.max(360, pVisR * 8.5);
+    const bothDashingNear =
+      (p1.dashTimer > 0 || p1.recentDashTimer > 0) &&
+      (p2.dashTimer > 0 || p2.recentDashTimer > 0) &&
+      (p1.dashTimer > 0 || p2.dashTimer > 0) &&
+      dist < dualDashRange;
+    if (bothDashingNear && state.highFiveCooldown <= 0) {
+      state.highFiveCount = (state.highFiveCount || 0) + 1;
+      const mx = (p1.x + p2.x) * 0.5;
+      const my = (p1.y + p2.y) * 0.5;
+      state.score += 120;
+      addPopup(state, mx, my - pVisR * 1.35, '🌈💖', '#ff79c6', 1.45);
+      state.tickEvents.push({
+        type: 'high_five',
+        realmId: stage.realmId,
+        count: state.highFiveCount,
+        x: mx,
+        y: my,
+      });
+      triggerCoopTeamWave(state, { duration: 3.8 });
     }
   }
 }
@@ -2657,18 +2898,54 @@ function stepCreatures(state, dt) {
       e.eyeLookY = 0;
     }
 
-    // Black Hole / Vortex Feast / High-Five Magnet graceful spiral pull!
-    const hasMagnet = baseVortex || (nearestP.highFiveTimer || 0) > 0;
-    const magnetRange = (nearestP.highFiveTimer || 0) > 0 && !baseVortex ? pVisR * 4.4 : pVisR * 5.0;
-    if (hasMagnet && edible && dist < magnetRange) {
-      const strength = (1 - dist / magnetRange) * (stage.isBlackHole ? 340 : 295);
+    // Black Hole / Vortex Feast / High-Five / Co-op Rainbow Team Magnet Wave graceful pull!
+    const teamWaveActive = Boolean(state.isCoop && state.player2 && state.teamWave && state.teamWave.timer > 0);
+    let teamWaveDist = dist;
+    if (teamWaveActive && edible) {
+      // Also measure distance to the glowing rainbow bridge between P1 and P2!
+      const p1 = state.player;
+      const p2 = state.player2;
+      const abx = p2.x - p1.x;
+      const aby = p2.y - p1.y;
+      const abLenSq = abx * abx + aby * aby;
+      if (abLenSq > 1) {
+        const proj = clamp(((e.x - p1.x) * abx + (e.y - p1.y) * aby) / abLenSq, 0, 1);
+        const segX = p1.x + abx * proj;
+        const segY = p1.y + aby * proj;
+        teamWaveDist = Math.min(dist, Math.hypot(segX - e.x, segY - e.y));
+      }
+    }
+    const teamWaveRange = Math.max(260, pVisR * 7.8);
+    const inTeamWave = teamWaveActive && edible && teamWaveDist < teamWaveRange;
+    const hasMagnet = baseVortex || (nearestP.highFiveTimer || 0) > 0 || inTeamWave;
+    const magnetRange = inTeamWave
+      ? Math.max(teamWaveRange, dist + 1)
+      : ((nearestP.highFiveTimer || 0) > 0 && !baseVortex ? pVisR * 4.4 : pVisR * 5.0);
+    if (hasMagnet && edible && (inTeamWave || dist < magnetRange)) {
+      const effDist = inTeamWave ? Math.min(dist, teamWaveDist) : dist;
+      const effRange = inTeamWave ? teamWaveRange : magnetRange;
+      const pullFactor = Math.max(0.32, 1 - effDist / effRange);
+      const strength = pullFactor * (stage.isBlackHole ? 340 : inTeamWave ? 480 : 295);
       const nx = dx / dist;
       const ny = dy / dist;
-      e.vx += (nx * strength - ny * strength * 0.42) * dt * 1.95;
-      e.vy += (ny * strength + nx * strength * 0.42) * dt * 1.95;
+      const swirl = inTeamWave ? 0.14 : 0.42;
+      e.vx += (nx * strength - ny * strength * swirl) * dt * 2.2;
+      e.vy += (ny * strength + nx * strength * swirl) * dt * 2.2;
+      if (inTeamWave) {
+        e.x += nx * (135 * pullFactor) * dt;
+        e.y += ny * (135 * pullFactor) * dt;
+      }
       e.vortexPull = Math.min(1, e.vortexPull + dt * 2.8);
+      if (inTeamWave) {
+        e.teamWavePull = Math.min(1, (e.teamWavePull || 0) + dt * 4.2);
+        e.teamWaveTarget = nearestP.playerNum || 1;
+        state.teamWave.pulledCount = (state.teamWave.pulledCount || 0) + 1;
+      } else {
+        e.teamWavePull = Math.max(0, (e.teamWavePull || 0) - dt * 2.5);
+      }
     } else {
       e.vortexPull = Math.max(0, e.vortexPull - dt * 2);
+      e.teamWavePull = Math.max(0, (e.teamWavePull || 0) - dt * 2.5);
 
       if (dangerous && dist < 340 && nearestP.invulnTimer <= 0 && e.spinTimer <= 0) {
         const chaseSpeed = e.baseSpeed * (state.mode === 'turbo' ? 1.18 : 0.98);
@@ -3043,6 +3320,41 @@ function stepSpecials(state, dt) {
     } else {
       sp.x += (sp.vx + Math.sin(sp.phase) * 24) * dt;
       sp.y += sp.vy * dt;
+    }
+
+    // 2P Co-op Rainbow Team Magnet Wave gently draws collectible snacks toward BOTH brothers!
+    const snackWaveEligible =
+      sp.type === 'treasure_snack' ||
+      sp.type === 'bonus_pearl' ||
+      sp.type === 'frenzy_bubble' ||
+      sp.type === 'rainbow_popsicle' ||
+      sp.type === 'golden_seasoning' ||
+      sp.type === 'star_candy' ||
+      sp.type === 'parade_duck';
+    if (snackWaveEligible && state.isCoop && state.player2 && state.teamWave && state.teamWave.timer > 0) {
+      let closestP = state.player;
+      let cdx = closestP.x - sp.x;
+      let cdy = closestP.y - sp.y;
+      let cdist = Math.hypot(cdx, cdy) || 0.001;
+      const d2 = Math.hypot(state.player2.x - sp.x, state.player2.y - sp.y) || 0.001;
+      if (d2 < cdist) {
+        closestP = state.player2;
+        cdx = closestP.x - sp.x;
+        cdy = closestP.y - sp.y;
+        cdist = d2;
+      }
+      const waveRange = pVisR * 7.2;
+      if (cdist < waveRange) {
+        const pull = (0.35 + (1 - cdist / waveRange) * 0.65) * 340;
+        sp.x += (cdx / cdist) * pull * dt;
+        sp.y += (cdy / cdist) * pull * dt;
+        sp.teamWavePull = Math.min(1, (sp.teamWavePull || 0) + dt * 4.5);
+        sp.teamWaveTarget = closestP.playerNum || 1;
+      } else {
+        sp.teamWavePull = Math.max(0, (sp.teamWavePull || 0) - dt * 2.5);
+      }
+    } else if (sp.teamWavePull) {
+      sp.teamWavePull = Math.max(0, sp.teamWavePull - dt * 2.5);
     }
 
     if (sp.life <= 0 || sp.y < -80 || sp.x < -120 || (sp.type === 'parade_duck' && sp.x > state.worldW + 120)) {

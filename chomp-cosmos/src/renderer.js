@@ -10,7 +10,7 @@
 
 import { REALMS, STAGES } from './stages.js';
 import { getActivePlayers, getPlayerVisualRadius, isEntityEdible, isEntityDangerous } from './sim.js';
-import { areSpritesLoaded, getVignetteSprite } from './sprite-art.js';
+import { areSpritesLoaded, getVignetteSprite, drawCachedGlow } from './sprite-art.js';
 import {
   drawPlayerCreature,
   drawPetSidekick,
@@ -255,9 +255,12 @@ export function createRenderer(canvas) {
       drawGravityRipplesAndStreams(ctx, state, t);
     }
 
-    // 5b. Realm-Portal Swirling Vortex Burst behind Hero during Evolution Cinema!
+    // 5b. Realm-Portal Swirling Vortex Burst behind Hero during Evolution Cinema or Tap-to-Warp Arrival!
     if (state.evoCinema && state.evoCinema.timer > 0) {
       drawEvolutionPortalBurst(ctx, state, t);
+    }
+    if (state.warpPortal && state.warpPortal.timer > 0) {
+      drawWarpPortal(ctx, state, t);
     }
 
     // 6. Expanding Cinematic Shockwaves
@@ -320,7 +323,9 @@ export function createRenderer(canvas) {
     if (state.player2?.pet) {
       drawPetSidekick(ctx, state.player2.pet, petR, t, true);
     }
-    if (state.isCoop && state.player2 && ((state.player.highFiveTimer || 0) > 0 || (state.highFiveFlash || 0) > 0)) {
+    if (state.isCoop && state.player2 && state.teamWave && state.teamWave.timer > 0) {
+      drawCoopRainbowTeamWave(ctx, state, t);
+    } else if (state.isCoop && state.player2 && ((state.player.highFiveTimer || 0) > 0 || (state.highFiveFlash || 0) > 0)) {
       drawHighFiveSparkleLink(ctx, state.player, state.player2, t, state.highFiveFlash || 0);
     }
     drawPlayerCreature(ctx, state, state.player.x, state.player.y, pVisR, state.player);
@@ -794,6 +799,30 @@ function drawDiscoPartyOverlay(ctx, state, w, h, t) {
 
 function drawAmbientMotes(ctx, state, stage, t, minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity) {
   const kind = stage.ambientKind || 'bubbles';
+  if (kind === 'snow') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    for (const b of state.ambientBubbles) {
+      if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
+      const r = b.r * 0.62;
+      ctx.moveTo(b.x + r, b.y);
+      ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    return;
+  }
+  if (kind === 'stars') {
+    ctx.fillStyle = 'rgba(220, 244, 255, 0.42)';
+    ctx.beginPath();
+    for (const b of state.ambientBubbles) {
+      if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
+      const r = b.r * 0.45;
+      ctx.moveTo(b.x + r, b.y);
+      ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    return;
+  }
   for (const b of state.ambientBubbles) {
     if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
     if (kind === 'stars') {
@@ -937,34 +966,41 @@ function drawRealmWeatherSpectacle(ctx, state, stage, w, h, t, weatherMotes, sho
       }
     }
   } else if (realmId === 'ice') {
-    // Soft multi-layered falling snowflakes (fluffy snowballs + crisp 6-point crystal flakes) + subtle frosty glint!
-    for (let i = 0; i < 42; i++) {
+    // Soft multi-layered falling snowflakes batched into 3 crisp passes (same look, locked 60fps!)
+    ctx.strokeStyle = 'rgba(240, 250, 255, 0.52)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < 42; i += 3) {
       const m = weatherMotes[i];
       const sx = ((m.xFrac * w - camX * 0.1 + Math.sin(t * 1.15 + m.phase) * (m.drift * 1.45) + t * 14) % (w + 40) + (w + 40)) % (w + 40) - 20;
       const sy = (((m.yFrac * h + t * (m.speed * 1.08)) % (h + 40)) + (h + 40)) % (h + 40) - 20;
-      const alpha = 0.32 + (m.variant / 4) * 0.28;
-      if (i % 3 === 0) {
-        // Crisp delicate 6-spoke crystal snowflake!
-        const r = m.size * 0.92;
-        const rot = t * m.spin * 0.7 + m.phase;
-        ctx.strokeStyle = `rgba(240, 250, 255, ${alpha})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        for (let k = 0; k < 3; k++) {
-          const a = rot + (k * Math.PI) / 3;
-          const dx = Math.cos(a) * r;
-          const dy = Math.sin(a) * r;
-          ctx.moveTo(sx - dx, sy - dy);
-          ctx.lineTo(sx + dx, sy + dy);
-        }
-        ctx.stroke();
-        ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
-        ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
-      } else {
-        // Soft fluffy bokeh snowflake!
-        ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.85})`;
-        ctx.beginPath(); ctx.arc(sx, sy, m.size * 0.56, 0, Math.PI * 2); ctx.fill();
+      const r = m.size * 0.92;
+      const rot = t * m.spin * 0.7 + m.phase;
+      for (let k = 0; k < 3; k++) {
+        const a = rot + (k * Math.PI) / 3;
+        const dx = Math.cos(a) * r;
+        const dy = Math.sin(a) * r;
+        ctx.moveTo(sx - dx, sy - dy);
+        ctx.lineTo(sx + dx, sy + dy);
       }
+    }
+    ctx.stroke();
+
+    // Soft fluffy bokeh snowflakes batched in 2 opacity tiers
+    for (let tier = 0; tier < 2; tier++) {
+      ctx.fillStyle = tier === 0 ? 'rgba(255, 255, 255, 0.36)' : 'rgba(255, 255, 255, 0.54)';
+      ctx.beginPath();
+      for (let i = 0; i < 42; i++) {
+        if (i % 3 === 0) continue;
+        if ((i & 1) !== tier) continue;
+        const m = weatherMotes[i];
+        const sx = ((m.xFrac * w - camX * 0.1 + Math.sin(t * 1.15 + m.phase) * (m.drift * 1.45) + t * 14) % (w + 40) + (w + 40)) % (w + 40) - 20;
+        const sy = (((m.yFrac * h + t * (m.speed * 1.08)) % (h + 40)) + (h + 40)) % (h + 40) - 20;
+        const r = m.size * 0.56;
+        ctx.moveTo(sx + r, sy);
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
   } else if (realmId === 'wheels') {
     // Cheerful sunny breeze ribbons & floating dandelion seed-puffs across the sunny town!
@@ -1208,6 +1244,188 @@ function drawShockwaves(ctx, state) {
     ctx.stroke();
     ctx.restore();
   }
+}
+
+function drawWarpPortal(ctx, state, t) {
+  const wp = state.warpPortal;
+  if (!wp) return;
+  const frac = Math.max(0, Math.min(1, wp.timer / wp.maxTimer));
+  const inv = 1 - frac;
+  const baseR = getPlayerVisualRadius(state);
+  const players = getActivePlayers(state);
+  const ringColors = ['#38f8ff', '#fde047', '#ff52d9', '#c084fc', '#4ade80'];
+
+  for (const p of players) {
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    const portalR = baseR * (1.8 + Math.sin(inv * Math.PI) * 2.2);
+
+    // Glowing swirling rainbow vortex core
+    const bg = ctx.createRadialGradient(0, 0, baseR * 0.25, 0, 0, portalR);
+    bg.addColorStop(0, `rgba(255, 255, 255, ${frac * 0.65})`);
+    bg.addColorStop(0.35, `rgba(56, 248, 255, ${frac * 0.55})`);
+    bg.addColorStop(0.68, `rgba(192, 132, 252, ${frac * 0.42})`);
+    bg.addColorStop(1, 'rgba(255, 82, 217, 0)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.arc(0, 0, portalR, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spinning rainbow spiral arcs
+    for (let ring = 0; ring < 5; ring++) {
+      const rr = portalR * (0.36 + ring * 0.16);
+      const startA = t * (4.6 - ring * 0.45) + ring * 1.25;
+      ctx.strokeStyle = ringColors[ring % ringColors.length];
+      ctx.globalAlpha = frac * (0.9 - ring * 0.11);
+      ctx.lineWidth = Math.max(2.5, (6.5 - ring * 0.9) * frac);
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(0, 0, rr, startA, startA + Math.PI * 1.3);
+      ctx.stroke();
+    }
+
+    // Orbiting warp stars
+    ctx.globalAlpha = frac;
+    for (let s = 0; s < 6; s++) {
+      const sa = t * 5.2 + (s / 6) * Math.PI * 2;
+      const sr = portalR * (0.62 + (s % 2) * 0.26);
+      drawStarShape(ctx, Math.cos(sa) * sr, Math.sin(sa) * sr, (7 + (s % 3) * 2.5) * frac, ringColors[s % ringColors.length]);
+    }
+    ctx.restore();
+  }
+}
+
+function drawHeartEmblem(ctx, x, y, size, fill, stroke = '#ffffff') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.72);
+  ctx.bezierCurveTo(-size * 1.15, size * 0.08, -size * 1.05, -size * 0.85, 0, -size * 0.28);
+  ctx.bezierCurveTo(size * 1.05, -size * 0.85, size * 1.15, size * 0.08, 0, size * 0.72);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = Math.max(2, size * 0.14);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawCoopRainbowTeamWave(ctx, state, t) {
+  const p1 = state.player;
+  const p2 = state.player2;
+  const tw = state.teamWave;
+  if (!p1 || !p2 || !tw) return;
+
+  const fade = Math.min(1, tw.timer / 0.65);
+  const mx = (p1.x + p2.x) * 0.5;
+  const my = (p1.y + p2.y) * 0.5;
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  const rainbow = ['#ff4d79', '#ff9e3d', '#fde047', '#4ade80', '#38f8ff', '#c084fc'];
+  const pVisR = getPlayerVisualRadius(state);
+
+  ctx.save();
+
+  // 1. Soft radiant rainbow-heart field aura (fast layered translucent circles — zero per-frame large radial gradient!)
+  const auraR = Math.max(150, Math.min(340, dist * 0.62 + pVisR * 2.1));
+  ctx.fillStyle = `rgba(56, 248, 255, ${0.075 * fade})`;
+  ctx.beginPath();
+  ctx.arc(mx, my, auraR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(253, 224, 71, ${0.095 * fade})`;
+  ctx.beginPath();
+  ctx.arc(mx, my, auraR * 0.66, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(255, 121, 198, ${0.14 * fade})`;
+  ctx.beginPath();
+  ctx.arc(mx, my, auraR * 0.36, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2. Expanding rhythmic rainbow magnet pulse waves radiating around P1-P2 midpoint!
+  for (let w = 0; w < 3; w++) {
+    const phase = (t * 0.92 + w / 3) % 1;
+    const rad = Math.max(42, pVisR * 1.2 + phase * Math.max(210, dist * 0.72 + 120));
+    ctx.globalAlpha = (1 - phase) * 0.58 * fade;
+    ctx.strokeStyle = rainbow[(w * 2) % rainbow.length];
+    ctx.lineWidth = 4.5 * (1 - phase) + 1.5;
+    ctx.beginPath();
+    ctx.arc(mx, my, rad, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // 3. Sparkling rainbow magnet tethers pulling nearby edible creatures & snacks toward BOTH brothers!
+  const drawPullStream = (sx, sy, targetNum, pullStrength, idSeed) => {
+    const target = targetNum === 2 ? p2 : p1;
+    const midX = (sx + target.x) * 0.5 - (target.y - sy) * 0.16;
+    const midY = (sy + target.y) * 0.5 + (target.x - sx) * 0.16;
+    ctx.strokeStyle = `hsla(${(t * 220 + idSeed * 45) % 360}, 100%, 68%, ${0.78 * pullStrength * fade})`;
+    ctx.lineWidth = 4.0 + pullStrength * 2.4;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(midX, midY, target.x, target.y);
+    ctx.stroke();
+
+    // Gliding rainbow sparkle dot moving from snack toward the brother!
+    const u = (t * 2.1 + idSeed * 0.31) % 1;
+    const invU = 1 - u;
+    const gx = invU * invU * sx + 2 * invU * u * midX + u * u * target.x;
+    const gy = invU * invU * sy + 2 * invU * u * midY + u * u * target.y;
+    drawStarShape(ctx, gx, gy, 5.5 + pullStrength * 3, '#fde047');
+  };
+
+  for (const e of state.entities) {
+    if ((e.teamWavePull || 0) > 0.08) {
+      drawPullStream(e.x, e.y, e.teamWaveTarget || 1, e.teamWavePull, e.id || 1);
+    }
+  }
+  for (let i = 0; i < state.specials.length; i++) {
+    const sp = state.specials[i];
+    if ((sp.teamWavePull || 0) > 0.08) {
+      drawPullStream(sp.x, sp.y, sp.teamWaveTarget || 1, sp.teamWavePull, i + 7);
+    }
+  }
+
+  // 4. Multi-band undulating glowing rainbow wave bridge connecting P1 and P2!
+  const steps = 18;
+  for (let b = 0; b < rainbow.length; b++) {
+    const offset = (b - (rainbow.length - 1) * 0.5) * 5.2;
+    ctx.strokeStyle = rainbow[b];
+    ctx.globalAlpha = 0.86 * fade;
+    ctx.lineWidth = 5.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps;
+      const env = Math.sin(u * Math.PI);
+      const wave = Math.sin(u * Math.PI * 3 - t * 9.5 + b * 0.35) * 14 * env;
+      const px = p1.x + dx * u + nx * (offset * (0.45 + 0.55 * env) + wave);
+      const py = p1.y + dy * u + ny * (offset * (0.45 + 0.55 * env) + wave);
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  }
+
+  // 5. Shimmering center heart-crest + orbiting sparkles right between P1 and P2!
+  ctx.globalAlpha = fade;
+  const pulse = 1 + Math.sin(t * 10) * 0.14;
+  drawHeartEmblem(ctx, mx, my, 21 * pulse, '#ff4d94', '#fffbeb');
+  drawHeartEmblem(ctx, mx, my - 1, 12 * pulse, '#fde047', null);
+  for (let k = 0; k < 6; k++) {
+    const ka = t * 3.8 + (k / 6) * Math.PI * 2;
+    const kr = 32 + Math.sin(t * 6 + k) * 6;
+    drawStarShape(ctx, mx + Math.cos(ka) * kr, my + Math.sin(ka) * kr, 6.2, rainbow[k % rainbow.length]);
+  }
+
+  ctx.restore();
 }
 
 function drawHighFiveSparkleLink(ctx, p1, p2, t, flash) {
@@ -1474,14 +1692,15 @@ function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette, bakedVi
   }
 
   if (state.stageTransition > 0.02) {
-    ctx.save();
-    ctx.globalAlpha = state.stageTransition * 0.24;
-    const tg = ctx.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
-    tg.addColorStop(0, stage.accent);
-    tg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = tg;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
+    drawCachedGlow(
+      ctx,
+      `stage_trans_${stage.accent}`,
+      w * 0.5,
+      h * 0.5,
+      Math.max(w, h) * 0.7,
+      [[0, stage.accent], [1, 'rgba(0,0,0,0)']],
+      state.stageTransition * 0.24
+    );
   }
 
   // Comic Zoom-Flash Radial Speed-Lines framing the outer edges during Evolution Cinema (never slashing across players!)

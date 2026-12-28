@@ -829,6 +829,52 @@ export function createAudioEngine({ initialMusicMuted = false } = {}) {
           });
           break;
         }
+        case 'wheel_peg': {
+          // Crisp, tactile wooden-peg click as each Prize Wheel slice crosses the top flapper!
+          const speedBoost = 1 + Math.min(0.38, (ev.speed || 0.5) * 0.35);
+          playNoise({
+            duration: 0.024,
+            gain: 0.14,
+            filterType: 'bandpass',
+            filterFreq: 1850 * speedBoost,
+            Q: 3.4,
+          });
+          playTone(620 * speedBoost, {
+            type: 'triangle',
+            duration: 0.038,
+            gain: 0.16,
+            endFreq: 290 * speedBoost,
+          });
+          break;
+        }
+        case 'wheel_win': {
+          // Joyful carnival prize wheel jackpot fanfare!
+          triggerMusicDuck(0.32, 1.15);
+          playNoise({ duration: 0.11, gain: 0.12, filterType: 'highpass', filterFreq: 2400 });
+          [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.28, gain: 0.14, delay: idx * 0.052 });
+          });
+          playTone(261.63, { type: 'sine', duration: 0.45, gain: 0.16, endFreq: 523.25 });
+          break;
+        }
+        case 'portal_warp': {
+          // Swirling rainbow-cosmic Tap-to-Warp Journey Map portal whoosh + sparkling chime!
+          triggerMusicDuck(0.42, 0.75);
+          playNoise({ duration: 0.28, gain: 0.12, filterType: 'bandpass', filterFreq: 520, endFilterFreq: 2800, Q: 2.2 });
+          playTone(220, { type: 'sine', duration: 0.32, gain: 0.16, endFreq: 880 });
+          [523.25, 659.25, 880.0, 1174.66, 1567.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.22, gain: 0.11, delay: 0.04 + idx * 0.045 });
+          });
+          break;
+        }
+        case 'team_wave': {
+          // Cheerful 2-Player Co-op Rainbow Team Magnet Wave shimmering heart-harp chime!
+          playTone(392.0, { type: 'sine', duration: 0.24, gain: 0.14, endFreq: 783.99 });
+          [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.24, gain: 0.12, delay: idx * 0.036 });
+          });
+          break;
+        }
         case 'heal': {
           playTone(523.25, { type: 'sine', duration: 0.15, gain: 0.14 });
           playTone(783.99, { type: 'sine', duration: 0.24, gain: 0.14, delay: 0.08 });
