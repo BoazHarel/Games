@@ -273,6 +273,17 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <path d="M7 22 H17 M5 32 H12 M9 42 H18" stroke="#7ef9ff" stroke-width="3.5" stroke-linecap="round"/>
       `, cls);
 
+    case 'emote_horn':
+      return wrap(`
+        <!-- Cheerful cartoon brass party-horn + floating musical note! -->
+        <path d="M11 39 L37 18 L43 44 L13 44 Z" fill="#fde047" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+        <ellipse cx="40" cy="31" rx="6" ry="13.5" transform="rotate(-12 40 31)" fill="#ff52d9" stroke="#ffffff" stroke-width="2.6"/>
+        <circle cx="11" cy="41.5" r="5.5" fill="#38f8ff" stroke="#ffffff" stroke-width="2.2"/>
+        <path d="M49 20 L57 14 M51 30 L59 30 M49 40 L57 45" stroke="#fde047" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M23 22 V10 L33 7 V17" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="20.5" cy="22" r="3.8" fill="#38f8ff" stroke="#ffffff" stroke-width="1.6"/>
+      `, cls);
+
     case 'play':
       return wrap(`
         <path d="M20 12 L52 32 L20 52 Z" fill="#ffffff" stroke="#fff7c2" stroke-width="3" stroke-linejoin="round"/>
@@ -885,5 +896,98 @@ export function getPetSvg(petId, cls = 'cc-svg') {
 
     default:
       return getPetSvg('ducky', cls);
+  }
+}
+
+export function getPaintSvg(paintId, cls = 'cc-svg') {
+  const g1 = uid('pnt1');
+  switch (paintId) {
+    case 'original':
+      return wrap(`
+        <defs>
+          <radialGradient id="${g1}" cx="36%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="55%" stop-color="#bae6fd"/>
+            <stop offset="100%" stop-color="#38bdf8"/>
+          </radialGradient>
+        </defs>
+        <path d="M32 9 C32 9 14 29 14 41 C14 51 22 57 32 57 C42 57 50 51 50 41 C50 29 32 9 32 9 Z" fill="url(#${g1})" stroke="#ffffff" stroke-width="3"/>
+        <ellipse cx="25" cy="36" rx="4.5" ry="7" transform="rotate(-18 25 36)" fill="#ffffff" opacity="0.72"/>
+      `, cls);
+
+    case 'golden':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fffbeb"/>
+            <stop offset="48%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#d97706"/>
+          </linearGradient>
+        </defs>
+        <path d="M32 9 C32 9 14 29 14 41 C14 51 22 57 32 57 C42 57 50 51 50 41 C50 29 32 9 32 9 Z" fill="url(#${g1})" stroke="#ffffff" stroke-width="3"/>
+        <path d="M32 25 L34.8 32.5 L42.5 34 L34.8 35.8 L32 43.5 L29.2 35.8 L21.5 34 L29.2 32.5 Z" fill="#ffffff"/>
+        <circle cx="48" cy="18" r="4" fill="#fde047" stroke="#ffffff" stroke-width="1.6"/>
+      `, cls);
+
+    case 'rainbow':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ff595e"/>
+            <stop offset="28%" stop-color="#ffca3a"/>
+            <stop offset="55%" stop-color="#4ade80"/>
+            <stop offset="78%" stop-color="#38f8ff"/>
+            <stop offset="100%" stop-color="#c084fc"/>
+          </linearGradient>
+        </defs>
+        <path d="M32 9 C32 9 14 29 14 41 C14 51 22 57 32 57 C42 57 50 51 50 41 C50 29 32 9 32 9 Z" fill="url(#${g1})" stroke="#ffffff" stroke-width="3"/>
+        <path d="M47 12 L49 17 L54 18.5 L49 20 L47 25 L45 20 L40 18.5 L45 17 Z" fill="#fde047"/>
+        <ellipse cx="25" cy="36" rx="4.2" ry="7" transform="rotate(-18 25 36)" fill="#ffffff" opacity="0.65"/>
+      `, cls);
+
+    case 'cosmic_neon':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#38f8ff"/>
+            <stop offset="52%" stop-color="#8b5cf6"/>
+            <stop offset="100%" stop-color="#ff52d9"/>
+          </linearGradient>
+        </defs>
+        <path d="M32 9 C32 9 14 29 14 41 C14 51 22 57 32 57 C42 57 50 51 50 41 C50 29 32 9 32 9 Z" fill="url(#${g1})" stroke="#7ef9ff" stroke-width="3.2"/>
+        <circle cx="32" cy="39" r="7.5" fill="none" stroke="#ffffff" stroke-width="2.4" opacity="0.9"/>
+        <circle cx="32" cy="39" r="3" fill="#fde047"/>
+      `, cls);
+
+    case 'bubblegum':
+      return wrap(`
+        <defs>
+          <radialGradient id="${g1}" cx="35%" cy="30%" r="72%">
+            <stop offset="0%" stop-color="#fff1f2"/>
+            <stop offset="48%" stop-color="#ff85c0"/>
+            <stop offset="100%" stop-color="#db2777"/>
+          </radialGradient>
+        </defs>
+        <path d="M32 9 C32 9 14 29 14 41 C14 51 22 57 32 57 C42 57 50 51 50 41 C50 29 32 9 32 9 Z" fill="url(#${g1})" stroke="#ffffff" stroke-width="3"/>
+        <circle cx="24" cy="37" r="4.5" fill="#ffffff" opacity="0.65"/>
+        <circle cx="38" cy="45" r="3.2" fill="#fbcfe8" opacity="0.85"/>
+      `, cls);
+
+    case 'slime_green':
+      return wrap(`
+        <defs>
+          <radialGradient id="${g1}" cx="36%" cy="30%" r="72%">
+            <stop offset="0%" stop-color="#ecfccb"/>
+            <stop offset="50%" stop-color="#84cc16"/>
+            <stop offset="100%" stop-color="#15803d"/>
+          </radialGradient>
+        </defs>
+        <path d="M32 9 C32 9 14 29 14 41 C14 51 22 57 32 57 C42 57 50 51 50 41 C50 29 32 9 32 9 Z" fill="url(#${g1})" stroke="#d9f99d" stroke-width="3"/>
+        <circle cx="26" cy="42" r="4.5" fill="#ecfccb" opacity="0.72"/>
+        <circle cx="38" cy="35" r="3.2" fill="#ecfccb" opacity="0.75"/>
+      `, cls);
+
+    default:
+      return getPaintSvg('original', cls);
   }
 }

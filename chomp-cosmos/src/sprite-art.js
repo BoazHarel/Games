@@ -208,10 +208,214 @@ export const NPC_SPECIES_SPRITE_MAP = {
 };
 
 const spriteImages = new Map();
+const tintedSpriteCache = new Map();
 const glowSpriteCache = new Map();
 const starSpriteCache = new Map();
+let paintScratchCanvas = null;
+let paintScratchCtx = null;
 let vignetteSprite = null;
 let preloaded = false;
+
+const PAINT_STYLES = {
+  golden: {
+    grad: ['#fef08a', '#facc15', '#d97706'],
+    alpha: 0.72,
+    multAlpha: 0.52,
+    glowKey: 'paint_glow_golden',
+    glowStops: [[0, 'rgba(254, 240, 138, 0.78)'], [0.5, 'rgba(245, 158, 11, 0.36)'], [1, 'rgba(245, 158, 11, 0)']],
+    ring: '#fde047',
+    sparkles: ['#fffbeb', '#fde047', '#f59e0b'],
+  },
+  rainbow: {
+    grad: ['#ff3b6b', '#ffbe0b', '#22c55e', '#06b6d4', '#a855f7'],
+    alpha: 0.68,
+    multAlpha: 0.48,
+    glowKey: 'paint_glow_rainbow',
+    glowStops: [[0, 'rgba(255, 236, 130, 0.68)'], [0.45, 'rgba(255, 82, 217, 0.36)'], [0.78, 'rgba(56, 248, 255, 0.26)'], [1, 'rgba(56, 248, 255, 0)']],
+    ring: '#ff79c6',
+    sparkles: ['#ff595e', '#fde047', '#4ade80', '#38f8ff', '#c084fc'],
+  },
+  cosmic_neon: {
+    grad: ['#22d3ee', '#3b82f6', '#9333ea', '#ec4899'],
+    alpha: 0.72,
+    multAlpha: 0.48,
+    glowKey: 'paint_glow_neon',
+    glowStops: [[0, 'rgba(103, 232, 249, 0.80)'], [0.5, 'rgba(168, 85, 247, 0.40)'], [1, 'rgba(168, 85, 247, 0)']],
+    ring: '#38f8ff',
+    sparkles: ['#38f8ff', '#ff52d9', '#c084fc'],
+  },
+  bubblegum: {
+    grad: ['#fbcfe8', '#ff5ca8', '#db2777'],
+    alpha: 0.72,
+    multAlpha: 0.48,
+    glowKey: 'paint_glow_bubblegum',
+    glowStops: [[0, 'rgba(255, 192, 224, 0.78)'], [0.5, 'rgba(236, 72, 153, 0.38)'], [1, 'rgba(236, 72, 153, 0)']],
+    ring: '#ff79c6',
+    sparkles: ['#ffffff', '#fbcfe8', '#f472b6'],
+  },
+  slime_green: {
+    grad: ['#d9f99d', '#84cc16', '#15803d'],
+    alpha: 0.72,
+    multAlpha: 0.50,
+    glowKey: 'paint_glow_slime',
+    glowStops: [[0, 'rgba(217, 249, 157, 0.80)'], [0.5, 'rgba(34, 197, 94, 0.40)'], [1, 'rgba(34, 197, 94, 0)']],
+    ring: '#a3e635',
+    sparkles: ['#ecfccb', '#a3e635', '#4ade80'],
+  },
+};
+
+function applyPaintOverlayOnCanvas(octx, sz, paintId, rainbowFrame = 0, sourceImg = null) {
+  const style = PAINT_STYLES[paintId];
+  if (!style) return;
+  octx.save();
+  octx.globalCompositeOperation = 'source-atop';
+  let g;
+  if (paintId === 'rainbow') {
+    const shift = (rainbowFrame / 6) * sz * 0.45;
+    g = octx.createLinearGradient(-shift, 0, sz + shift, sz);
+    const cols = style.grad;
+    for (let i = 0; i < cols.length; i++) {
+      g.addColorStop(i / (cols.length - 1), cols[(i + rainbowFrame) % cols.length]);
+    }
+  } else {
+    g = octx.createLinearGradient(0, 0, sz, sz);
+    const cols = style.grad;
+    for (let i = 0; i < cols.length; i++) {
+      g.addColorStop(i / Math.max(1, cols.length - 1), cols[i]);
+    }
+  }
+  octx.globalAlpha = style.alpha;
+  octx.fillStyle = g;
+  octx.fillRect(0, 0, sz, sz);
+
+  // Restore crisp dark eyes, outlines & 3D Pixar shadows via alpha-safe multiply pass!
+  if (sourceImg) {
+    octx.globalCompositeOperation = 'multiply';
+    octx.globalAlpha = style.multAlpha || 0.48;
+    octx.drawImage(sourceImg, 0, 0, sz, sz);
+  }
+
+  // Glossy candy/metallic top-left specular gleam preserving 3D volume
+  octx.globalCompositeOperation = 'source-atop';
+  const sheen = octx.createRadialGradient(sz * 0.3, sz * 0.26, sz * 0.04, sz * 0.34, sz * 0.32, sz * 0.42);
+  sheen.addColorStop(0, 'rgba(255, 255, 255, 0.46)');
+  sheen.addColorStop(0.5, 'rgba(255, 255, 255, 0.10)');
+  sheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  octx.globalAlpha = 0.82;
+  octx.fillStyle = sheen;
+  octx.fillRect(0, 0, sz, sz);
+  octx.restore();
+}
+
+export function getTintedSprite(key, paintId, t = 0) {
+  const img = getLoadedSprite(key);
+  if (!img) return null;
+  if (!paintId || paintId === 'original' || !PAINT_STYLES[paintId] || typeof document === 'undefined') {
+    return img;
+  }
+  const rainbowFrame = paintId === 'rainbow' ? (Math.floor(Math.max(0, t) * 3.0) % 6) : 0;
+  const cacheKey = `${key}:${paintId}:${rainbowFrame}`;
+  let off = tintedSpriteCache.get(cacheKey);
+  if (off) return off;
+
+  // Keep cache bounded so memory stays tiny even across all 56 stages & 6 paints
+  if (tintedSpriteCache.size > 72) {
+    const oldest = tintedSpriteCache.keys().next().value;
+    tintedSpriteCache.delete(oldest);
+  }
+  const sz = 256;
+  off = document.createElement('canvas');
+  off.width = sz;
+  off.height = sz;
+  const octx = off.getContext('2d');
+  if (!octx) return img;
+  octx.drawImage(img, 0, 0, sz, sz);
+  applyPaintOverlayOnCanvas(octx, sz, paintId, rainbowFrame, img);
+  tintedSpriteCache.set(cacheKey, off);
+  return off;
+}
+
+/**
+ * Draw a glowing Hero Paint aura + twinkling paint sparkles around any hero!
+ * Fast offscreen-cached glow + cached stars -> zero GC pressure at 60fps.
+ */
+export function drawPaintAura(ctx, paintId, r, t = 0) {
+  const style = PAINT_STYLES[paintId];
+  if (!style) return;
+  const pulse = 0.84 + Math.sin(t * 6.5) * 0.14;
+  drawCachedGlow(ctx, style.glowKey, 0, 0, r * 1.62, style.glowStops, pulse);
+
+  ctx.save();
+  ctx.strokeStyle = paintId === 'rainbow'
+    ? `hsla(${Math.round((t * 180) % 360)}, 100%, 68%, 0.82)`
+    : style.ring;
+  ctx.globalAlpha = 0.68;
+  ctx.lineWidth = Math.max(2.2, r * 0.085);
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 1.24, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  const count = paintId === 'rainbow' ? 5 : 4;
+  for (let i = 0; i < count; i++) {
+    const a = t * (paintId === 'cosmic_neon' ? 3.4 : 2.2) + (i * Math.PI * 2) / count;
+    const sr = r * (1.26 + Math.sin(t * 5 + i * 1.7) * 0.1);
+    const col = style.sparkles[i % style.sparkles.length];
+    const sz = Math.max(4.5, r * 0.21) * (0.78 + Math.sin(t * 7 + i) * 0.22);
+    if (paintId === 'slime_green' || paintId === 'bubblegum') {
+      ctx.save();
+      ctx.fillStyle = col;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * sr, Math.sin(a) * sr, sz * 0.65, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      drawCachedStar(ctx, Math.cos(a) * sr, Math.sin(a) * sr, sz, col);
+    }
+  }
+}
+
+/**
+ * Render a procedural hero draw callback with vivid Hero Paint applied via a tiny
+ * reusable offscreen scratch canvas (works identically for Trophy Room preview,
+ * Polaroid Snapshot, and procedural gameplay stages!).
+ */
+export function drawPaintedProcedural(ctx, r, paintId, t, drawFn) {
+  if (!paintId || paintId === 'original' || !PAINT_STYLES[paintId] || typeof document === 'undefined') {
+    drawFn(ctx);
+    return;
+  }
+  const sz = 192;
+  const half = sz * 0.5;
+  const maxExtent = Math.max(1, r * 2.25);
+  const scale = (half * 0.86) / maxExtent;
+  if (!paintScratchCanvas) {
+    paintScratchCanvas = document.createElement('canvas');
+    paintScratchCanvas.width = sz;
+    paintScratchCanvas.height = sz;
+    paintScratchCtx = paintScratchCanvas.getContext('2d');
+  }
+  if (!paintScratchCtx) {
+    drawFn(ctx);
+    return;
+  }
+  const sctx = paintScratchCtx;
+  sctx.clearRect(0, 0, sz, sz);
+  sctx.save();
+  sctx.translate(half, half);
+  sctx.scale(scale, scale);
+  drawFn(sctx);
+  sctx.restore();
+
+  const rainbowFrame = paintId === 'rainbow' ? (Math.floor(Math.max(0, t) * 3.0) % 6) : 0;
+  applyPaintOverlayOnCanvas(sctx, sz, paintId, rainbowFrame, paintScratchCanvas);
+
+  const drawHalf = half / scale;
+  ctx.drawImage(paintScratchCanvas, -drawHalf, -drawHalf, drawHalf * 2, drawHalf * 2);
+}
 
 /**
  * Offscreen cached radial glow sprite (zero per-frame CanvasGradient allocations!).
@@ -350,7 +554,9 @@ export function areSpritesLoaded() {
  * breathing squash, glossy highlight shimmer).
  */
 export function drawIllustratedSprite(ctx, key, drawSize, t, opts = {}) {
-  const img = getLoadedSprite(key);
+  const img = opts.paintId && opts.paintId !== 'original'
+    ? getTintedSprite(key, opts.paintId, t)
+    : getLoadedSprite(key);
   if (!img) return false;
 
   const half = drawSize * 0.5;

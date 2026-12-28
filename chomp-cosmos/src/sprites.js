@@ -18,7 +18,10 @@ import {
   drawIllustratedSprite,
   drawCachedGlow,
   drawCachedStar,
+  drawPaintAura,
+  drawPaintedProcedural,
 } from './sprite-art.js';
+import { drawHeroEmoteBubble } from './critters-render.js';
 
 preloadSpriteArt();
 
@@ -68,9 +71,19 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   const isP2 = player.playerNum === 2;
   const isHighFive = (player.highFiveTimer || 0) > 0;
   const accId = state.selectedAccessory || 'none';
+  const paintId = state.selectedPaint || 'original';
+
+  // Silly Honk / Dance Emote hilarious spin-dance & joyful bounce!
+  const emoteFrac = (player.emoteTimer || 0) > 0
+    ? Math.max(0, Math.min(1, player.emoteTimer / Math.max(0.2, player.emoteDuration || 1.25)))
+    : 0;
+  const emoteProgress = 1 - emoteFrac;
+  const emoteSpin = emoteFrac > 0 ? Math.sin(emoteProgress * Math.PI) * Math.PI * 2 * (player.emoteDir || 1) : 0;
+  const emoteHop = emoteFrac > 0 ? Math.abs(Math.sin(emoteProgress * Math.PI * 3)) * visR * 0.36 : 0;
+  const emoteSquash = emoteFrac > 0 ? Math.sin(emoteProgress * Math.PI * 6) * 0.14 : 0;
 
   ctx.save();
-  ctx.translate(screenX, screenY);
+  ctx.translate(screenX, screenY - emoteHop);
 
   // Soft 3D depth drop shadow + subtle hero spotlight rim so hero pops vividly over painted worlds!
   if (stage.isTopDown) {
@@ -127,13 +140,18 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     drawCachedGlow(ctx, 'hero_rim_glow', 0, 0, visR * 1.55, GLOW_HERO_RIM);
   }
 
-  // Tactile multi-phase squash-and-stretch gulp + gentle swim breath!
+  // Hero Paint Shop vivid glowing aura & paint sparkles!
+  if (paintId && paintId !== 'original') {
+    drawPaintAura(ctx, paintId, visR, t + (isP2 ? 1.2 : 0));
+  }
+
+  // Tactile multi-phase squash-and-stretch gulp + gentle swim breath + Silly Honk dance bounce!
   const chompPulse = player.chompTimer > 0 ? Math.sin((player.chompTimer / 0.26) * Math.PI) : 0;
   const gulpPhase = player.gulpTimer > 0 ? (1 - player.gulpTimer / 0.34) : 0;
   const gulpBulge = player.gulpTimer > 0 ? Math.sin(gulpPhase * Math.PI * 2) * (1 - gulpPhase) * 0.16 : 0;
   const dashStretch = player.dashTimer > 0 ? 0.1 : 0;
-  const sx = 1 + chompPulse * 0.22 - gulpBulge * 0.7 + dashStretch;
-  const sy = 1 - chompPulse * 0.12 + gulpBulge * 1.15 - dashStretch * 0.5;
+  const sx = 1 + chompPulse * 0.22 - gulpBulge * 0.7 + dashStretch + emoteSquash;
+  const sy = 1 - chompPulse * 0.12 + gulpBulge * 1.15 - dashStretch * 0.5 - emoteSquash * 0.75;
 
   // Chill Mode gentle protective sparkle ring & cartoon BOING spring ripple!
   if (state.chillMode) {
@@ -210,8 +228,13 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
 
   // Radial cosmic singularities (Black Hole)
   if (heroShape === 'black_hole') {
+    ctx.save();
+    ctx.rotate(emoteSpin);
     ctx.scale(sx, sy);
-    drawBlackHolePlayer(ctx, visR, t, player, chompPulse);
+    drawPaintedProcedural(ctx, visR, paintId, t, (pctx) => {
+      drawBlackHolePlayer(pctx, visR, t, player, chompPulse);
+    });
+    ctx.restore();
     if (accId === 'shades' || accId === 'bowtie') {
       drawPlayerAccessoryFront(ctx, accId, visR, t, 1, true);
     }
@@ -224,6 +247,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
       drawPlayerHat(ctx, state.selectedHat, visR * 0.72, t);
       ctx.restore();
     }
+    drawHeroEmoteBubble(ctx, player, visR, t);
     ctx.restore();
     return;
   }
@@ -240,13 +264,13 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   if (hasIllustratedHero) {
     ctx.save();
     if (heroArt.topDownRotate) {
-      ctx.rotate(player.angle);
+      ctx.rotate(player.angle + emoteSpin);
       ctx.scale(sx, sy);
     } else {
       const tilt = player.facing < 0
         ? Math.atan2(player.vy, -player.vx) * 0.34
         : Math.atan2(player.vy, player.vx) * 0.34;
-      ctx.rotate(isRadialHero ? clampAngle(tilt * 0.28) : clampAngle(tilt));
+      ctx.rotate((isRadialHero ? clampAngle(tilt * 0.28) : clampAngle(tilt)) + emoteSpin);
       ctx.scale((isRadialHero ? 1 : player.facing) * sx, sy);
     }
     drawIllustratedSprite(ctx, heroArt.key, visR * heroArt.scale, t, {
@@ -254,6 +278,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
       phase: player.swimPhase * 0.4,
       chompPulse,
       isRadial: isRadialHero,
+      paintId,
     });
     ctx.restore();
 
@@ -281,6 +306,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
       }
     }
     drawHeroChompReactions(ctx, player, visR, t, isFever);
+    drawHeroEmoteBubble(ctx, player, visR, t);
     ctx.restore();
     return;
   }
@@ -288,7 +314,8 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   const tilt = player.facing < 0
     ? Math.atan2(player.vy, -player.vx) * 0.36
     : Math.atan2(player.vy, player.vx) * 0.36;
-  ctx.rotate(isRadialHero ? clampAngle(tilt * 0.35) : clampAngle(tilt));
+  ctx.save();
+  ctx.rotate((isRadialHero ? clampAngle(tilt * 0.35) : clampAngle(tilt)) + emoteSpin);
   ctx.scale((isRadialHero ? 1 : player.facing) * sx, sy);
 
   const localLookX = clamp(player.eyeLookX * (isRadialHero ? 1 : player.facing), -1, 1);
@@ -297,28 +324,25 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     lx: localLookX,
     ly: localLookY,
     widen: player.eyeWiden || 0,
-    happy: chompPulse > 0.45,
+    happy: chompPulse > 0.45 || emoteFrac > 0,
     blink: Math.sin(t * 0.9) > 0.97 && chompPulse < 0.1,
   };
 
-  drawHeroByShape(ctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo);
+  drawPaintedProcedural(ctx, visR, paintId, t, (pctx) => {
+    drawHeroByShape(pctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo);
+  });
+  ctx.restore();
 
   // Front silly accessories (Cool Sunglasses / Rainbow Bowtie) on BOTH P1 & P2!
   if (accId === 'shades' || accId === 'bowtie') {
-    ctx.save();
-    ctx.scale(isRadialHero ? 1 : player.facing, 1);
     drawPlayerAccessoryFront(ctx, accId, visR, t, isRadialHero ? 1 : player.facing, isRadialHero);
-    ctx.restore();
   }
 
   // Draw chosen unlockable hat/accessory on BOTH P1 & P2 (with Co-op P1/P2 medallion badges!)
   if (isCoop) {
-    ctx.save();
-    ctx.scale(isRadialHero ? 1 : player.facing, 1);
     drawCoopPlayerBadgeAndCrown(ctx, visR, isP2, t, state.selectedHat);
-    ctx.restore();
   } else if (state.selectedHat && state.selectedHat !== 'none') {
-    const hatX = isRadialHero ? 0 : visR * 0.26;
+    const hatX = isRadialHero ? 0 : (player.facing * visR * 0.26);
     const hatY = heroShape === 'glacier_mountain' || heroShape === 'birthday_cake' ? -visR * 1.18 : -visR * 0.84;
     ctx.save();
     ctx.translate(hatX, hatY);
@@ -329,13 +353,13 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
 
   // Cute spinning dizzy stars if bumped
   if (player.dizzyTimer > 0) {
-    ctx.scale(isRadialHero ? 1 : player.facing, 1);
     for (let k = 0; k < 3; k++) {
       const a = t * 7 + (k * Math.PI * 2) / 3;
       drawStarShape(ctx, Math.cos(a) * visR * 0.85, -visR * 0.95 + Math.sin(a) * 9, 7, '#ffe66d');
     }
   }
   drawHeroChompReactions(ctx, player, visR, t, isFever);
+  drawHeroEmoteBubble(ctx, player, visR, t);
 
   ctx.restore();
 }
@@ -716,6 +740,7 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
   const isCoop = Boolean(state.isCoop && state.player2);
   const hatId = state.selectedHat || 'crown';
   const accId = state.selectedAccessory || 'none';
+  const paintId = state.selectedPaint || 'original';
   const isBoss = snapshotInfo.kind === 'boss';
   const isFinale = snapshotInfo.kind === 'finale';
 
@@ -878,6 +903,11 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
       ctx.stroke();
     }
 
+    // Hero Paint Shop vivid aura & sparkles inside the Victory Polaroid!
+    if (paintId && paintId !== 'original') {
+      drawPaintAura(ctx, paintId, heroR, t + (pose.isP2 ? 1.1 : 0));
+    }
+
     // Fluttering Superhero Cape or Sparkly Wings BEHIND hero!
     if (accId === 'cape') {
       drawPlayerCapeBehind(ctx, heroR, t, { facing: pose.facing, vx: pose.facing * 240, vy: 0, angle: pose.facing > 0 ? 0 : Math.PI }, false, pose.isP2);
@@ -885,7 +915,7 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
       drawPlayerWingsBehind(ctx, heroR, t, { facing: pose.facing, vx: pose.facing * 240, vy: 0, angle: pose.facing > 0 ? 0 : Math.PI }, false, pose.isP2);
     }
 
-    // Hero body (illustrated Pixar WebP or procedural!)
+    // Hero body (illustrated Pixar WebP or procedural, vividly painted!)
     ctx.save();
     if (hasSprite) {
       ctx.scale(isRadialHero ? 1 : pose.facing, 1);
@@ -893,11 +923,14 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
         wobble: 0.04,
         phase: pose.isP2 ? 1.8 : 0.2,
         isRadial: isRadialHero,
+        paintId,
       });
     } else {
       ctx.scale(isRadialHero ? 1 : pose.facing, 1);
       const wag = Math.sin(t * 7 + (pose.isP2 ? 2 : 0)) * 0.18;
-      drawHeroByShape(ctx, heroShape, heroR, t, wag, 0.16, false, { lx: 0.4, ly: -0.1, widen: 0, happy: true, blink: false });
+      drawPaintedProcedural(ctx, heroR, paintId, t, (pctx) => {
+        drawHeroByShape(pctx, heroShape, heroR, t, wag, 0.16, false, { lx: 0.4, ly: -0.1, widen: 0, happy: true, blink: false });
+      });
     }
     ctx.restore();
 
@@ -1057,7 +1090,7 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
   ctx.restore();
 }
 
-export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t = 0, petId = 'none') {
+export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t = 0, petId = 'none', paintId = 'original') {
   if (!ctx) return;
   ctx.clearRect(0, 0, w, h);
 
@@ -1079,6 +1112,11 @@ export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t
     ctx.save();
     ctx.translate(b.x, b.y);
 
+    // Hero Paint Shop vivid glowing aura & sparkles behind painted preview buddy!
+    if (paintId && paintId !== 'original') {
+      drawPaintAura(ctx, paintId, r, t + (b.isP2 ? 1.2 : 0));
+    }
+
     // Buddy halo ring
     ctx.strokeStyle = b.halo;
     ctx.lineWidth = 2.6;
@@ -1093,11 +1131,13 @@ export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t
       drawPlayerWingsBehind(ctx, r, t, { facing: b.facing, vx: b.facing * 200, vy: 0 }, false, b.isP2);
     }
 
-    // Cute Pixar clownfish / buddy fish body!
+    // Cute Pixar clownfish / buddy fish body vividly painted with selected Hero Paint!
     ctx.save();
     ctx.scale(b.facing, 1);
     const wag = Math.sin(t * 7 + (b.isP2 ? 2 : 0)) * 0.2;
-    drawHeroReefFish(ctx, r, t, wag, 0.18, b.isP2, { lx: 0.4, ly: -0.1, widen: 0, happy: true, blink: false });
+    drawPaintedProcedural(ctx, r, paintId, t + (b.isP2 ? 0.4 : 0), (pctx) => {
+      drawHeroReefFish(pctx, r, t, wag, 0.18, b.isP2 && paintId === 'original', { lx: 0.4, ly: -0.1, widen: 0, happy: true, blink: false });
+    });
     ctx.restore();
 
     // Front accessory (Shades / Bowtie)

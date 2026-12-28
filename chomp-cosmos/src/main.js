@@ -15,6 +15,7 @@ import {
   spawnStarShower,
   triggerCoopTeamWave,
   syncPlayerPets,
+  triggerHeroEmote,
   triggerMiniGame,
   triggerFever,
   triggerMegaChomp,
@@ -42,6 +43,7 @@ import {
   HATS,
   ACCESSORIES,
   TRAILS,
+  PAINTS,
   PETS,
   PET_SIDEKICKS,
   BOSS_TROPHIES,
@@ -52,6 +54,7 @@ import {
   isHatUnlocked,
   isAccessoryUnlocked,
   isTrailUnlocked,
+  isPaintUnlocked,
   isPetUnlocked,
   isStageUnlocked,
   hasBossTrophy,
@@ -66,6 +69,7 @@ import {
   getHatSvg,
   getAccessorySvg,
   getTrailSvg,
+  getPaintSvg,
   getPetSvg,
   getStickerSvg,
 } from './icons.js';
@@ -85,6 +89,8 @@ const overlayVictory = document.getElementById('overlay-victory');
 const overlayGameOver = document.getElementById('overlay-gameover');
 const dashBtn = document.getElementById('btn-dash');
 const dashBtnP2 = document.getElementById('btn-dash-p2');
+const emoteBtn = document.getElementById('btn-emote');
+const emoteBtnP2 = document.getElementById('btn-emote-p2');
 const eventBanner = document.getElementById('event-banner');
 const eventIconEl = document.getElementById('event-icon');
 const eventBarFill = document.getElementById('event-bar-fill');
@@ -155,6 +161,7 @@ const evoStrip = document.getElementById('evo-strip');
 const hatPicker = document.getElementById('hat-picker');
 const accessoryPicker = document.getElementById('accessory-picker');
 const trailPicker = document.getElementById('trail-picker');
+const paintPicker = document.getElementById('paint-picker');
 const petPicker = document.getElementById('pet-picker');
 const btnChillMode = document.getElementById('btn-chill-mode');
 const chillToggleIcon = document.getElementById('chill-toggle-icon');
@@ -173,6 +180,7 @@ const trophyBossGrid = document.getElementById('trophy-boss-grid');
 const trophyStickerGrid = document.getElementById('trophy-sticker-grid');
 const trophyHatPicker = document.getElementById('trophy-hat-picker');
 const trophyAccessoryPicker = document.getElementById('trophy-accessory-picker');
+const trophyPaintPicker = document.getElementById('trophy-paint-picker');
 const trophyPetPicker = document.getElementById('trophy-pet-picker');
 const trophyPreviewCanvas = document.getElementById('trophy-preview-canvas');
 const trophyPreviewCtx = trophyPreviewCanvas ? trophyPreviewCanvas.getContext('2d') : null;
@@ -223,6 +231,8 @@ const btnGameoverReplay = document.getElementById('btn-gameover-replay');
 const btnGameoverHome = document.getElementById('btn-gameover-home');
 const dashIconEl = document.getElementById('dash-icon');
 const dashIconP2El = document.getElementById('dash-icon-p2');
+const emoteIconEl = document.getElementById('emote-icon');
+const emoteIconP2El = document.getElementById('emote-icon-p2');
 const modeButtons = Array.from(document.querySelectorAll('.mode-pill'));
 
 const progress = loadProgress();
@@ -250,6 +260,7 @@ const state = createInitialState({
   selectedAccessory: progress.selectedAccessory,
   selectedTrail: progress.selectedTrail,
   selectedPet: progress.selectedPet,
+  selectedPaint: progress.selectedPaint,
   chillMode: Boolean(progress.chillMode),
 });
 
@@ -308,6 +319,8 @@ hudComboIcon.innerHTML = getUiIconSvg('star');
 eventCountStar.innerHTML = getUiIconSvg('star');
 dashIconEl.innerHTML = getUiIconSvg('dash');
 dashIconP2El.innerHTML = getUiIconSvg('dash');
+if (emoteIconEl) emoteIconEl.innerHTML = getUiIconSvg('emote_horn');
+if (emoteIconP2El) emoteIconP2El.innerHTML = getUiIconSvg('emote_horn');
 btnPlay.innerHTML = getUiIconSvg('play');
 evoToastArrow.innerHTML = getUiIconSvg('arrow_right');
 victoryCrownTop.innerHTML = getUiIconSvg('crown');
@@ -381,6 +394,8 @@ let lastEventCount = -1;
 let lastComboKey = '';
 let lastDashRecharging = null;
 let lastDashP2Recharging = null;
+let lastEmoteRecharging = null;
+let lastEmoteP2Recharging = null;
 
 function buildHatButtonsHtml() {
   return HATS.map((hat) => {
@@ -450,6 +465,45 @@ function wireAccessoryButtons(container) {
       saveProgress(progress);
       renderCosmeticPickers();
       audio.handleEvents([{ type: 'bubble_pop', combo: 4 }]);
+    });
+  });
+}
+
+function buildPaintButtonsHtml() {
+  return PAINTS.map((pt) => {
+    const unlocked = isPaintUnlocked(pt.id, progress);
+    const active = (state.selectedPaint || 'original') === pt.id;
+    return `
+      <button
+        type="button"
+        class="cosmetic-btn paint-btn${active ? ' active' : ''}${unlocked ? '' : ' locked'}"
+        data-paint="${pt.id}"
+        aria-pressed="${String(active)}"
+        aria-disabled="${String(!unlocked)}"
+        aria-label="${pt.id} hero paint"
+      >
+        ${getPaintSvg(pt.id)}
+        ${unlocked ? '' : `<span class="cosmetic-lock">${getUiIconSvg('lock')}</span>`}
+      </button>
+    `;
+  }).join('');
+}
+
+function wirePaintButtons(container) {
+  if (!container) return;
+  container.querySelectorAll('[data-paint]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      const id = btn.dataset.paint;
+      if (!isPaintUnlocked(id, progress)) return;
+      state.selectedPaint = id;
+      progress.selectedPaint = id;
+      saveProgress(progress);
+      renderCosmeticPickers();
+      if (trophyOpen && trophyPreviewCtx) {
+        drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet, state.selectedPaint);
+      }
+      audio.handleEvents([{ type: 'bubble_pop', combo: 6 }]);
     });
   });
 }
@@ -533,13 +587,16 @@ function syncTrophyTitleBadge() {
 function renderCosmeticPickers() {
   const hatHtml = buildHatButtonsHtml();
   const accHtml = buildAccessoryButtonsHtml();
+  const paintHtml = buildPaintButtonsHtml();
   const petHtml = buildPetButtonsHtml();
 
   hatPicker.innerHTML = hatHtml;
   if (accessoryPicker) accessoryPicker.innerHTML = accHtml;
+  if (paintPicker) paintPicker.innerHTML = paintHtml;
   if (petPicker) petPicker.innerHTML = petHtml;
   if (trophyHatPicker) trophyHatPicker.innerHTML = hatHtml;
   if (trophyAccessoryPicker) trophyAccessoryPicker.innerHTML = accHtml;
+  if (trophyPaintPicker) trophyPaintPicker.innerHTML = paintHtml;
   if (trophyPetPicker) trophyPetPicker.innerHTML = petHtml;
 
   trailPicker.innerHTML = TRAILS.map((tr) => {
@@ -564,6 +621,8 @@ function renderCosmeticPickers() {
   wireHatButtons(trophyHatPicker);
   wireAccessoryButtons(accessoryPicker);
   wireAccessoryButtons(trophyAccessoryPicker);
+  wirePaintButtons(paintPicker);
+  wirePaintButtons(trophyPaintPicker);
   wirePetButtons(petPicker);
   wirePetButtons(trophyPetPicker);
 
@@ -640,7 +699,7 @@ function openTrophyRoom() {
   renderTrophyRoom();
   overlayTrophy.classList.remove('hidden');
   if (trophyPreviewCtx) {
-    drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet);
+    drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet, state.selectedPaint);
   }
 }
 
@@ -653,6 +712,7 @@ function getRewardIconHtml(kind, id) {
   if (kind === 'hat') return getHatSvg(id);
   if (kind === 'accessory') return getAccessorySvg(id);
   if (kind === 'trail') return getTrailSvg(id);
+  if (kind === 'paint') return getPaintSvg(id);
   if (kind === 'pet') return getPetSvg(id);
   if (kind === 'sticker') return getStickerSvg(id);
   if (kind === 'event') return getEventSvg(id);
@@ -1265,6 +1325,7 @@ function syncTreasureUnlockToast() {
         if (pop.kind === 'hat') treasureUnlockReward.innerHTML = getHatSvg(pop.id);
         else if (pop.kind === 'accessory') treasureUnlockReward.innerHTML = getAccessorySvg(pop.id);
         else if (pop.kind === 'trail') treasureUnlockReward.innerHTML = getTrailSvg(pop.id);
+        else if (pop.kind === 'paint') treasureUnlockReward.innerHTML = getPaintSvg(pop.id);
         else if (pop.kind === 'sticker') treasureUnlockReward.innerHTML = getStickerSvg(pop.id);
         else treasureUnlockReward.innerHTML = getUiIconSvg('star');
       }
@@ -1445,6 +1506,8 @@ function beginPlay(modeOverride) {
   lastEvoToastStage = -1;
   lastDashRecharging = null;
   lastDashP2Recharging = null;
+  lastEmoteRecharging = null;
+  lastEmoteP2Recharging = null;
   syncOverlays();
   syncHud();
 }
@@ -1475,6 +1538,28 @@ dashBtnP2.addEventListener('pointerdown', (e) => {
     state.input2.dashRequested = true;
   }
 });
+
+if (emoteBtn) {
+  emoteBtn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    audio.unlock();
+    if (state.phase === 'playing' && !atlasOpen && !mapOpen && !trophyOpen && !snapshotOpen && !wheelOpen) {
+      state.input.emoteRequested = true;
+    }
+  });
+}
+
+if (emoteBtnP2) {
+  emoteBtnP2.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    audio.unlock();
+    if (state.phase === 'playing' && state.isCoop && !atlasOpen && !mapOpen && !trophyOpen && !snapshotOpen && !wheelOpen) {
+      state.input2.emoteRequested = true;
+    }
+  });
+}
 
 // Multi-Touch & Mouse Steering on Canvas
 // 1-Player: single pointer steers P1, second finger dashes P1.
@@ -1666,18 +1751,33 @@ window.addEventListener('keydown', (e) => {
     beginPlay();
     return;
   }
+  const gameplayActive = state.phase === 'playing' && !atlasOpen && !mapOpen && !trophyOpen && !snapshotOpen && !wheelOpen;
   if (state.isCoop && state.player2) {
-    if (e.code === 'Space' || e.code === 'ShiftLeft') {
-      if (state.phase === 'playing' && !atlasOpen) state.input.dashRequested = true;
+    if (e.code === 'Space' || e.code === 'KeyH') {
+      if (gameplayActive) state.input.emoteRequested = true;
+      return;
+    }
+    if (e.code === 'KeyJ' || e.code === 'Slash') {
+      if (gameplayActive) state.input2.emoteRequested = true;
+      return;
+    }
+    if (e.code === 'ShiftLeft') {
+      if (gameplayActive) state.input.dashRequested = true;
       return;
     }
     if (e.code === 'Enter' || e.code === 'ShiftRight') {
-      if (state.phase === 'playing' && !atlasOpen) state.input2.dashRequested = true;
+      if (gameplayActive) state.input2.dashRequested = true;
       return;
     }
-  } else if (e.code === 'Space' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
-    if (state.phase === 'playing' && !atlasOpen) state.input.dashRequested = true;
-    return;
+  } else {
+    if (e.code === 'Space' || e.code === 'KeyH') {
+      if (gameplayActive) state.input.emoteRequested = true;
+      return;
+    }
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+      if (gameplayActive) state.input.dashRequested = true;
+      return;
+    }
   }
   keysDown.add(e.code);
   recomputeKeyVector();
@@ -1693,6 +1793,8 @@ function syncOverlays() {
   hudEl.classList.toggle('hidden', !isPlaying);
   dashBtn.classList.toggle('hidden', !isPlaying);
   dashBtnP2.classList.toggle('hidden', !(isPlaying && state.isCoop));
+  if (emoteBtn) emoteBtn.classList.toggle('hidden', !isPlaying);
+  if (emoteBtnP2) emoteBtnP2.classList.toggle('hidden', !(isPlaying && state.isCoop));
   if (!isPlaying) {
     eventBanner.classList.add('hidden');
     evoToast.classList.add('hidden');
@@ -1779,11 +1881,21 @@ function syncHud() {
     lastDashRecharging = recharging;
     dashBtn.classList.toggle('recharging', recharging);
   }
+  const emoteRecharging = (state.player.emoteCooldown || 0) > 0;
+  if (emoteBtn && emoteRecharging !== lastEmoteRecharging) {
+    lastEmoteRecharging = emoteRecharging;
+    emoteBtn.classList.toggle('recharging', emoteRecharging);
+  }
   if (state.player2) {
     const recharging2 = state.player2.dashEnergy < 0.35 || state.player2.dashCooldown > 0;
     if (recharging2 !== lastDashP2Recharging) {
       lastDashP2Recharging = recharging2;
       dashBtnP2.classList.toggle('recharging', recharging2);
+    }
+    const emoteRecharging2 = (state.player2.emoteCooldown || 0) > 0;
+    if (emoteBtnP2 && emoteRecharging2 !== lastEmoteP2Recharging) {
+      lastEmoteP2Recharging = emoteRecharging2;
+      emoteBtnP2.classList.toggle('recharging', emoteRecharging2);
     }
   }
 
@@ -1879,6 +1991,7 @@ window.__CHOMP__ = {
   REALMS,
   REALM_BOSSES,
   TOYBOX_PARTY_GAMES,
+  PAINTS,
   PETS,
   PET_SIDEKICKS,
   STAGES,
@@ -1990,6 +2103,21 @@ window.__CHOMP__ = {
     syncPlayerPets(state);
     saveProgress(progress);
     renderCosmeticPickers();
+  },
+  setPaint: (paintId) => {
+    state.selectedPaint = paintId;
+    progress.selectedPaint = paintId;
+    saveProgress(progress);
+    renderCosmeticPickers();
+    if (trophyOpen && trophyPreviewCtx) {
+      drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet, state.selectedPaint);
+    }
+  },
+  triggerEmote: (playerNum = 1) => {
+    const res = triggerHeroEmote(state, playerNum);
+    if (res) audio.handleEvents(state.tickEvents);
+    syncHud();
+    return res;
   },
   setChillMode: (val) => setChillMode(val),
   toggleChillMode: () => toggleChillMode(),
@@ -2182,7 +2310,7 @@ function frame(now) {
     drawPrizeWheelCanvas(prizeWheelCtx, prizeWheelCanvas.width, prizeWheelCanvas.height, prizeWheel);
   } else if (trophyOpen && trophyPreviewCtx) {
     state.time += dt;
-    drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet);
+    drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet, state.selectedPaint);
   } else if (snapshotOpen && snapshotCtx) {
     state.time += dt;
     audio.updateMusic(state, dt);

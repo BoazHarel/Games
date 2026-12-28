@@ -28,6 +28,7 @@ import {
   drawTitleDiorama,
   drawVictoryFinaleCanvas,
 } from './gimmicks-render.js';
+import { drawRealmCritters, drawMiniNote } from './critters-render.js';
 import {
   getStageTheme,
   drawStageMidground,
@@ -249,6 +250,9 @@ export function createRenderer(canvas) {
 
     // 4b. Interactive Realm Gimmicks & World Toys (Boost Strips, Reef Currents, Cushions, Swirl Wells!)
     drawRealmGimmicks(ctx, state, t);
+
+    // 4c. Interactive Background Critters / Props (Waving Crab, Traffic Light, Soup Pot, Winking Moon, etc.)
+    drawRealmCritters(ctx, state, t, viewMinX, viewMaxX, viewMinY, viewMaxY);
 
     // 5. Vortex Gravity Ripples & Rainbow-Magnet Streams (Black Hole / Vortex Feast / Super Chomp Fever!)
     if (stage.isBlackHole || state.activeEvent?.type === 'vortex_feast' || (state.feverTimer || 0) > 0) {
@@ -1590,6 +1594,9 @@ function drawParticles(ctx, state, minX = -Infinity, maxX = Infinity, minY = -In
     } else if (kind === 'star') {
       ctx.globalAlpha = p.alpha;
       drawStarShape(ctx, p.x, p.y, p.r * 1.28, p.color);
+    } else if (kind === 'note') {
+      ctx.globalAlpha = p.alpha;
+      drawMiniNote(ctx, p.x, p.y, Math.max(6, p.r), p.color);
     } else if (kind === 'ice_shaving') {
       // Fast directional ice glint streak (zero ctx.save/restore!)
       ctx.globalAlpha = p.alpha;

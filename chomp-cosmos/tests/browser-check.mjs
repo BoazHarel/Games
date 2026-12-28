@@ -104,9 +104,11 @@ async function assertHudLayoutClean(page, label) {
       { sel: '.score-pill', tapTarget: false },
       { sel: '.hearts-pill', tapTarget: false },
       { sel: '#btn-dash', tapTarget: true },
+      { sel: '#btn-emote', tapTarget: true },
     ];
     for (const opt of [
       { sel: '#btn-dash-p2', tapTarget: true },
+      { sel: '#btn-emote-p2', tapTarget: true },
       { sel: '#hud-combo', tapTarget: false },
       { sel: '#evo-toast', tapTarget: false },
       { sel: '#event-banner', tapTarget: false },
@@ -236,27 +238,64 @@ async function main() {
     await page.click('#trophy-hat-picker [data-hat="propeller"]');
     await page.click('#trophy-accessory-picker [data-accessory="cape"]');
     await page.click('#trophy-pet-picker [data-pet="tiny_truck"]');
-    await page.waitForTimeout(250);
-    const trophyStats = await page.evaluate(() => ({
-      bossSlots: document.querySelectorAll('#trophy-boss-grid .trophy-slot').length,
-      earnedBosses: document.querySelectorAll('#trophy-boss-grid .trophy-slot.earned').length,
-      stickerSlots: document.querySelectorAll('#trophy-sticker-grid .sticker-slot').length,
-      earnedStickers: document.querySelectorAll('#trophy-sticker-grid .sticker-slot.earned').length,
-      petButtons: document.querySelectorAll('#trophy-pet-picker [data-pet]').length,
-      hat: window.__CHOMP__.state.selectedHat,
-      acc: window.__CHOMP__.state.selectedAccessory,
-      pet: window.__CHOMP__.state.selectedPet,
-    }));
+    await page.waitForTimeout(160);
+
+    // Verify v13 Icon-Only Hero Paint Shop inside Trophy Room (pixel diff on live preview + localStorage persistence!)
+    const beforePaintSig = await page.evaluate(() => {
+      const c = document.getElementById('trophy-preview-canvas');
+      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let sumR = 0, sumG = 0, sumB = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        if (data[i + 3] > 30) { sumR += data[i]; sumG += data[i + 1]; sumB += data[i + 2]; }
+      }
+      return { sumR, sumG, sumB };
+    });
+    await page.click('#trophy-paint-picker [data-paint="golden"]');
+    await page.waitForTimeout(200);
+    const trophyStats = await page.evaluate(() => {
+      const c = document.getElementById('trophy-preview-canvas');
+      const data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let sumR = 0, sumG = 0, sumB = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        if (data[i + 3] > 30) { sumR += data[i]; sumG += data[i + 1]; sumB += data[i + 2]; }
+      }
+      const paintBtns = Array.from(document.querySelectorAll('#trophy-paint-picker [data-paint]'));
+      const unlockedPaints = paintBtns.filter((b) => !b.classList.contains('locked')).length;
+      const cardRect = document.querySelector('.trophy-card').getBoundingClientRect();
+      return {
+        bossSlots: document.querySelectorAll('#trophy-boss-grid .trophy-slot').length,
+        earnedBosses: document.querySelectorAll('#trophy-boss-grid .trophy-slot.earned').length,
+        stickerSlots: document.querySelectorAll('#trophy-sticker-grid .sticker-slot').length,
+        earnedStickers: document.querySelectorAll('#trophy-sticker-grid .sticker-slot.earned').length,
+        petButtons: document.querySelectorAll('#trophy-pet-picker [data-pet]').length,
+        paintButtons: paintBtns.length,
+        unlockedPaints,
+        hat: window.__CHOMP__.state.selectedHat,
+        acc: window.__CHOMP__.state.selectedAccessory,
+        pet: window.__CHOMP__.state.selectedPet,
+        paint: window.__CHOMP__.state.selectedPaint,
+        afterPaintSig: { sumR, sumG, sumB },
+        fitsViewport: cardRect.top >= 0 && cardRect.bottom <= window.innerHeight + 1 && cardRect.left >= 0 && cardRect.right <= window.innerWidth + 1,
+      };
+    });
     assert.equal(trophyStats.bossSlots, 10, 'Trophy Room displays all 10 realm boss trophies');
     assert.equal(trophyStats.earnedBosses, 5, '5 earned boss trophies bounce/sparkle alongside 5 locked silhouettes');
     assert.equal(trophyStats.stickerSlots, 8, 'Trophy Room displays all 8 milestone stickers');
     assert.equal(trophyStats.earnedStickers, 5, '5 earned stickers bounce alongside 3 locked silhouettes');
     assert.equal(trophyStats.petButtons, 7, 'Trophy Room Dress-Up bar displays None + all 6 Pet Sidekicks');
+    assert.equal(trophyStats.paintButtons, 6, 'Trophy Room Hero Paint Shop displays all 6 paint styles');
+    assert.ok(trophyStats.unlockedPaints >= 3, `At least 3 Hero Paints unlocked by default (${trophyStats.unlockedPaints})`);
     assert.equal(trophyStats.hat, 'propeller', 'Propeller beanie equipped from Trophy Room');
     assert.equal(trophyStats.acc, 'cape', 'Superhero cape equipped from Trophy Room');
     assert.equal(trophyStats.pet, 'tiny_truck', 'Tiny Monster Truck pet equipped from Trophy Room');
+    assert.equal(trophyStats.paint, 'golden', 'Golden Sparkle Hero Paint equipped from Trophy Room');
+    const paintDelta = Math.abs(trophyStats.afterPaintSig.sumR - beforePaintSig.sumR)
+      + Math.abs(trophyStats.afterPaintSig.sumG - beforePaintSig.sumG)
+      + Math.abs(trophyStats.afterPaintSig.sumB - beforePaintSig.sumB);
+    assert.ok(paintDelta > 1500, `Hero Paint visibly updates Trophy Room live preview pixels (delta=${paintDelta})`);
+    assert.equal(trophyStats.fitsViewport, true, 'Trophy Room with Paint Shop fits cleanly inside 1340x800 viewport');
     if (proofDir) {
-      await page.screenshot({ path: path.join(proofDir, 'pet-sidekicks-trophy-1340x800.png') });
+      await page.screenshot({ path: path.join(proofDir, 'paint-shop-trophy-1340x800.png') });
     }
     // Verify Icon-Only Surprise Prize Wheel reachable from Trophy Room -> spin & guaranteed happy win + confetti!
     console.log('2a. Verifying Icon-Only Surprise Prize Wheel from Trophy Room (spinning, pegs, confetti & guaranteed prize)...');
@@ -324,6 +363,7 @@ async function main() {
       hat: window.__CHOMP__.progress.selectedHat,
       acc: window.__CHOMP__.progress.selectedAccessory,
       pet: window.__CHOMP__.progress.selectedPet,
+      paint: window.__CHOMP__.progress.selectedPaint,
       chillMode: window.__CHOMP__.progress.chillMode,
       bosses: window.__CHOMP__.progress.bossesDefeated.length,
       stickers: window.__CHOMP__.progress.stickersEarned.length,
@@ -331,6 +371,7 @@ async function main() {
     assert.equal(persisted.hat, 'propeller', 'Propeller beanie persisted in localStorage');
     assert.equal(persisted.acc, 'cape', 'Superhero cape persisted in localStorage');
     assert.equal(persisted.pet, 'tiny_truck', 'Equipped Pet Sidekick persisted in localStorage');
+    assert.equal(persisted.paint, 'golden', 'Selected Hero Paint persisted in localStorage');
     assert.equal(persisted.chillMode, true, 'Chill Mode toggle persisted in localStorage');
     assert.equal(persisted.bosses, 5, 'Earned boss trophies persisted in localStorage');
     assert.equal(persisted.stickers, 5, 'Earned milestone stickers persisted in localStorage');
@@ -1276,9 +1317,171 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'weather-space-or-rink-1340x800.png') });
     }
 
+    console.log('5c. Verifying v13 Silly Honk / Dance Emote, Interactive Realm Critters & Wheels Painted Trucks / Traffic Light...');
+    // Deterministic Coral Reef Honk + Waving Crab proof (isolated from random spawns & pet nibbles!)
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('adventure');
+      api.start('adventure');
+      api.setStage(6); // Coral Reef Clownfish!
+      api.setHat('crown');
+      api.setAccessory('none');
+      api.setPet('none'); // isolate from pet nibbles
+      api.setPaint('rainbow');
+      api.state.score = 2480;
+      api.state.specials = [];
+      api.state.gimmicks = [];
+      api.state.activeEvent = null;
+      api.state.encounter = null;
+      api.state.boss = null;
+      api.state.evolutionBannerTimer = 0;
+      api.state.treasureUnlockPop = null;
+      api.state.realmTransition = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.input.pointerActive = false;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.52;
+      api.state.player.x = cx - 80;
+      api.state.player.y = cy + 35;
+      api.state.player.facing = 1;
+      // Keep scenic background reef fish well outside a 260px safe bubble around hero so zero collisions can occur!
+      api.state.entities = api.state.entities.filter((e) => Math.hypot(e.x - api.state.player.x, e.y - api.state.player.y) > 260);
+      // Place waving crab clearly in scenic foreground-right of hero!
+      if (api.state.critters && api.state.critters.length > 0) {
+        api.state.critters[0].x = cx + 190;
+        api.state.critters[0].y = cy + 68;
+        api.state.critters[0].cheerTimer = 0;
+        api.state.critters[0].cooldown = 0;
+      }
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+    });
+    const reefEmoteCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      const sizeBefore = api.state.player.targetSize;
+      // Trigger via direct deterministic input flag (matching #btn-emote / Space / H)
+      api.state.input.emoteRequested = true;
+      api.step(1 / 60);
+      for (let i = 0; i < 12; i++) api.step(1 / 60);
+      return {
+        emoteActive: api.state.player.emoteTimer > 0.5,
+        hasNotes: api.state.particles.some((p) => p.kind === 'note'),
+        crabCheering: api.state.critters[0]?.cheerTimer > 1.0,
+        crabKind: api.state.critters[0]?.kind,
+        sizeUnchanged: api.state.player.targetSize === sizeBefore,
+        emoteBtnVisible: !document.getElementById('btn-emote').classList.contains('hidden'),
+      };
+    });
+    assert.equal(reefEmoteCheck.emoteActive, true, 'Silly Honk / Dance Emote activates in Coral Reef');
+    assert.equal(reefEmoteCheck.hasNotes, true, 'Silly Honk puffs visible musical notes');
+    assert.equal(reefEmoteCheck.crabCheering, true, 'Interactive Reef Waving Crab bounces & waves back when hero honks');
+    assert.equal(reefEmoteCheck.crabKind, 'waving_crab', 'Coral Reef critter is the shy waving crab');
+    assert.equal(reefEmoteCheck.sizeUnchanged, true, 'Honk & waving crab never shorten stage pacing');
+    assert.equal(reefEmoteCheck.emoteBtnVisible, true, 'Icon-only #btn-emote button visible in gameplay HUD');
+    await assertHudLayoutClean(page, '1340x800 honk critters reef');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'honk-critters-1340x800.png') });
+    }
+
+    // Verify desktop KeyH and Space trigger P1 Emote cleanly, and #btn-emote-p2 triggers P2 Emote in 2P Co-op!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.state.player.emoteTimer = 0;
+      api.state.player.emoteCooldown = 0;
+    });
+    await page.keyboard.press('KeyH');
+    await page.waitForTimeout(80);
+    const keyHActive = await page.evaluate(() => window.__CHOMP__.state.player.emoteTimer > 0);
+    assert.equal(keyHActive, true, 'Pressing H on desktop triggers Silly Honk / Dance Emote');
+
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.state.player.emoteTimer = 0;
+      api.state.player.emoteCooldown = 0;
+    });
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(80);
+    const spaceActive = await page.evaluate(() => window.__CHOMP__.state.player.emoteTimer > 0);
+    assert.equal(spaceActive, true, 'Pressing Space on desktop triggers Silly Honk / Dance Emote');
+
+    // Deterministic Wheels Roundabout proof: Interactive Traffic Light flashing GREEN + Painted 2P Trucks!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.setStage(27); // Firetruck-Garbage-Truck Mashup in Wheels Roundabout!
+      api.setHat('firefighter');
+      api.setAccessory('none');
+      api.setPet('none'); // deterministic isolation
+      api.setPaint('golden');
+      api.state.score = 19450;
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.activeEvent = null;
+      api.state.encounter = null;
+      api.state.boss = null;
+      api.state.evolutionBannerTimer = 0;
+      api.state.treasureUnlockPop = null;
+      api.state.realmTransition = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.52;
+      api.state.player.x = cx - 155;
+      api.state.player.y = cy + 65;
+      api.state.player.angle = -0.15;
+      api.state.player.facing = 1;
+      api.state.player2.x = cx + 155;
+      api.state.player2.y = cy - 55;
+      api.state.player2.angle = Math.PI + 0.15;
+      api.state.player2.facing = -1;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      // Trigger BOTH brothers honking so the Wheels Traffic Lights flash bright GREEN & raise checkered flags!
+      api.state.input.emoteRequested = true;
+      api.state.input2.emoteRequested = true;
+      for (let i = 0; i < 6; i++) api.step(1 / 60);
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+    });
+    const wheelsCritterCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      const lights = (api.state.critters || []).filter((c) => c.kind === 'traffic_light');
+      return {
+        lightCount: lights.length,
+        anyGreen: lights.some((c) => c.lightState === 'green' && c.cheerTimer > 1.0),
+        p1Emote: api.state.player.emoteTimer > 0.5,
+        p2Emote: api.state.player2.emoteTimer > 0.5,
+        paint: api.state.selectedPaint,
+        p2EmoteBtnVisible: !document.getElementById('btn-emote-p2').classList.contains('hidden'),
+      };
+    });
+    assert.ok(wheelsCritterCheck.lightCount >= 2, `Wheels Roundabout shows interactive Traffic Lights (${wheelsCritterCheck.lightCount})`);
+    assert.equal(wheelsCritterCheck.anyGreen, true, 'Wheels Traffic Light flashes bright GREEN with sparkle cheer');
+    assert.equal(wheelsCritterCheck.p1Emote, true, 'Wheels P1 painted truck performs Honk/Dance emote');
+    assert.equal(wheelsCritterCheck.p2Emote, true, 'Wheels P2 painted truck performs Honk/Dance emote');
+    assert.equal(wheelsCritterCheck.paint, 'golden', 'Painted trucks render with selected Golden Sparkle Hero Paint');
+    assert.equal(wheelsCritterCheck.p2EmoteBtnVisible, true, 'Co-op P2 Emote button visible cleanly beside P2 Dash');
+    await assertHudLayoutClean(page, '1340x800 wheels traffic light painted trucks');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'wheels-traffic-light-1340x800.png') });
+    }
+
     console.log('6. Verifying Micro Realm & 1-Player keyboard/mute controls...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
+      api.setMode('adventure');
+      api.start('adventure');
       api.setStage(5); // Pond Goldfish!
       for (let i = 0; i < 6; i++) api.step(1 / 60);
     });
@@ -1489,7 +1692,7 @@ async function main() {
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v12 (Prize Wheel + Tap-to-Warp Journey Map + Co-op Rainbow Team Wave + 60fps Polish) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v13 (Silly Honk Emote + Interactive Realm Critters + Hero Paint Shop + 60fps Polish) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();

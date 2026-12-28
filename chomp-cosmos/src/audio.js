@@ -875,6 +875,76 @@ export function createAudioEngine({ initialMusicMuted = false } = {}) {
           });
           break;
         }
+        case 'emote_honk': {
+          // Hilarious 10-realm Silly Honk / Dance Emote procedural SFX!
+          switch (realmId) {
+            case 'wheels':
+              // Classic Cartoon Monster Truck Double HONK-HONK!
+              playTone(349.23, { type: 'sawtooth', duration: 0.12, gain: 0.12, filterFreq: 1600 });
+              playTone(440.0,  { type: 'sawtooth', duration: 0.12, gain: 0.11, filterFreq: 1600 });
+              playTone(349.23, { type: 'sawtooth', duration: 0.18, gain: 0.13, delay: 0.15, filterFreq: 1650 });
+              playTone(440.0,  { type: 'sawtooth', duration: 0.18, gain: 0.12, delay: 0.15, filterFreq: 1650 });
+              break;
+            case 'reef':
+              // Bubbly Underwater Giggle-Pop Trio!
+              [420, 560, 740, 960].forEach((f, idx) => {
+                playTone(f, { type: 'sine', duration: 0.085, gain: 0.14, endFreq: f * 1.65, delay: idx * 0.055 });
+              });
+              break;
+            case 'kitchen':
+              // Funny Kitchen Sneeze-POP + Pan Ping!
+              playTone(360, { type: 'sine', duration: 0.09, gain: 0.13, endFreq: 720 });
+              playNoise({ duration: 0.16, gain: 0.16, filterType: 'bandpass', filterFreq: 2400, endFilterFreq: 800, delay: 0.08 });
+              playTone(880, { type: 'triangle', duration: 0.15, gain: 0.12, endFreq: 1320, delay: 0.12 });
+              break;
+            case 'cosmos':
+              // Adorable R2D2-Style Cosmic Beep-Boop-Bleep!
+              [783.99, 1174.66, 659.25, 1396.91].forEach((f, idx) => {
+                playTone(f, { type: 'sine', duration: 0.075, gain: 0.13, endFreq: f * (idx % 2 === 0 ? 1.25 : 0.8), delay: idx * 0.065 });
+              });
+              break;
+            case 'ice':
+              // Upbeat Hockey Arena Goal Horn + Rink Sparkle!
+              playTone(146.83, { type: 'sawtooth', duration: 0.28, gain: 0.11, filterFreq: 950 });
+              playTone(220.0,  { type: 'sawtooth', duration: 0.28, gain: 0.09, filterFreq: 1100 });
+              playTone(880.0,  { type: 'triangle', duration: 0.14, gain: 0.1, delay: 0.16 });
+              break;
+            case 'livingroom':
+              // Cheeky Silly Kazoo / Vacuum Toot!
+              playTone(220, { type: 'sawtooth', duration: 0.12, gain: 0.1, endFreq: 480, filterFreq: 1400 });
+              playTone(480, { type: 'triangle', duration: 0.15, gain: 0.12, endFreq: 260, delay: 0.11 });
+              break;
+            case 'world':
+              // Cheerful Globetrotting Whistle-Chime!
+              [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+                playTone(f, { type: 'triangle', duration: 0.11, gain: 0.13, delay: idx * 0.05 });
+              });
+              break;
+            case 'sky':
+              // Playful Slide-Whistle Cloud Toot!
+              playTone(440, { type: 'sine', duration: 0.14, gain: 0.14, endFreq: 1180 });
+              playTone(1180, { type: 'sine', duration: 0.14, gain: 0.12, endFreq: 660, delay: 0.13 });
+              break;
+            case 'micro':
+              // Squishy Dewdrop Bloop-Giggle!
+              playTone(280, { type: 'sine', duration: 0.1, gain: 0.15, endFreq: 860 });
+              playTone(460, { type: 'sine', duration: 0.1, gain: 0.14, endFreq: 1080, delay: 0.09 });
+              break;
+            case 'multiverse':
+            default:
+              // Wobbly Prismatic Party-Horn Boing!
+              playTone(260, { type: 'triangle', duration: 0.16, gain: 0.14, endFreq: 780 });
+              playTone(620, { type: 'sine', duration: 0.16, gain: 0.12, endFreq: 1320, delay: 0.08 });
+              break;
+          }
+          break;
+        }
+        case 'critter_cheer': {
+          // Cute tiny sparkle-cheer chirp when an interactive critter waves back!
+          playTone(659.25, { type: 'triangle', duration: 0.09, gain: 0.1, endFreq: 987.77 });
+          playTone(1046.5, { type: 'sine', duration: 0.12, gain: 0.09, endFreq: 1318.51, delay: 0.05 });
+          break;
+        }
         case 'heal': {
           playTone(523.25, { type: 'sine', duration: 0.15, gain: 0.14 });
           playTone(783.99, { type: 'sine', duration: 0.24, gain: 0.14, delay: 0.08 });
