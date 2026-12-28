@@ -22,6 +22,7 @@ import {
   launchBossRush,
   launchPartyGame,
   spawnSpecial,
+  spawnHiddenTreasure,
   spawnHelperBuddy,
   spawnBossEncounter,
 } from './sim.js';
@@ -46,6 +47,7 @@ import {
   hasMilestoneSticker,
   awardBossTrophy,
   awardMilestoneSticker,
+  rollTreasureReward,
 } from './cosmetics.js';
 import {
   getUiIconSvg,
@@ -64,6 +66,7 @@ const canvas = document.getElementById('game-canvas');
 const hudEl = document.getElementById('hud');
 const overlayTitle = document.getElementById('overlay-title');
 const overlayAtlas = document.getElementById('overlay-atlas');
+const overlayMap = document.getElementById('overlay-map');
 const overlayTrophy = document.getElementById('overlay-trophy');
 const overlaySnapshot = document.getElementById('overlay-snapshot');
 const overlayVictory = document.getElementById('overlay-victory');
@@ -81,6 +84,11 @@ const evoToastFrom = document.getElementById('evo-toast-from');
 const evoToastTo = document.getElementById('evo-toast-to');
 const evoToastArrow = document.getElementById('evo-toast-arrow');
 const evoToastNum = document.getElementById('evo-toast-num');
+const treasureUnlockToast = document.getElementById('treasure-unlock-toast');
+const treasureUnlockSrc = document.getElementById('treasure-unlock-src');
+const treasureUnlockArrow = document.getElementById('treasure-unlock-arrow');
+const treasureUnlockReward = document.getElementById('treasure-unlock-reward');
+const treasureUnlockStar = document.getElementById('treasure-unlock-star');
 
 const hudStageCur = document.getElementById('hud-stage-cur');
 const hudStageNum = document.getElementById('hud-stage-num');
@@ -158,6 +166,18 @@ const btnAtlasTitle = document.getElementById('btn-atlas-title');
 const btnToyboxTitle = document.getElementById('btn-toybox-title');
 const btnAtlasClose = document.getElementById('btn-atlas-close');
 const btnAtlasUnlock = document.getElementById('btn-atlas-unlock');
+const btnToyboxMap = document.getElementById('btn-toybox-map');
+const btnMapTitle = document.getElementById('btn-map-title');
+const btnMapClose = document.getElementById('btn-map-close');
+const btnMapToybox = document.getElementById('btn-map-toybox');
+const btnMapUnlock = document.getElementById('btn-map-unlock');
+const mapHdrIcon = document.getElementById('map-hdr-icon');
+const mapProgressNum = document.getElementById('map-progress-num');
+const mapCoopPill = document.getElementById('map-coop-pill');
+const mapCoopIcon = document.getElementById('map-coop-icon');
+const mapKeyIcon = document.getElementById('map-key-icon');
+const journeyMapSvg = document.getElementById('journey-map-svg');
+const journeyMapRealms = document.getElementById('journey-map-realms');
 const atlasKeyIcon = document.getElementById('atlas-key-icon');
 
 const btnHome = document.getElementById('btn-home');
@@ -183,6 +203,7 @@ const renderer = createRenderer(canvas);
 
 let selectedMode = 'adventure';
 let atlasOpen = false;
+let mapOpen = false;
 let trophyOpen = false;
 let snapshotOpen = false;
 let activeSnapshotInfo = null;
@@ -214,6 +235,15 @@ btnHomeTitle.innerHTML = getUiIconSvg('home');
 btnAtlas.innerHTML = getUiIconSvg('toybox');
 btnAtlasTitle.innerHTML = getUiIconSvg('toybox');
 btnToyboxTitle.innerHTML = getUiIconSvg('toybox');
+if (btnMapTitle) btnMapTitle.innerHTML = getUiIconSvg('journey_map');
+if (btnToyboxMap) btnToyboxMap.innerHTML = getUiIconSvg('journey_map');
+if (mapHdrIcon) mapHdrIcon.innerHTML = getUiIconSvg('journey_map');
+if (mapCoopIcon) mapCoopIcon.innerHTML = getUiIconSvg('mode_coop');
+if (mapKeyIcon) mapKeyIcon.innerHTML = getUiIconSvg('key');
+if (btnMapToybox) btnMapToybox.innerHTML = getUiIconSvg('toybox');
+if (btnMapClose) btnMapClose.innerHTML = getUiIconSvg('close');
+if (treasureUnlockArrow) treasureUnlockArrow.innerHTML = getUiIconSvg('arrow_right');
+if (treasureUnlockStar) treasureUnlockStar.innerHTML = getUiIconSvg('star');
 btnAtlasClose.innerHTML = getUiIconSvg('close');
 btnTrophyClose.innerHTML = getUiIconSvg('close');
 trophyTitleIcon.innerHTML = getUiIconSvg('trophy');
@@ -560,7 +590,9 @@ function renderTrophyRoom() {
 function openTrophyRoom() {
   audio.unlock();
   atlasOpen = false;
+  mapOpen = false;
   overlayAtlas.classList.add('hidden');
+  if (overlayMap) overlayMap.classList.add('hidden');
   trophyOpen = true;
   renderTrophyRoom();
   overlayTrophy.classList.remove('hidden');
@@ -815,8 +847,10 @@ function openAtlas(tabOverride = null) {
   }
   snapshotOpen = false;
   trophyOpen = false;
+  mapOpen = false;
   overlaySnapshot.classList.add('hidden');
   overlayTrophy.classList.add('hidden');
+  if (overlayMap) overlayMap.classList.add('hidden');
   atlasOpen = true;
   atlasRealmIdx = state.phase === 'playing' ? STAGES[state.stageIndex].realmIndex : 0;
   renderAtlas();
@@ -826,8 +860,209 @@ function openAtlas(tabOverride = null) {
 function closeAtlas() {
   atlasOpen = false;
   trophyOpen = false;
+  mapOpen = false;
   overlayAtlas.classList.add('hidden');
   overlayTrophy.classList.add('hidden');
+  if (overlayMap) overlayMap.classList.add('hidden');
+}
+
+function getJourneyCurrentStageIndex() {
+  if (state.phase === 'playing' || state.phase === 'victory') {
+    return Math.max(0, Math.min(STAGES.length - 1, state.stageIndex || 0));
+  }
+  return Math.max(0, Math.min(STAGES.length - 1, progress.maxStageReached || 0));
+}
+
+function renderJourneyMap() {
+  if (!journeyMapRealms || !journeyMapSvg) return;
+  const currentIdx = getJourneyCurrentStageIndex();
+  const currentRealmIdx = STAGES[currentIdx]?.realmIndex ?? 0;
+  const isCoopView = selectedMode === 'coop' || state.isCoop;
+
+  if (mapProgressNum) {
+    mapProgressNum.textContent = `${currentIdx + 1} / ${STAGES.length}`;
+  }
+  if (mapCoopPill) {
+    mapCoopPill.classList.toggle('hidden', !isCoopView);
+  }
+  if (btnMapUnlock) {
+    btnMapUnlock.classList.toggle('active', Boolean(progress.sandboxAllUnlocked));
+    btnMapUnlock.setAttribute('aria-pressed', String(Boolean(progress.sandboxAllUnlocked)));
+  }
+
+  // Draw glowing serpentine S-curve connecting all 10 realms (Row 1: 1→5, glowing right U-turn, Row 2: 6→10 right-to-left!)
+  const pathPoints = [
+    [95, 132], [290, 132], [485, 132], [680, 132], [875, 132],
+    [875, 372], [680, 372], [485, 372], [290, 372], [95, 372],
+  ];
+  const fullPathD = [
+    'M 95 132 L 948 132',
+    'C 992 132, 992 372, 948 372',
+    'L 95 372',
+  ].join(' ');
+
+  // Highlighted golden-cyan completed trail up to the active realm!
+  let progPathD = '';
+  if (currentRealmIdx <= 4) {
+    const endX = pathPoints[currentRealmIdx][0];
+    progPathD = `M 95 132 L ${endX} 132`;
+  } else {
+    const endX = pathPoints[currentRealmIdx][0];
+    progPathD = `M 95 132 L 948 132 C 992 132, 992 372, 948 372 L ${endX} 372`;
+  }
+
+  journeyMapSvg.innerHTML = `
+    <defs>
+      <linearGradient id="jmap_grad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#4ade80"/>
+        <stop offset="50%" stop-color="#fde047"/>
+        <stop offset="100%" stop-color="#38f8ff"/>
+      </linearGradient>
+    </defs>
+    <path d="${fullPathD}" fill="none" stroke="rgba(186, 230, 253, 0.34)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="${fullPathD}" fill="none" stroke="rgba(255, 255, 255, 0.52)" stroke-width="5" stroke-dasharray="14 14" stroke-linecap="round"/>
+    <path d="${progPathD}" fill="none" stroke="url(#jmap_grad)" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+  `;
+
+  // Serpentine visual order: Top row left-to-right (0..4), Bottom row right-to-left (9..5) so path flows naturally!
+  const visualOrder = [0, 1, 2, 3, 4, 9, 8, 7, 6, 5];
+  journeyMapRealms.innerHTML = visualOrder.map((rIdx) => {
+    const realm = REALMS[rIdx];
+    const realmStages = REALM_STAGES[rIdx] || [];
+    const isCurrentRealm = rIdx === currentRealmIdx;
+    const isCompletedRealm = rIdx < currentRealmIdx || (progress.maxStageReached >= (realmStages[realmStages.length - 1]?.index ?? 0));
+    const isFutureRealm = !isCurrentRealm && !isCompletedRealm && !progress.sandboxAllUnlocked;
+    const boss = REALM_BOSSES[rIdx];
+    const bossDefeated = boss ? hasBossTrophy(progress, boss.id) : false;
+    const reverseFlow = rIdx >= 5;
+
+    const nodesHtml = realmStages.map((st) => {
+      const unlocked = isStageUnlocked(st.index, progress);
+      const isCur = st.index === currentIdx;
+      const isDone = st.index < currentIdx;
+      const isFinale = st.index === STAGES.length - 1;
+
+      const markerHtml = isCur
+        ? `<span class="map-hero-marker" data-coop-marker="${String(isCoopView)}" aria-hidden="true">
+             <span class="map-marker-bubble p1">${makeStickerImg(st.index)}</span>
+             ${isCoopView ? `<span class="map-marker-bubble p2">${makeStickerImg(st.index)}</span>` : ''}
+             <span class="map-marker-pin"></span>
+           </span>`
+        : '';
+
+      const innerLabel = isFinale && !isCur
+        ? `<span class="map-finale-crown">${crownSvg}</span>`
+        : String(st.index + 1);
+
+      return `
+        <button
+          type="button"
+          class="map-stage-node${unlocked ? ' unlocked' : ' locked'}${isDone ? ' done' : ''}${isCur ? ' current' : ''}${isFinale ? ' finale' : ''}"
+          data-map-stage="${st.index}"
+          aria-disabled="${String(!unlocked)}"
+          aria-current="${isCur ? 'step' : 'false'}"
+          aria-label="Stage ${st.index + 1}"
+        >
+          ${markerHtml}
+          ${innerLabel}
+        </button>
+      `;
+    }).join('');
+
+    return `
+      <div
+        class="map-realm-island${isCurrentRealm ? ' current-realm' : ''}${isCompletedRealm ? ' completed-realm' : ''}${isFutureRealm ? ' future-realm' : ''}"
+        data-map-realm="${rIdx}"
+        style="--realm-bg: url('${realm.bgAsset}'); --realm-accent: ${realm.accent};"
+      >
+        <div class="map-realm-top">
+          <span class="map-realm-num">${rIdx + 1}</span>
+          <span class="map-realm-hero">${makeStickerImg(realm.iconStageIndex)}</span>
+          ${bossDefeated
+            ? `<span class="map-realm-trophy">${getUiIconSvg('trophy')}</span>`
+            : `<span class="map-realm-arrow" style="${reverseFlow ? 'transform: scaleX(-1);' : ''}">${getUiIconSvg('arrow_right')}</span>`
+          }
+        </div>
+        <div class="map-realm-nodes${reverseFlow ? ' reverse-flow' : ''}">
+          ${nodesHtml}
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  journeyMapRealms.querySelectorAll('[data-map-stage]').forEach((node) => {
+    node.addEventListener('click', () => {
+      audio.unlock();
+      const idx = Number(node.dataset.mapStage);
+      if (!isStageUnlocked(idx, progress)) {
+        if (btnMapUnlock) {
+          btnMapUnlock.classList.remove('nudge');
+          void btnMapUnlock.offsetWidth;
+          btnMapUnlock.classList.add('nudge');
+        }
+        audio.handleEvents([{ type: 'clam_boop', remaining: 1 }]);
+        return;
+      }
+      mapOpen = false;
+      atlasOpen = false;
+      snapshotOpen = false;
+      if (overlayMap) overlayMap.classList.add('hidden');
+      overlayAtlas.classList.add('hidden');
+      overlaySnapshot.classList.add('hidden');
+      if (state.phase !== 'playing') {
+        startGame(state, selectedMode);
+      }
+      setStageForTesting(state, idx);
+      lastHudStageIdx = -1;
+      syncOverlays();
+      syncHud();
+      audio.handleEvents([{ type: 'evolve', stageIndex: idx }]);
+    });
+  });
+}
+
+function openJourneyMap() {
+  audio.unlock();
+  atlasOpen = false;
+  trophyOpen = false;
+  snapshotOpen = false;
+  overlayAtlas.classList.add('hidden');
+  overlayTrophy.classList.add('hidden');
+  overlaySnapshot.classList.add('hidden');
+  mapOpen = true;
+  renderJourneyMap();
+  if (overlayMap) overlayMap.classList.remove('hidden');
+}
+
+function closeJourneyMap() {
+  mapOpen = false;
+  if (overlayMap) overlayMap.classList.add('hidden');
+}
+
+function syncTreasureUnlockToast() {
+  if (!treasureUnlockToast) return;
+  const pop = state.treasureUnlockPop;
+  if (pop && pop.timer > 0 && state.phase === 'playing') {
+    const key = `${pop.srcKind}:${pop.kind}:${pop.id}`;
+    if (treasureUnlockToast.dataset.rewardKey !== key) {
+      treasureUnlockToast.dataset.rewardKey = key;
+      if (treasureUnlockSrc) {
+        treasureUnlockSrc.innerHTML = pop.srcKind === 'surprise_egg'
+          ? getUiIconSvg('surprise_egg')
+          : getUiIconSvg('toybox');
+      }
+      if (treasureUnlockReward) {
+        if (pop.kind === 'hat') treasureUnlockReward.innerHTML = getHatSvg(pop.id);
+        else if (pop.kind === 'accessory') treasureUnlockReward.innerHTML = getAccessorySvg(pop.id);
+        else if (pop.kind === 'trail') treasureUnlockReward.innerHTML = getTrailSvg(pop.id);
+        else if (pop.kind === 'sticker') treasureUnlockReward.innerHTML = getStickerSvg(pop.id);
+        else treasureUnlockReward.innerHTML = getUiIconSvg('star');
+      }
+    }
+    treasureUnlockToast.classList.remove('hidden');
+  } else {
+    treasureUnlockToast.classList.add('hidden');
+  }
 }
 
 toyboxTabButtons.forEach((btn) => {
@@ -857,6 +1092,21 @@ btnAtlasTitle.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(
 btnToyboxTitle.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
 btnVictoryToybox.addEventListener('click', (e) => { e.stopPropagation(); openAtlas(); });
 btnAtlasClose.addEventListener('click', closeAtlas);
+if (btnMapTitle) btnMapTitle.addEventListener('click', (e) => { e.stopPropagation(); openJourneyMap(); });
+if (evoStrip) evoStrip.addEventListener('click', (e) => { e.stopPropagation(); openJourneyMap(); });
+if (btnToyboxMap) btnToyboxMap.addEventListener('click', (e) => { e.stopPropagation(); openJourneyMap(); });
+if (btnMapClose) btnMapClose.addEventListener('click', closeJourneyMap);
+if (btnMapToybox) btnMapToybox.addEventListener('click', (e) => { e.stopPropagation(); closeJourneyMap(); openAtlas(); });
+if (btnMapUnlock) {
+  btnMapUnlock.addEventListener('click', () => {
+    audio.unlock();
+    progress.sandboxAllUnlocked = !progress.sandboxAllUnlocked;
+    saveProgress(progress);
+    renderCosmeticPickers();
+    renderJourneyMap();
+    audio.handleEvents([{ type: 'clam_burst' }]);
+  });
+}
 btnTrophyTitle.addEventListener('click', (e) => { e.stopPropagation(); openTrophyRoom(); });
 btnTrophyClose.addEventListener('click', closeTrophyRoom);
 btnAtlasUnlock.addEventListener('click', () => {
@@ -865,6 +1115,7 @@ btnAtlasUnlock.addEventListener('click', () => {
   saveProgress(progress);
   renderCosmeticPickers();
   renderAtlas();
+  if (mapOpen) renderJourneyMap();
   audio.handleEvents([{ type: 'clam_burst' }]);
 });
 
@@ -941,11 +1192,13 @@ function beginPlay(modeOverride) {
     setSelectedMode(modeOverride);
   }
   atlasOpen = false;
+  mapOpen = false;
   trophyOpen = false;
   snapshotOpen = false;
   state.snapshotActive = false;
   activeSnapshotInfo = null;
   overlayAtlas.classList.add('hidden');
+  if (overlayMap) overlayMap.classList.add('hidden');
   overlayTrophy.classList.add('hidden');
   overlaySnapshot.classList.add('hidden');
   progress.gamesPlayed = (progress.gamesPlayed || 0) + 1;
@@ -1005,7 +1258,7 @@ function screenToWorld(clientX, clientY) {
 
 canvas.addEventListener('pointerdown', (e) => {
   audio.unlock();
-  if (state.phase !== 'playing' || atlasOpen || trophyOpen || snapshotOpen) return;
+  if (state.phase !== 'playing' || atlasOpen || mapOpen || trophyOpen || snapshotOpen) return;
 
   if (state.isCoop && state.player2) {
     if (e.pointerType === 'mouse') {
@@ -1062,7 +1315,7 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
-  if (state.phase !== 'playing' || atlasOpen || trophyOpen || snapshotOpen) return;
+  if (state.phase !== 'playing' || atlasOpen || mapOpen || trophyOpen || snapshotOpen) return;
   if (state.isCoop && state.player2) {
     if (e.pointerId === p2PointerId) {
       state.input2.pointerActive = true;
@@ -1160,6 +1413,10 @@ window.addEventListener('keydown', (e) => {
     closeVictorySnapshot();
     return;
   }
+  if (e.code === 'Escape' && mapOpen) {
+    closeJourneyMap();
+    return;
+  }
   if (e.code === 'Escape' && trophyOpen) {
     closeTrophyRoom();
     return;
@@ -1168,7 +1425,7 @@ window.addEventListener('keydown', (e) => {
     closeAtlas();
     return;
   }
-  if (state.phase === 'title' && !atlasOpen && !trophyOpen && !snapshotOpen && (e.code === 'Space' || e.code === 'Enter')) {
+  if (state.phase === 'title' && !atlasOpen && !mapOpen && !trophyOpen && !snapshotOpen && (e.code === 'Space' || e.code === 'Enter')) {
     beginPlay();
     return;
   }
@@ -1202,6 +1459,7 @@ function syncOverlays() {
   if (!isPlaying) {
     eventBanner.classList.add('hidden');
     evoToast.classList.add('hidden');
+    if (treasureUnlockToast) treasureUnlockToast.classList.add('hidden');
   }
   overlayTitle.classList.toggle('hidden', state.phase !== 'title');
   overlayVictory.classList.toggle('hidden', state.phase !== 'victory');
@@ -1375,6 +1633,7 @@ function syncHud() {
       lastEventCount = -1;
     }
   }
+  syncTreasureUnlockToast();
 }
 
 // Deterministic inspection API for automated E2E verification & proof captures
@@ -1411,6 +1670,8 @@ window.__CHOMP__ = {
   start: (mode) => beginPlay(mode),
   openAtlas,
   closeAtlas,
+  openJourneyMap,
+  closeJourneyMap,
   openTrophyRoom,
   closeTrophyRoom,
   openVictorySnapshot,
@@ -1531,6 +1792,7 @@ window.__CHOMP__ = {
     syncHud();
   },
   spawnSpecial: (type, x, y) => spawnSpecial(state, type, x, y),
+  spawnHiddenTreasure: (opts) => spawnHiddenTreasure(state, opts),
   spawnHelper: () => spawnHelperBuddy(state),
   spawnBoss: () => spawnBossEncounter(state),
   step: (dt) => {
@@ -1594,6 +1856,19 @@ function processTickEvents() {
       else if (ev.encounterKind === 'meteor_pinata' && awardMilestoneSticker(progress, 'meteor_pinata')) trophyChanged = true;
     } else if (ev.type === 'victory') {
       if (awardMilestoneSticker(progress, 'stage_56_finale')) trophyChanged = true;
+    } else if (ev.type === 'treasure_pop') {
+      const reward = rollTreasureReward(progress, state.rng, { forceReward: Boolean(state._forceTreasureReward) });
+      if (reward) {
+        trophyChanged = true;
+        state.treasureUnlockPop = {
+          kind: reward.kind,
+          id: reward.id,
+          srcKind: ev.kind || 'treasure_chest',
+          timer: 2.8,
+          maxTimer: 2.8,
+        };
+        audio.handleEvents([{ type: 'treasure_unlock', realmId: ev.realmId }]);
+      }
     }
   }
   if (trophyChanged) {
@@ -1622,11 +1897,12 @@ function frame(now) {
       mountTitleStickers();
       lastHudStageIdx = -1;
       if (atlasOpen) renderAtlas();
+      if (mapOpen) renderJourneyMap();
       if (state.phase === 'playing') syncHud();
     }
   }
 
-  if (!atlasOpen && !trophyOpen && !snapshotOpen) {
+  if (!atlasOpen && !mapOpen && !trophyOpen && !snapshotOpen) {
     stepSimulation(state, dt);
     audio.handleEvents(state.tickEvents);
     audio.updateMusic(state, dt);

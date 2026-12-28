@@ -199,9 +199,11 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     }
   }
 
-  // Fluttering Superhero Cape behind the hero(es) — works on BOTH P1 & P2 in 1P and 2P Co-op!
+  // Fluttering Superhero Cape or Sparkly Rainbow Wings behind the hero(es) — works on BOTH P1 & P2!
   if (accId === 'cape') {
     drawPlayerCapeBehind(ctx, visR, t, player, stage.isTopDown, isP2);
+  } else if (accId === 'wings') {
+    drawPlayerWingsBehind(ctx, visR, t, player, stage.isTopDown, isP2);
   }
 
   // Radial cosmic singularities (Black Hole)
@@ -605,6 +607,38 @@ function drawPlayerCapeBehind(ctx, visR, t, player, isTopDown, isP2 = false) {
   ctx.restore();
 }
 
+function drawPlayerWingsBehind(ctx, visR, t, player, isTopDown, isP2 = false) {
+  ctx.save();
+  const flap = Math.sin(t * 13 + (isP2 ? 1.5 : 0)) * 0.26;
+  if (isTopDown) {
+    ctx.rotate(player.angle || 0);
+  } else {
+    ctx.scale(player.facing < 0 ? -1 : 1, 1);
+  }
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(1, side);
+    ctx.rotate(-0.35 + flap);
+    const wg = ctx.createLinearGradient(0, -visR * 0.2, -visR * 1.5, -visR * 1.3);
+    wg.addColorStop(0, isP2 ? 'rgba(255, 121, 198, 0.92)' : 'rgba(56, 248, 255, 0.92)');
+    wg.addColorStop(0.55, 'rgba(192, 132, 252, 0.85)');
+    wg.addColorStop(1, 'rgba(253, 224, 71, 0.88)');
+    ctx.fillStyle = wg;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(2, visR * 0.065);
+    ctx.beginPath();
+    ctx.moveTo(-visR * 0.12, -visR * 0.25);
+    ctx.bezierCurveTo(-visR * 0.65, -visR * 1.48, -visR * 1.65, -visR * 1.15, -visR * 1.42, -visR * 0.35);
+    ctx.bezierCurveTo(-visR * 1.12, -visR * 0.08, -visR * 0.55, -visR * 0.1, -visR * 0.12, -visR * 0.25);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    drawStarShape(ctx, -visR * 0.86, -visR * 0.72, Math.max(5, visR * 0.18), '#fffbeb');
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 function drawPlayerAccessoryFront(ctx, accId, visR, t, facing = 1, isRadial = false) {
   ctx.save();
   if (accId === 'shades') {
@@ -842,9 +876,11 @@ export function drawVictorySnapshot(ctx, w, h, state, snapshotInfo = {}, t = 0) 
       ctx.stroke();
     }
 
-    // Fluttering Superhero Cape BEHIND hero!
+    // Fluttering Superhero Cape or Sparkly Wings BEHIND hero!
     if (accId === 'cape') {
       drawPlayerCapeBehind(ctx, heroR, t, { facing: pose.facing, vx: pose.facing * 240, vy: 0, angle: pose.facing > 0 ? 0 : Math.PI }, false, pose.isP2);
+    } else if (accId === 'wings') {
+      drawPlayerWingsBehind(ctx, heroR, t, { facing: pose.facing, vx: pose.facing * 240, vy: 0, angle: pose.facing > 0 ? 0 : Math.PI }, false, pose.isP2);
     }
 
     // Hero body (illustrated Pixar WebP or procedural!)
@@ -1048,9 +1084,11 @@ export function drawDressUpPreview(ctx, w, h, hatId = 'crown', accId = 'none', t
     ctx.arc(0, 0, r * 1.36, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Fluttering cape behind!
+    // Fluttering cape or sparkly wings behind!
     if (accId === 'cape') {
       drawPlayerCapeBehind(ctx, r, t, { facing: b.facing, vx: b.facing * 200, vy: 0 }, false, b.isP2);
+    } else if (accId === 'wings') {
+      drawPlayerWingsBehind(ctx, r, t, { facing: b.facing, vx: b.facing * 200, vy: 0 }, false, b.isP2);
     }
 
     // Cute Pixar clownfish / buddy fish body!
@@ -1617,6 +1655,45 @@ function drawPlayerHat(ctx, hatId, s, t) {
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
     ctx.beginPath();
     ctx.ellipse(-s * 0.28, -s * 0.48, s * 0.22, s * 0.1, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (hatId === 'dino') {
+    // Adorable Silly Green T-Rex Dino Hood with sunny yellow ridge spikes!
+    ctx.fillStyle = '#fde047';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.5, s * 0.065);
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.65, -s * 0.12);
+    ctx.lineTo(-s * 0.92, -s * 0.56);
+    ctx.lineTo(-s * 0.44, -s * 0.42);
+    ctx.lineTo(-s * 0.36, -s * 0.96);
+    ctx.lineTo(0, -s * 0.56);
+    ctx.lineTo(s * 0.28, -s * 0.92);
+    ctx.lineTo(s * 0.46, -s * 0.42);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    const dg = ctx.createLinearGradient(-s * 0.6, -s * 0.7, s * 0.6, s * 0.2);
+    dg.addColorStop(0, '#4ade80');
+    dg.addColorStop(1, '#16a34a');
+    ctx.fillStyle = dg;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = Math.max(1.8, s * 0.075);
+    ctx.beginPath();
+    ctx.arc(0, s * 0.14, s * 0.72, Math.PI, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cute goofy dino eyes on the hood!
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(s * 0.24, -s * 0.26, s * 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(s * 0.3, -s * 0.26, s * 0.1, 0, Math.PI * 2);
     ctx.fill();
   } else if (hatId === 'halo') {
     const hover = Math.sin(t * 4.5) * s * 0.1;
@@ -3761,6 +3838,131 @@ export function drawSpecialItem(ctx, sp, t) {
     for (let h = 0; h < sp.hp; h++) {
       drawStarShape(ctx, (h - (sp.hp - 1) * 0.5) * 18, -r * 1.22, 7.5, '#ffe66d');
     }
+    // Orbiting golden shimmer glints so hidden treasure chests beckon warmly!
+    for (let k = 0; k < 3; k++) {
+      const a = t * 2.6 + (k * Math.PI * 2) / 3;
+      drawStarShape(ctx, Math.cos(a) * r * 1.38, Math.sin(a) * r * 0.95 - r * 0.1, 6.2, k % 2 === 0 ? '#fffbeb' : '#fde047');
+    }
+  } else if (sp.type === 'surprise_egg') {
+    // Glossy Realm-Themed Surprise Egg with playful wobble, painted patterns & sparkle halo!
+    const EGG_PALETTES = {
+      micro:      { base: '#2dd4bf', shade: '#0f766e', stripe: '#fde047', dots: '#ffffff' },
+      reef:       { base: '#38bdf8', shade: '#0369a1', stripe: '#ff9642', dots: '#fef08a' },
+      livingroom: { base: '#fbbf24', shade: '#b45309', stripe: '#f472b6', dots: '#38f8ff' },
+      ice:        { base: '#7dd3fc', shade: '#0284c7', stripe: '#ffffff', dots: '#e0f2fe' },
+      wheels:     { base: '#ef4444', shade: '#991b1b', stripe: '#fde047', dots: '#ffffff' },
+      kitchen:    { base: '#f472b6', shade: '#be185d', stripe: '#fde047', dots: '#7bf1a8' },
+      world:      { base: '#34d399', shade: '#047857', stripe: '#fde047', dots: '#38bdf8' },
+      sky:        { base: '#fb923c', shade: '#c2410c', stripe: '#fef08a', dots: '#7dd3fc' },
+      cosmos:     { base: '#a855f7', shade: '#4c1d95', stripe: '#38f8ff', dots: '#fde047' },
+      multiverse: { base: '#ec4899', shade: '#701a75', stripe: '#fde047', dots: '#38f8ff' },
+    };
+    const pal = EGG_PALETTES[sp.realmId] || EGG_PALETTES.reef;
+    const hop = Math.abs(Math.sin(t * 4.2 + sp.phase));
+    const wob = Math.sin(t * 7.5 + sp.phase) * 0.14;
+    ctx.translate(0, -hop * 6);
+    ctx.rotate(wob);
+
+    // Soft glowing treasure halo
+    const glow = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.9);
+    glow.addColorStop(0, 'rgba(255, 236, 130, 0.85)');
+    glow.addColorStop(0.55, 'rgba(255, 121, 198, 0.34)');
+    glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2); ctx.fill();
+
+    // Soft ground shadow
+    ctx.fillStyle = 'rgba(12, 18, 36, 0.28)';
+    ctx.beginPath(); ctx.ellipse(0, r * 0.92 + hop * 4, r * 0.72, r * 0.24, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Glossy 3D oval egg shell silhouette
+    const eg = ctx.createRadialGradient(-r * 0.28, -r * 0.36, r * 0.12, 0, 0, r * 1.18);
+    eg.addColorStop(0, '#fffbeb');
+    eg.addColorStop(0.32, pal.base);
+    eg.addColorStop(1, pal.shade);
+    ctx.fillStyle = eg;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 3.6;
+    ctx.beginPath();
+    ctx.moveTo(0, -r * 1.02);
+    ctx.bezierCurveTo(r * 0.72, -r * 0.98, r * 0.95, -r * 0.05, r * 0.82, r * 0.56);
+    ctx.bezierCurveTo(r * 0.68, r * 1.02, -r * 0.68, r * 1.02, -r * 0.82, r * 0.56);
+    ctx.bezierCurveTo(-r * 0.95, -r * 0.05, -r * 0.72, -r * 0.98, 0, -r * 1.02);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Cheerful zigzag ribbon band across the middle
+    ctx.strokeStyle = pal.stripe;
+    ctx.lineWidth = 4.2;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.74, r * 0.08);
+    ctx.lineTo(-r * 0.44, -r * 0.16);
+    ctx.lineTo(-r * 0.15, r * 0.14);
+    ctx.lineTo(r * 0.15, -r * 0.16);
+    ctx.lineTo(r * 0.44, r * 0.14);
+    ctx.lineTo(r * 0.74, -r * 0.08);
+    ctx.stroke();
+
+    // Painted polka dots & specular candy highlight!
+    ctx.fillStyle = pal.dots;
+    for (const [dx, dy, dr] of [[-0.32, -0.46, 0.12], [0.3, -0.42, 0.11], [-0.36, 0.52, 0.12], [0.34, 0.48, 0.13], [0, 0.62, 0.1]]) {
+      ctx.beginPath(); ctx.arc(dx * r, dy * r, dr * r, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath(); ctx.ellipse(-r * 0.28, -r * 0.52, r * 0.14, r * 0.28, -0.35, 0, Math.PI * 2); ctx.fill();
+
+    // Orbiting surprise sparkles!
+    for (let k = 0; k < 3; k++) {
+      const a = t * 3.1 + (k * Math.PI * 2) / 3;
+      drawStarShape(ctx, Math.cos(a) * r * 1.32, Math.sin(a) * r * 1.15, 6.8, k === 0 ? '#fde047' : k === 1 ? '#38f8ff' : '#ff79c6');
+    }
+  } else if (sp.type === 'treasure_snack') {
+    // Joyful bite-sized snacks showered from Treasure Chests & Surprise Eggs!
+    const bob = Math.sin(t * 7 + sp.phase) * 0.14;
+    ctx.rotate(bob);
+    const glowCol = sp.snackKind === 'cupcake' ? 'rgba(255, 121, 198, 0.65)' : sp.snackKind === 'gem_candy' ? 'rgba(56, 248, 255, 0.68)' : 'rgba(253, 224, 71, 0.72)';
+    const g = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.45);
+    g.addColorStop(0, glowCol); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
+
+    if (sp.snackKind === 'cupcake') {
+      // Frosted sprinkle mini-cupcake!
+      ctx.fillStyle = '#f59e0b'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(-r * 0.58, r * 0.12); ctx.lineTo(-r * 0.42, r * 0.76); ctx.lineTo(r * 0.42, r * 0.76); ctx.lineTo(r * 0.58, r * 0.12); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ff79c6';
+      ctx.beginPath(); ctx.arc(0, r * 0.05, r * 0.66, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fde047'; ctx.beginPath(); ctx.arc(-r * 0.22, -r * 0.22, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#38f8ff'; ctx.beginPath(); ctx.arc(r * 0.24, -r * 0.16, r * 0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0, -r * 0.62, r * 0.2, 0, Math.PI * 2); ctx.fill();
+    } else if (sp.snackKind === 'gem_candy') {
+      // Gleaming turquoise diamond gem-candy!
+      ctx.fillStyle = '#38f8ff'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.84); ctx.lineTo(r * 0.78, 0); ctx.lineTo(0, r * 0.84); ctx.lineTo(-r * 0.78, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.beginPath(); ctx.moveTo(0, -r * 0.52); ctx.lineTo(r * 0.34, 0); ctx.lineTo(0, r * 0.18); ctx.lineTo(-r * 0.34, 0); ctx.closePath(); ctx.fill();
+    } else if (sp.snackKind === 'rainbow_berry') {
+      // Sweet glowing ruby star-berry!
+      ctx.fillStyle = '#ff4d6d'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, r * 0.1, r * 0.68, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath(); ctx.ellipse(-r * 0.26, -r * 0.56, r * 0.28, r * 0.14, -0.4, 0, Math.PI * 2); ctx.ellipse(r * 0.26, -r * 0.56, r * 0.28, r * 0.14, 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath(); ctx.arc(-r * 0.22, r * 0.12, r * 0.1, 0, Math.PI * 2); ctx.arc(r * 0.22, r * 0.2, r * 0.1, 0, Math.PI * 2); ctx.arc(0, -r * 0.1, r * 0.1, 0, Math.PI * 2); ctx.fill();
+    } else if (sp.snackKind === 'golden_cracker') {
+      // Cute golden fish-cracker treat!
+      ctx.fillStyle = '#fbbf24'; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(-r * 0.42, 0); ctx.lineTo(-r * 0.86, -r * 0.44); ctx.lineTo(-r * 0.86, r * 0.44); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(r * 0.14, 0, r * 0.66, r * 0.44, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#78350f'; ctx.beginPath(); ctx.arc(r * 0.44, -r * 0.08, r * 0.1, 0, Math.PI * 2); ctx.fill();
+    } else {
+      // Golden glazed star-cookie!
+      drawStarShape(ctx, 0, 0, r * 0.88, '#fde047');
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.32, 0, Math.PI * 2); ctx.stroke();
+    }
   } else if (sp.type === 'treasure_clam') {
     const bounce = sp.hitCooldown > 0 ? 1.2 : 1;
     ctx.scale(bounce, 2 - bounce);
@@ -4587,4 +4789,114 @@ function clamp(v, lo, hi) {
 
 function clampAngle(a) {
   return Math.max(-0.55, Math.min(0.55, a));
+}
+
+/**
+ * Draw joyful open-chest lid-pop & cracked-surprise-egg shell-burst animations!
+ * Pure lightweight Canvas 2D — zero allocations per frame.
+ */
+export function drawTreasureBursts(ctx, state, t) {
+  if (!Array.isArray(state.treasureBursts) || state.treasureBursts.length === 0) return;
+
+  for (const b of state.treasureBursts) {
+    const p = 1 - b.life / Math.max(0.01, b.maxLife);
+    const alpha = Math.min(1, b.life * 2.2);
+    const r = 40;
+    ctx.save();
+    ctx.translate(b.x, b.y);
+    ctx.globalAlpha = alpha;
+
+    // Radiant celebratory sunburst rays pouring upward from the popped chest / egg!
+    const rayCount = 8;
+    ctx.fillStyle = b.kind === 'treasure_chest' ? 'rgba(253, 224, 71, 0.36)' : 'rgba(255, 121, 198, 0.34)';
+    ctx.beginPath();
+    for (let i = 0; i < rayCount; i++) {
+      const a = -Math.PI + ((i + 0.5) / rayCount) * Math.PI + Math.sin(t * 4 + i) * 0.06;
+      const len = 72 + p * 85;
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a - 0.09) * len, Math.sin(a - 0.09) * len);
+      ctx.lineTo(Math.cos(a + 0.09) * len, Math.sin(a + 0.09) * len);
+      ctx.closePath();
+    }
+    ctx.fill();
+
+    if (b.kind === 'treasure_chest') {
+      // Open Golden Treasure Chest base brimming with coins & flung-back lid!
+      ctx.fillStyle = '#92400e';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.9, -r * 0.05, r * 1.8, r * 0.85, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing golden pile inside the chest
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.ellipse(0, -r * 0.06, r * 0.78, r * 0.28, 0, Math.PI, 0);
+      ctx.fill();
+
+      // Lid popped dramatically backward!
+      const lidKick = Math.min(1, p * 3.4);
+      ctx.save();
+      ctx.translate(-r * 0.85, -r * 0.05);
+      ctx.rotate(-0.95 - lidKick * 0.55);
+      ctx.fillStyle = '#b45309';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.ellipse(r * 0.85, 0, r * 0.9, r * 0.45, 0, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // Cracked Surprise Egg top & bottom shell halves popping joyfully apart!
+      const split = Math.min(1, p * 2.8);
+      // Bottom shell cup
+      ctx.save();
+      ctx.translate(0, split * 14);
+      ctx.rotate(split * 0.14);
+      ctx.fillStyle = '#f472b6';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.78, 0);
+      ctx.lineTo(-r * 0.42, -r * 0.2);
+      ctx.lineTo(0, r * 0.12);
+      ctx.lineTo(r * 0.42, -r * 0.2);
+      ctx.lineTo(r * 0.78, 0);
+      ctx.bezierCurveTo(r * 0.72, r * 0.88, -r * 0.72, r * 0.88, -r * 0.78, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Top shell cap flying up-left!
+      ctx.save();
+      ctx.translate(-split * 26, -split * 46);
+      ctx.rotate(-split * 0.65);
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.72, 0);
+      ctx.bezierCurveTo(-r * 0.62, -r * 0.96, r * 0.62, -r * 0.96, r * 0.72, 0);
+      ctx.lineTo(r * 0.36, -r * 0.16);
+      ctx.lineTo(0, r * 0.14);
+      ctx.lineTo(-r * 0.36, -r * 0.16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Sparkling gems & stars leaping out of the burst!
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI * 0.88 + (k / 4) * Math.PI * 0.76;
+      const d = 26 + p * 84;
+      drawStarShape(ctx, Math.cos(a) * d, Math.sin(a) * d - 10, 8.5 - p * 3, k % 2 === 0 ? '#fde047' : '#38f8ff');
+    }
+    ctx.restore();
+  }
 }

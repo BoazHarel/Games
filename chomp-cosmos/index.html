@@ -69,6 +69,14 @@
     <span id="evo-toast-num" class="toast-num">2/56</span>
   </div>
 
+  <!-- Hidden Treasure Chest / Surprise Egg Unlock Celebration Pop (Icon-Only, Non-Blocking) -->
+  <div id="treasure-unlock-toast" class="treasure-unlock-toast hidden" aria-hidden="true">
+    <span id="treasure-unlock-src" class="treasure-toast-icon"></span>
+    <span id="treasure-unlock-arrow" class="toast-arrow"></span>
+    <span id="treasure-unlock-reward" class="treasure-toast-reward"></span>
+    <span id="treasure-unlock-star" class="treasure-toast-star"></span>
+  </div>
+
   <!-- Bottom-Left Co-op Player 2 Turbo Dash Button (Only visible in 2-Player Co-op!) -->
   <button id="btn-dash-p2" class="dash-btn dash-btn-p2 hidden" type="button" aria-label="Player 2 Turbo Dash">
     <span id="dash-icon-p2" class="dash-icon"></span>
@@ -86,6 +94,7 @@
     <div class="title-top-bar">
       <a id="btn-home-title" class="icon-btn" href="../index.html" aria-label="Games Hub"></a>
       <div class="title-top-right">
+        <button id="btn-map-title" class="icon-btn icon-btn-map" type="button" aria-label="56-Stage Journey Map"></button>
         <button id="btn-trophy-title" class="icon-btn icon-btn-trophy" type="button" aria-label="Sticker and Trophy Room">
           <span id="trophy-title-icon" class="trophy-btn-svg"></span>
           <span id="trophy-title-badge" class="trophy-btn-badge">0</span>
@@ -155,6 +164,7 @@
           </button>
         </div>
         <div class="atlas-header-actions">
+          <button id="btn-toybox-map" class="icon-btn icon-btn-map" type="button" aria-label="56-Stage Journey Map"></button>
           <button id="btn-atlas-unlock" class="atlas-key-pill" type="button" aria-label="Unlock all 56 stages Toybox" aria-pressed="false">
             <span id="atlas-key-icon" class="atlas-key-icon"></span>
             <span class="atlas-key-num">56</span>
@@ -166,6 +176,36 @@
       <div id="atlas-stage-grid" class="atlas-stage-grid"></div>
       <div id="atlas-boss-grid" class="atlas-boss-grid hidden"></div>
       <div id="atlas-party-grid" class="atlas-party-grid hidden"></div>
+    </div>
+  </section>
+
+  <!-- 100% Icon-Only 56-Stage & 10-Realm Winding Journey Map Modal -->
+  <section id="overlay-map" class="overlay hidden" aria-label="56-Stage 10-Realm Journey Map">
+    <div class="map-card">
+      <div class="map-header">
+        <div class="map-counters">
+          <div class="map-counter-pill">
+            <span id="map-hdr-icon" class="map-hdr-icon"></span>
+            <span id="map-progress-num">1 / 56</span>
+          </div>
+          <div id="map-coop-pill" class="map-coop-pill hidden" aria-label="2-Player Brothers Shared Progress">
+            <span id="map-coop-icon" class="map-coop-icon"></span>
+          </div>
+        </div>
+        <div class="map-header-actions">
+          <button id="btn-map-unlock" class="atlas-key-pill" type="button" aria-label="Unlock all 56 stages" aria-pressed="false">
+            <span id="map-key-icon" class="atlas-key-icon"></span>
+            <span class="atlas-key-num">56</span>
+          </button>
+          <button id="btn-map-toybox" class="icon-btn" type="button" aria-label="Toybox"></button>
+          <button id="btn-map-close" class="icon-btn" type="button" aria-label="Close Journey Map"></button>
+        </div>
+      </div>
+
+      <div id="journey-map-board" class="journey-map-board" aria-label="Winding path through 10 realms and 56 stages">
+        <svg id="journey-map-svg" class="journey-map-svg" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <div id="journey-map-realms" class="journey-map-realms"></div>
+      </div>
     </div>
   </section>
 

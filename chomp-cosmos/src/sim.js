@@ -42,7 +42,24 @@ const PET_NIBBLE_SPECIALS = new Set([
   'golden_seasoning',
   'star_candy',
   'parade_duck',
+  'treasure_snack',
 ]);
+
+// Per-realm glossy painted palettes & patterns for Hidden Surprise Eggs!
+export const REALM_EGG_THEMES = {
+  micro:      { base: '#2dd4bf', shade: '#0f766e', stripe: '#fde047', dots: '#ffffff', glow: 'rgba(94, 242, 255, 0.72)', pattern: 'bubbles' },
+  reef:       { base: '#38bdf8', shade: '#0369a1', stripe: '#ff9642', dots: '#fef08a', glow: 'rgba(255, 214, 102, 0.78)', pattern: 'waves' },
+  livingroom: { base: '#fbbf24', shade: '#b45309', stripe: '#f472b6', dots: '#38f8ff', glow: 'rgba(253, 224, 71, 0.75)', pattern: 'zigzag' },
+  ice:        { base: '#7dd3fc', shade: '#0284c7', stripe: '#ffffff', dots: '#e0f2fe', glow: 'rgba(186, 230, 253, 0.80)', pattern: 'frost' },
+  wheels:     { base: '#ef4444', shade: '#991b1b', stripe: '#fde047', dots: '#ffffff', glow: 'rgba(251, 191, 36, 0.78)', pattern: 'stripes' },
+  kitchen:    { base: '#f472b6', shade: '#be185d', stripe: '#fde047', dots: '#7bf1a8', glow: 'rgba(255, 121, 198, 0.78)', pattern: 'sprinkles' },
+  world:      { base: '#34d399', shade: '#047857', stripe: '#fde047', dots: '#38bdf8', glow: 'rgba(52, 211, 153, 0.76)', pattern: 'waves' },
+  sky:        { base: '#fb923c', shade: '#c2410c', stripe: '#fef08a', dots: '#7dd3fc', glow: 'rgba(254, 240, 138, 0.80)', pattern: 'zigzag' },
+  cosmos:     { base: '#a855f7', shade: '#4c1d95', stripe: '#38f8ff', dots: '#fde047', glow: 'rgba(192, 132, 252, 0.82)', pattern: 'stars' },
+  multiverse: { base: '#ec4899', shade: '#701a75', stripe: '#fde047', dots: '#38f8ff', glow: 'rgba(255, 82, 217, 0.84)', pattern: 'stars' },
+};
+
+const TREASURE_SNACK_KINDS = ['cupcake', 'star_cookie', 'gem_candy', 'rainbow_berry', 'golden_cracker'];
 
 export function isInWheelsDrivingLane(state, x, y, pad = 0) {
   const cx = state.worldW * 0.5;
@@ -324,6 +341,12 @@ export function createInitialState({
     // Interactive realm gimmicks & world toys (per-realm!)
     gimmicks: [],
 
+    // Hidden Treasure Chests & Surprise Eggs (v11 — joyful snack showers & occasional unlocks, zero stage-pacing shortcut!)
+    hiddenTreasureCooldown: 11,
+    treasureOpenedCount: 0,
+    treasureBursts: [],
+    treasureUnlockPop: null, // { kind, id, timer, maxTimer }
+
     // Stage 56/56 Grand Finale fireworks state
     finaleFireworks: [],
     finaleFireworkTimer: 0,
@@ -424,6 +447,9 @@ export function setStageForTesting(state, stageIndex) {
   state.camera.zoomPulse = 0;
   state.entities = [];
   state.specials = [];
+  state.treasureBursts = [];
+  state.treasureUnlockPop = null;
+  state.hiddenTreasureCooldown = 9;
   state.boss = null;
   state.helper = null;
   state.discoTimer = 0;
@@ -972,51 +998,102 @@ export function spawnSpecial(state, type, x, y) {
   const isCometRing = type === 'comet_ring';
   const isSupernovaNode = type === 'supernova_node';
   const isChest = type === 'treasure_chest';
-  const isBonusPearl = type === 'bonus_pearl' || type === 'pinata_star' || type === 'rainbow_popsicle' || type === 'golden_seasoning' || type === 'star_candy';
-  const isSurpriseItem = type === 'mystery_box' || type === 'disco_ball' || type === 'parade_duck' || type === 'mega_chomp_orb';
+  const isSurpriseEgg = type === 'surprise_egg';
+  const isTreasureSnack = type === 'treasure_snack';
+  const isBonusPearl = type === 'bonus_pearl' || type === 'pinata_star' || type === 'rainbow_popsicle' || type === 'golden_seasoning' || type === 'star_candy' || isTreasureSnack;
+  const isSurpriseItem = type === 'mystery_box' || type === 'disco_ball' || type === 'parade_duck' || type === 'mega_chomp_orb' || isSurpriseEgg;
   const spec = {
     id: state.nextEntityId++,
-    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star' | 'mystery_box' | 'disco_ball' | 'parade_duck' | 'mega_chomp_orb' | 'rainbow_popsicle' | 'golden_seasoning' | 'star_candy'
+    type, // 'pearl_bubble' | 'rainbow_star' | 'treasure_clam' | 'treasure_chest' | 'surprise_egg' | 'treasure_snack' | 'vortex_portal' | 'frenzy_bubble' | 'comet_beacon' | 'comet_ring' | 'supernova_orb' | 'supernova_node' | 'helper_orb' | 'boss_crown' | 'bonus_pearl' | 'pinata_star' | 'mystery_box' | 'disco_ball' | 'parade_duck' | 'mega_chomp_orb' | 'rainbow_popsicle' | 'golden_seasoning' | 'star_candy'
     x: sx,
     y: sy,
-    vx: isCometRing ? -(240 + rng() * 90) : type === 'parade_duck' ? 195 : isSupernovaNode ? (rng() - 0.5) * 45 : isBonusPearl ? (rng() - 0.5) * 90 : (rng() - 0.5) * 58,
+    vx: isCometRing ? -(240 + rng() * 90) : type === 'parade_duck' ? 195 : isSupernovaNode ? (rng() - 0.5) * 45 : isSurpriseEgg ? 0 : isBonusPearl ? (rng() - 0.5) * 90 : (rng() - 0.5) * 58,
     vy: type === 'frenzy_bubble'
       ? -(85 + rng() * 75)
       : isCometRing
         ? (55 + rng() * 50)
         : type === 'parade_duck'
           ? 0
-          : isBonusPearl
-            ? -(35 + rng() * 45)
-            : isChest
-              ? 0
-              : (rng() - 0.5) * 38,
+          : isSurpriseEgg
+            ? 0
+            : isBonusPearl
+              ? -(35 + rng() * 45)
+              : isChest
+                ? 0
+                : (rng() - 0.5) * 38,
     radius: isChest
       ? 42
-      : type === 'mystery_box' || type === 'disco_ball' || type === 'mega_chomp_orb'
-        ? 36
-        : type === 'parade_duck'
-          ? 27
-          : type === 'treasure_clam'
+      : isSurpriseEgg
+        ? 38
+        : isTreasureSnack
+          ? 23
+          : type === 'mystery_box' || type === 'disco_ball' || type === 'mega_chomp_orb'
             ? 36
-            : isCometRing
-              ? 34
-              : isSupernovaNode
-                ? 26
-                : isBonusPearl
-                  ? 25
-                  : type === 'frenzy_bubble'
-                    ? (22 + rng() * 12)
-                    : 29,
+            : type === 'parade_duck'
+              ? 27
+              : type === 'treasure_clam'
+                ? 36
+                : isCometRing
+                  ? 34
+                  : isSupernovaNode
+                    ? 26
+                    : isBonusPearl
+                      ? 25
+                      : type === 'frenzy_bubble'
+                        ? (22 + rng() * 12)
+                        : 29,
     hp: (type === 'treasure_clam' || isChest) ? 3 : 1,
     hitCooldown: 0,
     phase: rng() * Math.PI * 2,
-    life: type === 'frenzy_bubble' ? 9 : isCometRing ? 8 : isSupernovaNode ? 10 : isBonusPearl ? 12 : isSurpriseItem ? 15 : 20,
+    life: type === 'frenzy_bubble' ? 9 : isCometRing ? 8 : isSupernovaNode ? 10 : isTreasureSnack ? 14 : isBonusPearl ? 12 : isSurpriseEgg ? 28 : isChest ? 28 : isSurpriseItem ? 15 : 20,
     hue: Math.floor(rng() * 360),
     isSpace: stage.isSpace,
+    realmId: stage.realmId || stage.biome || 'reef',
+    snackKind: isTreasureSnack ? TREASURE_SNACK_KINDS[Math.floor(rng() * TREASURE_SNACK_KINDS.length)] : null,
   };
   state.specials.push(spec);
   return spec;
+}
+
+/**
+ * Tuck a glowing Hidden Treasure Chest or Surprise Egg into a scenic spot in the active realm!
+ * Icon-only, optional, never blocks driving lanes or HUD, works identically in 1P and 2P Co-op.
+ */
+export function spawnHiddenTreasure(state, { kind = null, x = null, y = null } = {}) {
+  const rng = state.rng;
+  const stage = STAGES[state.stageIndex] || STAGES[0];
+  const realmId = stage.realmId || stage.biome || 'reef';
+  const chosenKind = (kind === 'treasure_chest' || kind === 'surprise_egg')
+    ? kind
+    : (rng() < 0.52 ? 'surprise_egg' : 'treasure_chest');
+
+  const isCompact = state.viewportHeight <= 460;
+  const topSafe = isCompact ? Math.max(210, state.worldH * 0.34) : Math.max(190, state.worldH * 0.22);
+  const botSafe = state.worldH - Math.max(120, state.worldH * 0.14);
+  const maxY = stage.biome === 'sky' && stage.hasWaterSurface
+    ? Math.max(topSafe + 70, state.worldH * stage.surfaceYRatio - 75)
+    : botSafe;
+
+  let tx = x;
+  let ty = y;
+  if (tx == null || ty == null) {
+    if (realmId === 'wheels') {
+      const q = placeInWheelsOuterQuadrant(state, null, null, rng, 46);
+      tx = x ?? q.x;
+      ty = y ?? clamp(q.y, topSafe, maxY);
+    } else {
+      // Tuck into an inviting scenic off-center nook (~260–440px away from player so kids spot the glow!)
+      const angle = rng() * Math.PI * 2;
+      const dist = (isCompact ? 220 : 280) + rng() * 150;
+      tx = x ?? clamp(state.player.x + Math.cos(angle) * dist, 130, state.worldW - 130);
+      ty = y ?? clamp(state.player.y + Math.sin(angle) * dist, topSafe, maxY);
+    }
+  }
+
+  const sp = spawnSpecial(state, chosenKind, tx, ty);
+  sp.isHiddenTreasure = true;
+  sp.realmId = realmId;
+  return sp;
 }
 
 export function spawnHelperBuddy(state) {
@@ -1478,8 +1555,11 @@ export function stepSimulation(state, rawDt) {
   // Update creatures & check eating/predator collisions
   stepCreatures(state, dt);
 
-  // Update specials (Pearls, Rainbow Stars, Treasure Chests/Clams, Comet Rings, Supernova Nodes)
+  // Update specials (Pearls, Rainbow Stars, Treasure Chests/Surprise Eggs/Clams, Comet Rings, Supernova Nodes)
   stepSpecials(state, dt);
+
+  // Occasionally tuck a glowing Hidden Treasure Chest or Surprise Egg into the active realm!
+  stepHiddenTreasure(state, dt);
 
   // Maintain healthy ecosystem density (lively on phone landscape & abundant on late cosmic / kitchen / micro / ice!)
   const isCompactView = state.viewportHeight <= 460;
@@ -1907,7 +1987,9 @@ function stepPetSidekicks(state, stage, dt) {
         const sx = sp.x;
         const sy = sp.y;
         state.specials.splice(bestSpecialIdx, 1);
-        applySpecialGrowth(state, 0.032, stage);
+        if (sp.type !== 'treasure_snack') {
+          applySpecialGrowth(state, 0.032, stage);
+        }
         state.score += 85;
         state.eatenCount++;
         state.combo++;
@@ -2950,8 +3032,14 @@ function stepSpecials(state, dt) {
     } else if (sp.type === 'parade_duck') {
       sp.x += sp.vx * dt;
       sp.y += Math.sin(sp.phase * 1.4) * 58 * dt;
-    } else if (sp.type === 'treasure_chest') {
-      sp.y += Math.sin(sp.phase * 0.6) * 8 * dt;
+    } else if (sp.type === 'treasure_chest' || sp.type === 'surprise_egg') {
+      sp.y += Math.sin(sp.phase * 0.65) * 8 * dt;
+    } else if (sp.type === 'treasure_snack') {
+      // Bouncy fountain deceleration so popped snacks fan out invitingly around the chest/egg!
+      sp.vx *= Math.pow(0.26, dt);
+      sp.vy *= Math.pow(0.26, dt);
+      sp.x += (sp.vx + Math.sin(sp.phase * 0.8) * 18) * dt;
+      sp.y += (sp.vy + Math.cos(sp.phase * 0.7) * 12) * dt;
     } else {
       sp.x += (sp.vx + Math.sin(sp.phase) * 24) * dt;
       sp.y += sp.vy * dt;
@@ -3098,6 +3186,29 @@ function stepSpecials(state, dt) {
           life: 0.55,
         });
         state.tickEvents.push({ type: 'bubble_pop', combo: state.activeEvent?.collected || 1, realmId: stage.realmId });
+      } else if (sp.type === 'treasure_snack') {
+        // Joyful popped snack from a Treasure Chest or Surprise Egg!
+        // Gives fun score, combo, happy eyes & sparkle crunch — ZERO stage-size boost so Boaz's longer pacing is preserved!
+        state.specials.splice(i, 1);
+        state.score += 85;
+        state.combo++;
+        state.comboTimer = 3.2;
+        hitter.chompTimer = 0.24;
+        hitter.joyTimer = 0.55;
+        const snackColor = sp.snackKind === 'cupcake' ? '#ff79c6' : sp.snackKind === 'gem_candy' ? '#38f8ff' : '#fde047';
+        const snackEmoji = sp.snackKind === 'cupcake' ? '🧁' : sp.snackKind === 'rainbow_berry' ? '🍓' : sp.snackKind === 'gem_candy' ? '💎' : '⭐';
+        spawnShockwave(state, sp.x, sp.y, 88, snackColor, 4);
+        emitParticles(state, sp.x, sp.y, 12, ['#fde047', '#ff79c6', '#38f8ff', '#7bf1a8', '#ffffff'], {
+          kind: 'star',
+          minSpeed: 70,
+          maxSpeed: 220,
+          life: 0.62,
+        });
+        addPopup(state, sp.x, sp.y - 20, snackEmoji, snackColor, 1.25);
+        state.tickEvents.push({ type: 'treasure_snack', snackKind: sp.snackKind, combo: state.combo, playerNum: hitter.playerNum || 1, realmId: stage.realmId });
+      } else if (sp.type === 'surprise_egg') {
+        state.specials.splice(i, 1);
+        popTreasureContainer(state, sp, hitter, stage);
       } else if ((sp.type === 'treasure_clam' || sp.type === 'treasure_chest') && sp.hitCooldown <= 0) {
         sp.hp--;
         sp.hitCooldown = 0.35;
@@ -3113,36 +3224,128 @@ function stepSpecials(state, dt) {
         if (sp.hp <= 0) {
           const isChest = sp.type === 'treasure_chest';
           state.specials.splice(i, 1);
-          state.camera.shake = 14;
-          state.camera.flash = 0.35;
-          state.camera.flashColor = '#ffd166';
-          state.score += isChest ? 350 : 200;
-          spawnShockwave(state, sp.x, sp.y, isChest ? 230 : 170, '#ffd166', 7);
-          emitParticles(state, sp.x, sp.y, isChest ? 34 : 20, ['#ffd166', '#fff7b0', '#ff9e00', '#38f8ff'], {
-            kind: isChest ? 'coin' : 'star',
-            minSpeed: 90,
-            maxSpeed: 340,
-            minR: 5,
-            maxR: 11,
-            life: 0.95,
-          });
-          const burstCount = isChest ? 12 : 10;
-          for (let k = 0; k < burstCount; k++) {
-            const a = (k / burstCount) * Math.PI * 2;
-            const c = spawnCreature(state, {
-              forcePrey: true,
-              x: clamp(sp.x + Math.cos(a) * 68, 60, state.worldW - 60),
-              y: clamp(sp.y + Math.sin(a) * 68, 60, state.worldH - 60),
+          if (isChest) {
+            popTreasureContainer(state, sp, hitter, stage);
+          } else {
+            state.camera.shake = 14;
+            state.camera.flash = 0.35;
+            state.camera.flashColor = '#ffd166';
+            state.score += 200;
+            spawnShockwave(state, sp.x, sp.y, 170, '#ffd166', 7);
+            emitParticles(state, sp.x, sp.y, 20, ['#ffd166', '#fff7b0', '#ff9e00', '#38f8ff'], {
+              kind: 'star',
+              minSpeed: 90,
+              maxSpeed: 340,
+              minR: 5,
+              maxR: 11,
+              life: 0.95,
             });
-            if (c) {
-              c.vx = Math.cos(a) * 145;
-              c.vy = Math.sin(a) * 145;
+            for (let k = 0; k < 10; k++) {
+              const a = (k / 10) * Math.PI * 2;
+              const c = spawnCreature(state, {
+                forcePrey: true,
+                x: clamp(sp.x + Math.cos(a) * 68, 60, state.worldW - 60),
+                y: clamp(sp.y + Math.sin(a) * 68, 60, state.worldH - 60),
+              });
+              if (c) {
+                c.vx = Math.cos(a) * 145;
+                c.vy = Math.sin(a) * 145;
+              }
             }
+            state.tickEvents.push({ type: 'clam_burst', isChest: false, realmId: stage.realmId });
           }
-          state.tickEvents.push({ type: 'clam_burst', isChest, realmId: stage.realmId });
         }
       }
     }
+  }
+}
+
+function popTreasureContainer(state, sp, hitter, stage) {
+  const isChest = sp.type === 'treasure_chest';
+  const realmId = sp.realmId || stage.realmId || 'reef';
+  state.treasureOpenedCount = (state.treasureOpenedCount || 0) + 1;
+  state.camera.shake = 14;
+  state.camera.flash = 0.36;
+  state.camera.flashColor = isChest ? '#ffd166' : '#ff79c6';
+  state.score += isChest ? 350 : 280;
+  hitter.chompTimer = 0.28;
+  hitter.joyTimer = 1.0;
+
+  // Record a joyful lid-open / shell-crack visual burst so kids watch the chest or egg pop open!
+  if (!Array.isArray(state.treasureBursts)) state.treasureBursts = [];
+  state.treasureBursts.push({
+    kind: sp.type,
+    x: sp.x,
+    y: sp.y,
+    realmId,
+    life: 1.35,
+    maxLife: 1.35,
+  });
+
+  spawnShockwave(state, sp.x, sp.y, isChest ? 235 : 210, isChest ? '#ffd166' : '#ff79c6', 7);
+  spawnShockwave(state, sp.x, sp.y, 145, '#38f8ff', 5);
+  emitParticles(state, sp.x, sp.y, 32, ['#ffd166', '#fff7b0', '#ff79c6', '#38f8ff', '#7bf1a8'], {
+    kind: isChest ? 'coin' : 'confetti',
+    minSpeed: 100,
+    maxSpeed: 340,
+    minR: 5,
+    maxR: 11,
+    life: 0.95,
+  });
+
+  // Shower 9 colorful bouncy treasure snacks (ZERO stage-evolution shortcut — pure joyful bonus snacks!)
+  const snackCount = isChest ? 10 : 8;
+  for (let k = 0; k < snackCount; k++) {
+    const a = (k / snackCount) * Math.PI * 2 + (state.rng() - 0.5) * 0.24;
+    const dist = 58 + (k % 2) * 32;
+    const snack = spawnSpecial(
+      state,
+      'treasure_snack',
+      clamp(sp.x + Math.cos(a) * dist, 64, state.worldW - 64),
+      clamp(sp.y + Math.sin(a) * dist, 88, state.worldH - 64)
+    );
+    snack.vx = Math.cos(a) * (175 + state.rng() * 95);
+    snack.vy = Math.sin(a) * (165 + state.rng() * 85) - 35;
+    snack.snackKind = TREASURE_SNACK_KINDS[k % TREASURE_SNACK_KINDS.length];
+  }
+
+  addPopup(state, sp.x, sp.y - 34, isChest ? '✨💎✨' : '🎉🥚✨', '#fde047', 1.45);
+  state.tickEvents.push({
+    type: 'treasure_pop',
+    kind: sp.type,
+    isChest,
+    x: sp.x,
+    y: sp.y,
+    playerNum: hitter.playerNum || 1,
+    realmId,
+  });
+  if (isChest) {
+    state.tickEvents.push({ type: 'clam_burst', isChest: true, realmId });
+  }
+}
+
+function stepHiddenTreasure(state, dt) {
+  if (Array.isArray(state.treasureBursts) && state.treasureBursts.length > 0) {
+    for (let i = state.treasureBursts.length - 1; i >= 0; i--) {
+      state.treasureBursts[i].life -= dt;
+      if (state.treasureBursts[i].life <= 0) state.treasureBursts.splice(i, 1);
+    }
+  }
+  if (state.treasureUnlockPop) {
+    state.treasureUnlockPop.timer -= dt;
+    if (state.treasureUnlockPop.timer <= 0) {
+      state.treasureUnlockPop = null;
+    }
+  }
+  if (state.phase !== 'playing') return;
+
+  const hasHidden = state.specials.some((sp) => sp.type === 'treasure_chest' || sp.type === 'surprise_egg');
+  if (hasHidden) return;
+
+  state.hiddenTreasureCooldown = (state.hiddenTreasureCooldown ?? 14) - dt;
+  if (state.hiddenTreasureCooldown <= 0) {
+    spawnHiddenTreasure(state);
+    state.hiddenTreasureCooldown = 17 + state.rng() * 9;
   }
 }
 
@@ -3299,20 +3502,26 @@ function stepAmbient(state, dt) {
     if (stage.isSpace) {
       b.x -= b.speed * 0.35 * dt;
       if (b.x < 0) b.x = state.worldW;
-    } else if (stage.ambientKind === 'snow' || stage.ambientKind === 'petals') {
-      b.y += b.speed * 0.85 * dt;
-      b.x += Math.sin(b.wobble) * 24 * dt;
-      if (b.y > state.worldH + 10) {
-        b.y = -10;
+    } else if (stage.ambientKind === 'snow' || stage.ambientKind === 'petals' || stage.ambientKind === 'leaves') {
+      b.y += b.speed * (stage.ambientKind === 'leaves' ? 0.68 : 0.85) * dt;
+      b.x += (Math.sin(b.wobble) * 28 + (stage.ambientKind === 'leaves' ? 16 : 0)) * dt;
+      if (b.y > state.worldH + 14) {
+        b.y = -14;
         b.x = state.rng() * state.worldW;
       }
-    } else if (stage.ambientKind === 'dust' || stage.ambientKind === 'sparks') {
-      b.x += Math.cos(b.wobble) * 18 * dt;
-      b.y -= b.speed * 0.32 * dt;
-      if (b.y < -10) {
-        b.y = state.worldH + 10;
+      if (b.x > state.worldW + 14) b.x = -14;
+      if (b.x < -14) b.x = state.worldW + 14;
+    } else if (stage.ambientKind === 'dust' || stage.ambientKind === 'sparks' || stage.ambientKind === 'feathers') {
+      b.x += (Math.cos(b.wobble) * 20 + (stage.ambientKind === 'feathers' ? 14 : 0)) * dt;
+      b.y += (stage.ambientKind === 'feathers' ? b.speed * 0.25 : -b.speed * 0.32) * dt;
+      if (b.y < -14) {
+        b.y = state.worldH + 14;
+        b.x = state.rng() * state.worldW;
+      } else if (b.y > state.worldH + 14) {
+        b.y = -14;
         b.x = state.rng() * state.worldW;
       }
+      if (b.x > state.worldW + 14) b.x = -14;
     } else {
       b.y -= b.speed * dt;
       b.x += Math.sin(b.wobble) * 14 * dt;

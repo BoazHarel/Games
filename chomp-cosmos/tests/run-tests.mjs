@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { REALMS, REALM_BOSSES, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
+import { REALMS, REALM_BOSSES, REALM_WEATHER_PROFILES, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
 import { SPRITE_KEYS, HERO_SPRITE_MAP, NPC_SPECIES_SPRITE_MAP } from '../src/sprite-art.js';
 import { createAudioEngine, REALM_SFX_PROFILES, REALM_MUSIC_THEMES } from '../src/audio.js';
 import {
@@ -31,6 +31,8 @@ import {
   stepSimulation,
   spawnCreature,
   spawnSpecial,
+  spawnHiddenTreasure,
+  REALM_EGG_THEMES,
   spawnHelperBuddy,
   spawnBossEncounter,
   launchBossRush,
@@ -71,6 +73,8 @@ import {
   hasMilestoneSticker,
   awardBossTrophy,
   awardMilestoneSticker,
+  awardDressUpUnlock,
+  rollTreasureReward,
 } from '../src/cosmetics.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -1281,4 +1285,129 @@ test('Chomp Cosmos v10: Wheels Roundabout keeps roadside buildings/helipads neat
   }
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v10 (56-stage + Pet Sidekicks + Chill Mode + 60fps Polish + Clean Roundabout) unit tests PASSED!`);
+test('Chomp Cosmos v11: Hidden Treasure Chests & Surprise Eggs shower snacks & unlock dress-ups/stickers without shortening stage pacing', () => {
+  const audio = createAudioEngine();
+
+  // 1. All 10 realms can tuck a hidden Treasure Chest or Surprise Egg safely!
+  const st = createInitialState({ mode: 'coop', seed: 1101 });
+  startGame(st, 'coop');
+  for (let r = 0; r < REALMS.length; r++) {
+    const realmId = REALMS[r].id;
+    assert.ok(REALM_EGG_THEMES[realmId], `Realm '${realmId}' has bespoke Surprise Egg palette`);
+    setStageForTesting(st, REALM_STAGES[r][0].index);
+    const hidden = spawnHiddenTreasure(st, { kind: r % 2 === 0 ? 'surprise_egg' : 'treasure_chest' });
+    assert.ok(hidden && hidden.isHiddenTreasure, `Realm '${realmId}' spawns hidden treasure cleanly`);
+    assert.ok(hidden.x >= 100 && hidden.x <= st.worldW - 100, `Hidden treasure x in bounds for '${realmId}'`);
+    if (realmId === 'wheels') {
+      assert.equal(isInWheelsDrivingLane(st, hidden.x, hidden.y, 0), false, 'Wheels hidden treasure stays clear of driving lanes');
+    }
+  }
+
+  // 2. Player 2 in Co-op pops a Surprise Egg on 1 bump -> snack shower + burst + ZERO stage-size boost!
+  setStageForTesting(st, 6); // Coral Reef
+  st.entities = [];
+  st.specials = [];
+  st.treasureBursts = [];
+  const sizeBeforeEgg = st.player.targetSize;
+  const egg = spawnHiddenTreasure(st, { kind: 'surprise_egg', x: st.player2.x + 2, y: st.player2.y });
+  assert.equal(egg.hp, 1, 'Surprise Egg pops joyfully on a single chomp/bump');
+  stepSimulation(st, 1 / 60);
+  assert.ok(st.tickEvents.some((e) => e.type === 'treasure_pop' && e.kind === 'surprise_egg' && e.playerNum === 2), 'Co-op P2 popping Surprise Egg emits treasure_pop');
+  assert.equal(st.player.targetSize, sizeBeforeEgg, 'Opening Surprise Egg must NOT shorten Boaz longer stage pacing');
+  assert.ok(st.treasureBursts.length >= 1 && st.treasureBursts[0].kind === 'surprise_egg', 'Cracked Surprise Egg shell burst queued');
+  const eggSnacks = st.specials.filter((sp) => sp.type === 'treasure_snack');
+  assert.ok(eggSnacks.length >= 8, `Surprise Egg showers >= 8 joyful snacks (got ${eggSnacks.length})`);
+  audio.handleEvents(st.tickEvents);
+
+  // Eating EVERY showered treasure snack adds joyful score & combo but ZERO stage-evolution shortcut!
+  const scoreBeforeSnacks = st.score;
+  for (const sn of eggSnacks) {
+    sn.x = st.player.x + 2;
+    sn.y = st.player.y;
+    stepSimulation(st, 1 / 60);
+  }
+  assert.ok(st.score > scoreBeforeSnacks + 400, 'Eating treasure snacks awards joyful score');
+  assert.equal(st.player.targetSize, sizeBeforeEgg, 'Eating showered treasure snacks must NOT shorten stage pacing');
+
+  // 3. Player 1 pops a Hidden Treasure Chest (3 boops) -> lid-open burst + 10 snacks + ZERO stage-size boost!
+  st.specials = [];
+  st.treasureBursts = [];
+  const chest = spawnHiddenTreasure(st, { kind: 'treasure_chest', x: st.player.x + 2, y: st.player.y });
+  assert.equal(chest.hp, 3, 'Treasure Chest takes 3 joyful boops');
+  for (let h = 0; h < 3; h++) {
+    chest.x = st.player.x + 2;
+    chest.y = st.player.y;
+    chest.hitCooldown = 0;
+    stepSimulation(st, 1 / 60);
+  }
+  assert.ok(st.tickEvents.some((e) => e.type === 'treasure_pop' && e.isChest), 'Treasure Chest emits treasure_pop');
+  assert.ok(st.treasureBursts.some((b) => b.kind === 'treasure_chest'), 'Treasure Chest lid-open burst queued');
+  assert.ok(st.specials.filter((sp) => sp.type === 'treasure_snack').length >= 10, 'Treasure Chest showers >= 10 joyful snacks');
+  assert.equal(st.player.targetSize, sizeBeforeEgg, 'Opening Treasure Chest must NOT shorten stage pacing');
+
+  // 4. Occasional sticker or silly dress-up unlock persists cleanly!
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+  const prog = createDefaultProgress();
+  assert.ok(HATS.some((h) => h.id === 'dino'), 'Silly Dino Hood hat registered');
+  assert.ok(ACCESSORIES.some((a) => a.id === 'wings'), 'Sparkly Rainbow Wings accessory registered');
+  assert.equal(isHatUnlocked('dino', prog), false, 'Dino Hood starts locked at stage 0');
+  assert.equal(isAccessoryUnlocked('wings', prog), false, 'Rainbow Wings start locked at stage 0');
+
+  const r1 = rollTreasureReward(prog, () => 0.1, { forceReward: true, storage: mockStorage });
+  assert.ok(r1 && ['hat', 'accessory', 'trail', 'sticker'].includes(r1.kind), 'rollTreasureReward grants a real dress-up or sticker');
+  awardDressUpUnlock(prog, 'hat', 'dino', mockStorage);
+  awardDressUpUnlock(prog, 'accessory', 'wings', mockStorage);
+  const reloaded = loadProgress(mockStorage);
+  assert.equal(isHatUnlocked('dino', reloaded), true, 'Treasure-unlocked Dino Hood persists in localStorage');
+  assert.equal(isAccessoryUnlocked('wings', reloaded), true, 'Treasure-unlocked Rainbow Wings persist in localStorage');
+  audio.handleEvents([{ type: 'treasure_unlock', realmId: 'reef' }]);
+});
+
+test('Chomp Cosmos v11: All 10 realms have bespoke ambient weather spectacles that never disrupt gameplay', () => {
+  assert.equal(Object.keys(REALM_WEATHER_PROFILES).length, 10, 'All 10 realms have dedicated weather profiles');
+  const seenIds = new Set();
+  for (const r of REALMS) {
+    const wp = REALM_WEATHER_PROFILES[r.id];
+    assert.ok(wp, `Weather profile exists for realm '${r.id}'`);
+    assert.ok(!seenIds.has(wp.id), `Realm '${r.id}' weather id '${wp.id}' is unique`);
+    seenIds.add(wp.id);
+    assert.ok(wp.count >= 20 && wp.count <= 48, `Realm '${r.id}' weather particle budget stays 60fps-friendly (${wp.count})`);
+    assert.ok(wp.maxAlpha > 0 && wp.maxAlpha <= 0.7, `Realm '${r.id}' weather alpha keeps foreground readable (${wp.maxAlpha})`);
+  }
+  assert.equal(REALM_WEATHER_PROFILES.reef.hasRays, true, 'Coral Reef features underwater light rays');
+  assert.equal(REALM_WEATHER_PROFILES.ice.id, 'rink_snow', 'Ice Rink features soft snow');
+  assert.equal(REALM_WEATHER_PROFILES.world.id, 'drifting_leaves', 'World Map features drifting leaves');
+  assert.equal(REALMS[6].ambientKind, 'leaves', 'World Map ambientKind set to leaves');
+  assert.equal(REALM_WEATHER_PROFILES.cosmos.hasShootingStars, true, 'Cosmos features shooting stars');
+  assert.equal(REALM_WEATHER_PROFILES.multiverse.hasShootingStars, true, 'Multiverse features shooting stars');
+
+  // Verify ambient stepping across all 10 realms keeps coordinates finite and never harms player hearts or size!
+  const st = createInitialState({ mode: 'adventure', seed: 1102 });
+  startGame(st, 'adventure');
+  for (let r = 0; r < REALMS.length; r++) {
+    setStageForTesting(st, REALM_STAGES[r][0].index);
+    st.entities = [];
+    st.specials = [];
+    const heartsBefore = st.player.hearts;
+    for (let i = 0; i < 20; i++) {
+      stepSimulation(st, 1 / 60);
+    }
+    assert.equal(st.player.hearts, heartsBefore, `Ambient weather in '${REALMS[r].id}' never damages player`);
+    for (const b of st.ambientBubbles) {
+      assert.ok(Number.isFinite(b.x) && Number.isFinite(b.y), `Ambient mote coordinates stay finite in '${REALMS[r].id}'`);
+    }
+  }
+});
+
+test('Chomp Cosmos v11: Icon-only 56-stage Journey Map and Treasure Unlock Toast markup stay zero-prose', () => {
+  const html = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+  for (const id of ['overlay-map', 'btn-map-title', 'btn-toybox-map', 'journey-map-svg', 'journey-map-realms', 'map-coop-pill', 'treasure-unlock-toast']) {
+    assert.match(html, new RegExp(`id="${id}"`), `index.html contains #${id}`);
+  }
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v11 (56-stage + Hidden Treasures & Eggs + Realm Weather + Icon-Only Journey Map) unit tests PASSED!`);

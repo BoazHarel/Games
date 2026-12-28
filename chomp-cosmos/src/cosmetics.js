@@ -17,6 +17,7 @@ export const HATS = [
   { id: 'party', unlockStage: 0 },
   { id: 'pirate', unlockStage: 0 },
   { id: 'astro', unlockStage: 12 },
+  { id: 'dino', unlockStage: 22 },
   { id: 'halo', unlockStage: 34 },
 ];
 
@@ -25,6 +26,7 @@ export const ACCESSORIES = [
   { id: 'cape', unlockStage: 0 },
   { id: 'shades', unlockStage: 0 },
   { id: 'bowtie', unlockStage: 0 },
+  { id: 'wings', unlockStage: 16 },
 ];
 
 export const TRAILS = [
@@ -68,6 +70,11 @@ export const MILESTONE_STICKERS = [
 
 const VALID_BOSS_IDS = new Set(BOSS_TROPHIES.map((b) => b.id));
 const VALID_STICKER_IDS = new Set(MILESTONE_STICKERS.map((s) => s.id));
+const VALID_DRESSUP_KEYS = new Set([
+  ...HATS.filter((h) => h.id !== 'none').map((h) => `hat:${h.id}`),
+  ...ACCESSORIES.filter((a) => a.id !== 'none').map((a) => `accessory:${a.id}`),
+  ...TRAILS.map((t) => `trail:${t.id}`),
+]);
 
 export function createDefaultProgress() {
   return {
@@ -83,6 +90,7 @@ export function createDefaultProgress() {
     musicMuted: false,
     bossesDefeated: [],
     stickersEarned: [],
+    unlockedDressUps: [],
   };
 }
 
@@ -103,6 +111,7 @@ export function isHatUnlocked(hatId, progress) {
   if (progress?.sandboxAllUnlocked) return true;
   const item = HATS.find((h) => h.id === hatId);
   if (!item) return false;
+  if (Array.isArray(progress?.unlockedDressUps) && progress.unlockedDressUps.includes(`hat:${hatId}`)) return true;
   return (progress?.maxStageReached ?? 0) >= item.unlockStage;
 }
 
@@ -110,6 +119,7 @@ export function isAccessoryUnlocked(accId, progress) {
   if (progress?.sandboxAllUnlocked) return true;
   const item = ACCESSORIES.find((a) => a.id === accId);
   if (!item) return false;
+  if (Array.isArray(progress?.unlockedDressUps) && progress.unlockedDressUps.includes(`accessory:${accId}`)) return true;
   return (progress?.maxStageReached ?? 0) >= item.unlockStage;
 }
 
@@ -117,6 +127,7 @@ export function isTrailUnlocked(trailId, progress) {
   if (progress?.sandboxAllUnlocked) return true;
   const item = TRAILS.find((t) => t.id === trailId);
   if (!item) return false;
+  if (Array.isArray(progress?.unlockedDressUps) && progress.unlockedDressUps.includes(`trail:${trailId}`)) return true;
   return (progress?.maxStageReached ?? 0) >= item.unlockStage;
 }
 
@@ -152,6 +163,63 @@ export function awardMilestoneSticker(progress, stickerId, storage = null) {
   return true;
 }
 
+export function awardDressUpUnlock(progress, kind, id, storage = null) {
+  const key = `${kind}:${id}`;
+  if (!progress || !VALID_DRESSUP_KEYS.has(key)) return false;
+  if (!Array.isArray(progress.unlockedDressUps)) progress.unlockedDressUps = [];
+  if (progress.unlockedDressUps.includes(key)) return false;
+  progress.unlockedDressUps.push(key);
+  saveProgress(progress, storage);
+  return true;
+}
+
+/**
+ * Roll an occasional surprise reward when opening a hidden Treasure Chest or Surprise Egg!
+ * Picks either a locked silly dress-up item (hat / accessory / trail) or an unearned sticker.
+ * Never required, never punishing, persists locally when awarded.
+ */
+export function rollTreasureReward(progress, rng = Math.random, { forceReward = false, chance = 0.45, storage = null } = {}) {
+  if (!progress) return null;
+  if (!forceReward && rng() >= chance) return null;
+
+  const lockedDressUps = [];
+  for (const h of HATS) {
+    if (h.unlockStage > 0 && !isHatUnlocked(h.id, { ...progress, sandboxAllUnlocked: false })) {
+      lockedDressUps.push({ kind: 'hat', id: h.id });
+    }
+  }
+  for (const a of ACCESSORIES) {
+    if (a.unlockStage > 0 && !isAccessoryUnlocked(a.id, { ...progress, sandboxAllUnlocked: false })) {
+      lockedDressUps.push({ kind: 'accessory', id: a.id });
+    }
+  }
+  for (const t of TRAILS) {
+    if (t.unlockStage > 0 && !isTrailUnlocked(t.id, { ...progress, sandboxAllUnlocked: false })) {
+      lockedDressUps.push({ kind: 'trail', id: t.id });
+    }
+  }
+  const lockedStickers = MILESTONE_STICKERS
+    .filter((s) => s.id !== 'stage_56_finale' && !hasMilestoneSticker(progress, s.id))
+    .map((s) => ({ kind: 'sticker', id: s.id }));
+
+  const pool = [...lockedDressUps, ...lockedStickers];
+  if (pool.length === 0) return null;
+
+  // Slightly favor silly dress-ups when both pools have entries!
+  const pickPool = (lockedDressUps.length > 0 && (lockedStickers.length === 0 || rng() < 0.58))
+    ? lockedDressUps
+    : lockedStickers;
+  const pick = pickPool[Math.floor(rng() * pickPool.length) % pickPool.length];
+  if (!pick) return null;
+
+  if (pick.kind === 'sticker') {
+    awardMilestoneSticker(progress, pick.id, storage);
+  } else {
+    awardDressUpUnlock(progress, pick.kind, pick.id, storage);
+  }
+  return pick;
+}
+
 export function loadProgress(storage = null) {
   const store = storage || (typeof globalThis !== 'undefined' && globalThis.localStorage ? globalThis.localStorage : null);
   const base = createDefaultProgress();
@@ -167,6 +235,9 @@ export function loadProgress(storage = null) {
     const stickersEarned = Array.isArray(parsed.stickersEarned)
       ? Array.from(new Set(parsed.stickersEarned.filter((id) => VALID_STICKER_IDS.has(id))))
       : [];
+    const unlockedDressUps = Array.isArray(parsed.unlockedDressUps)
+      ? Array.from(new Set(parsed.unlockedDressUps.filter((k) => VALID_DRESSUP_KEYS.has(k))))
+      : [];
     const merged = {
       ...base,
       maxStageReached: Math.max(0, Math.min(maxIdx, Number(parsed.maxStageReached) || 0)),
@@ -177,6 +248,7 @@ export function loadProgress(storage = null) {
       chillMode: Boolean(parsed.chillMode),
       bossesDefeated,
       stickersEarned,
+      unlockedDressUps,
     };
     if (typeof parsed.selectedHat === 'string' && isHatUnlocked(parsed.selectedHat, merged)) {
       merged.selectedHat = parsed.selectedHat;
@@ -213,6 +285,7 @@ export function saveProgress(progress, storage = null) {
       musicMuted: Boolean(progress.musicMuted),
       bossesDefeated: Array.isArray(progress.bossesDefeated) ? progress.bossesDefeated : [],
       stickersEarned: Array.isArray(progress.stickersEarned) ? progress.stickersEarned : [],
+      unlockedDressUps: Array.isArray(progress.unlockedDressUps) ? progress.unlockedDressUps : [],
     }));
     return true;
   } catch {

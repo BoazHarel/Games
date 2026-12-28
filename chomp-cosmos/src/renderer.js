@@ -16,6 +16,7 @@ import {
   drawPetSidekick,
   drawNpcCreature,
   drawSpecialItem,
+  drawTreasureBursts,
   drawRealmEncounter,
   drawHelperBuddy,
   drawBossEncounter,
@@ -80,6 +81,29 @@ export function createRenderer(canvas) {
     speed: 34 + (i % 3) * 14,
     scale: 0.78 + (i % 3) * 0.24,
     phase: i * 1.4,
+  }));
+
+  // Deterministic zero-allocation Realm Weather & Ambient Spectacle table (shared across all 10 realms!)
+  const weatherMotes = Array.from({ length: 44 }, (_, i) => ({
+    xFrac: ((i * 173.7 + 41) % 1000) / 1000,
+    yFrac: ((i * 293.1 + 19) % 1000) / 1000,
+    size: 3.2 + (i % 6) * 2.1,
+    speed: 18 + (i % 5) * 11,
+    drift: 12 + (i % 4) * 8,
+    phase: i * 1.37,
+    spin: (i % 2 === 0 ? 1 : -1) * (0.6 + (i % 4) * 0.28),
+    hue: (i * 47) % 360,
+    variant: i % 4,
+  }));
+
+  const shootingStars = Array.from({ length: 5 }, (_, i) => ({
+    offset: i * 0.2,
+    startX: [0.34, 0.84, 0.62, 0.28, 0.90][i],
+    startY: [0.16, 0.22, 0.56, 0.64, 0.38][i],
+    dx: [-0.26, -0.30, -0.28, -0.22, -0.32][i],
+    dy: [0.14, 0.16, 0.14, 0.12, 0.16][i],
+    len: [148, 168, 136, 128, 156][i],
+    hue: ['#38f8ff', '#fde047', '#ff79c6', '#a78bfa', '#7ef9ff'][i],
   }));
 
   function resize(viewW, viewH) {
@@ -195,6 +219,9 @@ export function createRenderer(canvas) {
     // 1b. Bespoke Per-Stage Lighting Mood & Parallax Midground Landmarks (all 56 stages!)
     drawStageMidground(ctx, state, stage, width, height, t, bakedBackdrop);
 
+    // 1c. Realm Weather & Ambient Spectacles (gentle, readable, 60fps across all 10 realms!)
+    drawRealmWeatherSpectacle(ctx, state, stage, width, height, t, weatherMotes, shootingStars);
+
     // 2. Camera Transform (smooth scale + impact shake)
     const shakeX = state.camera.shake > 0 ? Math.sin(t * 60) * state.camera.shake * 0.6 : 0;
     const shakeY = state.camera.shake > 0 ? Math.cos(t * 53) * state.camera.shake * 0.6 : 0;
@@ -242,11 +269,12 @@ export function createRenderer(canvas) {
       drawPlayerTrail(ctx, state, stage, state.player2);
     }
 
-    // 8. Special Interactive Surprises (Viewport-culled!)
+    // 8. Special Interactive Surprises (Viewport-culled!) + Open Chest / Cracked Egg Bursts!
     for (const sp of state.specials) {
       if (sp.x < viewMinX || sp.x > viewMaxX || sp.y < viewMinY || sp.y > viewMaxY) continue;
       drawSpecialItem(ctx, sp, t);
     }
+    drawTreasureBursts(ctx, state, t);
 
     // 9. Giant Boss Encounter, Mid-Realm Random Encounter & Friendly Helper Buddy
     if (state.boss) {
@@ -778,6 +806,27 @@ function drawAmbientMotes(ctx, state, stage, t, minX = -Infinity, maxX = Infinit
       ctx.beginPath();
       ctx.arc(b.x, b.y, b.r * 0.62, 0, Math.PI * 2);
       ctx.fill();
+    } else if (kind === 'leaves') {
+      const leafCols = ['#fb923c', '#facc15', '#4ade80', '#f97316'];
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(Math.sin(b.wobble * 0.8) * 1.1);
+      ctx.globalAlpha = Math.min(0.62, b.alpha * 1.25);
+      ctx.fillStyle = leafCols[Math.floor(b.hue / 90) % leafCols.length];
+      ctx.beginPath();
+      ctx.ellipse(0, 0, b.r * 1.15, b.r * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (kind === 'feathers') {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(Math.sin(b.wobble * 0.7) * 0.65);
+      ctx.globalAlpha = Math.min(0.55, b.alpha * 1.15);
+      ctx.fillStyle = '#fffbeb';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, b.r * 1.2, b.r * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     } else if (kind === 'petals') {
       ctx.fillStyle = `hsla(${b.hue}, 92%, 75%, ${b.alpha * 1.1})`;
       ctx.beginPath();
@@ -800,6 +849,254 @@ function drawAmbientMotes(ctx, state, stage, t, minX = -Infinity, maxX = Infinit
       ctx.fill();
     }
   }
+}
+
+/**
+ * Chomp Cosmos v11 — Realm Weather & Ambient Spectacles
+ * Gentle, joyful, unmistakable per-realm atmospheric life across all 10 realms.
+ * Zero per-frame allocations, strictly behind players/snacks/HUD for crystal readability at 60fps.
+ */
+function drawRealmWeatherSpectacle(ctx, state, stage, w, h, t, weatherMotes, shootingStars) {
+  const realmId = stage.realmId || stage.biome || 'reef';
+  const camX = state.camera.x || 0;
+  const camY = state.camera.y || 0;
+
+  ctx.save();
+  if (realmId === 'reef') {
+    // 1. Shimmering golden-aqua underwater volumetric sunbeams angling softly from the surface!
+    for (let i = 0; i < 5; i++) {
+      const sway = Math.sin(t * 0.65 + i * 1.35) * 38;
+      const topX = w * (0.1 + i * 0.2) + sway;
+      const rayW = 36 + (i % 3) * 20;
+      const alpha = 0.085 + Math.sin(t * 1.2 + i * 2.1) * 0.03;
+      ctx.fillStyle = i % 2 === 0
+        ? `rgba(255, 250, 200, ${alpha})`
+        : `rgba(140, 250, 255, ${alpha * 0.95})`;
+      ctx.beginPath();
+      ctx.moveTo(topX - rayW * 0.45, 0);
+      ctx.lineTo(topX + rayW * 0.45, 0);
+      ctx.lineTo(topX + rayW * 1.65 + 140, h * 0.88);
+      ctx.lineTo(topX - rayW * 0.2 + 115, h * 0.88);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // 2. Drifting iridescent bubble streams rising lazily through the reef!
+    for (let i = 0; i < 32; i++) {
+      const m = weatherMotes[i];
+      const bx = ((m.xFrac * w - camX * 0.12 + Math.sin(t * 1.4 + m.phase) * m.drift) % w + w) % w;
+      const by = (((m.yFrac * h - t * (m.speed * 1.05) - camY * 0.08) % (h + 40)) + (h + 40)) % (h + 40) - 20;
+      const rad = m.size * 0.95;
+      ctx.fillStyle = 'rgba(186, 250, 255, 0.14)';
+      ctx.strokeStyle = 'rgba(224, 255, 255, 0.48)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(bx, by, rad, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+      ctx.beginPath(); ctx.arc(bx - rad * 0.34, by - rad * 0.32, rad * 0.26, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (realmId === 'micro') {
+    // Sunlit microscopic bokeh light-orbs & rising dew-bubbles!
+    for (let i = 0; i < 24; i++) {
+      const m = weatherMotes[i];
+      const bx = ((m.xFrac * w - camX * 0.1 + Math.sin(t * 1.1 + m.phase) * m.drift) % w + w) % w;
+      const by = (((m.yFrac * h - t * (m.speed * 0.7)) % (h + 40)) + (h + 40)) % (h + 40) - 20;
+      const pulse = 0.2 + Math.sin(t * 2.2 + m.phase) * 0.12;
+      ctx.fillStyle = i % 2 === 0 ? `rgba(130, 255, 240, ${pulse})` : `rgba(253, 224, 71, ${pulse * 0.85})`;
+      ctx.beginPath(); ctx.arc(bx, by, m.size * 1.4, 0, Math.PI * 2); ctx.fill();
+      if (i % 3 === 0) {
+        ctx.strokeStyle = `rgba(224, 255, 255, ${pulse + 0.18})`;
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+      }
+    }
+  } else if (realmId === 'livingroom') {
+    // Warm sunlit window shafts, floating golden dust motes & occasional toy soap bubbles!
+    ctx.fillStyle = 'rgba(255, 244, 196, 0.055)';
+    ctx.beginPath();
+    for (let i = 0; i < 4; i++) {
+      const sx = w * (0.14 + i * 0.24) + Math.sin(t * 0.3 + i) * 16;
+      ctx.moveTo(sx, 0); ctx.lineTo(sx + 75, 0);
+      ctx.lineTo(sx + 250, h); ctx.lineTo(sx + 145, h);
+      ctx.closePath();
+    }
+    ctx.fill();
+    for (let i = 0; i < 26; i++) {
+      const m = weatherMotes[i];
+      const bx = ((m.xFrac * w + Math.sin(t * 0.9 + m.phase) * 26) % w + w) % w;
+      const by = (((m.yFrac * h - t * (m.speed * 0.42)) % (h + 30)) + (h + 30)) % (h + 30) - 15;
+      if (i % 5 === 0) {
+        // Iridescent floating soap bubble!
+        ctx.strokeStyle = 'rgba(255, 220, 255, 0.45)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(bx, by, m.size * 1.2, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+        ctx.beginPath(); ctx.arc(bx - m.size * 0.38, by - m.size * 0.38, m.size * 0.28, 0, Math.PI * 2); ctx.fill();
+      } else {
+        const a = 0.24 + Math.sin(t * 2.5 + m.phase) * 0.14;
+        ctx.fillStyle = `rgba(255, 245, 185, ${a})`;
+        ctx.beginPath(); ctx.arc(bx, by, m.size * 0.55, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  } else if (realmId === 'ice') {
+    // Soft multi-layered falling snowflakes (fluffy snowballs + crisp 6-point crystal flakes) + subtle frosty glint!
+    for (let i = 0; i < 42; i++) {
+      const m = weatherMotes[i];
+      const sx = ((m.xFrac * w - camX * 0.1 + Math.sin(t * 1.15 + m.phase) * (m.drift * 1.45) + t * 14) % (w + 40) + (w + 40)) % (w + 40) - 20;
+      const sy = (((m.yFrac * h + t * (m.speed * 1.08)) % (h + 40)) + (h + 40)) % (h + 40) - 20;
+      const alpha = 0.32 + (m.variant / 4) * 0.28;
+      if (i % 3 === 0) {
+        // Crisp delicate 6-spoke crystal snowflake!
+        const r = m.size * 0.92;
+        const rot = t * m.spin * 0.7 + m.phase;
+        ctx.strokeStyle = `rgba(240, 250, 255, ${alpha})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        for (let k = 0; k < 3; k++) {
+          const a = rot + (k * Math.PI) / 3;
+          const dx = Math.cos(a) * r;
+          const dy = Math.sin(a) * r;
+          ctx.moveTo(sx - dx, sy - dy);
+          ctx.lineTo(sx + dx, sy + dy);
+        }
+        ctx.stroke();
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
+        ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Soft fluffy bokeh snowflake!
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.85})`;
+        ctx.beginPath(); ctx.arc(sx, sy, m.size * 0.56, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  } else if (realmId === 'wheels') {
+    // Cheerful sunny breeze ribbons & floating dandelion seed-puffs across the sunny town!
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const wx = ((i * 360 + t * 115) % (w + 260)) - 130;
+      const wy = h * (0.18 + i * 0.2) + Math.sin(t * 2 + i) * 14;
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.quadraticCurveTo(wx + 42, wy - 10, wx + 86, wy);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 20; i++) {
+      const m = weatherMotes[i];
+      const px = ((m.xFrac * w + t * (m.speed * 0.95)) % (w + 30) + (w + 30)) % (w + 30) - 15;
+      const py = ((m.yFrac * h + Math.sin(t * 1.8 + m.phase) * 20) % h + h) % h;
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(253, 224, 71, 0.42)' : 'rgba(255, 255, 255, 0.44)';
+      ctx.beginPath(); ctx.arc(px, py, m.size * 0.42, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (realmId === 'kitchen') {
+    // Joyful drifting rainbow carnival sprinkles & sugar sparkles!
+    const sprinkleCols = ['#ff79c6', '#fde047', '#38f8ff', '#7bf1a8', '#ffffff'];
+    for (let i = 0; i < 28; i++) {
+      const m = weatherMotes[i];
+      const sx = ((m.xFrac * w + Math.sin(t * 1.4 + m.phase) * m.drift) % w + w) % w;
+      const sy = (((m.yFrac * h + t * (m.speed * 0.72)) % (h + 30)) + (h + 30)) % (h + 30) - 15;
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(t * m.spin + m.phase);
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = sprinkleCols[i % sprinkleCols.length];
+      ctx.beginPath();
+      ctx.roundRect(-m.size * 0.7, -m.size * 0.24, m.size * 1.4, m.size * 0.48, 3);
+      ctx.fill();
+      ctx.restore();
+    }
+  } else if (realmId === 'world') {
+    // Drifting storybook autumn-gold & emerald leaves tumbling gently on trade winds across the world map!
+    const leafCols = ['#fb923c', '#facc15', '#34d399', '#f87171', '#a3e635'];
+    for (let i = 0; i < 26; i++) {
+      const m = weatherMotes[i];
+      const lx = ((m.xFrac * w + t * (m.speed * 0.92) + Math.sin(t * 1.5 + m.phase) * 24) % (w + 48) + (w + 48)) % (w + 48) - 24;
+      const ly = (((m.yFrac * h + t * (m.speed * 0.58) + Math.cos(t * 1.3 + m.phase) * 16) % (h + 48)) + (h + 48)) % (h + 48) - 24;
+      const rot = Math.sin(t * 1.8 + m.phase) * 1.15 + m.phase * 0.3;
+      const lr = m.size * 1.1;
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(rot);
+      ctx.globalAlpha = 0.52;
+      ctx.fillStyle = leafCols[i % leafCols.length];
+      ctx.beginPath();
+      ctx.moveTo(-lr, 0);
+      ctx.quadraticCurveTo(0, -lr * 0.72, lr, 0);
+      ctx.quadraticCurveTo(0, lr * 0.72, -lr, 0);
+      ctx.closePath();
+      ctx.fill();
+      // Delicate leaf center vein
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(-lr * 0.75, 0); ctx.lineTo(lr * 0.75, 0); ctx.stroke();
+      ctx.restore();
+    }
+  } else if (realmId === 'sky') {
+    // Gentle sunset golden motes, floating white downy feathers & wispy cloud ribbons!
+    for (let i = 0; i < 24; i++) {
+      const m = weatherMotes[i];
+      const fx = ((m.xFrac * w + t * (m.speed * 0.85)) % (w + 44) + (w + 44)) % (w + 44) - 22;
+      const fy = ((m.yFrac * h * 0.74 + Math.sin(t * 1.6 + m.phase) * 22) % (h * 0.76) + h * 0.76) % (h * 0.76);
+      if (i % 3 === 0) {
+        ctx.save();
+        ctx.translate(fx, fy);
+        ctx.rotate(Math.sin(t * 2 + m.phase) * 0.45 - 0.25);
+        ctx.globalAlpha = 0.48;
+        ctx.fillStyle = '#fffbeb';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, m.size * 1.25, m.size * 0.38, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else {
+        ctx.fillStyle = `rgba(255, 240, 175, ${0.24 + Math.sin(t * 2.4 + m.phase) * 0.14})`;
+        ctx.beginPath(); ctx.arc(fx, fy, m.size * 0.48, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  } else if (realmId === 'cosmos' || realmId === 'multiverse') {
+    // Graceful luminous shooting stars streaking smoothly across space + iridescent stardust shimmer!
+    for (let i = 0; i < shootingStars.length; i++) {
+      const st = shootingStars[i];
+      const cycle = (t * 0.36 + st.offset) % 1;
+      if (cycle < 0.44) {
+        const p = cycle / 0.44;
+        const fade = Math.sin(p * Math.PI);
+        const hx = w * (st.startX + st.dx * p);
+        const hy = h * (st.startY + st.dy * p);
+        const dirLen = Math.hypot(st.dx * w, st.dy * h) || 1;
+        const tx = hx - (st.dx * w / dirLen) * st.len;
+        const ty = hy - (st.dy * h / dirLen) * st.len;
+        ctx.save();
+        // Soft wide outer comet glow
+        ctx.globalAlpha = fade * 0.34;
+        ctx.strokeStyle = st.hue;
+        ctx.lineWidth = 9;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+        // Bright colored mid-tail
+        ctx.globalAlpha = fade * 0.88;
+        ctx.strokeStyle = st.hue;
+        ctx.lineWidth = 3.6;
+        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(tx, ty); ctx.stroke();
+        // Crisp white-hot leading core
+        ctx.globalAlpha = fade * 0.96;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.9;
+        ctx.beginPath(); ctx.moveTo(hx, hy); ctx.lineTo(hx + (tx - hx) * 0.52, hy + (ty - hy) * 0.52); ctx.stroke();
+        drawStarShape(ctx, hx, hy, 9.5, '#ffffff');
+        ctx.restore();
+      }
+    }
+    // Gentle twinkling stardust sparkles drifting smoothly in background depth
+    for (let i = 0; i < 24; i++) {
+      const m = weatherMotes[i];
+      const sx = ((m.xFrac * w - t * (m.speed * 0.45) - camX * 0.14) % w + w) % w;
+      const sy = ((m.yFrac * h - camY * 0.1 + Math.sin(t * 1.1 + m.phase) * 10) % h + h) % h;
+      const a = 0.24 + Math.sin(t * 3.2 + m.phase) * 0.2;
+      ctx.fillStyle = realmId === 'multiverse'
+        ? `hsla(${(m.hue + t * 30) % 360}, 95%, 78%, ${a})`
+        : `rgba(186, 230, 253, ${a})`;
+      ctx.beginPath(); ctx.arc(sx, sy, m.size * 0.46, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 
 function drawGravityRipplesAndStreams(ctx, state, t) {

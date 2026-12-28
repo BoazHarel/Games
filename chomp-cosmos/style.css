@@ -2347,6 +2347,526 @@ html, body {
   }
 }
 
+/* ---------- v11: Hidden Treasure Unlock Toast (Icon-Only, Non-Blocking) ---------- */
+.treasure-unlock-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  z-index: 26;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.94), rgba(180, 83, 9, 0.92));
+  border: 3px solid #fde047;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48), 0 0 34px rgba(253, 224, 71, 0.65), inset 0 2px 10px rgba(255, 255, 255, 0.28);
+  animation: treasureToastPop 0.45s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+}
+
+.treasure-toast-icon,
+.treasure-toast-reward {
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.45));
+}
+
+.treasure-toast-reward {
+  padding: 4px;
+  border-radius: 14px;
+  background: radial-gradient(circle at 40% 35%, rgba(255, 251, 200, 0.35), rgba(15, 23, 42, 0.55));
+  border: 2px solid rgba(255, 255, 255, 0.72);
+}
+
+.treasure-toast-star {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  animation: stickerBounce 1.2s ease-in-out infinite;
+}
+
+@keyframes treasureToastPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 26px) scale(0.75);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* ---------- v11: Icon-Only 56-Stage & 10-Realm Journey Map ---------- */
+.icon-btn-map {
+  border-color: rgba(253, 224, 71, 0.78);
+  background: linear-gradient(155deg, rgba(14, 116, 144, 0.85), rgba(124, 45, 18, 0.78));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34), 0 0 18px rgba(253, 224, 71, 0.32), inset 0 2px 6px rgba(255, 255, 255, 0.24);
+}
+
+.icon-btn-map:hover {
+  border-color: #ffffff;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4), 0 0 26px rgba(253, 224, 71, 0.6);
+}
+
+.evo-strip {
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.evo-strip:hover {
+  transform: scale(1.03);
+  border-color: #fde047;
+  box-shadow: 0 0 22px rgba(253, 224, 71, 0.42);
+}
+
+#overlay-map {
+  z-index: 44;
+}
+
+.map-card {
+  width: min(1160px, 96vw);
+  max-height: 94vh;
+  padding: 16px 22px 20px;
+  border-radius: 34px;
+  background: linear-gradient(158deg, rgba(8, 22, 60, 0.96), rgba(30, 12, 68, 0.96));
+  border: 3.5px solid rgba(94, 242, 255, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 24px 66px rgba(0, 0, 0, 0.62), 0 0 56px rgba(56, 248, 255, 0.25), inset 0 2px 14px rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.map-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.map-counters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-counter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(14, 165, 233, 0.34), rgba(168, 85, 247, 0.42));
+  border: 2.5px solid #fde047;
+  color: #fffbeb;
+  font-size: 21px;
+  font-weight: 900;
+  box-shadow: 0 0 20px rgba(253, 224, 71, 0.28);
+}
+
+.map-hdr-icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+}
+
+.map-coop-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(56, 248, 255, 0.28), rgba(255, 82, 217, 0.36));
+  border: 2.5px solid #ff79c6;
+  box-shadow: 0 0 18px rgba(255, 82, 217, 0.42);
+}
+
+.map-coop-icon {
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+}
+
+.map-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.journey-map-board {
+  position: relative;
+  width: 100%;
+  padding: 16px 40px 14px 16px;
+  border-radius: 26px;
+  background: radial-gradient(circle at 50% 42%, rgba(16, 48, 102, 0.72), rgba(7, 15, 42, 0.9));
+  border: 2px solid rgba(125, 211, 252, 0.32);
+  box-shadow: inset 0 2px 18px rgba(56, 248, 255, 0.14);
+}
+
+.journey-map-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.journey-map-realms {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px 16px;
+  width: 100%;
+}
+
+.map-realm-island {
+  position: relative;
+  min-height: 205px;
+  padding: 12px 10px 14px;
+  border-radius: 22px;
+  border: 2.8px solid color-mix(in srgb, var(--realm-accent, #5ef2ff) 55%, rgba(255, 255, 255, 0.35));
+  background: #0a1b3d;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  overflow: visible;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.42), inset 0 2px 10px rgba(255, 255, 255, 0.18);
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.map-realm-island::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 19px;
+  background: var(--realm-bg) center / cover no-repeat;
+  filter: brightness(0.76) saturate(1.22);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.map-realm-island::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 19px;
+  background: linear-gradient(180deg, rgba(6, 16, 40, 0.18) 0%, rgba(6, 16, 40, 0.66) 100%);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.map-realm-island > * {
+  position: relative;
+  z-index: 1;
+}
+
+.map-realm-island.current-realm {
+  border-color: #fde047;
+  box-shadow: 0 0 28px rgba(253, 224, 71, 0.58), 0 12px 28px rgba(0, 0, 0, 0.5);
+  z-index: 4;
+}
+
+.map-realm-island.completed-realm {
+  border-color: #4ade80;
+}
+
+.map-realm-island.future-realm::before {
+  filter: brightness(0.58) saturate(0.95);
+}
+
+.map-realm-top {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.map-realm-num {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(6, 18, 44, 0.86);
+  border: 1.8px solid color-mix(in srgb, var(--realm-accent, #5ef2ff) 78%, white);
+  color: #fffbeb;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.map-realm-hero {
+  width: 68px;
+  height: 68px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 38% 32%, rgba(255, 255, 255, 0.34), rgba(8, 22, 54, 0.76));
+  border: 2.5px solid color-mix(in srgb, var(--realm-accent, #5ef2ff) 78%, white);
+  padding: 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45), 0 0 14px color-mix(in srgb, var(--realm-accent, #5ef2ff) 32%, transparent);
+}
+
+.map-realm-hero .stage-sticker-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.map-realm-trophy {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  filter: drop-shadow(0 2px 6px rgba(253, 224, 71, 0.7));
+}
+
+.map-realm-arrow {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  opacity: 0.78;
+}
+
+.map-realm-nodes {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 2px 2px;
+}
+
+.map-realm-nodes.reverse-flow {
+  flex-direction: row-reverse;
+}
+
+.map-realm-nodes::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  z-index: 0;
+}
+
+.map-realm-island.completed-realm .map-realm-nodes::before {
+  background: linear-gradient(90deg, #4ade80, #fde047);
+}
+
+.map-stage-node {
+  position: relative;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  border: 2.2px solid rgba(255, 255, 255, 0.45);
+  background: rgba(12, 24, 56, 0.92);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.map-stage-node.unlocked {
+  background: linear-gradient(155deg, #38bdf8, #0284c7);
+  border-color: #e0f2fe;
+  color: #ffffff;
+  box-shadow: 0 3px 10px rgba(56, 189, 248, 0.45);
+}
+
+.map-stage-node.done {
+  background: linear-gradient(155deg, #4ade80, #0d9488);
+  border-color: #fef08a;
+  color: #052e16;
+  box-shadow: 0 3px 12px rgba(74, 222, 128, 0.5);
+}
+
+.map-stage-node.finale {
+  border-color: #fde047;
+  background: linear-gradient(155deg, #f59e0b, #a855f7);
+  color: #fffbeb;
+  box-shadow: 0 0 16px rgba(253, 224, 71, 0.65);
+}
+
+.map-stage-node.unlocked:hover,
+.map-stage-node.done:hover,
+.map-stage-node.current:hover {
+  transform: scale(1.18);
+  z-index: 5;
+}
+
+.map-stage-node.locked {
+  opacity: 0.72;
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.map-stage-node.current {
+  background: linear-gradient(145deg, #fef08a, #f59e0b);
+  border: 3px solid #ffffff;
+  color: #1e1b4b;
+  transform: scale(1.18);
+  z-index: 6;
+  box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.45), 0 0 24px rgba(56, 248, 255, 0.9);
+  animation: mapNodePulse 1.5s ease-in-out infinite;
+}
+
+@keyframes mapNodePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 4px rgba(253, 224, 71, 0.45), 0 0 22px rgba(56, 248, 255, 0.85);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(253, 224, 71, 0.16), 0 0 32px rgba(255, 82, 217, 0.92);
+  }
+}
+
+.map-hero-marker {
+  position: absolute;
+  left: 50%;
+  top: -46px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  z-index: 12;
+  animation: mapMarkerBob 1.3s ease-in-out infinite;
+}
+
+@keyframes mapMarkerBob {
+  0%, 100% {
+    transform: translate(-50%, 0);
+  }
+  50% {
+    transform: translate(-50%, -6px);
+  }
+}
+
+.map-marker-bubble {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 30%, #fffbeb, #fde047 68%, #f59e0b);
+  border: 3px solid #38f8ff;
+  padding: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 16px rgba(56, 248, 255, 0.85);
+}
+
+.map-marker-bubble.p2 {
+  background: radial-gradient(circle at 35% 30%, #fff1f2, #ff79c6 68%, #db2777);
+  border-color: #fde047;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), 0 0 16px rgba(255, 82, 217, 0.85);
+}
+
+.map-marker-bubble .stage-sticker-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.map-marker-pin {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 10px solid #fde047;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+}
+
+.map-finale-crown {
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+}
+
+@media (max-height: 480px) {
+  .map-card {
+    padding: 8px 12px 10px;
+    gap: 6px;
+    border-radius: 22px;
+  }
+  .map-counter-pill {
+    padding: 3px 12px;
+    font-size: 14px;
+  }
+  .map-hdr-icon,
+  .map-coop-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .journey-map-board {
+    padding: 10px 8px 8px;
+    border-radius: 18px;
+  }
+  .journey-map-realms {
+    gap: 6px;
+  }
+  .map-realm-island {
+    min-height: 112px;
+    padding: 6px 6px 8px;
+    border-radius: 16px;
+    gap: 5px;
+  }
+  .map-realm-hero {
+    width: 34px;
+    height: 34px;
+  }
+  .map-realm-num {
+    font-size: 10px;
+    padding: 1px 6px;
+  }
+  .map-stage-node {
+    width: 22px;
+    height: 22px;
+    font-size: 10px;
+  }
+  .map-hero-marker {
+    top: -30px;
+    gap: 2px;
+  }
+  .map-marker-bubble {
+    width: 26px;
+    height: 26px;
+  }
+  .treasure-unlock-toast {
+    bottom: 14px;
+    padding: 6px 14px;
+    gap: 8px;
+  }
+  .treasure-toast-icon,
+  .treasure-toast-reward {
+    width: 32px;
+    height: 32px;
+  }
+}
+
 @media (max-width: 680px) {
   .hud {
     padding: 5px 6px;

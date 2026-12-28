@@ -136,7 +136,7 @@ export const REALMS = [
     rayColor: 'rgba(255, 232, 160, 0.18)',
     accent: '#ffd166',
     accentAlt: '#34d399',
-    ambientKind: 'bubbles',
+    ambientKind: 'leaves',
     trailFx: 'world',
     isTopDown: true,
     musicTheme: 'world',
@@ -155,7 +155,7 @@ export const REALMS = [
     rayColor: 'rgba(255, 234, 150, 0.2)',
     accent: '#ffd166',
     accentAlt: '#5ef2ff',
-    ambientKind: 'sparks',
+    ambientKind: 'feathers',
     trailFx: 'sky',
     isTopDown: false,
     musicTheme: 'sky',
@@ -203,6 +203,19 @@ export const REALMS = [
     funny: false,
   },
 ];
+
+export const REALM_WEATHER_PROFILES = {
+  micro:      { id: 'dew_bokeh',          count: 26, maxAlpha: 0.42, hasRays: true,  hasShootingStars: false },
+  reef:       { id: 'reef_rays_bubbles',  count: 34, maxAlpha: 0.56, hasRays: true,  hasShootingStars: false },
+  livingroom: { id: 'sunbeam_dust',       count: 28, maxAlpha: 0.44, hasRays: true,  hasShootingStars: false },
+  ice:        { id: 'rink_snow',          count: 42, maxAlpha: 0.64, hasRays: false, hasShootingStars: false },
+  wheels:     { id: 'sunlit_breeze',      count: 24, maxAlpha: 0.44, hasRays: true,  hasShootingStars: false },
+  kitchen:    { id: 'carnival_sprinkles', count: 30, maxAlpha: 0.50, hasRays: false, hasShootingStars: false },
+  world:      { id: 'drifting_leaves',    count: 26, maxAlpha: 0.56, hasRays: false, hasShootingStars: false },
+  sky:        { id: 'sky_feathers_motes', count: 26, maxAlpha: 0.52, hasRays: true,  hasShootingStars: false },
+  cosmos:     { id: 'shooting_stars',     count: 32, maxAlpha: 0.62, hasRays: false, hasShootingStars: true  },
+  multiverse: { id: 'cosmic_meteors',     count: 34, maxAlpha: 0.64, hasRays: false, hasShootingStars: true  },
+};
 
 export const REALM_BOSSES = [
   {
