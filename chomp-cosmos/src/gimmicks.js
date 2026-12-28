@@ -83,6 +83,17 @@ export function populateRealmGimmicks(state) {
     for (let i = 0; i < wheelRamps.length; i++) {
       gimmicks.push(createGimmickObject(state, 'jump_ramp', wheelRamps[i].x, wheelRamps[i].y, i, wheelRamps[i].dir));
     }
+
+    // Interactive Bubbly Rainbow Car-Wash Arch nestled cleanly in the lush top-left grass lawn beside the roundabout!
+    // 100% clear of the main driving lanes, sidewalks, roundabout circle, and all 4 jump ramps!
+    const washX = isCompact
+      ? clamp(rx - 238, 118, W - 118)
+      : clamp(rx - 365, 150, W - 150);
+    const washY = isCompact
+      ? clamp(ry - 180, 108, botSafe)
+      : clamp(ry - 285, Math.max(195, H * 0.21), botSafe);
+    gimmicks.push(createGimmickObject(state, 'car_wash', washX, washY, 0, 0));
+
     state.gimmicks = gimmicks;
     return gimmicks;
   }
@@ -156,6 +167,14 @@ function createGimmickObject(state, kind, x, y, index, dirAngle = 0) {
       base.length = 94;
       base.width = 44;
       base.radius = 48;
+      break;
+    case 'car_wash':
+      // Interactive Bubbly Rainbow Car-Wash Arch tucked neatly beside the roundabout!
+      base.angle = 0;
+      base.length = 122;
+      base.width = 68;
+      base.radius = 56;
+      base.washSpin = 0;
       break;
     case 'reef_current':
       base.angle = -Math.PI * 0.5 + (index % 2 === 0 ? 0.18 : -0.18);
@@ -243,6 +262,80 @@ export function stepGimmicks(state, dt, helpers) {
     if (g.cooldown > 0) g.cooldown = Math.max(0, g.cooldown - dt);
     if (g.triggerAnim > 0) g.triggerAnim = Math.max(0, g.triggerAnim - dt * 2.4);
     if (g.pearlTimer > 0) g.pearlTimer = Math.max(0, g.pearlTimer - dt);
+    if (g.washSpin > 0) g.washSpin = Math.max(0, g.washSpin - dt * 1.4);
+
+    // 0b. Wheels Bubbly Rainbow Car-Wash Arch!
+    // Driving through sprays sparkling soap bubbles, plays a squeaky-clean splash/chime SFX,
+    // and coats the vehicle in a temporary sparkling rainbow shine (small bonus score, ZERO stage-growth shortcut!).
+    if (g.kind === 'car_wash') {
+      const halfL = g.length * 0.5 + pVisR * 0.55;
+      const halfW = g.width * 0.5 + pVisR * 0.55;
+      for (const player of players) {
+        if ((player.carWashCooldown || 0) > 0) continue;
+        const dx = player.x - g.x;
+        const dy = player.y - g.y;
+        if (Math.abs(dx) > halfL || Math.abs(dy) > halfW) continue;
+
+        const shineDur = 6.5;
+        player.carWashShineTimer = shineDur;
+        player.carWashShineDuration = shineDur;
+        player.carWashCooldown = 1.15;
+        player.joyTimer = Math.max(player.joyTimer || 0, 1.25);
+        player.gulpTimer = Math.max(player.gulpTimer || 0, 0.28);
+
+        g.triggerAnim = 1.0;
+        g.washSpin = 1.8;
+        g.cooldown = 0.25;
+        state.carWashCount = (state.carWashCount || 0) + 1;
+        state.score += 65;
+        state.camera.shake = Math.max(state.camera.shake, 4.5);
+
+        spawnShockwave(state, g.x, g.y, 138, '#38f8ff', 5.5);
+        spawnShockwave(state, g.x, g.y, 102, '#fde047', 4.5);
+
+        // Spray sparkling iridescent soap bubbles & shine sparkles fanning out both ends of the arch!
+        emitParticles(state, g.x - 42, g.y, 13, ['#ffffff', '#bae6fd', '#38f8ff', '#f9a8d4', '#fde047', '#a7f3d0'], {
+          kind: 'bubble',
+          angle: Math.PI,
+          spread: 1.45,
+          minSpeed: 85,
+          maxSpeed: 245,
+          minR: 5,
+          maxR: 12,
+          life: 1.05,
+        });
+        emitParticles(state, g.x + 42, g.y, 13, ['#ffffff', '#bae6fd', '#38f8ff', '#f9a8d4', '#fde047', '#a7f3d0'], {
+          kind: 'bubble',
+          angle: 0,
+          spread: 1.45,
+          minSpeed: 85,
+          maxSpeed: 245,
+          minR: 5,
+          maxR: 12,
+          life: 1.05,
+        });
+        emitParticles(state, player.x, player.y, 14, ['#ff595e', '#fde047', '#4ade80', '#38f8ff', '#ff52d9', '#ffffff'], {
+          kind: 'star',
+          ringRadius: 24,
+          minSpeed: 95,
+          maxSpeed: 240,
+          minR: 5,
+          maxR: 10,
+          life: 0.85,
+        });
+
+        addPopup(state, g.x, g.y - 54, '🫧✨', '#38f8ff', 1.4);
+        state.tickEvents.push({
+          type: 'car_wash_splash',
+          kind: 'car_wash',
+          realmId,
+          playerNum: player.playerNum || 1,
+          x: g.x,
+          y: g.y,
+        });
+      }
+      continue;
+    }
 
     // 0. Wheels Colorful Striped Mega-Jump Ramp!
     // Launches either brother's bike/car/truck into a big cartoon wheelie-jump with

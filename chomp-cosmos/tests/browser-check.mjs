@@ -218,6 +218,108 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'title-chill-1340x800.png') });
     }
 
+    // Verify v16 Icon-Only Title Screen Randomize Outfit Dice button next to ★1 / ♥2 switcher!
+    console.log('2-dice. Verifying v16 Icon-Only Title Screen Randomize Outfit Dice button...');
+    const diceLayout = await page.evaluate(() => {
+      const dice = document.getElementById('btn-randomize-outfit');
+      const switcher = document.getElementById('title-player-switcher');
+      const hats = document.getElementById('hat-picker');
+      const card = document.querySelector('.title-card');
+      const dr = dice.getBoundingClientRect();
+      const sr = switcher.getBoundingClientRect();
+      const hr = hats.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      return {
+        visible: dr.width >= 36 && dr.height >= 36,
+        textEmpty: dice.textContent.trim() === '',
+        hasSvg: Boolean(dice.querySelector('svg')),
+        insideCard: dr.left >= cr.left && dr.right <= cr.right && dr.top >= cr.top && dr.bottom <= cr.bottom,
+        betweenSwitcherAndHats: dr.left >= sr.right - 1 && dr.right <= hr.left + 1,
+      };
+    });
+    assert.equal(diceLayout.visible, true, 'Icon-only Randomize Outfit Dice button is clearly visible on title screen');
+    assert.equal(diceLayout.textEmpty, true, 'Randomize Outfit Dice button has zero visible text (100% icon-only)');
+    assert.equal(diceLayout.hasSvg, true, 'Randomize Outfit Dice button renders inline SVG die icon');
+    assert.equal(diceLayout.insideCard, true, 'Randomize Outfit Dice button fits cleanly inside title card');
+    assert.equal(diceLayout.betweenSwitcherAndHats, true, 'Randomize Outfit Dice button sits cleanly between ★1/♥2 switcher and hats with zero overlap');
+
+    const p1BeforeDice = await page.evaluate(() => ({
+      hat: window.__CHOMP__.state.selectedHat,
+      accessory: window.__CHOMP__.state.selectedAccessory,
+      trail: window.__CHOMP__.state.selectedTrail,
+      paint: window.__CHOMP__.state.selectedPaint,
+      pet: window.__CHOMP__.state.selectedPet,
+      hat2: window.__CHOMP__.state.selectedHat2,
+      paint2: window.__CHOMP__.state.selectedPaint2,
+    }));
+    await page.click('#btn-randomize-outfit');
+    await page.waitForTimeout(120);
+    const p1AfterDice = await page.evaluate(() => {
+      const s = window.__CHOMP__.state;
+      const saved = JSON.parse(localStorage.getItem('chomp_cosmos_v2_save') || '{}');
+      const activeBtnsLocked = Array.from(document.querySelectorAll('#title-cosmetics-panel .cosmetic-btn.active.locked')).length;
+      return {
+        hat: s.selectedHat,
+        accessory: s.selectedAccessory,
+        trail: s.selectedTrail,
+        paint: s.selectedPaint,
+        pet: s.selectedPet,
+        hat2: s.selectedHat2,
+        paint2: s.selectedPaint2,
+        saved,
+        activeBtnsLocked,
+      };
+    });
+    assert.equal(p1AfterDice.activeBtnsLocked, 0, 'Dice button ONLY chooses unlocked items for P1');
+    assert.ok(
+      p1AfterDice.hat !== p1BeforeDice.hat ||
+      p1AfterDice.accessory !== p1BeforeDice.accessory ||
+      p1AfterDice.trail !== p1BeforeDice.trail ||
+      p1AfterDice.paint !== p1BeforeDice.paint ||
+      p1AfterDice.pet !== p1BeforeDice.pet,
+      'Clicking Dice button randomizes P1 outfit'
+    );
+    assert.equal(p1AfterDice.hat2, p1BeforeDice.hat2, 'Randomizing P1 preserves P2 hat');
+    assert.equal(p1AfterDice.paint2, p1BeforeDice.paint2, 'Randomizing P1 preserves P2 paint');
+    assert.equal(p1AfterDice.saved.selectedHat, p1AfterDice.hat, 'Randomized P1 hat persists to localStorage');
+    assert.equal(p1AfterDice.saved.selectedPaint, p1AfterDice.paint, 'Randomized P1 paint persists to localStorage');
+    assert.equal(p1AfterDice.saved.selectedPet, p1AfterDice.pet, 'Randomized P1 pet persists to localStorage');
+    assert.equal(p1AfterDice.saved.selectedTrail, p1AfterDice.trail, 'Randomized P1 trail persists to localStorage');
+
+    // Switch to ♥2, click Dice button -> randomizes P2 strictly from unlocked items, persists, preserves P1!
+    await page.click('#title-switch-p2');
+    await page.waitForTimeout(80);
+    await page.click('#btn-randomize-outfit');
+    await page.waitForTimeout(120);
+    const p2AfterDice = await page.evaluate(() => {
+      const s = window.__CHOMP__.state;
+      const saved = JSON.parse(localStorage.getItem('chomp_cosmos_v2_save') || '{}');
+      const activeBtnsLocked = Array.from(document.querySelectorAll('#title-cosmetics-panel .cosmetic-btn.active.locked')).length;
+      return {
+        hat: s.selectedHat,
+        paint: s.selectedPaint,
+        hat2: s.selectedHat2,
+        accessory2: s.selectedAccessory2,
+        paint2: s.selectedPaint2,
+        pet2: s.selectedPet2,
+        saved,
+        activeBtnsLocked,
+      };
+    });
+    assert.equal(p2AfterDice.activeBtnsLocked, 0, 'Dice button ONLY chooses unlocked items for P2');
+    assert.equal(p2AfterDice.hat, p1AfterDice.hat, 'Randomizing P2 preserves P1 hat');
+    assert.equal(p2AfterDice.paint, p1AfterDice.paint, 'Randomizing P2 preserves P1 paint');
+    assert.equal(p2AfterDice.saved.selectedHat2, p2AfterDice.hat2, 'Randomized P2 hat persists to localStorage');
+    assert.equal(p2AfterDice.saved.selectedPaint2, p2AfterDice.paint2, 'Randomized P2 paint persists to localStorage');
+    assert.equal(p2AfterDice.saved.selectedPet2, p2AfterDice.pet2, 'Randomized P2 pet persists to localStorage');
+
+    // Switch back to ★1 cleanly and capture the Title Dice proof screenshot!
+    await page.click('#title-switch-p1');
+    await page.waitForTimeout(120);
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'title-dice-1340x800.png') });
+    }
+
     // Verify v15 Interactive Title Screen Diorama ("Tap-to-Boop!") via REAL pointer click outside .title-card!
     console.log('2-boop. Verifying v15 Interactive Title Screen Diorama ("Tap-to-Boop!") with zero UI interference...');
     const boopTarget = await page.evaluate(() => {
@@ -2038,6 +2140,248 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'world-map-landmarks-1340x800.png') });
     }
 
+    console.log('5f. Verifying v16 Wheels Bubbly Rainbow Car Wash, Ocean Sunken Pirate Ship & 2P Co-op Sibling Sparkle Burst...');
+    // 1. Wheels Bubbly Rainbow Car Wash beside the roundabout (clear of main driving lanes & 4 jump ramps!)
+    const carWashCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.setStage(27); // Firetruck-Garbage-Truck Mashup in Wheels!
+      api.setPlayerLook(1, { hat: 'crown', accessory: 'shades', paint: 'original', pet: 'none' });
+      api.setPlayerLook(2, { hat: 'firefighter', accessory: 'cape', paint: 'golden', pet: 'none' });
+      api.setTrail('bubbles');
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.boss = null;
+      api.state.activeEvent = null;
+      api.state.realmTransition = 0;
+      api.state.stageTransition = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
+
+      const wash = (api.state.gimmicks || []).find((g) => g.kind === 'car_wash');
+      const ramps = (api.state.gimmicks || []).filter((g) => g.kind === 'jump_ramp');
+      const sizeBefore = api.state.player.targetSize;
+      const scoreBefore = api.state.score;
+
+      // Drive P1 cleanly through the Bubbly Rainbow Car Wash arch!
+      api.state.player.x = wash.x - 12;
+      api.state.player.y = wash.y;
+      api.state.player.vx = 185;
+      api.state.player.vy = 0;
+      api.state.player.facing = 1;
+      api.state.player.angle = 0;
+      // Place P2 cruising neatly on the roundabout road below-right!
+      api.state.player2.x = api.state.worldW * 0.5 + 165;
+      api.state.player2.y = api.state.worldH * 0.5 + 58;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      api.state.player2.angle = Math.PI;
+      api.state.player2.facing = -1;
+
+      for (let i = 0; i < 10; i++) {
+        api.step(1 / 60);
+      }
+      // Frame the roundabout + Car Wash arch + shining P1 truck + jump ramps crisply!
+      api.state.player.x = wash.x + 112;
+      api.state.player.y = wash.y + 4;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player.angle = 0;
+      api.state.player.facing = 1;
+      api.state.camera.x = api.state.worldW * 0.5 - 65;
+      api.state.camera.y = api.state.worldH * 0.5 - 55;
+      api.state.camera.zoom = 0.90;
+      api.step(1 / 60);
+
+      const minRampDist = Math.min(...ramps.map((r) => Math.hypot(wash.x - r.x, wash.y - r.y)));
+      return {
+        hasCarWash: Boolean(wash),
+        rampCount: ramps.length,
+        minRampDist,
+        shineTimer: api.state.player.carWashShineTimer,
+        carWashCount: api.state.carWashCount,
+        bubbleCount: api.state.particles.filter((p) => p.kind === 'bubble').length,
+        scoreGained: api.state.score - scoreBefore,
+        pacingUnchanged: api.state.player.targetSize === sizeBefore,
+      };
+    });
+    assert.equal(carWashCheck.hasCarWash, true, 'Wheels populates Bubbly Rainbow Car Wash arch');
+    assert.equal(carWashCheck.rampCount, 4, 'Wheels keeps all 4 Jump Ramps intact');
+    assert.ok(carWashCheck.minRampDist >= 145, `Car Wash stays well clear of all 4 Jump Ramps (minDist=${Math.round(carWashCheck.minRampDist)})`);
+    assert.ok(carWashCheck.shineTimer > 5.0, `Driving through Car Wash coats truck in rainbow shine (timer=${carWashCheck.shineTimer.toFixed(2)})`);
+    assert.ok(carWashCheck.carWashCount >= 1, 'carWashCount increments');
+    assert.ok(carWashCheck.bubbleCount >= 16, `Car Wash sprays sparkling soap bubbles (${carWashCheck.bubbleCount})`);
+    assert.ok(carWashCheck.scoreGained >= 65, 'Car Wash awards small bonus score');
+    assert.equal(carWashCheck.pacingUnchanged, true, 'Car Wash NEVER shortens Boaz longer stage pacing');
+    await assertHudLayoutClean(page, '1340x800 wheels car wash');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'wheels-car-wash-1340x800.png') });
+    }
+
+    // 2. Ocean Sunken Pirate Ship set-piece with golden bubbles & cheerful waving octopus!
+    const pirateShipCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('adventure');
+      api.start('adventure');
+      api.setStage(6); // Coral Reef / Ocean Clownfish Hero!
+      api.setPlayerLook(1, { hat: 'pirate', accessory: 'shades', paint: 'original', pet: 'none' });
+      api.setTrail('bubbles');
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
+      api.state.boss = null;
+      api.state.activeEvent = null;
+      api.state.realmTransition = 0;
+      api.state.stageTransition = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.input.pointerActive = false;
+
+      const ship = (api.state.critters || []).find((c) => c.kind === 'pirate_ship');
+      const sizeBefore = api.state.player.targetSize;
+
+      // Swim P1 Clownfish right past the Sunken Pirate Ship!
+      api.state.player.x = ship.x + 165;
+      api.state.player.y = ship.y - 42;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player.facing = -1;
+      api.state.player.angle = Math.PI;
+
+      // Also keep 3 colorful small reef snacks swimming cleanly in open water (never hidden by ship!)
+      const snackOffsets = [[310, -105], [395, 20], [-205, -140]];
+      for (const [ox, oy] of snackOffsets) {
+        const sp = api.spawnSpecial('bonus_pearl', ship.x + ox, ship.y + oy);
+        if (sp) { sp.vx = 0; sp.vy = 0; }
+      }
+
+      for (let i = 0; i < 12; i++) {
+        api.state.player.x = ship.x + 165;
+        api.state.player.y = ship.y - 42;
+        api.state.player.vx = 0;
+        api.state.player.vy = 0;
+        api.step(1 / 60);
+      }
+
+      // Anchor camera cleanly showing the Sunken Pirate Ship resting on the sandy seabed, waving octopus, golden bubbles & crisp Clownfish hero!
+      api.state.camera.x = ship.x + 115;
+      api.state.camera.y = ship.y - 125;
+      api.state.camera.zoom = 1.0;
+      api.step(1 / 60);
+
+      return {
+        hasShip: Boolean(ship),
+        cheerTimer: ship?.cheerTimer || 0,
+        octopusPop: ship?.octopusPop || 0,
+        pirateShipCheerCount: api.state.pirateShipCheerCount || 0,
+        bubbleCount: api.state.particles.filter((p) => p.kind === 'bubble').length,
+        pacingUnchanged: api.state.player.targetSize === sizeBefore,
+      };
+    });
+    assert.equal(pirateShipCheck.hasShip, true, 'Ocean realm populates Sunken Pirate Ship set-piece');
+    assert.ok(pirateShipCheck.cheerTimer > 2.0, `Sunken Pirate Ship cheers when hero swims past (cheerTimer=${pirateShipCheck.cheerTimer.toFixed(2)})`);
+    assert.ok(pirateShipCheck.octopusPop >= 0.85, `Cheerful octopus pops up waving (${pirateShipCheck.octopusPop.toFixed(2)})`);
+    assert.ok(pirateShipCheck.pirateShipCheerCount >= 1, 'pirateShipCheerCount increments');
+    assert.ok(pirateShipCheck.bubbleCount >= 12, `Sunken Pirate Ship puffs golden bubbles (${pirateShipCheck.bubbleCount})`);
+    assert.equal(pirateShipCheck.pacingUnchanged, true, 'Sunken Pirate Ship NEVER shortens stage pacing');
+    await assertHudLayoutClean(page, '1340x800 ocean pirate ship');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'ocean-pirate-ship-1340x800.png') });
+    }
+
+    // 3. 2P Co-op Sibling Sparkle Burst (synced P1+P2 Honk within 1.5s -> Rainbow Confetti Ring + brief snack magnet pull!)
+    const siblingBurstCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.setStage(7); // Coral Reef Puffer King 2P Co-op!
+      api.setPlayerLook(1, { hat: 'crown', accessory: 'shades', paint: 'golden', pet: 'none' });
+      api.setPlayerLook(2, { hat: 'firefighter', accessory: 'cape', paint: 'rainbow', pet: 'none' });
+      api.setTrail('bubbles');
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
+      api.state.critters = [];
+      api.state.boss = null;
+      api.state.activeEvent = null;
+      api.state.realmTransition = 0;
+      api.state.stageTransition = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
+
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.54;
+      api.state.player.x = cx - 125;
+      api.state.player.y = cy;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player.facing = 1;
+      api.state.player2.x = cx + 125;
+      api.state.player2.y = cy;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      api.state.player2.facing = -1;
+
+      // Place 4 gleaming edible bonus pearls around the brothers to verify brief magnet pull!
+      const pearls = [
+        api.spawnSpecial('bonus_pearl', cx - 265, cy - 125),
+        api.spawnSpecial('bonus_pearl', cx + 265, cy - 125),
+        api.spawnSpecial('bonus_pearl', cx - 255, cy + 135),
+        api.spawnSpecial('bonus_pearl', cx + 255, cy + 135),
+      ].filter(Boolean);
+      for (const p of pearls) { p.vx = 0; p.vy = 0; }
+      const avgDistBefore = pearls.reduce((acc, p) => acc + Math.hypot(p.x - cx, p.y - cy), 0) / pearls.length;
+      const sizeBefore = api.state.player.targetSize;
+
+      // P1 honks, wait 0.2s, then P2 honks -> triggers synchronized Super Sibling Sparkle Burst!
+      api.triggerEmote(1);
+      for (let i = 0; i < 12; i++) {
+        api.state.player.x = cx - 125; api.state.player.y = cy; api.state.player.vx = 0; api.state.player.vy = 0;
+        api.state.player2.x = cx + 125; api.state.player2.y = cy; api.state.player2.vx = 0; api.state.player2.vy = 0;
+        api.step(1 / 60);
+      }
+      const res2 = api.triggerEmote(2);
+      for (let i = 0; i < 10; i++) {
+        api.state.player.x = cx - 125; api.state.player.y = cy; api.state.player.vx = 0; api.state.player.vy = 0;
+        api.state.player2.x = cx + 125; api.state.player2.y = cy; api.state.player2.vx = 0; api.state.player2.vy = 0;
+        api.step(1 / 60);
+      }
+
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.state.camera.zoom = 0.96;
+      api.step(1 / 60);
+
+      const avgDistAfter = pearls.reduce((acc, p) => acc + Math.hypot(p.x - cx, p.y - cy), 0) / pearls.length;
+      return {
+        triggered: Boolean(res2 && res2.siblingBurstTriggered),
+        burstTimer: api.state.siblingBurst?.timer || 0,
+        burstCount: api.state.siblingBurstCount || 0,
+        pulledCount: api.state.siblingBurst?.pulledCount || 0,
+        confettiCount: api.state.particles.filter((p) => p.kind === 'confetti').length,
+        avgDistBefore,
+        avgDistAfter,
+        pacingUnchanged: api.state.player.targetSize === sizeBefore,
+      };
+    });
+    assert.equal(siblingBurstCheck.triggered, true, 'Synced P1 & P2 Honk within 1.5s triggers Super Sibling Sparkle Burst');
+    assert.ok(siblingBurstCheck.burstTimer > 2.0, `Sibling Sparkle Burst stays active (${siblingBurstCheck.burstTimer.toFixed(2)}s)`);
+    assert.ok(siblingBurstCheck.burstCount >= 1, 'siblingBurstCount increments');
+    assert.ok(siblingBurstCheck.confettiCount >= 24, `Synchronized rainbow confetti ring bursts (${siblingBurstCheck.confettiCount} pieces)`);
+    assert.ok(siblingBurstCheck.pulledCount > 0 && siblingBurstCheck.avgDistAfter < siblingBurstCheck.avgDistBefore - 15, `Brief magnet pulls nearby edible snacks closer (${siblingBurstCheck.avgDistBefore.toFixed(1)} -> ${siblingBurstCheck.avgDistAfter.toFixed(1)})`);
+    assert.equal(siblingBurstCheck.pacingUnchanged, true, 'Sibling Sparkle Burst NEVER grants a stage-growth shortcut');
+    await assertHudLayoutClean(page, '1340x800 coop sibling burst');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'coop-sibling-burst-1340x800.png') });
+    }
+
     console.log('6. Verifying Micro Realm & 1-Player keyboard/mute controls...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
@@ -2262,11 +2606,21 @@ async function main() {
 
     await page.goto(`${baseUrl}/chomp-cosmos/index.html`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#btn-play', { state: 'visible' });
-    const phoneTitleBox = await page.locator('.title-card').boundingBox();
-    assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
+    const phoneTitleCheck = await page.evaluate(() => {
+      const card = document.querySelector('.title-card').getBoundingClientRect();
+      const dice = document.getElementById('btn-randomize-outfit').getBoundingClientRect();
+      const sw = document.getElementById('title-player-switcher').getBoundingClientRect();
+      const hats = document.getElementById('hat-picker').getBoundingClientRect();
+      return {
+        cardFits: card.top >= 0 && card.bottom <= 375 && card.left >= 0 && card.right <= 667,
+        diceFits: dice.width >= 24 && dice.height >= 24 && dice.left >= sw.right - 1 && dice.right <= hats.left + 1 && dice.right <= card.right,
+      };
+    });
+    assert.equal(phoneTitleCheck.cardFits, true, 'Title card fits cleanly on 667x375 phone landscape');
+    assert.equal(phoneTitleCheck.diceFits, true, 'Randomize Outfit Dice button fits cleanly with zero overlap on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v15 (Wheels Mega-Jump Ramps + World Map Landmarks + Interactive Title Boop + 60fps Painted-Sprite Cache) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v16 (Wheels Car Wash + Ocean Sunken Pirate Ship + Co-op Sibling Sparkle Burst + Title Outfit Dice) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();

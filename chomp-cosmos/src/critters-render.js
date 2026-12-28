@@ -21,6 +21,9 @@ function drawCritterArt(ctx, c, t, isCheering, cheerFrac) {
     case 'waving_crab':
       drawWavingCrab(ctx, c, t, isCheering, cheerFrac);
       break;
+    case 'pirate_ship':
+      drawSunkenPirateShip(ctx, c, t, isCheering, cheerFrac);
+      break;
     case 'traffic_light':
       drawTrafficLight(ctx, c, t, isCheering, cheerFrac);
       break;
@@ -79,6 +82,7 @@ const IDLE_CRITTER_BOUNDS = {
   traffic_light: { w: 76,  h: 94,  ox: 38, oy: 50 },
   pit_cone:      { w: 68,  h: 72,  ox: 34, oy: 32 },
   waving_crab:   { w: 94,  h: 78,  ox: 47, oy: 38 },
+  pirate_ship:   { w: 228, h: 204, ox: 114, oy: 132 },
   soup_pot:      { w: 78,  h: 82,  ox: 39, oy: 42 },
   winking_moon:  { w: 100, h: 100, ox: 50, oy: 50 },
   world_penguin:      { w: 84,  h: 78,  ox: 38, oy: 38 },
@@ -139,7 +143,9 @@ export function drawRealmCritters(ctx, state, t, minX = -Infinity, maxX = Infini
       }
     }
 
-    const bounce = isCheering ? Math.abs(Math.sin(t * 14 + c.id)) * 12 * cheerFrac : Math.sin(t * 2.4 + c.phase) * 2.2;
+    const bounce = c.kind === 'pirate_ship'
+      ? Math.sin(t * 2.2 + c.phase) * 1.6
+      : (isCheering ? Math.abs(Math.sin(t * 14 + c.id)) * 12 * cheerFrac : Math.sin(t * 2.4 + c.phase) * 2.2);
 
     ctx.save();
     ctx.translate(c.x, c.y);
@@ -271,6 +277,265 @@ function drawWavingCrab(ctx, c, t, isCheering, cheerFrac) {
     ctx.arc(0, 3, 5.5, 0.25, Math.PI - 0.25);
   }
   ctx.stroke();
+}
+
+function drawSunkenPirateShip(ctx, c, t, isCheering, cheerFrac) {
+  const octPop = isCheering ? Math.max(0.82, Math.min(1, c.octopusPop || cheerFrac)) : 0;
+  const sway = Math.sin(t * 2.4 + c.phase) * 0.02;
+
+  // 1. Soft sunlit sandy seabed mound + colorful reef coral sprigs anchoring the ship to the ocean floor!
+  ctx.fillStyle = '#d97706';
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.ellipse(0, 42, 86, 20, 0, Math.PI, Math.PI * 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Friendly swaying teal & coral sea-plants beside the sunken keel
+  ctx.strokeStyle = '#34d399';
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = 'round';
+  for (const [sx, sh] of [[-70, 28], [-58, 22], [66, 30], [76, 21]]) {
+    const lean = Math.sin(t * 2.8 + sx) * 4;
+    ctx.beginPath();
+    ctx.moveTo(sx, 40);
+    ctx.quadraticCurveTo(sx + lean, 40 - sh * 0.55, sx + lean * 1.4, 40 - sh);
+    ctx.stroke();
+  }
+
+  // Ship group gently tilted like a cozy storybook sunken galleon!
+  ctx.save();
+  ctx.rotate(-0.08 + sway);
+
+  // 2. Wooden main mast + striped sail + smiling golden-star pennant cleanly on the LEFT half (-30)!
+  // (Gives the waving octopus its own wide-open unobstructed hero stage on the RIGHT half!)
+  ctx.fillStyle = '#78350f';
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(-34, -92, 11, 98, 4);
+  ctx.fill();
+  ctx.stroke();
+
+  // Billowing patched cream-and-coral striped cartoon sail leaning left
+  const billow = Math.sin(t * 3.1 + c.phase) * 3.5;
+  ctx.fillStyle = '#fffbeb';
+  ctx.strokeStyle = '#f59e0b';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-30, -76);
+  ctx.quadraticCurveTo(-72 - billow, -60, -64 - billow, -24);
+  ctx.lineTo(-30, -28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cheerful coral-red horizontal sail stripe
+  ctx.fillStyle = '#ff595e';
+  ctx.beginPath();
+  ctx.moveTo(-31, -60);
+  ctx.quadraticCurveTo(-64 - billow * 0.8, -51, -62 - billow * 0.8, -42);
+  ctx.lineTo(-31, -46);
+  ctx.closePath();
+  ctx.fill();
+
+  // Kid-friendly golden star pennant waving at the mast tip (zero scary skulls!)
+  const flagWave = Math.sin(t * (isCheering ? 12 : 4.2)) * 4;
+  ctx.fillStyle = '#7c3aed';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(-26, -92);
+  ctx.lineTo(14, -84 + flagWave);
+  ctx.lineTo(5, -75 + flagWave * 0.7);
+  ctx.lineTo(-26, -77);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  drawCachedStar(ctx, -10, -83 + flagWave * 0.5, 5.8, '#fde047');
+
+  // 3. Cheerful Waving Octopus! Positioned clearly in open water on the RIGHT deck (+30)!
+  const octY = isCheering ? (-28 - octPop * 26 + Math.sin(t * 10) * 3) : -14;
+  const octX = 28;
+  ctx.save();
+  ctx.translate(octX, octY);
+
+  // 4 thick bouncy magenta-purple tentacles waving enthusiastically with cute pale suction highlights!
+  const waveAmp = isCheering ? 0.68 : 0.14;
+  const waveFreq = isCheering ? 13 : 3.2;
+  ctx.lineCap = 'round';
+  const tentacleSpecs = [
+    { x: -19, y: 10, dir: -1, up: isCheering ? -28 : -4 },
+    { x: -8,  y: 14, dir: -1, up: isCheering ? -14 : 4 },
+    { x: 8,   y: 14, dir: 1,  up: isCheering ? -14 : 4 },
+    { x: 19,  y: 10, dir: 1,  up: isCheering ? -28 : -4 },
+  ];
+  for (let i = 0; i < tentacleSpecs.length; i++) {
+    const ts = tentacleSpecs[i];
+    const wv = Math.sin(t * waveFreq + i * 1.45) * (isCheering ? 13 : 3);
+    const tipX = ts.x + ts.dir * 30;
+    const tipY = ts.y + ts.up + wv;
+    const ctrlX = ts.x + ts.dir * 18;
+    const ctrlY = ts.y + ts.up * 0.52 + wv * waveAmp;
+    // Crisp white sticker rim under each waving tentacle for ultra-clear silhouette!
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 12.5;
+    ctx.beginPath();
+    ctx.moveTo(ts.x, ts.y);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#c026d3';
+    ctx.lineWidth = 8.5;
+    ctx.beginPath();
+    ctx.moveTo(ts.x, ts.y);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#f5d0fe';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(ts.x + ts.dir * 4, ts.y + 1);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX - ts.dir * 2, tipY);
+    ctx.stroke();
+  }
+
+  // Plump glossy cartoon octopus head!
+  ctx.fillStyle = '#d946ef';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 23, 20, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  // Cute dome highlight
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.44)';
+  ctx.beginPath();
+  ctx.ellipse(-7, -7, 7.5, 4.4, -0.4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Jaunty red-and-gold pirate bandana on the octopus!
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, -5, 19.5, Math.PI * 1.06, Math.PI * 1.94);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Big twinkling friendly octopus eyes + rosy cheeks + huge beaming smile!
+  for (const s of [-1, 1]) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(s * 7.8, 0.5, 6.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.arc(s * 7.8 + 0.8, 0.5, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(s * 7.8 + 2.1, -1.4, 1.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255, 182, 213, 0.85)';
+  ctx.beginPath();
+  ctx.ellipse(-13, 7, 4, 2.4, 0, 0, Math.PI * 2);
+  ctx.ellipse(13, 7, 4, 2.4, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#581c87';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  if (isCheering) {
+    ctx.arc(0, 6.5, 7.8, 0.1, Math.PI - 0.1);
+  } else {
+    ctx.arc(0, 6.5, 5.2, 0.25, Math.PI - 0.25);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // 4. Overflowing golden treasure chest sitting on the left bow deck!
+  ctx.fillStyle = '#92400e';
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(-60, -14, 28, 18, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#fde047';
+  for (const cx of [-53, -46, -39]) {
+    ctx.beginPath();
+    ctx.arc(cx, -14, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Warm storybook curved wooden galleon hull + golden trim rail + gleaming brass portholes!
+  ctx.fillStyle = '#b45309';
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-74, -4);
+  ctx.lineTo(76, -10);
+  ctx.quadraticCurveTo(68, 34, 40, 38);
+  ctx.lineTo(-44, 38);
+  ctx.quadraticCurveTo(-66, 32, -74, -4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Horizontal wooden plank accent band + golden trim stripe
+  ctx.fillStyle = '#92400e';
+  ctx.beginPath();
+  ctx.roundRect(-64, 14, 128, 12, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.moveTo(-72, 1);
+  ctx.lineTo(74, -4);
+  ctx.stroke();
+
+  // 3 glowing round brass portholes (shimmering warm gold when cheering!)
+  for (const px of [-36, 0, 36]) {
+    ctx.fillStyle = isCheering ? '#fde047' : '#38bdf8';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(px, 16, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.beginPath();
+    ctx.arc(px - 2.6, 13.5, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 6. Rising golden bubbles floating cleanly from bow & stern (framing the waving octopus!)
+  if (isCheering) {
+    const bubbleXs = [-58, -44, -18, 62, 74];
+    for (let b = 0; b < bubbleXs.length; b++) {
+      const bf = ((t * 0.95 + b * 0.21) % 1);
+      const bx = bubbleXs[b] + Math.sin(t * 5 + b * 2) * 6;
+      const by = -22 - bf * 78;
+      const br = 5 + (b % 3) * 2.4;
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.72)';
+      ctx.strokeStyle = '#fffbeb';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(bx - br * 0.3, by - br * 0.3, br * 0.28, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
 }
 
 function drawTrafficLight(ctx, c, t, isCheering, cheerFrac) {

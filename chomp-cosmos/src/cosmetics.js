@@ -212,6 +212,47 @@ export function setPlayerLoadoutField(target, playerNum, field, value) {
   }
 }
 
+function pickRandomUnlocked(pool, currentId, rng) {
+  if (!Array.isArray(pool) || pool.length === 0) return currentId;
+  if (pool.length === 1) return pool[0].id;
+  const candidates = pool.filter((item) => item.id !== currentId);
+  const list = candidates.length > 0 ? candidates : pool;
+  const idx = Math.floor(Math.max(0, Math.min(0.999999, rng())) * list.length);
+  return list[idx].id;
+}
+
+/**
+ * Randomize the unlocked hat, accessory, trail, paint swatch & pet sidekick
+ * for the selected player (P1 or P2), persisting immediately to localStorage.
+ * Strictly chooses ONLY unlocked items so locked rewards are never equipped!
+ */
+export function randomizePlayerLoadout(progress, playerNum = 1, rng = Math.random, storage = null) {
+  if (!progress) return null;
+  const targetP = playerNum === 2 ? 2 : 1;
+  const cur = getPlayerLoadout(progress, targetP);
+
+  const unlockedHats = HATS.filter((h) => isHatUnlocked(h.id, progress));
+  const unlockedAccessories = ACCESSORIES.filter((a) => isAccessoryUnlocked(a.id, progress));
+  const unlockedTrails = TRAILS.filter((t) => isTrailUnlocked(t.id, progress));
+  const unlockedPaints = PAINTS.filter((p) => isPaintUnlocked(p.id, progress));
+  const unlockedPets = PETS.filter((p) => isPetUnlocked(p.id, progress));
+
+  const hat = pickRandomUnlocked(unlockedHats, cur.hat, rng);
+  const accessory = pickRandomUnlocked(unlockedAccessories, cur.accessory, rng);
+  const trail = pickRandomUnlocked(unlockedTrails, cur.trail, rng);
+  const paint = pickRandomUnlocked(unlockedPaints, cur.paint, rng);
+  const pet = pickRandomUnlocked(unlockedPets, cur.pet, rng);
+
+  setPlayerLoadoutField(progress, targetP, 'hat', hat);
+  setPlayerLoadoutField(progress, targetP, 'accessory', accessory);
+  setPlayerLoadoutField(progress, targetP, 'trail', trail);
+  setPlayerLoadoutField(progress, targetP, 'paint', paint);
+  setPlayerLoadoutField(progress, targetP, 'pet', pet);
+  saveProgress(progress, storage);
+
+  return { playerNum: targetP, hat, accessory, trail, paint, pet };
+}
+
 function sanitizeLoadoutSnapshot(raw, fallback) {
   return {
     hat: typeof raw?.hat === 'string' && VALID_HAT_IDS.has(raw.hat) ? raw.hat : fallback.hat,

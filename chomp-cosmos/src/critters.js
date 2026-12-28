@@ -35,7 +35,7 @@ export const WORLD_LANDMARK_KINDS = [
 
 export const REALM_CRITTER_INFO = {
   micro:      { primaryKind: 'dew_snail',     kinds: ['dew_snail', 'dew_snail'],                colors: ['#5ef2ff', '#b7ff70', '#fde047'] },
-  reef:       { primaryKind: 'waving_crab',   kinds: ['waving_crab', 'waving_crab'],            colors: ['#ff595e', '#fde047', '#38f8ff'] },
+  reef:       { primaryKind: 'waving_crab',   kinds: ['waving_crab', 'waving_crab', 'pirate_ship'], colors: ['#ff595e', '#fde047', '#38f8ff'] },
   livingroom: { primaryKind: 'toy_jackbox',   kinds: ['toy_jackbox', 'toy_jackbox'],            colors: ['#ff79c6', '#fde047', '#38f8ff'] },
   ice:        { primaryKind: 'rink_fans',     kinds: ['rink_fans', 'rink_fans'],                colors: ['#ef4444', '#38bdf8', '#fde047'] },
   wheels:     { primaryKind: 'traffic_light', kinds: ['traffic_light', 'traffic_light', 'pit_cone'], colors: ['#22c55e', '#fde047', '#38f8ff'] },
@@ -127,6 +127,34 @@ export function populateRealmCritters(state) {
     return critters;
   }
 
+  if (realmId === 'reef') {
+    // Two friendly waving crabs + the iconic Ocean Sunken Pirate Ship set-piece!
+    // Placed clear of center spawn, top HUD, and reef currents so it never hides players, snacks, or HUD.
+    const crabSpots = [
+      { dx: isCompact ? 225 : 320, dy: isCompact ? 78 : 118, facing: -1 },
+      { dx: isCompact ? -235 : -335, dy: isCompact ? -55 : -102, facing: 1 },
+    ];
+    for (let i = 0; i < crabSpots.length; i++) {
+      const sp = crabSpots[i];
+      critters.push(createCritterObject(
+        state,
+        'waving_crab',
+        realmId,
+        clamp(cx + sp.dx, 120, W - 120),
+        clamp(cy + sp.dy, topSafe, botSafe),
+        i,
+        sp.facing
+      ));
+    }
+    const shipX = clamp(cx - (isCompact ? 210 : 285), 140, W - 140);
+    const shipY = clamp(cy + (isCompact ? 115 : 195), topSafe + 40, botSafe - 8);
+    const ship = createCritterObject(state, 'pirate_ship', realmId, shipX, shipY, 2, 1);
+    ship.isSetPiece = true;
+    critters.push(ship);
+    state.critters = critters;
+    return critters;
+  }
+
   // Scenic framing offsets near the main arena view so kids spot & delight in them right away!
   const offsets = [
     { dx: isCompact ? 225 : 320, dy: isCompact ? 78 : 118, facing: -1 },
@@ -154,17 +182,19 @@ function createCritterObject(state, kind, realmId, x, y, index, facing = 1) {
     realmId,
     isLandmark,
     landmarkId: isLandmark ? kind : null,
+    isSetPiece: kind === 'pirate_ship',
     x,
     y,
-    radius: isLandmark ? 44 : kind === 'rink_fans' ? 46 : kind === 'traffic_light' ? 38 : 34,
+    radius: kind === 'pirate_ship' ? 62 : isLandmark ? 44 : kind === 'rink_fans' ? 46 : kind === 'traffic_light' ? 38 : 34,
     facing,
     phase: index * 1.7,
     cheerTimer: 0,
-    cheerDuration: CRITTER_CHEER_DURATION,
+    cheerDuration: kind === 'pirate_ship' ? 3.2 : CRITTER_CHEER_DURATION,
     cooldown: 0,
     cheerCount: 0,
     lightState: kind === 'traffic_light' ? 'amber' : 'idle', // traffic_light switches 'amber' -> 'green' when cheering!
     winkProgress: 0,
+    octopusPop: 0,
   };
 }
 
@@ -178,11 +208,17 @@ export function triggerCritterCheer(state, critter, source, helpers) {
   const realmId = critter.realmId || stage.realmId || 'reef';
   const cfg = getRealmCritterInfo(realmId);
 
-  critter.cheerTimer = CRITTER_CHEER_DURATION;
+  const isPirateShip = critter.kind === 'pirate_ship';
+  critter.cheerDuration = isPirateShip ? 3.2 : CRITTER_CHEER_DURATION;
+  critter.cheerTimer = critter.cheerDuration;
   critter.cooldown = source === 'honk' ? 0.55 : 1.65;
   critter.cheerCount = (critter.cheerCount || 0) + 1;
   if (critter.kind === 'traffic_light') {
     critter.lightState = 'green';
+  }
+  if (isPirateShip) {
+    critter.octopusPop = 1.0;
+    state.pirateShipCheerCount = (state.pirateShipCheerCount || 0) + 1;
   }
 
   state.critterCheerCount = (state.critterCheerCount || 0) + 1;
@@ -192,9 +228,32 @@ export function triggerCritterCheer(state, critter, source, helpers) {
   state.score = (state.score || 0) + CRITTER_CHEER_SCORE;
 
   if (helpers?.spawnShockwave) {
-    helpers.spawnShockwave(state, critter.x, critter.y, critter.radius * (critter.isLandmark ? 2.85 : 2.5), cfg.colors[0], critter.isLandmark ? 5.5 : 4.5);
+    helpers.spawnShockwave(state, critter.x, critter.y, critter.radius * (isPirateShip ? 2.4 : critter.isLandmark ? 2.85 : 2.5), isPirateShip ? '#fde047' : cfg.colors[0], critter.isLandmark || isPirateShip ? 5.5 : 4.5);
   }
   if (helpers?.emitParticles) {
+    if (isPirateShip) {
+      // Ocean Sunken Pirate Ship puffs gleaming golden bubbles cleanly from bow & stern!
+      helpers.emitParticles(state, critter.x - 42, critter.y - 12, 10, ['#fde047', '#fef08a', '#fbbf24', '#fffbeb'], {
+        kind: 'bubble',
+        angle: -Math.PI * 0.58,
+        spread: 0.85,
+        minSpeed: 85,
+        maxSpeed: 210,
+        minR: 5.5,
+        maxR: 13,
+        life: 1.25,
+      });
+      helpers.emitParticles(state, critter.x + 56, critter.y - 10, 8, ['#fde047', '#fef08a', '#fbbf24', '#38f8ff'], {
+        kind: 'bubble',
+        angle: -Math.PI * 0.42,
+        spread: 0.85,
+        minSpeed: 85,
+        maxSpeed: 205,
+        minR: 5.5,
+        maxR: 12.5,
+        life: 1.25,
+      });
+    }
     if (critter.isLandmark) {
       // Festive World Map Landmark confetti fountain + sparkle stars + musical chimes!
       helpers.emitParticles(state, critter.x, critter.y - critter.radius * 0.5, 16, ['#ff595e', '#fde047', '#38bdf8', '#4ade80', '#ff52d9', '#ffffff'], {
@@ -243,6 +302,14 @@ export function triggerCritterCheer(state, critter, source, helpers) {
     state.tickEvents.push({
       type: 'landmark_cheer',
       landmarkId: critter.kind,
+      critterId: critter.id,
+      realmId,
+      source,
+    });
+  }
+  if (isPirateShip) {
+    state.tickEvents.push({
+      type: 'pirate_ship_cheer',
       critterId: critter.id,
       realmId,
       source,
@@ -344,14 +411,33 @@ export function stepCritters(state, dt, helpers = {}) {
       if (c.cheerTimer === 0 && c.kind === 'traffic_light') {
         c.lightState = 'amber';
       }
+      if (c.kind === 'pirate_ship') {
+        c.octopusPop = Math.min(1, (c.octopusPop || 0) + dt * 5.2);
+        // Keep puffing shimmering golden bubbles while the cheerful octopus waves!
+        if (helpers?.emitParticles && state.rng && state.rng() < dt * 7.5) {
+          helpers.emitParticles(state, c.x + (state.rng() - 0.5) * 44, c.y - 18, 2, ['#fde047', '#fef08a', '#fbbf24', '#fffbeb'], {
+            kind: 'bubble',
+            angle: -Math.PI * 0.5,
+            spread: 0.75,
+            minSpeed: 55,
+            maxSpeed: 135,
+            minR: 4.5,
+            maxR: 10.5,
+            life: 1.05,
+          });
+        }
+      }
+    } else if (c.kind === 'pirate_ship' && (c.octopusPop || 0) > 0) {
+      c.octopusPop = Math.max(0, c.octopusPop - dt * 3.2);
     }
 
     // Proximity reaction when any brother swims or drives nearby!
     if (c.cooldown <= 0) {
+      const proxRange = c.kind === 'pirate_ship' ? PROXIMITY_CRITTER_RANGE + 45 : PROXIMITY_CRITTER_RANGE;
       for (const p of players) {
         if (!p) continue;
         const dist = Math.hypot(p.x - c.x, p.y - c.y);
-        if (dist <= PROXIMITY_CRITTER_RANGE) {
+        if (dist <= proxRange) {
           triggerCritterCheer(state, c, 'proximity', helpers);
           break;
         }

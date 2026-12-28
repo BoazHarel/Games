@@ -691,6 +691,8 @@ export function createAudioEngine({ initialMusicMuted = false } = {}) {
         ev.type === 'mega_chomp_start' ||
         ev.type === 'pinata_burst' ||
         ev.type === 'high_five' ||
+        ev.type === 'sibling_sparkle_burst' ||
+        ev.type === 'car_wash_splash' ||
         ev.type === 'disco_party' ||
         ev.type === 'mystery_pop' ||
         ev.type === 'pepper_sneeze' ||
@@ -980,6 +982,49 @@ export function createAudioEngine({ initialMusicMuted = false } = {}) {
           const lift = 1 + Math.min(0.45, ((ev.combo || 1) % 6) * 0.08);
           playTone(783.99 * lift, { type: 'triangle', duration: 0.12, gain: 0.12, endFreq: 1046.5 * lift });
           playTone(1318.51 * lift, { type: 'sine', duration: 0.16, gain: 0.1, delay: 0.04 });
+          break;
+        }
+        case 'car_wash_splash': {
+          // Squeaky-clean bubbly rainbow car-wash splash + double cartoon squeak + sparkling chime!
+          playNoise({ duration: 0.28, gain: 0.13, filterType: 'bandpass', filterFreq: 920, endFilterFreq: 2700, Q: 1.4 });
+          // Cute bubbly bloop pops
+          playTone(340, { type: 'sine', duration: 0.09, gain: 0.13, endFreq: 840, delay: 0.02 });
+          playTone(460, { type: 'sine', duration: 0.09, gain: 0.12, endFreq: 1080, delay: 0.08 });
+          // Squeaky-clean double rub squeak!
+          playTone(1180, { type: 'sine', duration: 0.075, gain: 0.11, endFreq: 1620, delay: 0.13 });
+          playTone(1320, { type: 'sine', duration: 0.08, gain: 0.11, endFreq: 1860, delay: 0.21 });
+          // Sparkling rainbow chime arpeggio
+          [783.99, 987.77, 1174.66, 1567.98, 1975.53].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.19, gain: 0.1, delay: 0.14 + idx * 0.042 });
+          });
+          break;
+        }
+        case 'pirate_ship_cheer': {
+          // Friendly underwater golden-bubble cascade + joyful pirate marimba chime!
+          [320, 440, 580, 760].forEach((f, idx) => {
+            playTone(f, { type: 'sine', duration: 0.09, gain: 0.12, endFreq: f * 1.65, delay: idx * 0.055 });
+          });
+          [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.16, gain: 0.11, delay: 0.08 + idx * 0.048 });
+          });
+          break;
+        }
+        case 'sibling_sparkle_burst': {
+          // Celebratory Super Sibling Sparkle Burst happy chord fanfare!
+          playTone(261.63, { type: 'sine', duration: 0.42, gain: 0.15, endFreq: 523.25 });
+          playTone(392.0, { type: 'triangle', duration: 0.36, gain: 0.12, delay: 0.02 });
+          [523.25, 659.25, 783.99, 987.77, 1046.5, 1318.51, 1567.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.28, gain: 0.13, delay: idx * 0.042 });
+          });
+          playTone(2093.0, { type: 'sine', duration: 0.28, gain: 0.09, delay: 0.28 });
+          break;
+        }
+        case 'dice_pop': {
+          // Goofy cartoon dice-rattle + bouncy upward bloop-POP SFX for Gal's Randomize Outfit button!
+          playNoise({ duration: 0.032, gain: 0.12, filterType: 'bandpass', filterFreq: 2100, Q: 3.0 });
+          playNoise({ duration: 0.032, gain: 0.11, filterType: 'bandpass', filterFreq: 2500, Q: 3.0, delay: 0.045 });
+          playTone(280, { type: 'sine', duration: 0.11, gain: 0.16, endFreq: 940, delay: 0.075 });
+          playTone(783.99, { type: 'triangle', duration: 0.14, gain: 0.12, endFreq: 1318.51, delay: 0.12 });
           break;
         }
         case 'title_boop': {

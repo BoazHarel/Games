@@ -334,6 +334,9 @@ export function createRenderer(canvas) {
     } else if (state.isCoop && state.player2 && ((state.player.highFiveTimer || 0) > 0 || (state.highFiveFlash || 0) > 0)) {
       drawHighFiveSparkleLink(ctx, state.player, state.player2, t, state.highFiveFlash || 0);
     }
+    if (state.isCoop && state.player2 && state.siblingBurst && state.siblingBurst.timer > 0) {
+      drawSiblingSparkleBurst(ctx, state, t);
+    }
     drawPlayerCreature(ctx, state, state.player.x, state.player.y, pVisR, state.player);
     if (state.player2) {
       drawPlayerCreature(ctx, state, state.player2.x, state.player2.y, pVisR, state.player2);
@@ -1459,6 +1462,109 @@ function drawHighFiveSparkleLink(ctx, p1, p2, t, flash) {
   const mx = (p1.x + p2.x) * 0.5;
   const my = (p1.y + p2.y) * 0.5;
   drawStarShape(ctx, mx, my, 10 + flash * 10, '#fde047');
+  ctx.restore();
+}
+
+function drawSiblingSparkleBurst(ctx, state, t) {
+  const p1 = state.player;
+  const p2 = state.player2;
+  const sb = state.siblingBurst;
+  if (!p1 || !p2 || !sb) return;
+
+  const fade = Math.min(1, sb.timer / 0.6);
+  const mx = (p1.x + p2.x) * 0.5;
+  const my = (p1.y + p2.y) * 0.5;
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  const rainbow = ['#ff4d79', '#ff9e3d', '#fde047', '#4ade80', '#38f8ff', '#c084fc'];
+  const pVisR = getPlayerVisualRadius(state);
+
+  ctx.save();
+
+  // 1. Synchronized Expanding Rainbow Confetti Ring around the brothers' midpoint!
+  const baseRingR = Math.max(105, Math.min(265, dist * 0.56 + pVisR * 1.45));
+  const expandPulse = 0.88 + Math.sin(t * 5.5) * 0.08 + (sb.ringProgress || 0) * 0.16;
+  const ringR = baseRingR * expandPulse;
+
+  for (let b = 0; b < rainbow.length; b++) {
+    ctx.strokeStyle = rainbow[b];
+    ctx.globalAlpha = 0.72 * fade;
+    ctx.lineWidth = 5.2;
+    ctx.beginPath();
+    ctx.arc(mx, my, ringR + (b - 2.5) * 6.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 16 spinning rainbow confetti diamonds & golden sparkle stars marching around the ring!
+  ctx.globalAlpha = 0.95 * fade;
+  for (let k = 0; k < 16; k++) {
+    const a = t * 1.65 + (k / 16) * Math.PI * 2;
+    const rx = mx + Math.cos(a) * (ringR + Math.sin(t * 7 + k) * 9);
+    const ry = my + Math.sin(a) * (ringR + Math.sin(t * 7 + k) * 9);
+    if (k % 2 === 0) {
+      drawStarShape(ctx, rx, ry, 9.5, rainbow[k % rainbow.length]);
+    } else {
+      ctx.save();
+      ctx.translate(rx, ry);
+      ctx.rotate(t * 5 + k);
+      ctx.fillStyle = rainbow[(k + 2) % rainbow.length];
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.rect(-5.5, -3.5, 11, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 2. Gleaming rainbow magnet pull-threads drawing nearby edible snacks to P1 & P2!
+  const drawPullRibbon = (sx, sy, targetNum, pullStrength, idSeed) => {
+    const target = targetNum === 2 ? p2 : p1;
+    const midX = (sx + target.x) * 0.5 - (target.y - sy) * 0.14;
+    const midY = (sy + target.y) * 0.5 + (target.x - sx) * 0.14;
+    ctx.strokeStyle = `hsla(${(t * 250 + idSeed * 52) % 360}, 100%, 70%, ${0.8 * pullStrength * fade})`;
+    ctx.lineWidth = 3.8 + pullStrength * 2.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(midX, midY, target.x, target.y);
+    ctx.stroke();
+    const u = (t * 2.2 + idSeed * 0.29) % 1;
+    const invU = 1 - u;
+    const gx = invU * invU * sx + 2 * invU * u * midX + u * u * target.x;
+    const gy = invU * invU * sy + 2 * invU * u * midY + u * u * target.y;
+    drawStarShape(ctx, gx, gy, 6 + pullStrength * 2.8, '#fde047');
+  };
+
+  for (const e of state.entities) {
+    if ((e.siblingBurstPull || 0) > 0.08 && !((e.teamWavePull || 0) > 0.08)) {
+      drawPullRibbon(e.x, e.y, e.siblingBurstTarget || 1, e.siblingBurstPull, e.id || 1);
+    }
+  }
+  for (let i = 0; i < state.specials.length; i++) {
+    const sp = state.specials[i];
+    if ((sp.siblingBurstPull || 0) > 0.08 && !((sp.teamWavePull || 0) > 0.08)) {
+      drawPullRibbon(sp.x, sp.y, sp.siblingBurstTarget || 1, sp.siblingBurstPull, i + 11);
+    }
+  }
+
+  // 3. Synchronized twin celebration rings around P1 & P2 + glowing center Sibling Star-Heart Crest!
+  for (const [p, col] of [[p1, '#38f8ff'], [p2, '#ff52d9']]) {
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 0.78 * fade;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, pVisR * 1.85 + Math.sin(t * 10) * 6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = fade;
+  const emblemPulse = 1 + Math.sin(t * 12) * 0.14;
+  drawStarShape(ctx, mx, my, 27 * emblemPulse, '#fde047');
+  drawHeartEmblem(ctx, mx, my + 1, 13 * emblemPulse, '#ff4d94', '#fffbeb');
+
   ctx.restore();
 }
 
