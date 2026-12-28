@@ -29,6 +29,7 @@ import {
   spawnHiddenTreasure,
   spawnHelperBuddy,
   spawnBossEncounter,
+  triggerBossWindup,
 } from './sim.js';
 import {
   WHEEL_SLICES,
@@ -48,6 +49,11 @@ import {
   PET_SIDEKICKS,
   BOSS_TROPHIES,
   MILESTONE_STICKERS,
+  MAX_POLAROID_ALBUM,
+  getPlayerLoadout,
+  setPlayerLoadoutField,
+  createPolaroidSnapshotData,
+  savePolaroidToAlbum,
   loadProgress,
   saveProgress,
   recordRunProgress,
@@ -158,6 +164,7 @@ const gameoverScore = document.getElementById('gameover-score');
 
 const titleBadge = document.getElementById('title-badge');
 const evoStrip = document.getElementById('evo-strip');
+const titleCosmeticsPanel = document.getElementById('title-cosmetics-panel');
 const hatPicker = document.getElementById('hat-picker');
 const accessoryPicker = document.getElementById('accessory-picker');
 const trailPicker = document.getElementById('trail-picker');
@@ -178,6 +185,23 @@ const trophyShelfIconBoss = document.getElementById('trophy-shelf-icon-boss');
 const trophyShelfIconSticker = document.getElementById('trophy-shelf-icon-sticker');
 const trophyBossGrid = document.getElementById('trophy-boss-grid');
 const trophyStickerGrid = document.getElementById('trophy-sticker-grid');
+const trophyDressupBar = document.getElementById('trophy-dressup-bar');
+const trophySections = document.getElementById('trophy-sections');
+const trophyAlbumPanel = document.getElementById('trophy-album-panel');
+const trophyAlbumGrid = document.getElementById('trophy-album-grid');
+const trophyTabButtons = Array.from(document.querySelectorAll('[data-trophy-tab]'));
+const trophyTabIconTrophies = document.getElementById('trophy-tab-icon-trophies');
+const trophyTabIconAlbum = document.getElementById('trophy-tab-icon-album');
+const trophyAlbumCount = document.getElementById('trophy-album-count');
+const playerSwitchButtons = Array.from(document.querySelectorAll('[data-dressup-player]'));
+const albumZoomModal = document.getElementById('album-zoom-modal');
+const albumZoomCamera = document.getElementById('album-zoom-camera');
+const albumZoomIndexEl = document.getElementById('album-zoom-index');
+const albumZoomCanvas = document.getElementById('album-zoom-canvas');
+const albumZoomCtx = albumZoomCanvas ? albumZoomCanvas.getContext('2d') : null;
+const btnAlbumZoomClose = document.getElementById('btn-album-zoom-close');
+const btnAlbumZoomPrev = document.getElementById('btn-album-zoom-prev');
+const btnAlbumZoomNext = document.getElementById('btn-album-zoom-next');
 const trophyHatPicker = document.getElementById('trophy-hat-picker');
 const trophyAccessoryPicker = document.getElementById('trophy-accessory-picker');
 const trophyPaintPicker = document.getElementById('trophy-paint-picker');
@@ -243,9 +267,14 @@ let selectedMode = 'adventure';
 let atlasOpen = false;
 let mapOpen = false;
 let trophyOpen = false;
+let trophyTab = 'trophies'; // 'trophies' | 'album'
+let activeDressUpPlayer = 1; // 1 (cyan ★1) | 2 (pink ♥2)
+let albumZoomIndex = -1;
 let snapshotOpen = false;
 let wheelOpen = false;
 let activeSnapshotInfo = null;
+let pendingBossSnapshot = null;
+let finalePolaroidSavedForRun = false;
 let pendingMapWarpTimer = null;
 let atlasTab = 'realms'; // 'realms' | 'bosses' | 'party'
 let atlasRealmIdx = 0;
@@ -261,6 +290,10 @@ const state = createInitialState({
   selectedTrail: progress.selectedTrail,
   selectedPet: progress.selectedPet,
   selectedPaint: progress.selectedPaint,
+  selectedHat2: progress.selectedHat2,
+  selectedAccessory2: progress.selectedAccessory2,
+  selectedPet2: progress.selectedPet2,
+  selectedPaint2: progress.selectedPaint2,
   chillMode: Boolean(progress.chillMode),
 });
 
@@ -301,6 +334,12 @@ if (mapWarpPortal) mapWarpPortal.innerHTML = getUiIconSvg('portal');
 trophyTitleIcon.innerHTML = getUiIconSvg('trophy');
 trophyHdrIcon.innerHTML = getUiIconSvg('trophy');
 stickerHdrIcon.innerHTML = getUiIconSvg('star');
+if (trophyTabIconTrophies) trophyTabIconTrophies.innerHTML = getUiIconSvg('trophy');
+if (trophyTabIconAlbum) trophyTabIconAlbum.innerHTML = getUiIconSvg('camera');
+if (albumZoomCamera) albumZoomCamera.innerHTML = getUiIconSvg('camera');
+if (btnAlbumZoomClose) btnAlbumZoomClose.innerHTML = getUiIconSvg('close');
+if (btnAlbumZoomPrev) btnAlbumZoomPrev.innerHTML = getUiIconSvg('arrow_left');
+if (btnAlbumZoomNext) btnAlbumZoomNext.innerHTML = getUiIconSvg('arrow_right');
 trophyShelfIconBoss.innerHTML = getUiIconSvg('trophy');
 trophyShelfIconSticker.innerHTML = getUiIconSvg('star');
 atlasKeyIcon.innerHTML = getUiIconSvg('key');
@@ -397,10 +436,57 @@ let lastDashP2Recharging = null;
 let lastEmoteRecharging = null;
 let lastEmoteP2Recharging = null;
 
+function renderTrophyPreview() {
+  if (!trophyPreviewCtx || !trophyPreviewCanvas) return;
+  drawDressUpPreview(
+    trophyPreviewCtx,
+    trophyPreviewCanvas.width,
+    trophyPreviewCanvas.height,
+    getPlayerLoadout(state, 1),
+    null,
+    state.time,
+    null,
+    null,
+    getPlayerLoadout(state, 2),
+    activeDressUpPlayer
+  );
+}
+
+function setActiveDressUpPlayer(playerNum) {
+  const next = playerNum === 2 ? 2 : 1;
+  activeDressUpPlayer = next;
+  playerSwitchButtons.forEach((btn) => {
+    const isThis = Number(btn.dataset.dressupPlayer) === next;
+    btn.classList.toggle('active', isThis);
+    btn.setAttribute('aria-pressed', String(isThis));
+  });
+  if (titleCosmeticsPanel) {
+    titleCosmeticsPanel.classList.toggle('editing-p1', next === 1);
+    titleCosmeticsPanel.classList.toggle('editing-p2', next === 2);
+  }
+  if (trophyDressupBar) {
+    trophyDressupBar.classList.toggle('editing-p1', next === 1);
+    trophyDressupBar.classList.toggle('editing-p2', next === 2);
+  }
+  renderCosmeticPickers();
+  if (trophyOpen && trophyTab === 'trophies') {
+    renderTrophyPreview();
+  }
+}
+
+playerSwitchButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.unlock();
+    setActiveDressUpPlayer(Number(btn.dataset.dressupPlayer) || 1);
+    audio.handleEvents([{ type: 'bubble_pop', combo: activeDressUpPlayer === 2 ? 5 : 2 }]);
+  });
+});
+
 function buildHatButtonsHtml() {
+  const curLook = getPlayerLoadout(state, activeDressUpPlayer);
   return HATS.map((hat) => {
     const unlocked = isHatUnlocked(hat.id, progress);
-    const active = state.selectedHat === hat.id;
+    const active = curLook.hat === hat.id;
     return `
       <button
         type="button"
@@ -418,9 +504,10 @@ function buildHatButtonsHtml() {
 }
 
 function buildAccessoryButtonsHtml() {
+  const curLook = getPlayerLoadout(state, activeDressUpPlayer);
   return ACCESSORIES.map((acc) => {
     const unlocked = isAccessoryUnlocked(acc.id, progress);
-    const active = (state.selectedAccessory || 'none') === acc.id;
+    const active = (curLook.accessory || 'none') === acc.id;
     return `
       <button
         type="button"
@@ -444,10 +531,11 @@ function wireHatButtons(container) {
       audio.unlock();
       const id = btn.dataset.hat;
       if (!isHatUnlocked(id, progress)) return;
-      state.selectedHat = id;
-      progress.selectedHat = id;
+      setPlayerLoadoutField(state, activeDressUpPlayer, 'hat', id);
+      setPlayerLoadoutField(progress, activeDressUpPlayer, 'hat', id);
       saveProgress(progress);
       renderCosmeticPickers();
+      if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
       audio.handleEvents([{ type: 'bubble_pop', combo: 3 }]);
     });
   });
@@ -460,19 +548,21 @@ function wireAccessoryButtons(container) {
       audio.unlock();
       const id = btn.dataset.accessory;
       if (!isAccessoryUnlocked(id, progress)) return;
-      state.selectedAccessory = id;
-      progress.selectedAccessory = id;
+      setPlayerLoadoutField(state, activeDressUpPlayer, 'accessory', id);
+      setPlayerLoadoutField(progress, activeDressUpPlayer, 'accessory', id);
       saveProgress(progress);
       renderCosmeticPickers();
+      if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
       audio.handleEvents([{ type: 'bubble_pop', combo: 4 }]);
     });
   });
 }
 
 function buildPaintButtonsHtml() {
+  const curLook = getPlayerLoadout(state, activeDressUpPlayer);
   return PAINTS.map((pt) => {
     const unlocked = isPaintUnlocked(pt.id, progress);
-    const active = (state.selectedPaint || 'original') === pt.id;
+    const active = (curLook.paint || 'original') === pt.id;
     return `
       <button
         type="button"
@@ -496,22 +586,21 @@ function wirePaintButtons(container) {
       audio.unlock();
       const id = btn.dataset.paint;
       if (!isPaintUnlocked(id, progress)) return;
-      state.selectedPaint = id;
-      progress.selectedPaint = id;
+      setPlayerLoadoutField(state, activeDressUpPlayer, 'paint', id);
+      setPlayerLoadoutField(progress, activeDressUpPlayer, 'paint', id);
       saveProgress(progress);
       renderCosmeticPickers();
-      if (trophyOpen && trophyPreviewCtx) {
-        drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet, state.selectedPaint);
-      }
+      if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
       audio.handleEvents([{ type: 'bubble_pop', combo: 6 }]);
     });
   });
 }
 
 function buildPetButtonsHtml() {
+  const curLook = getPlayerLoadout(state, activeDressUpPlayer);
   return PETS.map((pet) => {
     const unlocked = isPetUnlocked(pet.id, progress);
-    const active = (state.selectedPet || 'none') === pet.id;
+    const active = (curLook.pet || 'none') === pet.id;
     return `
       <button
         type="button"
@@ -535,11 +624,12 @@ function wirePetButtons(container) {
       audio.unlock();
       const id = btn.dataset.pet;
       if (!isPetUnlocked(id, progress)) return;
-      state.selectedPet = id;
-      progress.selectedPet = id;
+      setPlayerLoadoutField(state, activeDressUpPlayer, 'pet', id);
+      setPlayerLoadoutField(progress, activeDressUpPlayer, 'pet', id);
       syncPlayerPets(state);
       saveProgress(progress);
       renderCosmeticPickers();
+      if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
       audio.handleEvents([{ type: 'pet_nibble', petId: id }]);
     });
   });
@@ -641,11 +731,145 @@ function renderCosmeticPickers() {
   syncTrophyTitleBadge();
 }
 
+function renderPolaroidAlbum() {
+  const album = Array.isArray(progress.polaroidAlbum) ? progress.polaroidAlbum.slice(0, MAX_POLAROID_ALBUM) : [];
+  if (trophyAlbumCount) {
+    trophyAlbumCount.textContent = `${album.length}/${MAX_POLAROID_ALBUM}`;
+  }
+  if (!trophyAlbumGrid) return;
+
+  const cardsHtml = [];
+  for (let i = 0; i < MAX_POLAROID_ALBUM; i++) {
+    const entry = album[i];
+    if (entry) {
+      const stageTag = entry.kind === 'finale' ? '56/56' : `#${entry.stageIndex + 1}`;
+      cardsHtml.push(`
+        <button
+          type="button"
+          class="album-polaroid-card"
+          data-album-index="${i}"
+          aria-label="Victory Polaroid ${i + 1}"
+        >
+          <span class="album-slot-badge">${stageTag}</span>
+          <canvas class="album-polaroid-canvas" width="280" height="214" data-album-canvas="${i}" aria-hidden="true"></canvas>
+        </button>
+      `);
+    } else {
+      cardsHtml.push(`
+        <div class="album-polaroid-empty" aria-label="Empty Polaroid slot ${i + 1}">
+          <span class="album-empty-cam">${getUiIconSvg('camera')}</span>
+          <span class="album-empty-num">${i + 1}</span>
+        </div>
+      `);
+    }
+  }
+  trophyAlbumGrid.innerHTML = cardsHtml.join('');
+
+  trophyAlbumGrid.querySelectorAll('[data-album-canvas]').forEach((c) => {
+    const idx = Number(c.dataset.albumCanvas);
+    const entry = album[idx];
+    if (!entry) return;
+    const ctx = c.getContext('2d');
+    if (ctx) {
+      drawVictorySnapshot(ctx, c.width, c.height, entry, { albumEntry: entry }, state.time + idx * 0.7);
+    }
+  });
+
+  trophyAlbumGrid.querySelectorAll('[data-album-index]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      openAlbumZoom(Number(btn.dataset.albumIndex) || 0);
+      audio.handleEvents([{ type: 'bubble_pop', combo: 4 }]);
+    });
+  });
+}
+
+function openAlbumZoom(idx) {
+  const album = Array.isArray(progress.polaroidAlbum) ? progress.polaroidAlbum : [];
+  if (album.length === 0) return;
+  albumZoomIndex = Math.max(0, Math.min(album.length - 1, Number(idx) || 0));
+  if (albumZoomIndexEl) {
+    albumZoomIndexEl.textContent = `${albumZoomIndex + 1} / ${album.length}`;
+  }
+  if (btnAlbumZoomPrev) btnAlbumZoomPrev.disabled = album.length <= 1;
+  if (btnAlbumZoomNext) btnAlbumZoomNext.disabled = album.length <= 1;
+  if (albumZoomModal) albumZoomModal.classList.remove('hidden');
+  if (albumZoomCtx && album[albumZoomIndex]) {
+    drawVictorySnapshot(
+      albumZoomCtx,
+      albumZoomCanvas.width,
+      albumZoomCanvas.height,
+      album[albumZoomIndex],
+      { albumEntry: album[albumZoomIndex] },
+      state.time
+    );
+  }
+}
+
+function closeAlbumZoom() {
+  albumZoomIndex = -1;
+  if (albumZoomModal) albumZoomModal.classList.add('hidden');
+}
+
+function selectTrophyTab(tab) {
+  trophyTab = tab === 'album' ? 'album' : 'trophies';
+  trophyTabButtons.forEach((b) => {
+    const active = b.dataset.trophyTab === trophyTab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  const showAlbum = trophyTab === 'album';
+  if (trophyDressupBar) trophyDressupBar.classList.toggle('hidden', showAlbum);
+  if (trophySections) trophySections.classList.toggle('hidden', showAlbum);
+  if (trophyAlbumPanel) trophyAlbumPanel.classList.toggle('hidden', !showAlbum);
+  if (showAlbum) {
+    renderPolaroidAlbum();
+  } else {
+    closeAlbumZoom();
+    renderTrophyPreview();
+  }
+}
+
+trophyTabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    audio.unlock();
+    selectTrophyTab(btn.dataset.trophyTab || 'trophies');
+    audio.handleEvents([{ type: 'bubble_pop', combo: 3 }]);
+  });
+});
+
+if (btnAlbumZoomClose) btnAlbumZoomClose.addEventListener('click', closeAlbumZoom);
+if (albumZoomModal) {
+  albumZoomModal.addEventListener('click', (e) => {
+    if (e.target === albumZoomModal) closeAlbumZoom();
+  });
+}
+if (btnAlbumZoomPrev) {
+  btnAlbumZoomPrev.addEventListener('click', () => {
+    const len = progress.polaroidAlbum?.length || 0;
+    if (len <= 1) return;
+    audio.unlock();
+    openAlbumZoom((albumZoomIndex - 1 + len) % len);
+    audio.handleEvents([{ type: 'bubble_pop', combo: 2 }]);
+  });
+}
+if (btnAlbumZoomNext) {
+  btnAlbumZoomNext.addEventListener('click', () => {
+    const len = progress.polaroidAlbum?.length || 0;
+    if (len <= 1) return;
+    audio.unlock();
+    openAlbumZoom((albumZoomIndex + 1) % len);
+    audio.handleEvents([{ type: 'bubble_pop', combo: 2 }]);
+  });
+}
+
 function renderTrophyRoom() {
   const bossCount = progress.bossesDefeated?.length || 0;
   const stickerCount = progress.stickersEarned?.length || 0;
+  const albumCount = progress.polaroidAlbum?.length || 0;
   trophyBossCount.textContent = `${bossCount} / ${BOSS_TROPHIES.length}`;
   trophyStickerCount.textContent = `${stickerCount} / ${MILESTONE_STICKERS.length}`;
+  if (trophyAlbumCount) trophyAlbumCount.textContent = `${albumCount}/${MAX_POLAROID_ALBUM}`;
   syncTrophyTitleBadge();
 
   trophyBossGrid.innerHTML = BOSS_TROPHIES.map((b, i) => {
@@ -685,26 +909,34 @@ function renderTrophyRoom() {
   }).join('');
 
   renderCosmeticPickers();
+  selectTrophyTab(trophyTab);
 }
 
-function openTrophyRoom() {
+function openTrophyRoom(tabOverride = null) {
   audio.unlock();
+  if (tabOverride === 'trophies' || tabOverride === 'album') {
+    trophyTab = tabOverride;
+  } else {
+    trophyTab = 'trophies';
+  }
   atlasOpen = false;
   mapOpen = false;
   wheelOpen = false;
+  closeAlbumZoom();
   overlayAtlas.classList.add('hidden');
   if (overlayMap) overlayMap.classList.add('hidden');
   if (overlayWheel) overlayWheel.classList.add('hidden');
   trophyOpen = true;
   renderTrophyRoom();
   overlayTrophy.classList.remove('hidden');
-  if (trophyPreviewCtx) {
-    drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet, state.selectedPaint);
+  if (trophyTab === 'trophies') {
+    renderTrophyPreview();
   }
 }
 
 function closeTrophyRoom() {
   trophyOpen = false;
+  closeAlbumZoom();
   overlayTrophy.classList.add('hidden');
 }
 
@@ -1490,6 +1722,8 @@ function beginPlay(modeOverride) {
   wheelOpen = false;
   state.snapshotActive = false;
   activeSnapshotInfo = null;
+  pendingBossSnapshot = null;
+  finalePolaroidSavedForRun = false;
   overlayAtlas.classList.add('hidden');
   if (overlayMap) overlayMap.classList.add('hidden');
   overlayTrophy.classList.add('hidden');
@@ -1739,6 +1973,10 @@ window.addEventListener('keydown', (e) => {
     closeJourneyMap();
     return;
   }
+  if (e.code === 'Escape' && albumZoomIndex >= 0) {
+    closeAlbumZoom();
+    return;
+  }
   if (e.code === 'Escape' && trophyOpen) {
     closeTrophyRoom();
     return;
@@ -1806,6 +2044,10 @@ function syncOverlays() {
 
   if (state.phase === 'victory') {
     recordRunProgress(progress, { stageIndex: state.stageIndex, score: state.score });
+    if (!finalePolaroidSavedForRun) {
+      finalePolaroidSavedForRun = true;
+      savePolaroidToAlbum(progress, createPolaroidSnapshotData(state, { kind: 'finale' }));
+    }
     renderCosmeticPickers();
     victoryScore.textContent = String(state.score);
     if (victorySnapshotCtx) {
@@ -2079,17 +2321,19 @@ window.__CHOMP__ = {
     syncOverlays();
     syncHud();
   },
-  setHat: (hatId) => {
-    state.selectedHat = hatId;
-    progress.selectedHat = hatId;
+  setHat: (hatId, playerNum = 1) => {
+    setPlayerLoadoutField(state, playerNum, 'hat', hatId);
+    setPlayerLoadoutField(progress, playerNum, 'hat', hatId);
     saveProgress(progress);
     renderCosmeticPickers();
+    if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
   },
-  setAccessory: (accId) => {
-    state.selectedAccessory = accId;
-    progress.selectedAccessory = accId;
+  setAccessory: (accId, playerNum = 1) => {
+    setPlayerLoadoutField(state, playerNum, 'accessory', accId);
+    setPlayerLoadoutField(progress, playerNum, 'accessory', accId);
     saveProgress(progress);
     renderCosmeticPickers();
+    if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
   },
   setTrail: (trailId) => {
     state.selectedTrail = trailId;
@@ -2097,21 +2341,67 @@ window.__CHOMP__ = {
     saveProgress(progress);
     renderCosmeticPickers();
   },
-  setPet: (petId) => {
-    state.selectedPet = petId;
-    progress.selectedPet = petId;
+  setPet: (petId, playerNum = null) => {
+    if (playerNum === null && petId === 'none') {
+      // Legacy test-isolation shorthand: api.setPet('none') disables both pets cleanly
+      setPlayerLoadoutField(state, 1, 'pet', 'none');
+      setPlayerLoadoutField(progress, 1, 'pet', 'none');
+      setPlayerLoadoutField(state, 2, 'pet', 'none');
+      setPlayerLoadoutField(progress, 2, 'pet', 'none');
+    } else {
+      const targetP = playerNum === 2 ? 2 : 1;
+      setPlayerLoadoutField(state, targetP, 'pet', petId);
+      setPlayerLoadoutField(progress, targetP, 'pet', petId);
+    }
     syncPlayerPets(state);
     saveProgress(progress);
     renderCosmeticPickers();
+    if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
   },
-  setPaint: (paintId) => {
-    state.selectedPaint = paintId;
-    progress.selectedPaint = paintId;
+  setPaint: (paintId, playerNum = 1) => {
+    setPlayerLoadoutField(state, playerNum, 'paint', paintId);
+    setPlayerLoadoutField(progress, playerNum, 'paint', paintId);
     saveProgress(progress);
     renderCosmeticPickers();
-    if (trophyOpen && trophyPreviewCtx) {
-      drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet, state.selectedPaint);
+    if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
+  },
+  setDressUpPlayer: (playerNum) => setActiveDressUpPlayer(playerNum),
+  getActiveDressUpPlayer: () => activeDressUpPlayer,
+  setPlayerLook: (playerNum, look = {}) => {
+    if (look.hat !== undefined) {
+      setPlayerLoadoutField(state, playerNum, 'hat', look.hat);
+      setPlayerLoadoutField(progress, playerNum, 'hat', look.hat);
     }
+    if (look.accessory !== undefined) {
+      setPlayerLoadoutField(state, playerNum, 'accessory', look.accessory);
+      setPlayerLoadoutField(progress, playerNum, 'accessory', look.accessory);
+    }
+    if (look.paint !== undefined) {
+      setPlayerLoadoutField(state, playerNum, 'paint', look.paint);
+      setPlayerLoadoutField(progress, playerNum, 'paint', look.paint);
+    }
+    if (look.pet !== undefined) {
+      setPlayerLoadoutField(state, playerNum, 'pet', look.pet);
+      setPlayerLoadoutField(progress, playerNum, 'pet', look.pet);
+      syncPlayerPets(state);
+    }
+    saveProgress(progress);
+    renderCosmeticPickers();
+    if (trophyOpen && trophyTab === 'trophies') renderTrophyPreview();
+  },
+  selectTrophyTab: (tab) => selectTrophyTab(tab),
+  openAlbumZoom: (idx) => openAlbumZoom(idx),
+  closeAlbumZoom: () => closeAlbumZoom(),
+  savePolaroidToAlbum: (entry) => {
+    const saved = savePolaroidToAlbum(progress, entry);
+    if (trophyOpen && trophyTab === 'album') renderPolaroidAlbum();
+    else if (trophyAlbumCount) trophyAlbumCount.textContent = `${progress.polaroidAlbum?.length || 0}/${MAX_POLAROID_ALBUM}`;
+    return saved;
+  },
+  triggerBossWindup: () => {
+    const ok = triggerBossWindup(state);
+    if (ok) audio.handleEvents(state.tickEvents);
+    return ok;
   },
   triggerEmote: (playerNum = 1) => {
     const res = triggerHeroEmote(state, playerNum);
@@ -2192,6 +2482,14 @@ window.__CHOMP__ = {
   step: (dt) => {
     stepSimulation(state, dt);
     processTickEvents();
+    if (pendingBossSnapshot) {
+      pendingBossSnapshot.timer -= dt;
+      if (pendingBossSnapshot.timer <= 0) {
+        const info = pendingBossSnapshot.info;
+        pendingBossSnapshot = null;
+        openVictorySnapshot(info);
+      }
+    }
     syncOverlays();
     syncHud();
     renderer.render(state);
@@ -2269,12 +2567,18 @@ function processTickEvents() {
     renderCosmeticPickers();
   }
   if (defeatedBossEv) {
-    openVictorySnapshot({
+    const snapInfo = {
       kind: 'boss',
       bossId: defeatedBossEv.bossId,
       bossSpriteKey: defeatedBossEv.bossSpriteKey,
       realmIndex: defeatedBossEv.realmIndex,
-    });
+    };
+    savePolaroidToAlbum(progress, createPolaroidSnapshotData(state, snapInfo));
+    if (trophyAlbumCount) {
+      trophyAlbumCount.textContent = `${progress.polaroidAlbum?.length || 0}/${MAX_POLAROID_ALBUM}`;
+    }
+    // Brief playful beat (~0.68s) so Daniel & Gal enjoy the boss's goofy swirling dizzy stars before the Polaroid pops up!
+    pendingBossSnapshot = { info: snapInfo, timer: 0.68 };
   }
 }
 
@@ -2292,6 +2596,7 @@ function frame(now) {
       lastHudStageIdx = -1;
       if (atlasOpen) renderAtlas();
       if (mapOpen) renderJourneyMap();
+      if (trophyOpen && trophyTab === 'album') renderPolaroidAlbum();
       if (state.phase === 'playing') syncHud();
     }
   }
@@ -2302,15 +2607,29 @@ function frame(now) {
     audio.handleEvents(state.tickEvents);
     audio.updateMusic(state, dt);
     processTickEvents();
+    if (pendingBossSnapshot) {
+      pendingBossSnapshot.timer -= dt;
+      if (pendingBossSnapshot.timer <= 0) {
+        const info = pendingBossSnapshot.info;
+        pendingBossSnapshot = null;
+        openVictorySnapshot(info);
+      }
+    }
   } else if (wheelOpen && prizeWheelCtx) {
     state.time += dt;
     audio.updateMusic(state, dt);
     const wheelEvents = stepPrizeWheel(prizeWheel, dt, { rng: state.rng });
     handlePrizeWheelEvents(wheelEvents);
     drawPrizeWheelCanvas(prizeWheelCtx, prizeWheelCanvas.width, prizeWheelCanvas.height, prizeWheel);
-  } else if (trophyOpen && trophyPreviewCtx) {
+  } else if (trophyOpen && trophyTab === 'trophies' && trophyPreviewCtx) {
     state.time += dt;
-    drawDressUpPreview(trophyPreviewCtx, trophyPreviewCanvas.width, trophyPreviewCanvas.height, state.selectedHat, state.selectedAccessory, state.time, state.selectedPet, state.selectedPaint);
+    renderTrophyPreview();
+  } else if (trophyOpen && trophyTab === 'album' && albumZoomIndex >= 0 && albumZoomCtx) {
+    state.time += dt;
+    const entry = progress.polaroidAlbum?.[albumZoomIndex];
+    if (entry) {
+      drawVictorySnapshot(albumZoomCtx, albumZoomCanvas.width, albumZoomCanvas.height, entry, { albumEntry: entry }, state.time);
+    }
   } else if (snapshotOpen && snapshotCtx) {
     state.time += dt;
     audio.updateMusic(state, dt);

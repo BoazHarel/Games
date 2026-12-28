@@ -1480,6 +1480,366 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'wheels-traffic-light-1340x800.png') });
     }
 
+    console.log('5d. Verifying v14 Separate P1/P2 Dress-Up ("My Own Look!"), Expressive Boss Reactions & Victory Polaroid Photo Album...');
+    // 1) Open Trophy Room, use the icon-only ★1 (cyan) / ♥2 (pink) switcher pill to dress P1 & P2 in two completely different outfits!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.awardBossTrophy('boss_octopus');
+      api.awardBossTrophy('boss_ice_zamboni');
+      api.awardBossTrophy('boss_wheels_monster');
+      api.awardMilestoneSticker('coop_high_five');
+      api.awardMilestoneSticker('mega_chomp');
+      api.openTrophyRoom('trophies');
+    });
+    await page.waitForSelector('#overlay-trophy', { state: 'visible' });
+    await page.waitForSelector('#trophy-player-switcher', { state: 'visible' });
+
+    // Dress P1 (★1 cyan): Golden Crown + Cool Shades + Golden Sparkle Paint + Rubber Ducky!
+    await page.click('#trophy-switch-p1');
+    await page.click('#trophy-hat-picker [data-hat="crown"]');
+    await page.click('#trophy-accessory-picker [data-accessory="shades"]');
+    await page.click('#trophy-paint-picker [data-paint="golden"]');
+    await page.click('#trophy-pet-picker [data-pet="ducky"]');
+
+    // Switch to P2 (♥2 pink) and dress P2 completely differently: Firefighter Helmet + Superhero Cape + Rainbow Paint + Baby Shark!
+    await page.click('#trophy-switch-p2');
+    await page.click('#trophy-hat-picker [data-hat="firefighter"]');
+    await page.click('#trophy-accessory-picker [data-accessory="cape"]');
+    await page.click('#trophy-paint-picker [data-paint="rainbow"]');
+    await page.click('#trophy-pet-picker [data-pet="baby_shark"]');
+    await page.waitForTimeout(120);
+
+    const p1p2TrophyState = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      const saved = JSON.parse(localStorage.getItem('chomp_cosmos_v2_save') || '{}');
+      const bar = document.getElementById('trophy-dressup-bar');
+      const c = document.getElementById('trophy-preview-canvas');
+      const ctx = c.getContext('2d');
+      const p1Px = ctx.getImageData(Math.round(c.width * 0.34), Math.round(c.height * 0.49), 1, 1).data;
+      const p2Px = ctx.getImageData(Math.round(c.width * 0.66), Math.round(c.height * 0.49), 1, 1).data;
+      return {
+        activePlayer: api.getActiveDressUpPlayer(),
+        editingP2Class: bar.classList.contains('editing-p2'),
+        p1: { hat: saved.selectedHat, acc: saved.selectedAccessory, paint: saved.selectedPaint, pet: saved.selectedPet },
+        p2: { hat: saved.selectedHat2, acc: saved.selectedAccessory2, paint: saved.selectedPaint2, pet: saved.selectedPet2 },
+        previewRendered: p1Px[3] > 50 && p2Px[3] > 50,
+      };
+    });
+    assert.equal(p1p2TrophyState.activePlayer, 2, 'Trophy Room switcher toggled cleanly to ♥2 (Player 2)');
+    assert.equal(p1p2TrophyState.editingP2Class, true, 'Trophy Room wardrobe highlights pink when editing ♥2');
+    assert.deepEqual(p1p2TrophyState.p1, { hat: 'crown', acc: 'shades', paint: 'golden', pet: 'ducky' }, 'P1 dress-up saved independently');
+    assert.deepEqual(p1p2TrophyState.p2, { hat: 'firefighter', acc: 'cape', paint: 'rainbow', pet: 'baby_shark' }, 'P2 dress-up saved independently');
+    assert.equal(p1p2TrophyState.previewRendered, true, 'Trophy Room preview renders both brothers cleanly');
+
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'p1-p2-dressup-1340x800.png') });
+    }
+    await page.click('#btn-trophy-close');
+    await page.waitForSelector('#overlay-trophy', { state: 'hidden' });
+
+    // 2) Verify persistence across full page reload + Title Screen ★1/♥2 switcher pill + 2P Co-op gameplay distinct looks!
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('#btn-play', { state: 'visible' });
+    await page.waitForFunction(() => {
+      const api = window.__CHOMP__;
+      if (!api) return false;
+      const bg = api.areImagesLoaded();
+      const sp = api.areSpritesLoaded();
+      return bg.loaded === bg.total && sp.loaded === sp.total;
+    }, { timeout: 15000 });
+
+    const reloadedLooks = await page.evaluate(() => {
+      const s = window.__CHOMP__.state;
+      return {
+        p1: { hat: s.selectedHat, acc: s.selectedAccessory, paint: s.selectedPaint, pet: s.selectedPet },
+        p2: { hat: s.selectedHat2, acc: s.selectedAccessory2, paint: s.selectedPaint2, pet: s.selectedPet2 },
+      };
+    });
+    assert.deepEqual(reloadedLooks.p1, { hat: 'crown', acc: 'shades', paint: 'golden', pet: 'ducky' }, 'P1 dress-up persisted across full reload');
+    assert.deepEqual(reloadedLooks.p2, { hat: 'firefighter', acc: 'cape', paint: 'rainbow', pet: 'baby_shark' }, 'P2 dress-up persisted across full reload');
+
+    // Verify Title Screen ★1/♥2 switcher pill works cleanly too!
+    await page.click('#title-switch-p2');
+    const titleSwitchOk = await page.evaluate(() => ({
+      active: window.__CHOMP__.getActiveDressUpPlayer(),
+      hasP2Class: document.getElementById('title-cosmetics-panel').classList.contains('editing-p2'),
+      firefighterActive: document.querySelector('#hat-picker [data-hat="firefighter"]').classList.contains('active'),
+    }));
+    assert.equal(titleSwitchOk.active, 2, 'Title switcher switches to ♥2');
+    assert.equal(titleSwitchOk.hasP2Class, true, 'Title cosmetics panel shows pink ♥2 highlight');
+    assert.equal(titleSwitchOk.firefighterActive, true, 'Title hat picker reflects P2 equipped firefighter helmet');
+    await page.click('#title-switch-p1');
+
+    // Deterministic 2P Co-op gameplay showcase: P1 & P2 wearing completely separate outfits, paints & pets!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.setStage(6); // Sunlit Coral Reef!
+      api.state.score = 12480;
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
+      api.state.activeEvent = null;
+      api.state.encounter = null;
+      api.state.boss = null;
+      api.state.evolutionBannerTimer = 0;
+      api.state.treasureUnlockPop = null;
+      api.state.realmTransition = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.54;
+      api.state.player.x = cx - 155;
+      api.state.player.y = cy;
+      api.state.player.facing = 1;
+      api.state.player2.x = cx + 155;
+      api.state.player2.y = cy;
+      api.state.player2.facing = -1;
+      if (api.state.player.pet) {
+        api.state.player.pet.x = cx - 260;
+        api.state.player.pet.y = cy + 28;
+        api.state.player.pet.facing = 1;
+        api.state.player.pet.nibbleCooldown = 10;
+      }
+      if (api.state.player2.pet) {
+        api.state.player2.pet.x = cx + 260;
+        api.state.player2.pet.y = cy + 28;
+        api.state.player2.pet.facing = -1;
+        api.state.player2.pet.nibbleCooldown = 10;
+      }
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+    });
+    const coopPetsCheck = await page.evaluate(() => ({
+      p1Pet: window.__CHOMP__.state.player.pet?.petId,
+      p2Pet: window.__CHOMP__.state.player2.pet?.petId,
+      p1Hat: window.__CHOMP__.state.selectedHat,
+      p2Hat: window.__CHOMP__.state.selectedHat2,
+      p1Paint: window.__CHOMP__.state.selectedPaint,
+      p2Paint: window.__CHOMP__.state.selectedPaint2,
+    }));
+    assert.equal(coopPetsCheck.p1Pet, 'ducky', 'Gameplay P1 renders with Rubber Ducky pet');
+    assert.equal(coopPetsCheck.p2Pet, 'baby_shark', 'Gameplay P2 renders with Baby Shark pet');
+    assert.notEqual(coopPetsCheck.p1Hat, coopPetsCheck.p2Hat, 'Gameplay P1 & P2 wear different hats');
+    assert.notEqual(coopPetsCheck.p1Paint, coopPetsCheck.p2Paint, 'Gameplay P1 & P2 wear different paints');
+    await assertHudLayoutClean(page, '1340x800 coop distinct looks');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'coop-distinct-looks-1340x800.png') });
+    }
+
+    // 3) Expressive Boss Reactions & Kid-Friendly Telegraphs (wind-up -> bonked surprised face -> defeated dizzy stars)!
+    const bossReactCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.launchBossRush(1); // Giant Crowned Octopus in sunlit Coral Reef!
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
+      api.state.activeEvent.introTimer = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.realmTransition = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.54;
+      api.state.boss.x = cx;
+      api.state.boss.y = cy;
+      api.state.boss.vx = 0;
+      api.state.boss.vy = 0;
+      api.state.player.x = cx - 220;
+      api.state.player.y = cy + 60;
+      api.state.player.facing = 1;
+      api.state.player2.x = cx + 220;
+      api.state.player2.y = cy + 60;
+      api.state.player2.facing = -1;
+      if (api.state.player.pet) { api.state.player.pet.x = cx - 300; api.state.player.pet.y = cy + 85; api.state.player.pet.nibbleCooldown = 10; }
+      if (api.state.player2.pet) { api.state.player2.pet.x = cx + 300; api.state.player2.pet.y = cy + 85; api.state.player2.pet.nibbleCooldown = 10; }
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+
+      // Test wind-up telegraph first
+      api.triggerBossWindup();
+      const windupState = api.state.boss.reactionState;
+      const windupTimer = api.state.boss.windupTimer;
+
+      // Now bonk orb #1 cleanly for wide surprised eyes + pink comic bump lump!
+      const orb0 = api.state.boss.orbs.find((o) => o.active);
+      const a0 = orb0.angle + api.state.boss.phase * 0.9;
+      api.state.player.x = api.state.boss.x + Math.cos(a0) * (api.state.boss.radius * 1.48);
+      api.state.player.y = api.state.boss.y + Math.sin(a0) * (api.state.boss.radius * 1.48);
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.step(0.016);
+      const bonkedState = api.state.boss.reactionState;
+      const bonkTimer = api.state.boss.bonkTimer;
+      // Frame both brothers cleanly beside the bonked surprised boss!
+      api.state.player.x = cx - 205;
+      api.state.player.y = cy + 55;
+      api.state.player.facing = 1;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player2.x = cx + 205;
+      api.state.player2.y = cy + 55;
+      api.state.player2.facing = -1;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      if (api.state.player.pet) { api.state.player.pet.x = cx - 295; api.state.player.pet.y = cy + 25; api.state.player.pet.facing = 1; }
+      if (api.state.player2.pet) { api.state.player2.pet.x = cx + 295; api.state.player2.pet.y = cy - 18; api.state.player2.facing = -1; }
+      api.state.boss.x = cx;
+      api.state.boss.y = cy - 10;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+      return { windupState, windupTimer, bonkedState, bonkTimer };
+    });
+    assert.equal(bossReactCheck.windupState, 'windup', 'Boss enters playful wind-up telegraph state');
+    assert.ok(bossReactCheck.windupTimer >= 1.0, 'Boss wind-up gives >= 1.0s dodge window');
+    assert.equal(bossReactCheck.bonkedState, 'bonked', 'Boss enters bonked surprised state on orb pop');
+    assert.ok(bossReactCheck.bonkTimer > 0.7, 'Boss bonked surprised face persists visibly');
+    await assertHudLayoutClean(page, '1340x800 boss reaction bonked');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'boss-reaction-1340x800.png') });
+    }
+
+    // Now finish defeating the boss -> verify goofy swirling dizzy stars FX + auto-save into Victory Polaroid Photo Album!
+    const dizzyAndAlbum = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
+      api.state.score = 18640;
+      for (let k = 0; k < 6 && api.state.boss; k++) {
+        const orb = api.state.boss.orbs.find((o) => o.active);
+        if (!orb) break;
+        const a = orb.angle + api.state.boss.phase * 0.9;
+        api.state.player.x = api.state.boss.x + Math.cos(a) * (api.state.boss.radius * 1.48);
+        api.state.player.y = api.state.boss.y + Math.sin(a) * (api.state.boss.radius * 1.48);
+        api.state.player.vx = 0;
+        api.state.player.vy = 0;
+        api.step(0.016);
+      }
+      return {
+        bossNull: api.state.boss === null,
+        dizzyState: api.state.defeatedBossFx?.reactionState || null,
+        albumLen: api.progress.polaroidAlbum?.length || 0,
+        newestBoss: api.progress.polaroidAlbum?.[0]?.bossId || null,
+        newestP1Hat: api.progress.polaroidAlbum?.[0]?.p1?.hat || null,
+        newestP2Hat: api.progress.polaroidAlbum?.[0]?.p2?.hat || null,
+      };
+    });
+    assert.equal(dizzyAndAlbum.bossNull, true, 'Boss defeated after remaining bonks');
+    assert.equal(dizzyAndAlbum.dizzyState, 'defeated', 'Defeated boss displays goofy swirling dizzy stars FX');
+    assert.ok(dizzyAndAlbum.albumLen >= 1, 'Boss victory automatically saved Polaroid to Photo Album');
+    assert.equal(dizzyAndAlbum.newestBoss, 'boss_octopus', 'Newest album Polaroid captures exact defeated boss');
+    assert.equal(dizzyAndAlbum.newestP1Hat, 'crown', 'Saved Polaroid records P1 exact hat');
+    assert.equal(dizzyAndAlbum.newestP2Hat, 'firefighter', 'Saved Polaroid records P2 exact hat');
+
+    // Wait for Victory Polaroid overlay to appear after dizzy-stars beat, then close it cleanly
+    await page.waitForSelector('#overlay-snapshot', { state: 'visible', timeout: 5000 });
+    await page.click('#btn-snapshot-continue');
+    await page.waitForSelector('#overlay-snapshot', { state: 'hidden' });
+
+    // 4) Victory Polaroid Photo Album inside Trophy Room (browse up to 6 saved Polaroids + tap to zoom)!
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      // Seed 3 additional iconic snapshots alongside the live Octopus boss win so the album looks rich & lively!
+      api.savePolaroidToAlbum({
+        id: 'pol_wheels_demo',
+        kind: 'boss',
+        stageIndex: 27,
+        realmIndex: 4,
+        bossId: 'boss_wheels_monster',
+        bossSpriteKey: 'boss_wheels_monster',
+        isCoop: true,
+        score: 24200,
+        p1: { hat: 'firefighter', accessory: 'shades', paint: 'golden', pet: 'tiny_truck' },
+        p2: { hat: 'propeller', accessory: 'cape', paint: 'cosmic_neon', pet: 'baby_shark' },
+      });
+      api.savePolaroidToAlbum({
+        id: 'pol_kitchen_demo',
+        kind: 'boss',
+        stageIndex: 31,
+        realmIndex: 5,
+        bossId: 'boss_kitchen_chef',
+        bossSpriteKey: 'boss_kitchen_chef',
+        isCoop: true,
+        score: 31900,
+        p1: { hat: 'viking', accessory: 'bowtie', paint: 'original', pet: 'happy_pizza' },
+        p2: { hat: 'party', accessory: 'cape', paint: 'rainbow', pet: 'ducky' },
+      });
+      api.savePolaroidToAlbum({
+        id: 'pol_finale_demo',
+        kind: 'finale',
+        stageIndex: 55,
+        realmIndex: 9,
+        bossId: null,
+        bossSpriteKey: null,
+        isCoop: true,
+        score: 56840,
+        p1: { hat: 'crown', accessory: 'shades', paint: 'golden', pet: 'ducky' },
+        p2: { hat: 'firefighter', accessory: 'cape', paint: 'rainbow', pet: 'baby_shark' },
+      });
+      api.openTrophyRoom('trophies');
+    });
+    await page.waitForSelector('#overlay-trophy', { state: 'visible' });
+    await page.click('#trophy-tab-album');
+    await page.waitForSelector('#trophy-album-panel', { state: 'visible' });
+    await page.waitForTimeout(120);
+
+    const albumCheck = await page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('#trophy-album-grid .album-polaroid-card'));
+      const nonBlankCount = cards.filter((card) => {
+        const c = card.querySelector('canvas');
+        if (!c) return false;
+        const px = c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data;
+        return px[3] > 200;
+      }).length;
+      return {
+        savedCount: cards.length,
+        nonBlankCount,
+        badgeText: document.getElementById('trophy-album-count').textContent.trim(),
+      };
+    });
+    assert.ok(albumCheck.savedCount >= 4 && albumCheck.savedCount <= 6, `Album shows saved Victory Polaroids (${albumCheck.savedCount})`);
+    assert.equal(albumCheck.nonBlankCount, albumCheck.savedCount, 'Every saved Polaroid canvas rendered crisp artwork');
+    assert.equal(albumCheck.badgeText, `${albumCheck.savedCount}/6`, 'Album tab counter matches saved Polaroid count');
+
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'polaroid-album-1340x800.png') });
+    }
+
+    // Verify Tap-to-Zoom Lightbox opens, renders crisp Polaroid, navigates Next, and closes cleanly!
+    await page.click('#trophy-album-grid .album-polaroid-card[data-album-index="0"]');
+    await page.waitForSelector('#album-zoom-modal', { state: 'visible' });
+    const zoomOk = await page.evaluate(() => {
+      const c = document.getElementById('album-zoom-canvas');
+      const px = c.getContext('2d').getImageData(c.width >> 1, c.height >> 1, 1, 1).data;
+      return {
+        nonBlank: px[3] > 200,
+        indexText: document.getElementById('album-zoom-index').textContent.trim(),
+      };
+    });
+    assert.equal(zoomOk.nonBlank, true, 'Zoomed Polaroid renders crisp artwork');
+    assert.match(zoomOk.indexText, /^1 \/ [4-6]$/, `Zoom counter starts at 1/N (got ${zoomOk.indexText})`);
+    await page.click('#btn-album-zoom-next');
+    const zoomNextText = await page.locator('#album-zoom-index').textContent();
+    assert.match(zoomNextText.trim(), /^2 \/ [4-6]$/, 'Zoom Next button flips to Polaroid #2');
+    await page.click('#btn-album-zoom-close');
+    await page.waitForSelector('#album-zoom-modal', { state: 'hidden' });
+    await page.click('#btn-trophy-close');
+    await page.waitForSelector('#overlay-trophy', { state: 'hidden' });
+
     console.log('6. Verifying Micro Realm & 1-Player keyboard/mute controls...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
@@ -1619,7 +1979,8 @@ async function main() {
       api.state.worldW = Math.round(Math.max(1220, 844 * 1.48));
       api.state.worldH = Math.round(Math.max(600, 390 * 1.55));
       api.setStage(6); // Coral Reef 2P Co-op -> trigger live shared evolution to Pufferfish (8/56)!
-      api.setHat('crown');
+      api.setPlayerLook(1, { hat: 'crown', accessory: 'shades', paint: 'golden', pet: 'ducky' });
+      api.setPlayerLook(2, { hat: 'firefighter', accessory: 'cape', paint: 'rainbow', pet: 'baby_shark' });
       api.setTrail('bubbles');
       api.state.score = 2128;
       api.state.boss = null;
@@ -1695,7 +2056,7 @@ async function main() {
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v13 (Silly Honk Emote + Interactive Realm Critters + Hero Paint Shop + 60fps Polish) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v14 (Separate P1/P2 Dress-Up + Expressive Boss Reactions + Victory Polaroid Photo Album + 60fps Polish) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();

@@ -216,8 +216,10 @@ function createPetObject(owner, petId) {
 }
 
 export function syncPlayerPets(state) {
-  const petId = state.selectedPet || 'none';
   for (const p of getActivePlayers(state)) {
+    const petId = p.playerNum === 2
+      ? (state.selectedPet2 !== null && state.selectedPet2 !== undefined ? state.selectedPet2 : (state.selectedPet || 'none'))
+      : (state.selectedPet || 'none');
     if (!petId || petId === 'none') {
       p.pet = null;
     } else if (!p.pet) {
@@ -232,18 +234,23 @@ export function getActivePlayers(state) {
   return state.player2 ? [state.player, state.player2] : [state.player];
 }
 
-export function createInitialState({
-  mode = 'adventure', // 'adventure' (kid-friendly for Gal) | 'turbo' (zippy for Daniel) | 'coop' (2-player Brothers Together!)
-  viewportWidth = 1340,
-  viewportHeight = 800,
-  seed = Date.now() & 0xfffffff,
-  selectedHat = 'crown',
-  selectedAccessory = 'none',
-  selectedTrail = 'bubbles',
-  selectedPet = 'ducky',
-  selectedPaint = 'original',
-  chillMode = false,
-} = {}) {
+export function createInitialState(opts = {}) {
+  const {
+    mode = 'adventure', // 'adventure' (kid-friendly for Gal) | 'turbo' (zippy for Daniel) | 'coop' (2-player Brothers Together!)
+    viewportWidth = 1340,
+    viewportHeight = 800,
+    seed = Date.now() & 0xfffffff,
+    selectedHat = 'crown',
+    selectedAccessory = 'none',
+    selectedTrail = 'bubbles',
+    selectedPet = 'ducky',
+    selectedPaint = 'original',
+    selectedHat2 = Object.prototype.hasOwnProperty.call(opts, 'selectedHat') ? null : 'firefighter',
+    selectedAccessory2 = Object.prototype.hasOwnProperty.call(opts, 'selectedAccessory') ? null : 'cape',
+    selectedPet2 = Object.prototype.hasOwnProperty.call(opts, 'selectedPet') ? null : 'baby_shark',
+    selectedPaint2 = Object.prototype.hasOwnProperty.call(opts, 'selectedPaint') ? null : 'rainbow',
+    chillMode = false,
+  } = opts;
   const rng = createRng(seed);
   const stage = STAGES[0];
   const compactPhone = viewportHeight <= 460;
@@ -271,6 +278,10 @@ export function createInitialState({
     selectedTrail,
     selectedPet,
     selectedPaint,
+    selectedHat2,
+    selectedAccessory2,
+    selectedPet2,
+    selectedPaint2,
     emoteCount: 0,
     critterCheerCount: 0,
 
@@ -384,8 +395,9 @@ export function createInitialState({
     // Friendly Helper Buddy (Dolphin underwater / Star-Comet in space)
     helper: null, // { x, y, vx, vy, angle, facing, timer, maxTimer, phase, kind, dropTimer }
 
-    // Giant Friendly Boss Encounter (Crowned Octopus / Cosmic Nebula Kraken with 3 pop-bubbles!)
-    boss: null, // { x, y, vx, vy, phase, radius, orbs: [{angle, active, hitFlash}], giggleTimer, isSpace, life }
+    // Giant Friendly Boss Encounter (Crowned Octopus / Cosmic Nebula Kraken with 3 pop-bubbles & expressive reactions!)
+    boss: null, // { x, y, vx, vy, phase, radius, orbs, giggleTimer, reactionState, windupTimer, chargeTimer, bonkTimer, isSpace, life }
+    defeatedBossFx: null, // Brief goofy dizzy-stars celebration linger right after boss defeat!
 
     // Expanding cinematic shockwaves (evolutions, supernovas, chest bursts)
     shockwaves: [],
@@ -439,6 +451,10 @@ export function startGame(state, mode = state.mode) {
     selectedTrail: state.selectedTrail,
     selectedPet: state.selectedPet,
     selectedPaint: state.selectedPaint,
+    selectedHat2: state.selectedHat2,
+    selectedAccessory2: state.selectedAccessory2,
+    selectedPet2: state.selectedPet2,
+    selectedPaint2: state.selectedPaint2,
     chillMode: state.chillMode,
   });
   fresh.phase = 'playing';
@@ -494,6 +510,7 @@ export function setStageForTesting(state, stageIndex) {
   state.treasureUnlockPop = null;
   state.hiddenTreasureCooldown = 9;
   state.boss = null;
+  state.defeatedBossFx = null;
   state.helper = null;
   state.discoTimer = 0;
   state.megaChompTimer = 0;
@@ -691,6 +708,7 @@ export function triggerVictoryFinale(state) {
   state.evolutionBannerTimer = 0;
   state.evoCinema = null;
   state.boss = null;
+  state.defeatedBossFx = null;
   state.player.size = finalStage.nextSize + 10;
   state.player.targetSize = finalStage.nextSize + 10;
   if (state.player2) {
@@ -1388,6 +1406,18 @@ export function spawnBossEncounter(state) {
     radius: 82,
     isSpace: stage.isSpace,
     giggleTimer: 0,
+    // Expressive cartoon reaction & kid-friendly charge telegraph state!
+    reactionState: 'normal', // 'normal' | 'windup' | 'charge' | 'bonked'
+    windupCooldown: 2.8,
+    windupTimer: 0,
+    windupDuration: 1.15,
+    chargeTimer: 0,
+    chargeDuration: 0.85,
+    chargeDirX: -state.player.facing || 1,
+    chargeDirY: 0,
+    bonkTimer: 0,
+    bonkDuration: 0.95,
+    bonkCount: 0,
     life: 24,
     orbs: [
       { angle: 0, active: true, hitFlash: 0 },
@@ -1395,9 +1425,38 @@ export function spawnBossEncounter(state) {
       { angle: (Math.PI * 4) / 3, active: true, hitFlash: 0 },
     ],
   };
+  state.defeatedBossFx = null;
   spawnShockwave(state, bx, by, 210, bossDef.accentColor, 7);
   state.tickEvents.push({ type: 'boss_appear', bossId: bossDef.id, realmId: bossDef.realmId });
   return state.boss;
+}
+
+export function triggerBossWindup(state) {
+  const b = state.boss;
+  if (!b) return false;
+  const players = getActivePlayers(state);
+  // Aim playfully toward the nearest brother so the telegraph arrow is super clear and easy to sidestep!
+  let target = players[0] || state.player;
+  if (players.length > 1) {
+    const d0 = Math.hypot(players[0].x - b.x, players[0].y - b.y);
+    const d1 = Math.hypot(players[1].x - b.x, players[1].y - b.y);
+    if (d1 < d0) target = players[1];
+  }
+  const dx = target.x - b.x;
+  const dy = target.y - b.y;
+  const dist = Math.hypot(dx, dy) || 1;
+  b.chargeDirX = dx / dist;
+  b.chargeDirY = dy / dist;
+  b.facing = b.chargeDirX >= 0 ? 1 : -1;
+  b.angle = Math.atan2(b.chargeDirY, b.chargeDirX);
+  b.windupTimer = b.windupDuration || 1.15;
+  b.chargeTimer = 0;
+  b.bonkTimer = 0;
+  b.reactionState = 'windup';
+  b.windupCooldown = 4.0;
+  spawnShockwave(state, b.x, b.y, 165, '#fde047', 5);
+  state.tickEvents.push({ type: 'boss_windup', bossId: b.bossId, realmId: b.realmId });
+  return true;
 }
 
 export function triggerMiniGame(state, type) {
@@ -1542,6 +1601,7 @@ export function launchPartyGame(state, partyId) {
   state.evoCinema = null;
   state.evolutionBannerTimer = 0;
   state.boss = null;
+  state.defeatedBossFx = null;
   state.activeEvent = null;
   state.encounter = null;
   state.player.invulnTimer = 1.2;
@@ -2147,10 +2207,8 @@ function stepCoopBrothers(state, stage, dt) {
 
 function stepPetSidekicks(state, stage, dt) {
   syncPlayerPets(state);
-  const petId = state.selectedPet;
-  if (!petId || petId === 'none') return;
-
   const players = getActivePlayers(state);
+  if (!players.some((p) => p.pet)) return;
   const pVisR = getPlayerVisualRadius(state);
   const petR = Math.max(15, Math.min(26, pVisR * 0.46));
 
@@ -2509,11 +2567,21 @@ function stepHelper(state, dt) {
 }
 
 function stepBoss(state, dt) {
+  // Update brief goofy dizzy-stars defeat celebration FX even after state.boss clears!
+  if (state.defeatedBossFx) {
+    state.defeatedBossFx.timer -= dt;
+    state.defeatedBossFx.phase += dt * 4.6;
+    if (state.defeatedBossFx.timer <= 0) {
+      state.defeatedBossFx = null;
+    }
+  }
+
   const b = state.boss;
   if (!b) return;
   b.phase += dt * 3.2;
   b.life -= dt;
   if (b.giggleTimer > 0) b.giggleTimer = Math.max(0, b.giggleTimer - dt);
+  if (b.bonkTimer > 0) b.bonkTimer = Math.max(0, b.bonkTimer - dt);
 
   if (b.life <= 0) {
     state.boss = null;
@@ -2523,20 +2591,64 @@ function stepBoss(state, dt) {
     return;
   }
 
-  // Gentle figure-8 swim staying comfortably near arena center / player vicinity
-  const targetX = clamp(state.player.x + Math.cos(b.phase * 0.45) * 240, 180, state.worldW - 180);
-  const targetY = clamp(state.player.y + Math.sin(b.phase * 0.7) * 150, 160, state.worldH - 160);
-  b.vx += ((targetX - b.x) * 1.1 - b.vx) * Math.min(1, dt * 2.2);
-  b.vy += ((targetY - b.y) * 1.1 - b.vy) * Math.min(1, dt * 2.2);
-  b.x += b.vx * dt;
-  b.y += b.vy * dt;
-  if (Math.hypot(b.vx, b.vy) > 6) {
-    b.angle = lerpAngle(b.angle || 0, Math.atan2(b.vy, b.vx), Math.min(1, dt * 5));
-    if (Math.abs(b.vx) > 8) b.facing = b.vx >= 0 ? 1 : -1;
+  // Expressive Boss Reaction State Machine:
+  // 'bonked' (wide surprised eyes & silly bump wobble) > 'windup' (playful clear glow/wiggle telegraph) > 'charge' (gentle dodgeable dash) > 'normal'
+  if (b.bonkTimer > 0) {
+    b.reactionState = 'bonked';
+    b.vx *= Math.pow(0.2, dt);
+    b.vy *= Math.pow(0.2, dt);
+    b.x = clamp(b.x + b.vx * dt, 160, state.worldW - 160);
+    b.y = clamp(b.y + b.vy * dt, 140, state.worldH - 140);
+  } else if (b.windupTimer > 0) {
+    b.reactionState = 'windup';
+    b.windupTimer = Math.max(0, b.windupTimer - dt);
+    // Playful coil-back wiggle in place so even a 3-year-old has plenty of time to dodge!
+    b.vx *= Math.pow(0.08, dt);
+    b.vy *= Math.pow(0.08, dt);
+    b.x = clamp(b.x - b.chargeDirX * 14 * dt, 160, state.worldW - 160);
+    b.y = clamp(b.y - b.chargeDirY * 14 * dt, 140, state.worldH - 140);
+    if (b.windupTimer <= 0) {
+      b.chargeTimer = b.chargeDuration || 0.85;
+      b.reactionState = 'charge';
+      b.vx = b.chargeDirX * 265;
+      b.vy = b.chargeDirY * 265;
+      spawnShockwave(state, b.x, b.y, 130, b.accentColor || '#ff52d9', 5);
+    }
+  } else if (b.chargeTimer > 0) {
+    b.reactionState = 'charge';
+    b.chargeTimer = Math.max(0, b.chargeTimer - dt);
+    b.vx += (b.chargeDirX * 265 - b.vx) * Math.min(1, dt * 6);
+    b.vy += (b.chargeDirY * 265 - b.vy) * Math.min(1, dt * 6);
+    b.x = clamp(b.x + b.vx * dt, 160, state.worldW - 160);
+    b.y = clamp(b.y + b.vy * dt, 140, state.worldH - 140);
+    if (Math.hypot(b.vx, b.vy) > 6) {
+      b.angle = lerpAngle(b.angle || 0, Math.atan2(b.vy, b.vx), Math.min(1, dt * 8));
+      if (Math.abs(b.vx) > 8) b.facing = b.vx >= 0 ? 1 : -1;
+    }
+    if (b.chargeTimer <= 0) {
+      b.reactionState = 'normal';
+    }
+  } else {
+    b.reactionState = 'normal';
+    b.windupCooldown = (b.windupCooldown ?? 3.2) - dt;
+    if (b.windupCooldown <= 0) {
+      triggerBossWindup(state);
+    }
+    // Gentle figure-8 swim staying comfortably near arena center / player vicinity
+    const targetX = clamp(state.player.x + Math.cos(b.phase * 0.45) * 240, 180, state.worldW - 180);
+    const targetY = clamp(state.player.y + Math.sin(b.phase * 0.7) * 150, 160, state.worldH - 160);
+    b.vx += ((targetX - b.x) * 1.1 - b.vx) * Math.min(1, dt * 2.2);
+    b.vy += ((targetY - b.y) * 1.1 - b.vy) * Math.min(1, dt * 2.2);
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    if (Math.hypot(b.vx, b.vy) > 6) {
+      b.angle = lerpAngle(b.angle || 0, Math.atan2(b.vy, b.vx), Math.min(1, dt * 5));
+      if (Math.abs(b.vx) > 8) b.facing = b.vx >= 0 ? 1 : -1;
+    }
   }
 
   // Realm-flavored boss spectacle trail (ice mist for Zamboni, flames for Monster Truck, sprinkles for Chef!)
-  if (state.rng() < dt * 16) {
+  if (state.rng() < dt * (b.reactionState === 'charge' ? 28 : 16)) {
     const backX = b.x - Math.cos(b.angle || 0) * (b.radius * 0.82);
     const backY = b.y - Math.sin(b.angle || 0) * (b.radius * 0.82);
     emitParticles(state, backX, backY, 1, b.trailColor || ['#ffe66d', '#ffffff'], {
@@ -2567,7 +2679,12 @@ function stepBoss(state, dt) {
       if (d < pVisR + 30) {
         orb.active = false;
         orb.hitFlash = 1;
-        b.giggleTimer = 0.72;
+        b.giggleTimer = 0.85;
+        b.bonkTimer = b.bonkDuration || 0.95;
+        b.bonkCount = (b.bonkCount || 0) + 1;
+        b.windupTimer = 0;
+        b.chargeTimer = 0;
+        b.reactionState = 'bonked';
         p.chompTimer = 0.26;
         p.gulpTimer = 0.34;
         p.joyTimer = 0.55;
@@ -2577,6 +2694,7 @@ function stepBoss(state, dt) {
         emitParticles(state, ox, oy, 14, ['#ffe66d', '#ff52d9', '#5ef2ff', '#ffffff'], { kind: 'star', minSpeed: 90, maxSpeed: 280 });
         emitParticles(state, ox, oy, 10, ['#fde047', '#f59e0b'], { kind: 'coin', minSpeed: 110, maxSpeed: 260, life: 0.82 });
         state.tickEvents.push({ type: 'clam_boop', remaining: activeOrbs - 1, realmId: stage.realmId });
+        state.tickEvents.push({ type: 'boss_bonk', bossId: b.bossId, remaining: activeOrbs - 1, realmId: stage.realmId });
         activeOrbs--;
         break;
       }
@@ -2591,14 +2709,44 @@ function stepBoss(state, dt) {
       const ny = (p.y - b.y) / distBody;
       p.vx = nx * 340;
       p.vy = ny * 340;
-      b.giggleTimer = 0.45;
+      b.giggleTimer = 0.55;
+      b.bonkTimer = Math.max(b.bonkTimer || 0, 0.7);
+      b.bonkCount = (b.bonkCount || 0) + 1;
+      b.windupTimer = 0;
+      b.chargeTimer = 0;
+      b.reactionState = 'bonked';
       emitParticles(state, p.x, p.y, 8, ['#ff52d9', '#ffffff'], { kind: 'bubble', minSpeed: 60, maxSpeed: 180 });
       state.tickEvents.push({ type: 'puffer_bounce', realmId: stage.realmId });
+      state.tickEvents.push({ type: 'boss_bonk', bossId: b.bossId, remaining: activeOrbs, realmId: stage.realmId });
     }
   }
 
   // Boss defeated (tickled!) when all 3 golden bubbles pop!
   if (activeOrbs === 0) {
+    // Preserve goofy swirling dizzy-stars defeat visual linger cleanly while state.boss resets to null!
+    state.defeatedBossFx = {
+      bossId: b.bossId,
+      realmId: b.realmId,
+      spriteKey: b.spriteKey,
+      isTopDown: b.isTopDown,
+      accentColor: b.accentColor,
+      orbColor: b.orbColor,
+      x: b.x,
+      y: b.y,
+      angle: b.angle,
+      facing: b.facing,
+      radius: b.radius,
+      phase: b.phase,
+      isSpace: b.isSpace,
+      giggleTimer: 1.5,
+      bonkTimer: 0,
+      windupTimer: 0,
+      chargeTimer: 0,
+      reactionState: 'defeated',
+      orbs: [],
+      timer: 1.6,
+      maxTimer: 1.6,
+    };
     spawnShockwave(state, b.x, b.y, 320, '#ffd166', 10);
     state.camera.shake = 16;
     state.camera.flash = 0.5;

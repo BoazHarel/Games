@@ -35,6 +35,7 @@ import {
   REALM_EGG_THEMES,
   spawnHelperBuddy,
   spawnBossEncounter,
+  triggerBossWindup,
   launchBossRush,
   launchPartyGame,
   triggerMiniGame,
@@ -75,6 +76,14 @@ import {
   PET_SIDEKICKS,
   BOSS_TROPHIES,
   MILESTONE_STICKERS,
+  MAX_POLAROID_ALBUM,
+  DEFAULT_P1_LOADOUT,
+  DEFAULT_P2_LOADOUT,
+  getPlayerLoadout,
+  setPlayerLoadoutField,
+  sanitizePolaroidEntry,
+  createPolaroidSnapshotData,
+  savePolaroidToAlbum,
   createDefaultProgress,
   loadProgress,
   saveProgress,
@@ -1792,4 +1801,255 @@ test('Chomp Cosmos v13: Icon-Only Hero Paint Shop has 6 styles (>=3 unlocked by 
   assert.match(html, /id="trophy-paint-picker"/, 'Trophy Room Hero Paint picker present in index.html');
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v13 (56-stage + Silly Honk Emote + Interactive Critters + Hero Paint Shop) unit tests PASSED!`);
+test('Chomp Cosmos v14: Separate P1 & P2 Dress-Up ("My Own Look!") persists independently, carries legacy P1 saves & spawns distinct Co-op pets', () => {
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+
+  // 1. Default P1 & P2 looks are distinct and unlocked out of the box!
+  const fresh = createDefaultProgress();
+  const def1 = getPlayerLoadout(fresh, 1);
+  const def2 = getPlayerLoadout(fresh, 2);
+  assert.notEqual(def1.hat, def2.hat, 'Default P1 and P2 wear distinct hats out of the box');
+  assert.notEqual(def1.accessory, def2.accessory, 'Default P1 and P2 wear distinct accessories out of the box');
+  assert.notEqual(def1.paint, def2.paint, 'Default P1 and P2 wear distinct hero paints out of the box');
+  assert.notEqual(def1.pet, def2.pet, 'Default P1 and P2 have distinct pet sidekicks out of the box');
+  assert.ok(isHatUnlocked(def2.hat, fresh), 'Default P2 hat is unlocked immediately');
+  assert.ok(isAccessoryUnlocked(def2.accessory, fresh), 'Default P2 accessory is unlocked immediately');
+  assert.ok(isPaintUnlocked(def2.paint, fresh), 'Default P2 paint is unlocked immediately');
+  assert.ok(isPetUnlocked(def2.pet, fresh), 'Default P2 pet is unlocked immediately');
+
+  // 2. Legacy v13 save (no *2 fields) carries over P1 look and gives P2 awesome defaults!
+  mockStorage.setItem('chomp_cosmos_v2_save', JSON.stringify({
+    selectedHat: 'viking',
+    selectedAccessory: 'shades',
+    selectedPaint: 'golden',
+    selectedPet: 'ducky',
+    maxStageReached: 10,
+  }));
+  const migrated = loadProgress(mockStorage);
+  assert.equal(migrated.selectedHat, 'viking', 'Legacy P1 hat carried over');
+  assert.equal(migrated.selectedAccessory, 'shades', 'Legacy P1 accessory carried over');
+  assert.equal(migrated.selectedPaint, 'golden', 'Legacy P1 paint carried over');
+  assert.equal(migrated.selectedPet, 'ducky', 'Legacy P1 pet carried over');
+  assert.equal(migrated.selectedHat2, DEFAULT_P2_LOADOUT.hat, 'Untouched P2 gets crisp default hat');
+  assert.equal(migrated.selectedAccessory2, DEFAULT_P2_LOADOUT.accessory, 'Untouched P2 gets crisp default accessory');
+  assert.equal(migrated.selectedPaint2, DEFAULT_P2_LOADOUT.paint, 'Untouched P2 gets crisp default paint');
+  assert.equal(migrated.selectedPet2, DEFAULT_P2_LOADOUT.pet, 'Untouched P2 gets crisp default pet');
+
+  // 3. Changing P2 independently never mutates P1, and both persist across reload!
+  setPlayerLoadoutField(migrated, 1, 'hat', 'crown');
+  setPlayerLoadoutField(migrated, 1, 'accessory', 'shades');
+  setPlayerLoadoutField(migrated, 1, 'paint', 'golden');
+  setPlayerLoadoutField(migrated, 1, 'pet', 'ducky');
+
+  setPlayerLoadoutField(migrated, 2, 'hat', 'pirate');
+  setPlayerLoadoutField(migrated, 2, 'accessory', 'cape');
+  setPlayerLoadoutField(migrated, 2, 'paint', 'cosmic_neon');
+  setPlayerLoadoutField(migrated, 2, 'pet', 'baby_shark');
+  saveProgress(migrated, mockStorage);
+
+  const reloaded = loadProgress(mockStorage);
+  assert.deepEqual(
+    { hat: reloaded.selectedHat, acc: reloaded.selectedAccessory, paint: reloaded.selectedPaint, pet: reloaded.selectedPet },
+    { hat: 'crown', acc: 'shades', paint: 'golden', pet: 'ducky' },
+    'P1 loadout persisted cleanly'
+  );
+  assert.deepEqual(
+    { hat: reloaded.selectedHat2, acc: reloaded.selectedAccessory2, paint: reloaded.selectedPaint2, pet: reloaded.selectedPet2 },
+    { hat: 'pirate', acc: 'cape', paint: 'cosmic_neon', pet: 'baby_shark' },
+    'P2 loadout persisted independently'
+  );
+
+  // 4. 2P Co-op simulation spawns distinct pet sidekicks for P1 & P2, even when one player picks 'none'!
+  const st = createInitialState({
+    mode: 'coop',
+    seed: 1401,
+    selectedHat: reloaded.selectedHat,
+    selectedAccessory: reloaded.selectedAccessory,
+    selectedPaint: reloaded.selectedPaint,
+    selectedPet: reloaded.selectedPet,
+    selectedHat2: reloaded.selectedHat2,
+    selectedAccessory2: reloaded.selectedAccessory2,
+    selectedPaint2: reloaded.selectedPaint2,
+    selectedPet2: reloaded.selectedPet2,
+  });
+  startGame(st, 'coop');
+  assert.equal(st.player.pet?.petId, 'ducky', 'Co-op P1 gets P1 pet sidekick');
+  assert.equal(st.player2.pet?.petId, 'baby_shark', 'Co-op P2 gets P2 pet sidekick independently');
+
+  // Turning off P1 pet leaves P2 pet active and nibbling!
+  st.selectedPet = 'none';
+  syncPlayerPets(st);
+  assert.equal(st.player.pet, null, 'P1 pet cleared independently');
+  assert.equal(st.player2.pet?.petId, 'baby_shark', 'P2 pet stays active when P1 pet is none');
+
+  // Verify icon-only HTML includes both ★1/♥2 switcher pills
+  const html = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+  assert.match(html, /id="title-player-switcher"/, 'Title Dress-Up has ★1/♥2 player switcher pill');
+  assert.match(html, /id="trophy-player-switcher"/, 'Trophy Room has ★1/♥2 player switcher pill');
+});
+
+test('Chomp Cosmos v14: Expressive Boss Reactions & Kid-Friendly Telegraphs work across all 10 realm bosses without altering difficulty or pacing', () => {
+  assert.equal(REALM_BOSSES.length, 10, 'All 10 realm bosses verified');
+  // Confirm Boaz longer stage pacing multipliers remain completely intact
+  assert.equal(MODE_GROWTH_MULT.adventure, 1.0, 'Adventure pacing multiplier untouched');
+  assert.equal(MODE_GROWTH_MULT.turbo, 1.32, 'Turbo pacing multiplier untouched');
+  assert.equal(MODE_GROWTH_MULT.coop, 0.72, 'Co-op pacing multiplier untouched');
+
+  for (let r = 0; r < REALM_BOSSES.length; r++) {
+    const st = createInitialState({ mode: 'adventure', seed: 1410 + r, selectedPet: 'none', selectedPet2: 'none' });
+    startGame(st, 'adventure');
+    const boss = launchBossRush(st, r);
+    assert.ok(boss, `Realm ${r} boss spawned`);
+    assert.equal(boss.orbs.length, 3, `Realm ${r} boss keeps 3-orb kid-friendly difficulty`);
+    assert.equal(boss.reactionState, 'normal', `Realm ${r} boss starts in normal reaction state`);
+
+    st.entities = [];
+    st.specials = [];
+    st.gimmicks = [];
+    const startHearts = st.player.hearts;
+
+    // 1. Playful clear wind-up telegraph -> gentle dodgeable charge
+    assert.equal(triggerBossWindup(st), true, `Realm ${r} boss enters wind-up telegraph`);
+    assert.equal(st.boss.reactionState, 'windup', `Realm ${r} boss reactionState is windup`);
+    assert.ok(st.boss.windupTimer >= 1.0, `Realm ${r} wind-up telegraph gives >= 1.0s reaction window for a 3-year-old`);
+    assert.ok(st.tickEvents.some((e) => e.type === 'boss_windup' && e.bossId === boss.bossId), `Realm ${r} emits boss_windup event`);
+
+    // Step through wind-up until charge starts!
+    let sawCharge = false;
+    for (let k = 0; k < 90; k++) {
+      stepSimulation(st, 1 / 60);
+      if (st.boss && st.boss.reactionState === 'charge') {
+        sawCharge = true;
+        break;
+      }
+    }
+    assert.equal(sawCharge, true, `Realm ${r} boss transitions smoothly from wind-up telegraph into playful charge`);
+    assert.equal(st.player.hearts, startHearts, `Realm ${r} boss charge never removes hearts`);
+
+    // 2. Pop 1st orb -> Bonked surprised eyes & silly bump wobble!
+    const orb0 = st.boss.orbs.find((o) => o.active);
+    const a0 = orb0.angle + st.boss.phase * 0.9;
+    st.player.x = st.boss.x + Math.cos(a0) * (st.boss.radius * 1.48);
+    st.player.y = st.boss.y + Math.sin(a0) * (st.boss.radius * 1.48);
+    st.player.vx = 0;
+    st.player.vy = 0;
+    stepSimulation(st, 1 / 60);
+    assert.equal(st.boss.reactionState, 'bonked', `Realm ${r} boss enters bonked surprised state on orb hit`);
+    assert.ok(st.boss.bonkTimer > 0.7, `Realm ${r} boss bonkTimer lasts cleanly`);
+    assert.ok(st.tickEvents.some((e) => e.type === 'boss_bonk' && e.bossId === boss.bossId), `Realm ${r} emits boss_bonk SFX event`);
+
+    // 3. Pop remaining 2 orbs -> Defeated with goofy swirling dizzy stars FX!
+    for (let hit = 0; hit < 4 && st.boss; hit++) {
+      const nextOrb = st.boss.orbs.find((o) => o.active);
+      if (!nextOrb) break;
+      const a = nextOrb.angle + st.boss.phase * 0.9;
+      st.player.x = st.boss.x + Math.cos(a) * (st.boss.radius * 1.48);
+      st.player.y = st.boss.y + Math.sin(a) * (st.boss.radius * 1.48);
+      stepSimulation(st, 1 / 60);
+    }
+    assert.equal(st.boss, null, `Realm ${r} boss defeated cleanly after 3 bonks`);
+    assert.ok(st.defeatedBossFx && st.defeatedBossFx.reactionState === 'defeated', `Realm ${r} boss displays goofy swirling dizzy stars defeat FX`);
+    assert.ok(st.defeatedBossFx.timer > 1.0, `Realm ${r} dizzy stars FX lingers visibly`);
+
+    // Linger FX clears cleanly over time
+    for (let k = 0; k < 120; k++) stepSimulation(st, 1 / 60);
+    assert.equal(st.defeatedBossFx, null, `Realm ${r} defeated dizzy stars FX clears cleanly`);
+  }
+});
+
+test('Chomp Cosmos v14: Victory Polaroid Photo Album persists up to 6 recent snapshots with P1/P2 dress-up, boss stamp & score', () => {
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+
+  assert.equal(MAX_POLAROID_ALBUM, 6, 'Photo Album cap is 6 recent snapshots');
+  const prog = createDefaultProgress();
+
+  // Save 8 snapshots (7 boss wins + 1 Stage 56 Finale) with distinct P1 & P2 dress-ups!
+  for (let i = 0; i < 7; i++) {
+    const boss = REALM_BOSSES[i];
+    const st = createInitialState({
+      mode: 'coop',
+      seed: 1450 + i,
+      selectedHat: i % 2 === 0 ? 'crown' : 'viking',
+      selectedAccessory: 'shades',
+      selectedPaint: 'golden',
+      selectedPet: 'ducky',
+      selectedHat2: 'firefighter',
+      selectedAccessory2: 'cape',
+      selectedPaint2: 'rainbow',
+      selectedPet2: 'baby_shark',
+    });
+    startGame(st, 'coop');
+    setStageForTesting(st, REALM_STAGES[i][0].index);
+    st.score = 1000 * (i + 1);
+    const snap = createPolaroidSnapshotData(st, {
+      kind: 'boss',
+      bossId: boss.id,
+      bossSpriteKey: boss.spriteKey,
+      realmIndex: i,
+    });
+    snap.id = `pol_test_${i}`;
+    savePolaroidToAlbum(prog, snap, mockStorage);
+  }
+
+  // Save Stage 56 Finale snapshot as most recent!
+  const finaleState = createInitialState({
+    mode: 'coop',
+    seed: 1499,
+    selectedHat: 'halo',
+    selectedAccessory: 'wings',
+    selectedPaint: 'cosmic_neon',
+    selectedPet: 'mini_planet',
+    selectedHat2: 'party',
+    selectedAccessory2: 'cape',
+    selectedPaint2: 'rainbow',
+    selectedPet2: 'pocket_ufo',
+  });
+  startGame(finaleState, 'coop');
+  setStageForTesting(finaleState, STAGES.length - 1);
+  finaleState.score = 56780;
+  const finaleSnap = createPolaroidSnapshotData(finaleState, { kind: 'finale' });
+  finaleSnap.id = 'pol_finale_56';
+  savePolaroidToAlbum(prog, finaleSnap, mockStorage);
+
+  // Verify reload from localStorage keeps exact 6 most recent Polaroids with full P1/P2 dress-up metadata!
+  const loaded = loadProgress(mockStorage);
+  assert.equal(loaded.polaroidAlbum.length, 6, 'Photo Album retains exactly the 6 most recent Polaroids');
+  assert.equal(loaded.polaroidAlbum[0].id, 'pol_finale_56', 'Most recent snapshot (Stage 56 Finale) is first');
+  assert.equal(loaded.polaroidAlbum[0].kind, 'finale');
+  assert.equal(loaded.polaroidAlbum[0].stageIndex, 55);
+  assert.equal(loaded.polaroidAlbum[0].score, 56780);
+  assert.equal(loaded.polaroidAlbum[0].isCoop, true);
+  assert.deepEqual(loaded.polaroidAlbum[0].p1, { hat: 'halo', accessory: 'wings', paint: 'cosmic_neon', pet: 'mini_planet' });
+  assert.deepEqual(loaded.polaroidAlbum[0].p2, { hat: 'party', accessory: 'cape', paint: 'rainbow', pet: 'pocket_ufo' });
+
+  // Second newest is boss index 6 (World Map Atlas)
+  assert.equal(loaded.polaroidAlbum[1].bossId, REALM_BOSSES[6].id);
+  assert.equal(loaded.polaroidAlbum[1].bossSpriteKey, REALM_BOSSES[6].spriteKey);
+  assert.equal(loaded.polaroidAlbum[1].score, 7000);
+  assert.equal(loaded.polaroidAlbum[1].p1.hat, 'crown');
+  assert.equal(loaded.polaroidAlbum[1].p2.hat, 'firefighter');
+
+  // Sanitization guards against malformed entries cleanly
+  assert.equal(sanitizePolaroidEntry(null), null);
+  const cleaned = sanitizePolaroidEntry({ stageIndex: 999, score: -40, kind: 'bogus', p1: { hat: 'invalid_hat' } });
+  assert.equal(cleaned.stageIndex, STAGES.length - 1);
+  assert.equal(cleaned.score, 0);
+  assert.equal(cleaned.kind, 'boss');
+  assert.equal(cleaned.p1.hat, DEFAULT_P1_LOADOUT.hat);
+
+  // Verify icon-only HTML includes Camera/Album tab and Zoom lightbox
+  const html = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+  assert.match(html, /id="trophy-tab-album"/, 'Trophy Room includes Camera / Photo Album tab');
+  assert.match(html, /id="trophy-album-grid"/, 'Trophy Room includes Photo Album Polaroid grid');
+  assert.match(html, /id="album-zoom-modal"/, 'Trophy Room includes Tap-to-Zoom Polaroid lightbox');
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v14 (56-stage + Separate P1/P2 Dress-Up + Expressive Bosses + Polaroid Photo Album) unit tests PASSED!`);

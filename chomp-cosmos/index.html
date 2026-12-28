@@ -119,8 +119,14 @@
       <div id="evo-strip" class="evo-strip" aria-label="10-realm 56-stage evolution journey"></div>
 
       <!-- Compact Icon Picker for Silly Dress-Up Hats, Accessories, Trails, Hero Paint & Pet Sidekicks (Persisted Locally) -->
-      <div class="cosmetics-panel" aria-label="Custom hats, accessories, trails, paint and pets">
-        <div id="hat-picker" class="picker-row" role="group" aria-label="Hats"></div>
+      <div id="title-cosmetics-panel" class="cosmetics-panel editing-p1" aria-label="Custom hats, accessories, trails, paint and pets">
+        <div class="cosmetics-top-row">
+          <div id="title-player-switcher" class="player-switcher-pill" role="group" aria-label="Select Player 1 or Player 2 look">
+            <button id="title-switch-p1" type="button" class="player-switch-btn p1 active" data-dressup-player="1" aria-pressed="true" aria-label="Player 1 dress-up">★1</button>
+            <button id="title-switch-p2" type="button" class="player-switch-btn p2" data-dressup-player="2" aria-pressed="false" aria-label="Player 2 dress-up">♥2</button>
+          </div>
+          <div id="hat-picker" class="picker-row" role="group" aria-label="Hats"></div>
+        </div>
         <div class="picker-combo-row">
           <div id="accessory-picker" class="picker-row" role="group" aria-label="Accessories"></div>
           <span class="picker-divider" aria-hidden="true"></span>
@@ -234,24 +240,39 @@
             <span id="trophy-sticker-count">0 / 8</span>
           </div>
         </div>
+        <div id="trophy-mode-tabs" class="trophy-mode-tabs" role="tablist" aria-label="Trophy Room Sections">
+          <button id="trophy-tab-trophies" class="trophy-mode-tab active" type="button" role="tab" data-trophy-tab="trophies" aria-selected="true" aria-label="Trophies and Dress-Up">
+            <span id="trophy-tab-icon-trophies" class="trophy-tab-svg"></span>
+          </button>
+          <button id="trophy-tab-album" class="trophy-mode-tab" type="button" role="tab" data-trophy-tab="album" aria-selected="false" aria-label="Victory Polaroid Photo Album">
+            <span id="trophy-tab-icon-album" class="trophy-tab-svg"></span>
+            <span id="trophy-album-count" class="trophy-tab-num">0/6</span>
+          </button>
+        </div>
         <div class="trophy-header-actions">
           <button id="btn-trophy-wheel" class="icon-btn icon-btn-wheel" type="button" aria-label="Surprise Prize Wheel"></button>
           <button id="btn-trophy-close" class="icon-btn" type="button" aria-label="Close Trophy Room"></button>
         </div>
       </div>
 
-      <!-- Live Silly Dress-Up Stage (renders BOTH P1 & P2 wearing equipped Hat + Cape/Shades + Hero Paint + Pet Sidekicks live!) -->
-      <div class="trophy-dressup-bar">
+      <!-- Live Silly Dress-Up Stage (renders BOTH P1 & P2 wearing their OWN Hat + Cape/Shades + Hero Paint + Pet Sidekick live!) -->
+      <div id="trophy-dressup-bar" class="trophy-dressup-bar editing-p1">
         <canvas id="trophy-preview-canvas" class="trophy-preview-canvas" width="286" height="142" aria-hidden="true"></canvas>
         <div class="trophy-wardrobe-pickers">
-          <div id="trophy-hat-picker" class="picker-row" role="group" aria-label="Silly Hats"></div>
+          <div class="trophy-wardrobe-top">
+            <div id="trophy-player-switcher" class="player-switcher-pill player-switcher-trophy" role="group" aria-label="Select Player 1 or Player 2 look">
+              <button id="trophy-switch-p1" type="button" class="player-switch-btn p1 active" data-dressup-player="1" aria-pressed="true" aria-label="Player 1 dress-up">★1</button>
+              <button id="trophy-switch-p2" type="button" class="player-switch-btn p2" data-dressup-player="2" aria-pressed="false" aria-label="Player 2 dress-up">♥2</button>
+            </div>
+            <div id="trophy-hat-picker" class="picker-row" role="group" aria-label="Silly Hats"></div>
+          </div>
           <div id="trophy-accessory-picker" class="picker-row" role="group" aria-label="Silly Accessories"></div>
           <div id="trophy-paint-picker" class="picker-row" role="group" aria-label="Hero Paint"></div>
           <div id="trophy-pet-picker" class="picker-row" role="group" aria-label="Pet Sidekicks"></div>
         </div>
       </div>
 
-      <div class="trophy-sections">
+      <div id="trophy-sections" class="trophy-sections">
         <div class="trophy-shelf">
           <div id="trophy-shelf-icon-boss" class="shelf-badge" aria-hidden="true"></div>
           <div id="trophy-boss-grid" class="trophy-boss-grid"></div>
@@ -259,6 +280,27 @@
         <div class="trophy-shelf">
           <div id="trophy-shelf-icon-sticker" class="shelf-badge shelf-badge-sticker" aria-hidden="true"></div>
           <div id="trophy-sticker-grid" class="trophy-sticker-grid"></div>
+        </div>
+      </div>
+
+      <!-- 100% Icon-Only Victory Polaroid Photo Album (up to 6 saved snapshots!) -->
+      <div id="trophy-album-panel" class="trophy-album-panel hidden" aria-label="Victory Polaroid Photo Album">
+        <div id="trophy-album-grid" class="trophy-album-grid"></div>
+      </div>
+    </div>
+
+    <!-- Tap-to-Zoom Polaroid Lightbox inside Trophy Room -->
+    <div id="album-zoom-modal" class="album-zoom-modal hidden" aria-label="Zoomed Victory Polaroid">
+      <div class="album-zoom-card">
+        <div class="album-zoom-top">
+          <span id="album-zoom-camera" class="snapshot-badge-icon"></span>
+          <span id="album-zoom-index" class="snapshot-boss-pill">1 / 1</span>
+          <button id="btn-album-zoom-close" class="icon-btn" type="button" aria-label="Close Zoomed Polaroid"></button>
+        </div>
+        <div class="album-zoom-stage">
+          <button id="btn-album-zoom-prev" class="icon-btn album-nav-btn" type="button" aria-label="Previous Polaroid"></button>
+          <canvas id="album-zoom-canvas" class="album-zoom-canvas" width="460" height="340" aria-hidden="true"></canvas>
+          <button id="btn-album-zoom-next" class="icon-btn album-nav-btn" type="button" aria-label="Next Polaroid"></button>
         </div>
       </div>
     </div>

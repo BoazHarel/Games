@@ -7,6 +7,22 @@
 import { STAGES, REALM_BOSSES } from './stages.js';
 
 export const STORAGE_KEY = 'chomp_cosmos_v2_save';
+export const MAX_POLAROID_ALBUM = 6;
+
+export const DEFAULT_P1_LOADOUT = {
+  hat: 'crown',
+  accessory: 'none',
+  paint: 'original',
+  pet: 'ducky',
+  trail: 'bubbles',
+};
+
+export const DEFAULT_P2_LOADOUT = {
+  hat: 'firefighter',
+  accessory: 'cape',
+  paint: 'rainbow',
+  pet: 'baby_shark',
+};
 
 export const HATS = [
   { id: 'none', unlockStage: 0 },
@@ -119,7 +135,12 @@ export const MILESTONE_STICKERS = [
   { id: 'stage_56_finale', accent: '#fde047', bg: 'linear-gradient(145deg, #6d28d9, #f59e0b)' },
 ];
 
+const VALID_HAT_IDS = new Set(HATS.map((h) => h.id));
+const VALID_ACCESSORY_IDS = new Set(ACCESSORIES.map((a) => a.id));
+const VALID_PAINT_IDS = new Set(PAINTS.map((p) => p.id));
+const VALID_PET_IDS = new Set(PETS.map((p) => p.id));
 const VALID_BOSS_IDS = new Set(BOSS_TROPHIES.map((b) => b.id));
+const VALID_BOSS_SPRITES = new Set(REALM_BOSSES.map((b) => b.spriteKey));
 const VALID_STICKER_IDS = new Set(MILESTONE_STICKERS.map((s) => s.id));
 const VALID_DRESSUP_KEYS = new Set([
   ...HATS.filter((h) => h.id !== 'none').map((h) => `hat:${h.id}`),
@@ -130,11 +151,15 @@ const VALID_DRESSUP_KEYS = new Set([
 
 export function createDefaultProgress() {
   return {
-    selectedHat: 'crown',
-    selectedAccessory: 'none',
-    selectedTrail: 'bubbles',
-    selectedPet: 'ducky',
-    selectedPaint: 'original',
+    selectedHat: DEFAULT_P1_LOADOUT.hat,
+    selectedAccessory: DEFAULT_P1_LOADOUT.accessory,
+    selectedTrail: DEFAULT_P1_LOADOUT.trail,
+    selectedPet: DEFAULT_P1_LOADOUT.pet,
+    selectedPaint: DEFAULT_P1_LOADOUT.paint,
+    selectedHat2: DEFAULT_P2_LOADOUT.hat,
+    selectedAccessory2: DEFAULT_P2_LOADOUT.accessory,
+    selectedPet2: DEFAULT_P2_LOADOUT.pet,
+    selectedPaint2: DEFAULT_P2_LOADOUT.paint,
     chillMode: false,
     maxStageReached: 0,
     bestScore: 0,
@@ -144,7 +169,120 @@ export function createDefaultProgress() {
     bossesDefeated: [],
     stickersEarned: [],
     unlockedDressUps: [],
+    polaroidAlbum: [],
   };
+}
+
+export function getPlayerLoadout(source, playerNum = 1) {
+  if (playerNum === 2) {
+    return {
+      hat: source?.selectedHat2 ?? DEFAULT_P2_LOADOUT.hat,
+      accessory: source?.selectedAccessory2 ?? DEFAULT_P2_LOADOUT.accessory,
+      paint: source?.selectedPaint2 ?? DEFAULT_P2_LOADOUT.paint,
+      pet: source?.selectedPet2 ?? DEFAULT_P2_LOADOUT.pet,
+      trail: source?.selectedTrail ?? DEFAULT_P1_LOADOUT.trail,
+    };
+  }
+  return {
+    hat: source?.selectedHat ?? DEFAULT_P1_LOADOUT.hat,
+    accessory: source?.selectedAccessory ?? DEFAULT_P1_LOADOUT.accessory,
+    paint: source?.selectedPaint ?? DEFAULT_P1_LOADOUT.paint,
+    pet: source?.selectedPet ?? DEFAULT_P1_LOADOUT.pet,
+    trail: source?.selectedTrail ?? DEFAULT_P1_LOADOUT.trail,
+  };
+}
+
+export function setPlayerLoadoutField(target, playerNum, field, value) {
+  if (!target) return;
+  const isP2 = playerNum === 2;
+  if (field === 'hat') {
+    if (isP2) target.selectedHat2 = value;
+    else target.selectedHat = value;
+  } else if (field === 'accessory') {
+    if (isP2) target.selectedAccessory2 = value;
+    else target.selectedAccessory = value;
+  } else if (field === 'paint') {
+    if (isP2) target.selectedPaint2 = value;
+    else target.selectedPaint = value;
+  } else if (field === 'pet') {
+    if (isP2) target.selectedPet2 = value;
+    else target.selectedPet = value;
+  } else if (field === 'trail') {
+    target.selectedTrail = value;
+  }
+}
+
+function sanitizeLoadoutSnapshot(raw, fallback) {
+  return {
+    hat: typeof raw?.hat === 'string' && VALID_HAT_IDS.has(raw.hat) ? raw.hat : fallback.hat,
+    accessory: typeof raw?.accessory === 'string' && VALID_ACCESSORY_IDS.has(raw.accessory) ? raw.accessory : fallback.accessory,
+    paint: typeof raw?.paint === 'string' && VALID_PAINT_IDS.has(raw.paint) ? raw.paint : fallback.paint,
+    pet: typeof raw?.pet === 'string' && VALID_PET_IDS.has(raw.pet) ? raw.pet : fallback.pet,
+  };
+}
+
+export function sanitizePolaroidEntry(entry, idx = 0) {
+  if (!entry || typeof entry !== 'object') return null;
+  const maxStage = STAGES.length - 1;
+  const stageIndex = Math.max(0, Math.min(maxStage, Math.round(Number(entry.stageIndex) || 0)));
+  const fallbackRealm = STAGES[stageIndex]?.realmIndex ?? 0;
+  const realmIndex = Math.max(0, Math.min(9, Math.round(Number(entry.realmIndex ?? fallbackRealm) || 0)));
+  const kind = entry.kind === 'finale' ? 'finale' : 'boss';
+  const bossId = typeof entry.bossId === 'string' && VALID_BOSS_IDS.has(entry.bossId) ? entry.bossId : null;
+  const bossSpriteKey = typeof entry.bossSpriteKey === 'string' && VALID_BOSS_SPRITES.has(entry.bossSpriteKey)
+    ? entry.bossSpriteKey
+    : (bossId ? (REALM_BOSSES.find((b) => b.id === bossId)?.spriteKey || null) : null);
+  const score = Math.max(0, Math.round(Number(entry.score) || 0));
+  const capturedAt = Math.max(0, Math.round(Number(entry.capturedAt) || Date.now()));
+  const id = typeof entry.id === 'string' && entry.id.length > 0
+    ? entry.id.slice(0, 48)
+    : `pol_${capturedAt}_${idx}`;
+  return {
+    id,
+    kind,
+    stageIndex,
+    realmIndex,
+    bossId,
+    bossSpriteKey,
+    isCoop: Boolean(entry.isCoop),
+    score,
+    capturedAt,
+    p1: sanitizeLoadoutSnapshot(entry.p1, DEFAULT_P1_LOADOUT),
+    p2: sanitizeLoadoutSnapshot(entry.p2, DEFAULT_P2_LOADOUT),
+  };
+}
+
+export function createPolaroidSnapshotData(state, snapshotInfo = {}) {
+  const stageIndex = Math.max(0, Math.min(STAGES.length - 1, Math.round(Number(state?.stageIndex) || 0)));
+  const realmIndex = snapshotInfo.realmIndex ?? STAGES[stageIndex]?.realmIndex ?? 0;
+  const kind = snapshotInfo.kind === 'finale' ? 'finale' : 'boss';
+  const bossDef = snapshotInfo.bossId
+    ? REALM_BOSSES.find((b) => b.id === snapshotInfo.bossId)
+    : (kind === 'boss' ? REALM_BOSSES[realmIndex] : null);
+  const now = Date.now();
+  return sanitizePolaroidEntry({
+    id: `pol_${now}_${kind}_${stageIndex}_${Math.round(state?.score || 0)}`,
+    kind,
+    stageIndex,
+    realmIndex,
+    bossId: snapshotInfo.bossId || bossDef?.id || null,
+    bossSpriteKey: snapshotInfo.bossSpriteKey || bossDef?.spriteKey || null,
+    isCoop: Boolean(state?.isCoop && state?.player2),
+    score: Math.max(0, Math.round(Number(state?.score) || 0)),
+    capturedAt: now,
+    p1: getPlayerLoadout(state, 1),
+    p2: getPlayerLoadout(state, 2),
+  });
+}
+
+export function savePolaroidToAlbum(progress, entry, storage = null) {
+  if (!progress) return null;
+  const clean = sanitizePolaroidEntry(entry);
+  if (!clean) return null;
+  if (!Array.isArray(progress.polaroidAlbum)) progress.polaroidAlbum = [];
+  progress.polaroidAlbum = [clean, ...progress.polaroidAlbum.filter((p) => p && p.id !== clean.id)].slice(0, MAX_POLAROID_ALBUM);
+  saveProgress(progress, storage);
+  return clean;
 }
 
 export function isPetUnlocked(petId, progress) {
@@ -304,6 +442,12 @@ export function loadProgress(storage = null) {
     const unlockedDressUps = Array.isArray(parsed.unlockedDressUps)
       ? Array.from(new Set(parsed.unlockedDressUps.filter((k) => VALID_DRESSUP_KEYS.has(k))))
       : [];
+    const polaroidAlbum = Array.isArray(parsed.polaroidAlbum)
+      ? parsed.polaroidAlbum
+        .map((entry, idx) => sanitizePolaroidEntry(entry, idx))
+        .filter(Boolean)
+        .slice(0, MAX_POLAROID_ALBUM)
+      : [];
     const merged = {
       ...base,
       maxStageReached: Math.max(0, Math.min(maxIdx, Number(parsed.maxStageReached) || 0)),
@@ -315,6 +459,7 @@ export function loadProgress(storage = null) {
       bossesDefeated,
       stickersEarned,
       unlockedDressUps,
+      polaroidAlbum,
     };
     if (typeof parsed.selectedHat === 'string' && isHatUnlocked(parsed.selectedHat, merged)) {
       merged.selectedHat = parsed.selectedHat;
@@ -331,6 +476,18 @@ export function loadProgress(storage = null) {
     if (typeof parsed.selectedPaint === 'string' && isPaintUnlocked(parsed.selectedPaint, merged)) {
       merged.selectedPaint = parsed.selectedPaint;
     }
+    if (typeof parsed.selectedHat2 === 'string' && isHatUnlocked(parsed.selectedHat2, merged)) {
+      merged.selectedHat2 = parsed.selectedHat2;
+    }
+    if (typeof parsed.selectedAccessory2 === 'string' && isAccessoryUnlocked(parsed.selectedAccessory2, merged)) {
+      merged.selectedAccessory2 = parsed.selectedAccessory2;
+    }
+    if (typeof parsed.selectedPet2 === 'string' && isPetUnlocked(parsed.selectedPet2, merged)) {
+      merged.selectedPet2 = parsed.selectedPet2;
+    }
+    if (typeof parsed.selectedPaint2 === 'string' && isPaintUnlocked(parsed.selectedPaint2, merged)) {
+      merged.selectedPaint2 = parsed.selectedPaint2;
+    }
     return merged;
   } catch {
     return base;
@@ -341,12 +498,19 @@ export function saveProgress(progress, storage = null) {
   const store = storage || (typeof globalThis !== 'undefined' && globalThis.localStorage ? globalThis.localStorage : null);
   if (!store) return false;
   try {
+    const album = Array.isArray(progress.polaroidAlbum)
+      ? progress.polaroidAlbum.map((entry, idx) => sanitizePolaroidEntry(entry, idx)).filter(Boolean).slice(0, MAX_POLAROID_ALBUM)
+      : [];
     store.setItem(STORAGE_KEY, JSON.stringify({
       selectedHat: progress.selectedHat,
       selectedAccessory: progress.selectedAccessory || 'none',
       selectedTrail: progress.selectedTrail,
       selectedPet: progress.selectedPet || 'none',
       selectedPaint: progress.selectedPaint || 'original',
+      selectedHat2: progress.selectedHat2 ?? DEFAULT_P2_LOADOUT.hat,
+      selectedAccessory2: progress.selectedAccessory2 ?? DEFAULT_P2_LOADOUT.accessory,
+      selectedPet2: progress.selectedPet2 ?? DEFAULT_P2_LOADOUT.pet,
+      selectedPaint2: progress.selectedPaint2 ?? DEFAULT_P2_LOADOUT.paint,
       chillMode: Boolean(progress.chillMode),
       maxStageReached: progress.maxStageReached,
       bestScore: progress.bestScore,
@@ -356,6 +520,7 @@ export function saveProgress(progress, storage = null) {
       bossesDefeated: Array.isArray(progress.bossesDefeated) ? progress.bossesDefeated : [],
       stickersEarned: Array.isArray(progress.stickersEarned) ? progress.stickersEarned : [],
       unlockedDressUps: Array.isArray(progress.unlockedDressUps) ? progress.unlockedDressUps : [],
+      polaroidAlbum: album,
     }));
     return true;
   } catch {

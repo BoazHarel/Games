@@ -283,9 +283,11 @@ export function createRenderer(canvas) {
     }
     drawTreasureBursts(ctx, state, t);
 
-    // 9. Giant Boss Encounter, Mid-Realm Random Encounter & Friendly Helper Buddy
+    // 9. Giant Boss Encounter, Defeated Dizzy-Stars Linger, Mid-Realm Random Encounter & Friendly Helper Buddy
     if (state.boss) {
       drawBossEncounter(ctx, state.boss, t);
+    } else if (state.defeatedBossFx && state.defeatedBossFx.timer > 0) {
+      drawBossEncounter(ctx, state.defeatedBossFx, t);
     }
     if (state.encounter) {
       drawRealmEncounter(ctx, state.encounter, t);
