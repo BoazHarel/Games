@@ -297,6 +297,44 @@ async function main() {
       window.__CHOMP__.progress.sandboxAllUnlocked = false;
     });
 
+    // Verify Icon-Only 56-Stage Journey Map from Title Screen (in Co-op mode showing BOTH brothers' shared progress!)
+    console.log('2b. Verifying Icon-Only 56-Stage & 10-Realm Journey Map from Title Screen & Toybox...');
+    await page.click('#btn-map-title');
+    await page.waitForSelector('#overlay-map', { state: 'visible' });
+    await page.waitForTimeout(220);
+    const mapStats = await page.evaluate(() => {
+      const realms = document.querySelectorAll('#journey-map-realms [data-map-realm]').length;
+      const stages = document.querySelectorAll('#journey-map-realms [data-map-stage]').length;
+      const currentNode = document.querySelector('#journey-map-realms [aria-current="step"]');
+      const coopMarker = document.querySelector('#journey-map-realms [data-coop-marker="true"]');
+      const coopPillVisible = !document.getElementById('map-coop-pill').classList.contains('hidden');
+      const cardRect = document.querySelector('.map-card').getBoundingClientRect();
+      return {
+        realms,
+        stages,
+        currentStage: currentNode ? Number(currentNode.dataset.mapStage) : -1,
+        hasCoopMarker: Boolean(coopMarker),
+        coopPillVisible,
+        fitsViewport: cardRect.top >= 0 && cardRect.bottom <= window.innerHeight + 1 && cardRect.left >= 0 && cardRect.right <= window.innerWidth + 1,
+      };
+    });
+    assert.equal(mapStats.realms, 10, 'Journey Map renders all 10 realms');
+    assert.equal(mapStats.stages, 56, 'Journey Map renders all 56 stage nodes');
+    assert.equal(mapStats.currentStage, 27, 'Journey Map clearly marks current stage spot (#28)');
+    assert.equal(mapStats.hasCoopMarker, true, 'Journey Map displays BOTH brothers shared Co-op marker on current spot');
+    assert.equal(mapStats.coopPillVisible, true, 'Journey Map displays Co-op icon badge in header');
+    assert.equal(mapStats.fitsViewport, true, 'Journey Map fits cleanly inside 1340x800 viewport');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'journey-map-1340x800.png') });
+    }
+    // Also verify Journey Map -> Toybox -> Journey Map round-trip!
+    await page.click('#btn-map-toybox');
+    await page.waitForSelector('#overlay-atlas', { state: 'visible' });
+    await page.click('#btn-toybox-map');
+    await page.waitForSelector('#overlay-map', { state: 'visible' });
+    await page.click('#btn-map-close');
+    await page.waitForSelector('#overlay-map', { state: 'hidden' });
+
     const titleBox = await page.locator('.title-card').boundingBox();
     assert.ok(titleBox && titleBox.y >= 0 && titleBox.y + titleBox.height <= 800, 'Title card fits cleanly above fold');
     const toyboxBtnBox = await page.locator('#btn-toybox-title').boundingBox();
@@ -364,14 +402,26 @@ async function main() {
       api.setTrail('rainbow');
       api.setPet('ducky');
       api.state.score = 4280;
-      api.state.combo = 5;
-      api.state.comboTimer = 2.8;
       api.state.realmTransition = 0;
       api.state.evoCinema = null;
       api.state.evolutionBannerTimer = 0;
       api.state.highFiveCooldown = 10;
+
+      // Isolate predator-bump physics so random reef prey or prior Fever/Mega-Chomp never make the shark edible!
+      api.state.feverTimer = 0;
+      api.state.megaChompTimer = 0;
+      api.state.activeEvent = null;
+      api.state.slowMoTimer = 0;
+      api.state.combo = 0;
+      api.state.comboTimer = 0;
+      api.state.chillBoingCount = 0;
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
       api.state.player.hearts = 3;
       api.state.player.invulnTimer = 0;
+      api.state.player.boingTimer = 0;
+      api.state.player.dashTimer = 0;
       api.state.player2.invulnTimer = 0;
       const cx = api.state.worldW * 0.5;
       const cy = api.state.worldH * 0.54;
@@ -389,7 +439,7 @@ async function main() {
       api.state.player2.angle = Math.PI;
       // Place a big shark right onto P1 to verify Chill Mode BOING costs 0 hearts!
       const heartsBefore = api.state.player.hearts;
-      api.state.entities.push({
+      const shark = {
         id: api.state.nextEntityId++,
         speciesId: 'hammerhead',
         shape: 'shark',
@@ -409,11 +459,19 @@ async function main() {
         value: 20,
         score: 220,
         puff: 0, spinTimer: 0, scared: 0, alert: 1, vortexPull: 0, eyeLookX: -1, eyeLookY: 0,
-      });
+      };
+      api.state.entities.push(shark);
       api.step(0.016);
       const heartsAfter = api.state.player.hearts;
-      const boinged = api.state.chillBoingCount >= 1;
-      // Stage clean scenic pose with BOTH brothers + trailing Pet Sidekicks clearly visible!
+      const boinged = api.state.chillBoingCount >= 1 && api.state.player.boingTimer > 0.4 && shark.spinTimer > 0.4;
+      // Restore lush reef ecosystem & stage clean scenic pose with BOTH brothers + trailing Pet Sidekicks!
+      api.setStage(6);
+      api.state.score = 4280;
+      api.state.combo = 5;
+      api.state.comboTimer = 2.8;
+      api.state.realmTransition = 0;
+      api.state.evoCinema = null;
+      api.state.evolutionBannerTimer = 0;
       api.state.player.x = cx - 165;
       api.state.player.y = cy + 14;
       api.state.player.vx = 150;
@@ -705,6 +763,175 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'space-pinata-1340x800.png') });
     }
 
+    console.log('5b. Verifying v11 Hidden Treasure Chest / Surprise Egg pop + Reef & Space/Ice Weather Spectacles...');
+    // 5b-1: Treasure Chest popping open into a joyful shower of snacks + unlock toast (zero stage-size shortcut!)
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('coop');
+      api.start('coop');
+      api.setStage(6); // Sunlit Coral Reef!
+      api.setHat('crown');
+      api.setAccessory('wings');
+      api.setPet('ducky');
+      api.state.score = 4280;
+      api.state.combo = 4;
+      api.state.comboTimer = 3.0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.invulnTimer = 0;
+      api.state.realmTransition = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.feverTimer = 0;
+      api.state.megaChompTimer = 0;
+      api.state.activeEvent = null;
+      api.state.encounter = null;
+      api.state.boss = null;
+      api.state.specials = [];
+      api.state.treasureBursts = [];
+      api.state._forceTreasureReward = true;
+
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.54;
+      api.state.player.x = cx - 95;
+      api.state.player.y = cy + 16;
+      api.state.player.facing = 1;
+      api.state.player2.x = cx + 165;
+      api.state.player2.y = cy + 28;
+      api.state.player2.facing = -1;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+
+      // Isolate entities & gimmicks during the deterministic pacing measurement so a random fish can't be eaten on the same tick!
+      const savedEntities = api.state.entities;
+      const savedGimmicks = api.state.gimmicks;
+      api.state.entities = [];
+      api.state.gimmicks = [];
+
+      // 1) Pop a glowing Hidden Treasure Chest right beside P1 and verify targetSize is 100% unchanged!
+      const sizeBefore = api.state.player.targetSize;
+      const chest = api.spawnHiddenTreasure({ kind: 'treasure_chest', x: cx - 55, y: cy + 16 });
+      chest.hp = 1;
+      chest.hitCooldown = 0;
+      api.state.player.x = cx - 60;
+      api.state.player.y = cy + 16;
+      api.step(1 / 60);
+      api.state._forceTreasureReward = false;
+      const sizeUnchangedOnPop = (api.state.player.targetSize === sizeBefore);
+
+      // 2) Also verify eating showered treasure snacks awards score WITHOUT increasing targetSize!
+      const scoreAfterPop = api.state.score;
+      const poppedSnacks = api.state.specials.filter((sp) => sp.type === 'treasure_snack');
+      for (const sn of poppedSnacks.slice(0, 2)) {
+        sn.x = api.state.player.x + 2;
+        sn.y = api.state.player.y;
+        api.step(1 / 60);
+      }
+      api.state.__v11SizeUnchanged = sizeUnchangedOnPop && (api.state.player.targetSize === sizeBefore);
+      api.state.__v11SnackScoreGain = api.state.score - scoreAfterPop;
+
+      // Restore lush reef fish & gimmicks for scenic proof composition (keeping the open chest, snacks & Surprise Egg!)
+      api.state.entities = savedEntities;
+      api.state.gimmicks = savedGimmicks;
+      api.state.player.x = cx - 185;
+      api.state.player.y = cy + 24;
+      api.state.player.facing = 1;
+      api.state.player2.x = cx + 215;
+      api.state.player2.y = cy + 24;
+      api.state.player2.facing = -1;
+      api.spawnHiddenTreasure({ kind: 'surprise_egg', x: cx + 135, y: cy - 35 });
+      for (let i = 0; i < 8; i++) api.step(1 / 60);
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+    });
+    const treasureCheck = await page.evaluate(() => ({
+      sizeUnchanged: window.__CHOMP__.state.__v11SizeUnchanged,
+      snackScoreGain: window.__CHOMP__.state.__v11SnackScoreGain,
+      snackCount: window.__CHOMP__.state.specials.filter((sp) => sp.type === 'treasure_snack').length,
+      burstCount: window.__CHOMP__.state.treasureBursts.length,
+      eggPresent: window.__CHOMP__.state.specials.some((sp) => sp.type === 'surprise_egg'),
+      toastVisible: !document.getElementById('treasure-unlock-toast').classList.contains('hidden'),
+    }));
+    assert.equal(treasureCheck.sizeUnchanged, true, 'Popping Treasure Chest and eating its snacks in browser must NOT shorten stage pacing');
+    assert.ok(treasureCheck.snackScoreGain >= 170, `Eating popped treasure snacks awards joyful score (got +${treasureCheck.snackScoreGain})`);
+    assert.ok(treasureCheck.snackCount >= 6, `Popping Treasure Chest showers abundant snacks (${treasureCheck.snackCount} remaining after taste-test)`);
+    assert.ok(treasureCheck.burstCount >= 1, 'Open Treasure Chest lid burst animation renders');
+    assert.equal(treasureCheck.eggPresent, true, 'Hidden Surprise Egg spawns cleanly in realm');
+    await assertHudLayoutClean(page, '1340x800 treasure chest pop');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'treasure-chest-1340x800.png') });
+    }
+
+    // 5b-2: Coral Reef Ambient Weather Spectacle (sunbeams + rising bubbles, crisp readable hero & snacks!)
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setMode('adventure');
+      api.start('adventure');
+      api.setStage(6); // Clownfish in Coral Reef!
+      api.setHat('crown');
+      api.setAccessory('none');
+      api.setPet('baby_shark');
+      api.state.score = 1860;
+      api.state.player.invulnTimer = 0;
+      api.state.realmTransition = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.activeEvent = null;
+      api.state.treasureUnlockPop = null;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.52;
+      api.state.player.x = cx - 40;
+      api.state.player.y = cy + 12;
+      api.state.player.facing = 1;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.state.time = 2.4;
+      for (let i = 0; i < 6; i++) api.step(1 / 60);
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+    });
+    await assertHudLayoutClean(page, '1340x800 weather reef');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'weather-reef-1340x800.png') });
+    }
+
+    // 5b-3: Second Realm Weather Spectacle — Space Star Ocean shooting stars & nebula shimmer (also verify Ice Rink snow & World Map leaves!)
+    await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setStage(18); // Ice Rink soft snow quick render check
+      api.step(1 / 60);
+      api.setStage(35); // World Map drifting leaves quick render check
+      api.step(1 / 60);
+      api.setStage(47); // Cosmos Star Ocean with shooting stars!
+      api.setHat('astro');
+      api.setAccessory('cape');
+      api.setPet('mini_planet');
+      api.state.score = 31420;
+      api.state.player.invulnTimer = 0;
+      api.state.realmTransition = 0;
+      api.state.evolutionBannerTimer = 0;
+      api.state.activeEvent = null;
+      api.state.encounter = null;
+      api.state.boss = null;
+      api.state.treasureUnlockPop = null;
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.52;
+      api.state.player.x = cx - 35;
+      api.state.player.y = cy + 18;
+      api.state.player.facing = 1;
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      // Pick timestamp right when multiple shooting stars streak gracefully across the open starfield!
+      api.state.time = 3.05;
+      for (let i = 0; i < 4; i++) api.step(1 / 60);
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+    });
+    await assertHudLayoutClean(page, '1340x800 weather space');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'weather-space-or-rink-1340x800.png') });
+    }
+
     console.log('6. Verifying Micro Realm & 1-Player keyboard/mute controls...');
     await page.evaluate(() => {
       const api = window.__CHOMP__;
@@ -907,7 +1134,7 @@ async function main() {
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v10 (Pet Sidekicks + Chill Mode + 60fps Polish + Clean Roundabout + Toybox + Music + Polaroid) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v11 (Hidden Treasure Chests & Eggs + Realm Weather + Icon-Only Journey Map + 60fps Polish) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();

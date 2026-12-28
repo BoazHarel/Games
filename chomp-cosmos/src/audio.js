@@ -805,6 +805,30 @@ export function createAudioEngine({ initialMusicMuted = false } = {}) {
           });
           break;
         }
+        case 'treasure_pop': {
+          // Joyful treasure chest lid-pop / surprise egg crack + sparkling rainbow arpeggio!
+          playNoise({ duration: 0.075, gain: 0.14, filterType: 'bandpass', filterFreq: 1900, Q: 1.8 });
+          playTone(260, { type: 'sine', duration: 0.12, gain: 0.15, endFreq: 740 });
+          [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.22, gain: 0.12, delay: 0.03 + idx * 0.04 });
+          });
+          break;
+        }
+        case 'treasure_snack': {
+          // Crisp sparkly candy-crunch chime!
+          const pitch = PENTATONIC[(ev.combo || 1) % PENTATONIC.length] * 1.15;
+          playTone(pitch, { type: 'triangle', duration: 0.11, gain: 0.12, endFreq: pitch * 1.25 });
+          playTone(pitch * 1.5, { type: 'sine', duration: 0.09, gain: 0.08, delay: 0.03 });
+          break;
+        }
+        case 'treasure_unlock': {
+          // Magical treasure discovery fanfare when a sticker or silly dress-up unlocks!
+          triggerMusicDuck(0.38, 0.9);
+          [587.33, 739.99, 880.0, 1174.66, 1479.98].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.26, gain: 0.14, delay: idx * 0.055 });
+          });
+          break;
+        }
         case 'heal': {
           playTone(523.25, { type: 'sine', duration: 0.15, gain: 0.14 });
           playTone(783.99, { type: 'sine', duration: 0.24, gain: 0.14, delay: 0.08 });

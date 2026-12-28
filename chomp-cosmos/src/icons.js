@@ -396,6 +396,43 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <path d="M49 9 L51 14 L56 15.5 L51 17 L49 22 L47 17 L42 15.5 L47 14 Z" fill="#fde047"/>
       `, cls);
 
+    case 'journey_map':
+      return wrap(`
+        <defs>
+          <linearGradient id="${g1}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="55%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </linearGradient>
+        </defs>
+        <!-- Folded storybook treasure map -->
+        <path d="M8 16 L24 11 L40 16 L56 11 V48 L40 53 L24 48 L8 53 Z" fill="url(#${g1})" stroke="#ffffff" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M24 11 V48 M40 16 V53" stroke="#b45309" stroke-width="2" opacity="0.45"/>
+        <!-- Winding adventure path across realms -->
+        <path d="M15 41 C20 26, 28 24, 33 34 C38 43, 45 36, 48 25" stroke="#0284c7" stroke-width="4" stroke-linecap="round" stroke-dasharray="5 5"/>
+        <!-- Starting coral dot & destination crown star -->
+        <circle cx="15" cy="41" r="4.5" fill="#22c55e" stroke="#ffffff" stroke-width="2"/>
+        <!-- Glowing red/pink location pin at current spot! -->
+        <path d="M48 14 C43 14 40 17.5 40 21.5 C40 27 48 34 48 34 C48 34 56 27 56 21.5 C56 17.5 53 14 48 14 Z" fill="#ff4d6d" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+        <circle cx="48" cy="21" r="3.4" fill="#fffbeb"/>
+      `, cls);
+
+    case 'surprise_egg':
+      return wrap(`
+        <defs>
+          <radialGradient id="${g1}" cx="38%" cy="28%" r="72%">
+            <stop offset="0%" stop-color="#fffbeb"/>
+            <stop offset="48%" stop-color="#f472b6"/>
+            <stop offset="100%" stop-color="#7c3aed"/>
+          </radialGradient>
+        </defs>
+        <path d="M32 8 C46 8 54 27 54 40 C54 51 44 57 32 57 C20 57 10 51 10 40 C10 27 18 8 32 8 Z" fill="url(#${g1})" stroke="#fde047" stroke-width="3.2"/>
+        <path d="M13 35 L20 29 L26 36 L32 28 L38 36 L44 29 L51 35" stroke="#fde047" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="23" cy="21" r="3.5" fill="#38f8ff"/>
+        <circle cx="41" cy="22" r="3" fill="#fde047"/>
+        <circle cx="32" cy="46" r="4" fill="#7bf1a8"/>
+      `, cls);
+
     default:
       return wrap(`<circle cx="32" cy="32" r="18" fill="#5ef2ff"/>`, cls);
   }
@@ -554,6 +591,13 @@ export function getHatSvg(hatId, cls = 'cc-svg') {
         <path d="M20 26 Q32 18 44 26" stroke="#38f8ff" stroke-width="4.5" stroke-linecap="round"/>
         <ellipse cx="24" cy="27" rx="5" ry="2.6" fill="#fff" opacity="0.8" transform="rotate(-25 24 27)"/>
       `, cls);
+    case 'dino':
+      return wrap(`
+        <path d="M16 46 C14 24 28 16 42 20 C52 23 54 36 52 46 Z" fill="#22c55e" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M17 26 L10 18 L22 20 L22 10 L32 18 L38 10 L42 21" fill="#fde047" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="40" cy="32" r="4.6" fill="#ffffff"/><circle cx="41.4" cy="32" r="2.5" fill="#0f172a"/>
+        <path d="M36 42 L39 46 L42 42 L45 46 L48 42" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      `, cls);
     case 'halo':
       return wrap(`
         <ellipse cx="32" cy="34" rx="22" ry="9" stroke="#fde047" stroke-width="5.5"/>
@@ -628,6 +672,14 @@ export function getAccessorySvg(accId, cls = 'cc-svg') {
         <path d="M10 20 L31 32 L10 44 Z" fill="#ff52d9" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
         <path d="M54 20 L33 32 L54 44 Z" fill="#38f8ff" stroke="#fff" stroke-width="2.6" stroke-linejoin="round"/>
         <circle cx="32" cy="32" r="7.5" fill="#fde047" stroke="#fff" stroke-width="2.4"/>
+      `, cls);
+    case 'wings':
+      return wrap(`
+        <path d="M30 34 C22 12 6 14 8 28 C9 37 18 42 30 39 Z" fill="#38f8ff" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M30 38 C20 40 12 48 18 53 C24 57 30 48 31 41 Z" fill="#ff52d9" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M34 34 C42 12 58 14 56 28 C55 37 46 42 34 39 Z" fill="#38f8ff" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round"/>
+        <path d="M34 38 C44 40 52 48 46 53 C40 57 34 48 33 41 Z" fill="#ff52d9" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+        <circle cx="32" cy="36" r="5.5" fill="#fde047" stroke="#ffffff" stroke-width="2.2"/>
       `, cls);
     default:
       return getAccessorySvg('none', cls);
