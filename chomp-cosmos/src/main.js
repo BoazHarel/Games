@@ -1357,6 +1357,7 @@ function handleResize() {
   state.viewportWidth = w;
   state.viewportHeight = h;
   renderer.resize(w, h);
+  renderer.render(state);
 }
 window.addEventListener('resize', handleResize);
 handleResize();
@@ -1739,7 +1740,7 @@ function syncHud() {
   const evoPct = Math.max(5, Math.round(progressFrac * 100));
   if (evoPct !== lastEvoPct) {
     lastEvoPct = evoPct;
-    hudEvoFill.style.width = `${evoPct}%`;
+    hudEvoFill.style.transform = `scaleX(${evoPct / 100})`;
   }
   if (state.score !== lastHudScore) {
     lastHudScore = state.score;
@@ -1816,7 +1817,7 @@ function syncHud() {
       const pct = Math.round(Math.max(0, Math.min(100, (state.activeEvent.timer / state.activeEvent.duration) * 100)));
       if (pct !== lastEventPct) {
         lastEventPct = pct;
-        eventBarFill.style.width = `${pct}%`;
+        eventBarFill.style.transform = `scaleX(${pct / 100})`;
       }
       const col = state.activeEvent.collected || 0;
       const showCount = col > 0 || state.activeEvent.type === 'bubble_frenzy' || state.activeEvent.type === 'pinata_dash' || state.activeEvent.type === 'comet_rush';
@@ -1839,7 +1840,7 @@ function syncHud() {
       const pct = Math.round(Math.max(0, Math.min(100, (state.megaChompTimer / Math.max(0.5, state.megaChompDuration || 5.5)) * 100)));
       if (pct !== lastEventPct) {
         lastEventPct = pct;
-        eventBarFill.style.width = `${pct}%`;
+        eventBarFill.style.transform = `scaleX(${pct / 100})`;
       }
       if (lastEventCount !== -2) {
         lastEventCount = -2;
@@ -1855,7 +1856,7 @@ function syncHud() {
       const pct = Math.round(Math.max(0, Math.min(100, (state.encounter.life / Math.max(1, state.encounter.maxLife || 10)) * 100)));
       if (pct !== lastEventPct) {
         lastEventPct = pct;
-        eventBarFill.style.width = `${pct}%`;
+        eventBarFill.style.transform = `scaleX(${pct / 100})`;
       }
       if (lastEventCount !== -2) {
         lastEventCount = -2;
@@ -2167,7 +2168,8 @@ function frame(now) {
     }
   }
 
-  if (!atlasOpen && !mapOpen && !trophyOpen && !snapshotOpen && !wheelOpen) {
+  const modalPaused = atlasOpen || mapOpen || trophyOpen || wheelOpen;
+  if (!modalPaused && !snapshotOpen) {
     stepSimulation(state, dt);
     audio.handleEvents(state.tickEvents);
     audio.updateMusic(state, dt);
@@ -2205,7 +2207,12 @@ function frame(now) {
     syncHud();
   }
 
-  renderer.render(state);
+  // Skip redundant full-viewport background canvas redraws while a paused fullscreen modal
+  // (Prize Wheel / Trophy Room / Journey Map / Toybox) is covering the screen so backdrop-filter
+  // blur isn't re-computed every frame — keeps Prize Wheel locked at 60fps!
+  if (!modalPaused) {
+    renderer.render(state);
+  }
   requestAnimationFrame(frame);
 }
 

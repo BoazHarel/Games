@@ -1312,6 +1312,10 @@ test('Chomp Cosmos v11: Hidden Treasure Chests & Surprise Eggs shower snacks & u
     if (realmId === 'wheels') {
       assert.equal(isInWheelsDrivingLane(st, hidden.x, hidden.y, 0), false, 'Wheels hidden treasure stays clear of driving lanes');
     }
+    // Verify auto-placed hidden treasure/egg stays clear of BOTH P1 and P2 in 2P Co-op!
+    const dP1 = Math.hypot(hidden.x - st.player.x, hidden.y - st.player.y);
+    const dP2 = Math.hypot(hidden.x - st.player2.x, hidden.y - st.player2.y);
+    assert.ok(dP1 >= 140 && dP2 >= 140, `Auto-placed hidden treasure in '${realmId}' spawns safely clear of both P1 (${Math.round(dP1)}px) & P2 (${Math.round(dP2)}px)`);
   }
 
   // 2. Player 2 in Co-op pops a Surprise Egg on 1 bump -> snack shower + burst + ZERO stage-size boost!

@@ -1256,16 +1256,42 @@ export function spawnHiddenTreasure(state, { kind = null, x = null, y = null } =
   let tx = x;
   let ty = y;
   if (tx == null || ty == null) {
+    const players = getActivePlayers(state);
     if (realmId === 'wheels') {
-      const q = placeInWheelsOuterQuadrant(state, null, null, rng, 46);
-      tx = x ?? q.x;
-      ty = y ?? clamp(q.y, topSafe, maxY);
+      let bestQ = null;
+      let bestMinD = -1;
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const q = placeInWheelsOuterQuadrant(state, null, null, rng, 46);
+        const cyCand = clamp(q.y, topSafe, maxY);
+        const minD = Math.min(...players.map((p) => Math.hypot(q.x - p.x, cyCand - p.y)));
+        if (minD > bestMinD) {
+          bestMinD = minD;
+          bestQ = { x: q.x, y: cyCand };
+        }
+        if (minD >= 220) break;
+      }
+      tx = x ?? bestQ.x;
+      ty = y ?? bestQ.y;
     } else {
-      // Tuck into an inviting scenic off-center nook (~260–440px away from player so kids spot the glow!)
-      const angle = rng() * Math.PI * 2;
-      const dist = (isCompact ? 220 : 280) + rng() * 150;
-      tx = x ?? clamp(state.player.x + Math.cos(angle) * dist, 130, state.worldW - 130);
-      ty = y ?? clamp(state.player.y + Math.sin(angle) * dist, topSafe, maxY);
+      // Tuck into an inviting scenic off-center nook (~260–440px away from P1 & clear of BOTH P1 and P2 in Co-op!)
+      let bestX = clamp(state.player.x + 300, 130, state.worldW - 130);
+      let bestY = clamp(state.player.y, topSafe, maxY);
+      let bestMinD = -1;
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const angle = rng() * Math.PI * 2;
+        const dist = (isCompact ? 220 : 280) + rng() * 150;
+        const cxCand = clamp(state.player.x + Math.cos(angle) * dist, 130, state.worldW - 130);
+        const cyCand = clamp(state.player.y + Math.sin(angle) * dist, topSafe, maxY);
+        const minD = Math.min(...players.map((p) => Math.hypot(cxCand - p.x, cyCand - p.y)));
+        if (minD > bestMinD) {
+          bestMinD = minD;
+          bestX = cxCand;
+          bestY = cyCand;
+        }
+        if (minD >= (isCompact ? 175 : 210)) break;
+      }
+      tx = x ?? bestX;
+      ty = y ?? bestY;
     }
   }
 

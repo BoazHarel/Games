@@ -92,7 +92,9 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     const haloR = visR * 1.48 * pulse;
     const primary = isP2 ? '#ff52d9' : '#38f8ff';
     const secondary = isP2 ? '#ff7b54' : '#fde047';
-    drawCachedGlow(ctx, isP2 ? 'coop_p2_halo' : 'coop_p1_halo', 0, 0, haloR * 1.25, isP2 ? GLOW_P2_HALO : GLOW_P1_HALO);
+    if (!isMegaChomp) {
+      drawCachedGlow(ctx, isP2 ? 'coop_p2_halo' : 'coop_p1_halo', 0, 0, haloR * 1.25, isP2 ? GLOW_P2_HALO : GLOW_P1_HALO);
+    }
 
     // Crisp dual-tone outer halo ring
     ctx.strokeStyle = primary;

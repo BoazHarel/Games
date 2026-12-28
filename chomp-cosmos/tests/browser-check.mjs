@@ -464,6 +464,24 @@ async function main() {
     assert.equal(coopCheck.hasP2, true, 'Player 2 spawned in Co-op mode');
 
     // Desktop independent controls: KeyA moves P1 left while ArrowRight moves P2 right!
+    // Isolate from random spawns/gimmicks so a random creature never bumps P1/P2 during the key hold.
+    const steerStart = await page.evaluate(() => {
+      const s = window.__CHOMP__.state;
+      s.entities = [];
+      s.specials = [];
+      s.gimmicks = [];
+      s.input.pointerActive = false;
+      s.input2.pointerActive = false;
+      s.player.x = s.worldW * 0.5 - 120;
+      s.player.y = s.worldH * 0.5;
+      s.player.vx = 0;
+      s.player.vy = 0;
+      s.player2.x = s.worldW * 0.5 + 120;
+      s.player2.y = s.worldH * 0.5;
+      s.player2.vx = 0;
+      s.player2.vy = 0;
+      return { p1x: s.player.x, p2x: s.player2.x };
+    });
     await page.keyboard.down('KeyA');
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(220);
@@ -473,8 +491,8 @@ async function main() {
       p1x: window.__CHOMP__.state.player.x,
       p2x: window.__CHOMP__.state.player2.x,
     }));
-    assert.ok(afterCoopSteer.p1x < coopCheck.p1x - 10, 'WASD independently steers Player 1 left in Co-op');
-    assert.ok(afterCoopSteer.p2x > coopCheck.p2x + 10, 'Arrow keys independently steer Player 2 right in Co-op');
+    assert.ok(afterCoopSteer.p1x < steerStart.p1x - 10, 'WASD independently steers Player 1 left in Co-op');
+    assert.ok(afterCoopSteer.p2x > steerStart.p2x + 10, 'Arrow keys independently steer Player 2 right in Co-op');
 
     // Multi-touch pointer check: two simultaneous touch PointerEvents steer P1 & P2 independently without stealing!
     const multiTouchOk = await page.evaluate(() => {
@@ -693,6 +711,9 @@ async function main() {
       api.state.player2.y = cy + 12;
       api.state.player2.vx = 0;
       api.state.player2.vy = 0;
+      // Pause pet nibbles during the 8-frame magnet-pull distance measurement so ducky never steals a measured snack!
+      if (api.state.player.pet) api.state.player.pet.nibbleCooldown = 10;
+      if (api.state.player2.pet) api.state.player2.pet.nibbleCooldown = 10;
 
       const makeEdibleSnack = (idOffset, x, y, speciesId, shape, palette) => ({
         id: api.state.nextEntityId + idOffset,
@@ -915,14 +936,20 @@ async function main() {
     // Defeat the Toybox-launched Giant Zamboni Boss -> verify Trophy Room award + Victory Polaroid Snapshot Celebration!
     await page.evaluate(() => {
       const api = window.__CHOMP__;
-      api.state.entities = []; // isolate from random ice creatures during deterministic boss orb hits!
+      api.state.entities = []; // isolate from random ice creatures/gimmicks during deterministic boss orb hits!
+      api.state.gimmicks = [];
+      api.state.specials = [];
+      api.state.player.invulnTimer = 5;
+      if (api.state.player2) api.state.player2.invulnTimer = 5;
       api.state.score = 14850;
-      for (let i = 0; i < 3; i++) {
-        const orb = api.state.boss?.orbs?.[i];
+      for (let round = 0; round < 6 && api.state.boss; round++) {
+        const orb = api.state.boss.orbs?.find((o) => o.active);
         if (!orb) break;
         const a = orb.angle + api.state.boss.phase * 0.9;
         api.state.player.x = api.state.boss.x + Math.cos(a) * (api.state.boss.radius * 1.48);
         api.state.player.y = api.state.boss.y + Math.sin(a) * (api.state.boss.radius * 1.48);
+        api.state.player.vx = 0;
+        api.state.player.vy = 0;
         api.step(0.016);
       }
     });
@@ -949,13 +976,32 @@ async function main() {
     await page.waitForSelector('#overlay-wheel', { state: 'hidden' });
 
     // Verify Sneezy Pepper Cloud in Kitchen runs cleanly with zero errors!
-    await page.evaluate(() => {
+    const pepperTreats = await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.setStage(31);
+      api.state.entities = [];
+      api.state.gimmicks = [];
+      api.state.specials = [];
+      api.state.player.x = 120;
+      api.state.player.y = 120;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      if (api.state.player.pet) api.state.player.pet.nibbleCooldown = 10;
+      if (api.state.player2) {
+        api.state.player2.x = 180;
+        api.state.player2.y = 120;
+        api.state.player2.vx = 0;
+        api.state.player2.vy = 0;
+        if (api.state.player2.pet) api.state.player2.pet.nibbleCooldown = 10;
+      }
       api.triggerEncounter('sneezy_pepper');
-      for (let i = 0; i < 75; i++) api.step(1 / 60);
+      let sawTreats = false;
+      for (let i = 0; i < 75; i++) {
+        api.step(1 / 60);
+        if (api.state.specials.some((s) => s.type === 'golden_seasoning')) sawTreats = true;
+      }
+      return sawTreats;
     });
-    const pepperTreats = await page.evaluate(() => window.__CHOMP__.state.specials.some((s) => s.type === 'golden_seasoning'));
     assert.ok(pepperTreats, 'Sneezy Pepper Cloud scattered golden seasoning treats in Kitchen');
 
     // Switch back to 1-Player Adventure mode to verify zero regressions + Toybox Atlas + Star Ocean Meteor Piñata!
@@ -1027,7 +1073,8 @@ async function main() {
 
     console.log('5b. Verifying v11 Hidden Treasure Chest / Surprise Egg pop + Reef & Space/Ice Weather Spectacles...');
     // 5b-1: Treasure Chest popping open into a joyful shower of snacks + unlock toast (zero stage-size shortcut!)
-    await page.evaluate(() => {
+    // Read all assertions atomically inside one evaluate so live rAF drift or random reef currents/predators never race the Surprise Egg check!
+    const treasureCheck = await page.evaluate(() => {
       const api = window.__CHOMP__;
       api.setMode('coop');
       api.start('coop');
@@ -1040,6 +1087,12 @@ async function main() {
       api.state.comboTimer = 3.0;
       api.state.player.invulnTimer = 0;
       api.state.player2.invulnTimer = 0;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
       api.state.realmTransition = 0;
       api.state.evolutionBannerTimer = 0;
       api.state.feverTimer = 0;
@@ -1062,11 +1115,13 @@ async function main() {
       api.state.camera.x = cx;
       api.state.camera.y = cy;
 
-      // Isolate entities & gimmicks during the deterministic pacing measurement so a random fish can't be eaten on the same tick!
+      // Isolate entities & gimmicks during deterministic pacing & Surprise Egg spawn verification!
       const savedEntities = api.state.entities;
       const savedGimmicks = api.state.gimmicks;
       api.state.entities = [];
       api.state.gimmicks = [];
+      if (api.state.player.pet) api.state.player.pet.nibbleCooldown = 10;
+      if (api.state.player2.pet) api.state.player2.pet.nibbleCooldown = 10;
 
       // 1) Pop a glowing Hidden Treasure Chest right beside P1 and verify targetSize is 100% unchanged!
       const sizeBefore = api.state.player.targetSize;
@@ -1080,43 +1135,70 @@ async function main() {
       const sizeUnchangedOnPop = (api.state.player.targetSize === sizeBefore);
 
       // 2) Also verify eating showered treasure snacks awards score WITHOUT increasing targetSize!
-      const scoreAfterPop = api.state.score;
       const poppedSnacks = api.state.specials.filter((sp) => sp.type === 'treasure_snack');
+      const poppedSnackTotal = poppedSnacks.length;
+      // Move P1 cleanly aside so only the 2 explicitly taste-tested snacks are collected (no accidental drift collisions!)
+      api.state.player.x = cx - 260;
+      api.state.player.y = cy + 24;
+      const scoreAfterPop = api.state.score;
       for (const sn of poppedSnacks.slice(0, 2)) {
         sn.x = api.state.player.x + 2;
         sn.y = api.state.player.y;
         api.step(1 / 60);
       }
-      api.state.__v11SizeUnchanged = sizeUnchangedOnPop && (api.state.player.targetSize === sizeBefore);
-      api.state.__v11SnackScoreGain = api.state.score - scoreAfterPop;
+      const sizeUnchanged = sizeUnchangedOnPop && (api.state.player.targetSize === sizeBefore);
+      const snackScoreGain = api.state.score - scoreAfterPop;
 
-      // Restore lush reef fish & gimmicks for scenic proof composition (keeping the open chest, snacks & Surprise Egg!)
-      api.state.entities = savedEntities;
-      api.state.gimmicks = savedGimmicks;
+      // 3) Verify auto-placed Surprise Egg in 2P Co-op spawns cleanly clear of BOTH P1 and P2!
       api.state.player.x = cx - 185;
       api.state.player.y = cy + 24;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
       api.state.player.facing = 1;
-      api.state.player2.x = cx + 215;
-      api.state.player2.y = cy + 24;
+      api.state.player2.x = cx + 225;
+      api.state.player2.y = cy + 36;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
       api.state.player2.facing = -1;
-      api.spawnHiddenTreasure({ kind: 'surprise_egg', x: cx + 135, y: cy - 35 });
+      const autoEgg = api.spawnHiddenTreasure({ kind: 'surprise_egg' });
+      const autoEggSafe = Boolean(
+        autoEgg &&
+        Math.hypot(autoEgg.x - api.state.player.x, autoEgg.y - api.state.player.y) >= 140 &&
+        Math.hypot(autoEgg.x - api.state.player2.x, autoEgg.y - api.state.player2.y) >= 140
+      );
+      // Reposition egg to a scenic spot well clear of P1 & P2 (>= 155px) for the proof screenshot,
+      // and restore only reef fish/gimmicks safely outside the players' & egg's immediate buffer!
+      autoEgg.x = cx + 95;
+      autoEgg.y = cy - 72;
+      api.state.entities = savedEntities.filter((e) =>
+        Math.hypot(e.x - api.state.player.x, e.y - api.state.player.y) > 150 &&
+        Math.hypot(e.x - api.state.player2.x, e.y - api.state.player2.y) > 150
+      );
+      api.state.gimmicks = savedGimmicks.filter((g) =>
+        Math.hypot(g.x - api.state.player.x, g.y - api.state.player.y) > 180 &&
+        Math.hypot(g.x - api.state.player2.x, g.y - api.state.player2.y) > 180
+      );
       for (let i = 0; i < 8; i++) api.step(1 / 60);
       api.state.camera.x = cx;
       api.state.camera.y = cy;
       api.step(0.001);
+
+      return {
+        sizeUnchanged,
+        snackScoreGain,
+        poppedSnackTotal,
+        autoEggSafe,
+        snackCount: api.state.specials.filter((sp) => sp.type === 'treasure_snack').length,
+        burstCount: api.state.treasureBursts.length,
+        eggPresent: api.state.specials.some((sp) => sp.type === 'surprise_egg'),
+        toastVisible: !document.getElementById('treasure-unlock-toast').classList.contains('hidden'),
+      };
     });
-    const treasureCheck = await page.evaluate(() => ({
-      sizeUnchanged: window.__CHOMP__.state.__v11SizeUnchanged,
-      snackScoreGain: window.__CHOMP__.state.__v11SnackScoreGain,
-      snackCount: window.__CHOMP__.state.specials.filter((sp) => sp.type === 'treasure_snack').length,
-      burstCount: window.__CHOMP__.state.treasureBursts.length,
-      eggPresent: window.__CHOMP__.state.specials.some((sp) => sp.type === 'surprise_egg'),
-      toastVisible: !document.getElementById('treasure-unlock-toast').classList.contains('hidden'),
-    }));
     assert.equal(treasureCheck.sizeUnchanged, true, 'Popping Treasure Chest and eating its snacks in browser must NOT shorten stage pacing');
     assert.ok(treasureCheck.snackScoreGain >= 170, `Eating popped treasure snacks awards joyful score (got +${treasureCheck.snackScoreGain})`);
-    assert.ok(treasureCheck.snackCount >= 6, `Popping Treasure Chest showers abundant snacks (${treasureCheck.snackCount} remaining after taste-test)`);
+    assert.ok(treasureCheck.poppedSnackTotal >= 10 && treasureCheck.snackCount >= 6, `Popping Treasure Chest showers abundant snacks (${treasureCheck.poppedSnackTotal} popped, ${treasureCheck.snackCount} remaining after taste-test)`);
     assert.ok(treasureCheck.burstCount >= 1, 'Open Treasure Chest lid burst animation renders');
+    assert.equal(treasureCheck.autoEggSafe, true, 'Auto-placed Surprise Egg spawns safely clear of both P1 and P2 in 2P Co-op');
     assert.equal(treasureCheck.eggPresent, true, 'Hidden Surprise Egg spawns cleanly in realm');
     await assertHudLayoutClean(page, '1340x800 treasure chest pop');
     if (proofDir) {
@@ -1361,6 +1443,12 @@ async function main() {
       api.state.entities = savedEntities;
       api.state.player.invulnTimer = 0;
       api.state.player2.invulnTimer = 0;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      api.state.input.pointerActive = false;
+      api.state.input2.pointerActive = false;
       api.state.player.x = cx - 125;
       api.state.player.y = cy + 10;
       api.state.player2.x = cx + 125;

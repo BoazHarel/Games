@@ -10,7 +10,7 @@
 
 import { REALMS, STAGES } from './stages.js';
 import { getActivePlayers, getPlayerVisualRadius, isEntityEdible, isEntityDangerous } from './sim.js';
-import { areSpritesLoaded, getVignetteSprite } from './sprite-art.js';
+import { areSpritesLoaded, getVignetteSprite, drawCachedGlow } from './sprite-art.js';
 import {
   drawPlayerCreature,
   drawPetSidekick,
@@ -799,6 +799,30 @@ function drawDiscoPartyOverlay(ctx, state, w, h, t) {
 
 function drawAmbientMotes(ctx, state, stage, t, minX = -Infinity, maxX = Infinity, minY = -Infinity, maxY = Infinity) {
   const kind = stage.ambientKind || 'bubbles';
+  if (kind === 'snow') {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.beginPath();
+    for (const b of state.ambientBubbles) {
+      if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
+      const r = b.r * 0.62;
+      ctx.moveTo(b.x + r, b.y);
+      ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    return;
+  }
+  if (kind === 'stars') {
+    ctx.fillStyle = 'rgba(220, 244, 255, 0.42)';
+    ctx.beginPath();
+    for (const b of state.ambientBubbles) {
+      if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
+      const r = b.r * 0.45;
+      ctx.moveTo(b.x + r, b.y);
+      ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    return;
+  }
   for (const b of state.ambientBubbles) {
     if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
     if (kind === 'stars') {
@@ -942,34 +966,41 @@ function drawRealmWeatherSpectacle(ctx, state, stage, w, h, t, weatherMotes, sho
       }
     }
   } else if (realmId === 'ice') {
-    // Soft multi-layered falling snowflakes (fluffy snowballs + crisp 6-point crystal flakes) + subtle frosty glint!
-    for (let i = 0; i < 42; i++) {
+    // Soft multi-layered falling snowflakes batched into 3 crisp passes (same look, locked 60fps!)
+    ctx.strokeStyle = 'rgba(240, 250, 255, 0.52)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    for (let i = 0; i < 42; i += 3) {
       const m = weatherMotes[i];
       const sx = ((m.xFrac * w - camX * 0.1 + Math.sin(t * 1.15 + m.phase) * (m.drift * 1.45) + t * 14) % (w + 40) + (w + 40)) % (w + 40) - 20;
       const sy = (((m.yFrac * h + t * (m.speed * 1.08)) % (h + 40)) + (h + 40)) % (h + 40) - 20;
-      const alpha = 0.32 + (m.variant / 4) * 0.28;
-      if (i % 3 === 0) {
-        // Crisp delicate 6-spoke crystal snowflake!
-        const r = m.size * 0.92;
-        const rot = t * m.spin * 0.7 + m.phase;
-        ctx.strokeStyle = `rgba(240, 250, 255, ${alpha})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        for (let k = 0; k < 3; k++) {
-          const a = rot + (k * Math.PI) / 3;
-          const dx = Math.cos(a) * r;
-          const dy = Math.sin(a) * r;
-          ctx.moveTo(sx - dx, sy - dy);
-          ctx.lineTo(sx + dx, sy + dy);
-        }
-        ctx.stroke();
-        ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.9})`;
-        ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
-      } else {
-        // Soft fluffy bokeh snowflake!
-        ctx.fillStyle = `rgba(255, 255, 255, ${alpha * 0.85})`;
-        ctx.beginPath(); ctx.arc(sx, sy, m.size * 0.56, 0, Math.PI * 2); ctx.fill();
+      const r = m.size * 0.92;
+      const rot = t * m.spin * 0.7 + m.phase;
+      for (let k = 0; k < 3; k++) {
+        const a = rot + (k * Math.PI) / 3;
+        const dx = Math.cos(a) * r;
+        const dy = Math.sin(a) * r;
+        ctx.moveTo(sx - dx, sy - dy);
+        ctx.lineTo(sx + dx, sy + dy);
       }
+    }
+    ctx.stroke();
+
+    // Soft fluffy bokeh snowflakes batched in 2 opacity tiers
+    for (let tier = 0; tier < 2; tier++) {
+      ctx.fillStyle = tier === 0 ? 'rgba(255, 255, 255, 0.36)' : 'rgba(255, 255, 255, 0.54)';
+      ctx.beginPath();
+      for (let i = 0; i < 42; i++) {
+        if (i % 3 === 0) continue;
+        if ((i & 1) !== tier) continue;
+        const m = weatherMotes[i];
+        const sx = ((m.xFrac * w - camX * 0.1 + Math.sin(t * 1.15 + m.phase) * (m.drift * 1.45) + t * 14) % (w + 40) + (w + 40)) % (w + 40) - 20;
+        const sy = (((m.yFrac * h + t * (m.speed * 1.08)) % (h + 40)) + (h + 40)) % (h + 40) - 20;
+        const r = m.size * 0.56;
+        ctx.moveTo(sx + r, sy);
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
     }
   } else if (realmId === 'wheels') {
     // Cheerful sunny breeze ribbons & floating dandelion seed-puffs across the sunny town!
@@ -1301,43 +1332,41 @@ function drawCoopRainbowTeamWave(ctx, state, t) {
 
   ctx.save();
 
-  // 1. Soft radiant rainbow-heart field aura connecting both brothers
+  // 1. Soft radiant rainbow-heart field aura (fast layered translucent circles — zero per-frame large radial gradient!)
   const auraR = Math.max(150, Math.min(340, dist * 0.62 + pVisR * 2.1));
-  const aura = ctx.createRadialGradient(mx, my, 12, mx, my, auraR);
-  aura.addColorStop(0, `rgba(255, 121, 198, ${0.24 * fade})`);
-  aura.addColorStop(0.42, `rgba(253, 224, 71, ${0.14 * fade})`);
-  aura.addColorStop(0.75, `rgba(56, 248, 255, ${0.1 * fade})`);
-  aura.addColorStop(1, 'rgba(192, 132, 252, 0)');
-  ctx.fillStyle = aura;
+  ctx.fillStyle = `rgba(56, 248, 255, ${0.075 * fade})`;
   ctx.beginPath();
   ctx.arc(mx, my, auraR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(253, 224, 71, ${0.095 * fade})`;
+  ctx.beginPath();
+  ctx.arc(mx, my, auraR * 0.66, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = `rgba(255, 121, 198, ${0.14 * fade})`;
+  ctx.beginPath();
+  ctx.arc(mx, my, auraR * 0.36, 0, Math.PI * 2);
   ctx.fill();
 
   // 2. Expanding rhythmic rainbow magnet pulse waves radiating around P1-P2 midpoint!
   for (let w = 0; w < 3; w++) {
     const phase = (t * 0.92 + w / 3) % 1;
     const rad = Math.max(42, pVisR * 1.2 + phase * Math.max(210, dist * 0.72 + 120));
-    ctx.save();
     ctx.globalAlpha = (1 - phase) * 0.58 * fade;
     ctx.strokeStyle = rainbow[(w * 2) % rainbow.length];
     ctx.lineWidth = 4.5 * (1 - phase) + 1.5;
     ctx.beginPath();
     ctx.arc(mx, my, rad, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.restore();
   }
+  ctx.globalAlpha = 1;
 
   // 3. Sparkling rainbow magnet tethers pulling nearby edible creatures & snacks toward BOTH brothers!
   const drawPullStream = (sx, sy, targetNum, pullStrength, idSeed) => {
     const target = targetNum === 2 ? p2 : p1;
     const midX = (sx + target.x) * 0.5 - (target.y - sy) * 0.16;
     const midY = (sy + target.y) * 0.5 + (target.x - sx) * 0.16;
-    const grad = ctx.createLinearGradient(sx, sy, target.x, target.y);
-    grad.addColorStop(0, `hsla(${(t * 220 + idSeed * 45) % 360}, 100%, 68%, ${0.42 * pullStrength * fade})`);
-    grad.addColorStop(0.5, `hsla(${(t * 220 + idSeed * 45 + 75) % 360}, 100%, 68%, ${0.88 * pullStrength * fade})`);
-    grad.addColorStop(1, targetNum === 2 ? `rgba(255, 82, 217, ${0.95 * pullStrength * fade})` : `rgba(56, 248, 255, ${0.95 * pullStrength * fade})`);
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 4.2 + pullStrength * 2.8;
+    ctx.strokeStyle = `hsla(${(t * 220 + idSeed * 45) % 360}, 100%, 68%, ${0.78 * pullStrength * fade})`;
+    ctx.lineWidth = 4.0 + pullStrength * 2.4;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(sx, sy);
@@ -1663,14 +1692,15 @@ function drawScreenPolish(ctx, state, stage, w, h, t, getCachedVignette, bakedVi
   }
 
   if (state.stageTransition > 0.02) {
-    ctx.save();
-    ctx.globalAlpha = state.stageTransition * 0.24;
-    const tg = ctx.createRadialGradient(w * 0.5, h * 0.5, 40, w * 0.5, h * 0.5, Math.max(w, h) * 0.7);
-    tg.addColorStop(0, stage.accent);
-    tg.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = tg;
-    ctx.fillRect(0, 0, w, h);
-    ctx.restore();
+    drawCachedGlow(
+      ctx,
+      `stage_trans_${stage.accent}`,
+      w * 0.5,
+      h * 0.5,
+      Math.max(w, h) * 0.7,
+      [[0, stage.accent], [1, 'rgba(0,0,0,0)']],
+      state.stageTransition * 0.24
+    );
   }
 
   // Comic Zoom-Flash Radial Speed-Lines framing the outer edges during Evolution Cinema (never slashing across players!)
