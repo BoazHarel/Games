@@ -433,6 +433,58 @@ export function getUiIconSvg(name, cls = 'cc-svg') {
         <circle cx="32" cy="46" r="4" fill="#7bf1a8"/>
       `, cls);
 
+    case 'prize_wheel':
+      return wrap(`
+        <!-- Colorful 8-slice carnival Surprise Prize Wheel icon -->
+        <circle cx="32" cy="34" r="24" fill="#1e1b4b" stroke="#fde047" stroke-width="3.6"/>
+        <path d="M32 34 L32 12 A22 22 0 0 1 47.6 18.4 Z" fill="#fde047"/>
+        <path d="M32 34 L47.6 18.4 A22 22 0 0 1 54 34 Z" fill="#fb7185"/>
+        <path d="M32 34 L54 34 A22 22 0 0 1 47.6 49.6 Z" fill="#c084fc"/>
+        <path d="M32 34 L47.6 49.6 A22 22 0 0 1 32 56 Z" fill="#38bdf8"/>
+        <path d="M32 34 L32 56 A22 22 0 0 1 16.4 49.6 Z" fill="#4ade80"/>
+        <path d="M32 34 L16.4 49.6 A22 22 0 0 1 10 34 Z" fill="#f472b6"/>
+        <path d="M32 34 L10 34 A22 22 0 0 1 16.4 18.4 Z" fill="#22d3ee"/>
+        <path d="M32 34 L16.4 18.4 A22 22 0 0 1 32 12 Z" fill="#fb923c"/>
+        <circle cx="32" cy="34" r="22" stroke="#ffffff" stroke-width="2" fill="none"/>
+        <!-- Rim pegs -->
+        <circle cx="32" cy="12" r="2.1" fill="#fffbeb"/>
+        <circle cx="47.6" cy="18.4" r="2.1" fill="#fffbeb"/>
+        <circle cx="54" cy="34" r="2.1" fill="#fffbeb"/>
+        <circle cx="47.6" cy="49.6" r="2.1" fill="#fffbeb"/>
+        <circle cx="32" cy="56" r="2.1" fill="#fffbeb"/>
+        <circle cx="16.4" cy="49.6" r="2.1" fill="#fffbeb"/>
+        <circle cx="10" cy="34" r="2.1" fill="#fffbeb"/>
+        <circle cx="16.4" cy="18.4" r="2.1" fill="#fffbeb"/>
+        <!-- Center gold hub + top pointer -->
+        <circle cx="32" cy="34" r="7.5" fill="#fde047" stroke="#ffffff" stroke-width="2.4"/>
+        <circle cx="32" cy="34" r="3" fill="#ef4444"/>
+        <path d="M26 5 H38 L32 16 Z" fill="#ff4d6d" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
+      `, cls);
+
+    case 'spin_arrow':
+      return wrap(`
+        <path d="M49 28 A18 18 0 1 0 47 43" stroke="#ffffff" stroke-width="6.2" stroke-linecap="round"/>
+        <path d="M41 14 L55 28 L39 33 Z" fill="#fde047" stroke="#ffffff" stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M25 26 L39 34 L25 42 Z" fill="#ff52d9" stroke="#ffffff" stroke-width="2.2" stroke-linejoin="round"/>
+      `, cls);
+
+    case 'portal':
+      return wrap(`
+        <defs>
+          <radialGradient id="${g1}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="38%" stop-color="#38f8ff"/>
+            <stop offset="72%" stop-color="#c084fc"/>
+            <stop offset="100%" stop-color="#ec4899" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <circle cx="32" cy="32" r="26" fill="url(#${g1})"/>
+        <path d="M32 10 A22 22 0 1 1 12 41" stroke="#fde047" stroke-width="4" stroke-linecap="round"/>
+        <path d="M32 17 A15 15 0 1 0 47 32" stroke="#38f8ff" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M32 23 A9 9 0 1 1 24 35" stroke="#ff79c6" stroke-width="3.2" stroke-linecap="round"/>
+        <circle cx="32" cy="32" r="4.5" fill="#ffffff"/>
+      `, cls);
+
     default:
       return wrap(`<circle cx="32" cy="32" r="18" fill="#5ef2ff"/>`, cls);
   }

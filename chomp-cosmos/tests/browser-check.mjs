@@ -258,6 +258,60 @@ async function main() {
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'pet-sidekicks-trophy-1340x800.png') });
     }
+    // Verify Icon-Only Surprise Prize Wheel reachable from Trophy Room -> spin & guaranteed happy win + confetti!
+    console.log('2a. Verifying Icon-Only Surprise Prize Wheel from Trophy Room (spinning, pegs, confetti & guaranteed prize)...');
+    const trophyWheelBtn = page.locator('#btn-trophy-wheel');
+    assert.ok(await trophyWheelBtn.isVisible(), 'Colorful Prize Wheel button visible inside Trophy Room');
+    await trophyWheelBtn.click();
+    await page.waitForSelector('#overlay-wheel', { state: 'visible' });
+    await page.waitForTimeout(180);
+
+    // Deterministically spin to slice 0 (Star Shower) through real physics ticks so peg clicks & confetti fireworks shine!
+    const wheelResult = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      const scoreBefore = api.state.score;
+      const sizeBefore = api.state.player.targetSize;
+      api.spinPrizeWheel(0);
+      let pegClicks = 0;
+      let winEv = null;
+      for (let i = 0; i < 600 && !winEv; i++) {
+        const evs = api.stepPrizeWheel(1 / 60);
+        for (const ev of evs) {
+          if (ev.type === 'wheel_peg') pegClicks++;
+          if (ev.type === 'wheel_win') winEv = ev;
+        }
+      }
+      // Step 14 more frames so the confetti burst fans out vividly across the whole wheel!
+      for (let f = 0; f < 14; f++) api.stepPrizeWheel(1 / 60);
+      const canvas = document.getElementById('prize-wheel-canvas');
+      const px = canvas.getContext('2d').getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
+      const cardRect = document.querySelector('.wheel-card').getBoundingClientRect();
+      return {
+        pegClicks,
+        wonSliceId: winEv?.slice?.id || null,
+        scoreGain: api.state.score - scoreBefore,
+        sizeUnchanged: api.state.player.targetSize === sizeBefore,
+        confettiCount: api.prizeWheel.confetti.length,
+        popVisible: !document.getElementById('wheel-prize-pop').classList.contains('hidden'),
+        nonBlankCanvas: px[3] > 200,
+        fitsViewport: cardRect.top >= 0 && cardRect.bottom <= window.innerHeight + 1 && cardRect.left >= 0 && cardRect.right <= window.innerWidth + 1,
+      };
+    });
+    assert.ok(wheelResult.pegClicks >= 8, `Prize Wheel emitted wooden-peg click events (${wheelResult.pegClicks})`);
+    assert.equal(wheelResult.wonSliceId, 'star_shower', 'Prize Wheel landed on Star Shower prize');
+    assert.ok(wheelResult.scoreGain >= 500, `Prize Wheel awarded joyful bonus stars (+${wheelResult.scoreGain})`);
+    assert.equal(wheelResult.sizeUnchanged, true, 'Prize Wheel never shortens stage pacing');
+    assert.ok(wheelResult.confettiCount >= 40, `Prize Wheel confetti fireworks active (${wheelResult.confettiCount})`);
+    assert.equal(wheelResult.popVisible, true, 'Icon-only prize celebration pop visible');
+    assert.equal(wheelResult.nonBlankCanvas, true, 'Prize Wheel canvas rendered crisp artwork');
+    assert.equal(wheelResult.fitsViewport, true, 'Prize Wheel modal fits cleanly inside 1340x800 viewport');
+    await page.waitForTimeout(260); // allow prize pop entrance to finish crisply
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'prize-wheel-1340x800.png') });
+    }
+    await page.click('#btn-wheel-close');
+    await page.waitForSelector('#overlay-wheel', { state: 'hidden' });
+
     // Reload page to confirm localStorage persistence of Trophies, Stickers, Hat, Accessory, Pet & Chill Mode!
     await page.reload({ waitUntil: 'networkidle' });
     await page.waitForSelector('#btn-play', { state: 'visible' });
@@ -327,6 +381,61 @@ async function main() {
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'journey-map-1340x800.png') });
     }
+    // Capture Tap-to-Warp interactive swirling portal on Star Ocean (#48) while 2P Co-op current marker shines on Wheels (#28)!
+    await page.evaluate(() => {
+      window.__CHOMP__.previewMapWarpPortal(47); // Star Ocean Realm 9!
+    });
+    await page.waitForTimeout(280);
+    const portalPreviewOk = await page.evaluate(() => !document.getElementById('map-warp-portal').classList.contains('hidden'));
+    assert.equal(portalPreviewOk, true, 'Journey Map swirling warp portal illuminates on tap');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'journey-warp-1340x800.png') });
+    }
+    // Verify tapping ANY realm card (even beyond maxStageReached!) warps straight into that realm in 2P Co-op!
+    await page.click('#journey-map-realms [data-map-realm="8"]'); // Star Ocean Realm 9 (stage 44+)!
+    await page.waitForSelector('#overlay-map', { state: 'hidden', timeout: 3000 });
+    await page.waitForSelector('#hud', { state: 'visible' });
+    const coopWarpCheck = await page.evaluate(() => ({
+      isCoop: window.__CHOMP__.state.isCoop,
+      hasP2: Boolean(window.__CHOMP__.state.player2),
+      stageIndex: window.__CHOMP__.state.stageIndex,
+      realmIndex: window.__CHOMP__.STAGES[window.__CHOMP__.state.stageIndex]?.realmIndex,
+      hasPortal: Boolean(window.__CHOMP__.state.warpPortal && window.__CHOMP__.state.warpPortal.timer > 0),
+    }));
+    assert.equal(coopWarpCheck.isCoop, true, 'Tap-to-Warp from Journey Map preserves 2P Co-op mode');
+    assert.equal(coopWarpCheck.hasP2, true, 'Tap-to-Warp spawns both brothers in 2P Co-op');
+    assert.equal(coopWarpCheck.realmIndex, 8, 'Tapping Star Ocean realm card warped straight into Realm 9');
+    assert.equal(coopWarpCheck.hasPortal, true, 'Swirling portal arrival effect active after warp');
+
+    // Also verify tapping a specific stage dot in 1-Player Adventure mode warps straight to that exact stage!
+    await page.evaluate(() => {
+      window.__CHOMP__.setMode('adventure');
+      window.__CHOMP__.state.phase = 'title';
+    });
+    await page.evaluate(() => window.__CHOMP__.openJourneyMap());
+    await page.waitForSelector('#overlay-map', { state: 'visible' });
+    await page.click('#journey-map-realms [data-map-stage="35"]'); // Stage 36 (World Map)!
+    await page.waitForSelector('#overlay-map', { state: 'hidden', timeout: 3000 });
+    const soloWarpCheck = await page.evaluate(() => ({
+      isCoop: window.__CHOMP__.state.isCoop,
+      stageIndex: window.__CHOMP__.state.stageIndex,
+      hasPortal: Boolean(window.__CHOMP__.state.warpPortal && window.__CHOMP__.state.warpPortal.timer > 0),
+    }));
+    assert.equal(soloWarpCheck.isCoop, false, 'Tap-to-Warp works cleanly in 1-Player mode too');
+    assert.equal(soloWarpCheck.stageIndex, 35, 'Tapping stage dot #36 warped straight to Stage 36');
+    assert.equal(soloWarpCheck.hasPortal, true, 'Swirling portal arrival active in 1-Player warp');
+
+    // Return cleanly to title screen in 2P Co-op for the existing Title + Toybox round-trip & Co-op steering checks!
+    await page.goto(`${baseUrl}/chomp-cosmos/index.html`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#btn-play', { state: 'visible' });
+    await page.waitForFunction(() => {
+      const bg = window.__CHOMP__?.areImagesLoaded?.();
+      const sp = window.__CHOMP__?.areSpritesLoaded?.();
+      return bg && bg.loaded === bg.total && sp && sp.loaded === sp.total;
+    }, { timeout: 10000 });
+    await page.click('#mode-coop');
+    await page.click('#btn-map-title');
+    await page.waitForSelector('#overlay-map', { state: 'visible' });
     // Also verify Journey Map -> Toybox -> Journey Map round-trip!
     await page.click('#btn-map-toybox');
     await page.waitForSelector('#overlay-atlas', { state: 'visible' });
@@ -515,6 +624,153 @@ async function main() {
       await page.screenshot({ path: path.join(proofDir, 'coop-pets-chill-1340x800.png') });
     }
 
+    console.log('3b. Verifying v12 2-Player Co-op Rainbow Team Magnet Wave (dual-dash trigger, snack pull to BOTH brothers, zero free stage jump)...');
+    const teamWaveCheck = await page.evaluate(() => {
+      const api = window.__CHOMP__;
+      api.setStage(6); // Sunlit Coral Reef!
+      api.setHat('propeller');
+      api.setAccessory('cape');
+      api.setTrail('rainbow');
+      api.setPet('ducky');
+      api.state.score = 6420;
+      api.state.combo = 5;
+      api.state.comboTimer = 3.0;
+      api.state.realmTransition = 0;
+      api.state.evoCinema = null;
+      api.state.warpPortal = null;
+      api.state.evolutionBannerTimer = 0;
+      api.state.feverTimer = 0;
+      api.state.megaChompTimer = 0;
+      api.state.activeEvent = null;
+      api.state.highFiveCooldown = 0;
+      api.state.teamWave = null;
+      api.state.teamWaveCount = 0;
+
+      // Isolate entities & specials for deterministic non-flaky dual-dash + snack-pull test!
+      const savedEntities = api.state.entities;
+      const savedGimmicks = api.state.gimmicks;
+      api.state.entities = [];
+      api.state.specials = [];
+      api.state.gimmicks = [];
+
+      const cx = api.state.worldW * 0.5;
+      const cy = api.state.worldH * 0.52;
+      api.state.player.x = cx - 155;
+      api.state.player.y = cy + 8;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player.facing = 1;
+      api.state.player.angle = 0;
+      api.state.player.dashEnergy = 1;
+      api.state.player.dashCooldown = 0;
+      api.state.player.invulnTimer = 0;
+      api.state.player2.x = cx + 155;
+      api.state.player2.y = cy + 8;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+      api.state.player2.facing = -1;
+      api.state.player2.angle = Math.PI;
+      api.state.player2.dashEnergy = 1;
+      api.state.player2.dashCooldown = 0;
+      api.state.player2.invulnTimer = 0;
+
+      const sizeBefore = api.state.player.targetSize;
+      api.state.input.dashRequested = true;
+      api.state.input2.dashRequested = true;
+      api.step(1 / 60);
+
+      const waveTriggered = Boolean(api.state.teamWave && api.state.teamWave.timer > 3.0 && api.state.teamWaveCount >= 1);
+      const sizeUnchangedOnTrigger = api.state.player.targetSize === sizeBefore;
+
+      // Place deterministic edible reef snacks around BOTH brothers and verify Rainbow Team Wave pulls them in!
+      api.state.player.dashTimer = 0;
+      api.state.player2.dashTimer = 0;
+      api.state.player.x = cx - 165;
+      api.state.player.y = cy + 12;
+      api.state.player.vx = 0;
+      api.state.player.vy = 0;
+      api.state.player2.x = cx + 165;
+      api.state.player2.y = cy + 12;
+      api.state.player2.vx = 0;
+      api.state.player2.vy = 0;
+
+      const makeEdibleSnack = (idOffset, x, y, speciesId, shape, palette) => ({
+        id: api.state.nextEntityId + idOffset,
+        speciesId,
+        shape,
+        palette,
+        behavior: 'swim',
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        angle: 0,
+        facing: x < cx ? 1 : -1,
+        size: api.state.player.size * 0.56,
+        radius: 22,
+        baseSpeed: 70,
+        wiggle: 5,
+        phase: idOffset * 0.8,
+        value: 5,
+        score: 45,
+        puff: 0,
+        spinTimer: 0,
+        scared: 0,
+        alert: 0,
+        vortexPull: 0,
+        teamWavePull: 0,
+        eyeLookX: 1,
+        eyeLookY: 0,
+      });
+
+      const leftSnack = makeEdibleSnack(1, cx - 315, cy - 68, 'minnow', 'fish', ['#fde047', '#f59e0b', '#fffbeb']);
+      const leftSnack2 = makeEdibleSnack(2, cx - 280, cy + 95, 'shrimp', 'fish', ['#fb7185', '#f43f5e', '#ffe4e6']);
+      const rightSnack = makeEdibleSnack(3, cx + 315, cy - 64, 'tang', 'fish', ['#38f8ff', '#0284c7', '#e0f2fe']);
+      const rightSnack2 = makeEdibleSnack(4, cx + 285, cy + 92, 'clownfish', 'fish', ['#fb923c', '#ea580c', '#ffffff']);
+      const topSnack = makeEdibleSnack(5, cx - 40, cy - 135, 'seahorse', 'fish', ['#4ade80', '#16a34a', '#dcfce7']);
+      const botSnack = makeEdibleSnack(6, cx + 45, cy + 138, 'minnow', 'fish', ['#c084fc', '#9333ea', '#f3e8ff']);
+      api.state.entities.push(leftSnack, leftSnack2, rightSnack, rightSnack2, topSnack, botSnack);
+      api.state.nextEntityId += 10;
+
+      const sp1 = api.spawnSpecial('treasure_snack', cx - 245, cy - 115);
+      const sp2 = api.spawnSpecial('treasure_snack', cx + 245, cy - 110);
+      sp1.vx = 0; sp1.vy = 0;
+      sp2.vx = 0; sp2.vy = 0;
+
+      const dL0 = Math.hypot(api.state.player.x - leftSnack.x, api.state.player.y - leftSnack.y);
+      const dR0 = Math.hypot(api.state.player2.x - rightSnack.x, api.state.player2.y - rightSnack.y);
+
+      for (let i = 0; i < 8; i++) api.step(1 / 60);
+
+      const dL1 = Math.hypot(api.state.player.x - leftSnack.x, api.state.player.y - leftSnack.y);
+      const dR1 = Math.hypot(api.state.player2.x - rightSnack.x, api.state.player2.y - rightSnack.y);
+      const pulledBoth = (dL1 < dL0 - 6) && (dR1 < dR0 - 6) && leftSnack.teamWavePull > 0.25 && rightSnack.teamWavePull > 0.25;
+
+      // Restore ambient gimmicks (keeping our clean pulled snacks + rainbow heart wave!) & center camera for proof screenshot!
+      api.state.gimmicks = savedGimmicks;
+      api.state.entities.push(...savedEntities.filter((e) => Math.hypot(e.x - cx, e.y - cy) > 360).slice(0, 8));
+      api.state.camera.x = cx;
+      api.state.camera.y = cy;
+      api.step(0.001);
+
+      return {
+        waveTriggered,
+        sizeUnchangedOnTrigger,
+        pulledBoth,
+        dL0: Math.round(dL0),
+        dL1: Math.round(dL1),
+        dR0: Math.round(dR0),
+        dR1: Math.round(dR1),
+      };
+    });
+    assert.equal(teamWaveCheck.waveTriggered, true, '2P Co-op dual-dash triggered Rainbow Team Magnet Wave in browser');
+    assert.equal(teamWaveCheck.sizeUnchangedOnTrigger, true, 'Rainbow Team Magnet Wave granted zero free stage jumps');
+    assert.equal(teamWaveCheck.pulledBoth, true, `Rainbow Team Magnet Wave pulled edible snacks toward BOTH P1 (${teamWaveCheck.dL0}->${teamWaveCheck.dL1}) & P2 (${teamWaveCheck.dR0}->${teamWaveCheck.dR1})`);
+    await assertHudLayoutClean(page, '1340x800 coop rainbow team wave');
+    if (proofDir) {
+      await page.screenshot({ path: path.join(proofDir, 'coop-team-wave-1340x800.png') });
+    }
+
     console.log('4. Capturing Clean Wheels Roundabout + Top-Down Runaway Ice Cream Truck + Pet Sidekicks...');
     const wheelsLaneCheck = await page.evaluate(() => {
       const api = window.__CHOMP__;
@@ -659,6 +915,7 @@ async function main() {
     // Defeat the Toybox-launched Giant Zamboni Boss -> verify Trophy Room award + Victory Polaroid Snapshot Celebration!
     await page.evaluate(() => {
       const api = window.__CHOMP__;
+      api.state.entities = []; // isolate from random ice creatures during deterministic boss orb hits!
       api.state.score = 14850;
       for (let i = 0; i < 3; i++) {
         const orb = api.state.boss?.orbs?.[i];
@@ -676,15 +933,20 @@ async function main() {
       const canvas = document.getElementById('snapshot-canvas');
       const ctx = canvas.getContext('2d');
       const px = ctx.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data;
-      return { hasZamboniTrophy, nonBlankCenter: px[3] > 200 };
+      const wheelOfferVisible = Boolean(document.getElementById('btn-snapshot-wheel') && !document.getElementById('btn-snapshot-wheel').classList.contains('hidden'));
+      return { hasZamboniTrophy, nonBlankCenter: px[3] > 200, wheelOfferVisible };
     });
     assert.ok(snapshotCheck.hasZamboniTrophy, 'Beating Toybox-launched Giant Zamboni awarded its shiny trophy in Trophy Room');
     assert.ok(snapshotCheck.nonBlankCenter, 'Victory Polaroid Snapshot canvas rendered crisp non-blank artwork');
+    assert.ok(snapshotCheck.wheelOfferVisible, 'Victory Polaroid offers the Surprise Prize Wheel button after beating a boss');
     if (proofDir) {
       await page.screenshot({ path: path.join(proofDir, 'victory-snapshot-1340x800.png') });
     }
-    await page.click('#btn-snapshot-continue');
-    await page.waitForSelector('#overlay-snapshot', { state: 'hidden' });
+    // Verify tapping the Prize Wheel button directly from the Victory Polaroid opens the Surprise Prize Wheel!
+    await page.click('#btn-snapshot-wheel');
+    await page.waitForSelector('#overlay-wheel', { state: 'visible' });
+    await page.click('#btn-wheel-close');
+    await page.waitForSelector('#overlay-wheel', { state: 'hidden' });
 
     // Verify Sneezy Pepper Cloud in Kitchen runs cleanly with zero errors!
     await page.evaluate(() => {
@@ -944,7 +1206,9 @@ async function main() {
     const beforePos = await page.evaluate(() => {
       const s = window.__CHOMP__.state;
       s.entities = [];
+      s.specials = [];
       s.gimmicks = [];
+      s.input.pointerActive = false;
       s.player.vx = 0;
       s.player.vy = 0;
       s.player.x = s.worldW * 0.5;
@@ -1087,11 +1351,14 @@ async function main() {
       api.state.player2.facing = -1;
       api.state.camera.x = cx;
       api.state.camera.y = cy;
-      // Trigger a real shared evolution from Stage 7 -> Stage 8 (Pufferfish) + High-Five boost so both HUD banner clearance & player visibility under VFX are proven!
+      // Trigger a real shared evolution from Stage 7 -> Stage 8 (Pufferfish) cleanly isolated from random spawns!
+      const savedEntities = api.state.entities;
+      api.state.entities = [];
       const st6 = api.STAGES[6];
       api.state.player.size = st6.nextSize + 1;
       api.state.player.targetSize = st6.nextSize + 1;
       api.step(0.016);
+      api.state.entities = savedEntities;
       api.state.player.invulnTimer = 0;
       api.state.player2.invulnTimer = 0;
       api.state.player.x = cx - 125;
@@ -1134,7 +1401,7 @@ async function main() {
     assert.ok(phoneTitleBox && phoneTitleBox.y >= 0 && phoneTitleBox.y + phoneTitleBox.height <= 375, 'Title card fits cleanly on 667x375 phone landscape');
 
     assert.equal(errors.length, 0, `Expected zero console/page errors, got:\n${errors.join('\n')}`);
-    console.log('All Chomp Cosmos v11 (Hidden Treasure Chests & Eggs + Realm Weather + Icon-Only Journey Map + 60fps Polish) browser E2E checks PASSED with 0 errors!');
+    console.log('All Chomp Cosmos v12 (Prize Wheel + Tap-to-Warp Journey Map + Co-op Rainbow Team Wave + 60fps Polish) browser E2E checks PASSED with 0 errors!');
   } finally {
     await browser.close();
     server.close();

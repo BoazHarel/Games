@@ -49,7 +49,18 @@ import {
   isEntityEdible,
   isEntityDangerous,
   setStageForTesting,
+  warpToStage,
+  spawnStarShower,
+  triggerCoopTeamWave,
 } from '../src/sim.js';
+import {
+  WHEEL_SLICES,
+  createPrizeWheelState,
+  startWheelSpin,
+  stepPrizeWheel,
+  applyWheelPrize,
+  getWheelSliceIndexAtAngle,
+} from '../src/prize-wheel.js';
 import { REALM_GIMMICK_INFO } from '../src/gimmicks.js';
 import { STAGE_THEMES, getStageTheme } from '../src/stage-themes.js';
 import {
@@ -1410,4 +1421,225 @@ test('Chomp Cosmos v11: Icon-only 56-stage Journey Map and Treasure Unlock Toast
   }
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v11 (56-stage + Hidden Treasures & Eggs + Realm Weather + Icon-Only Journey Map) unit tests PASSED!`);
+test('Chomp Cosmos v12: Icon-Only Surprise Prize Wheel spins with wooden-peg clicks, confetti & guaranteed happy wins on all 8 slices', () => {
+  assert.equal(WHEEL_SLICES.length, 8, 'Surprise Prize Wheel has 8 colorful icon-only slices');
+  const sliceIds = new Set();
+  for (const sl of WHEEL_SLICES) {
+    assert.ok(sl.id && !sliceIds.has(sl.id), `Slice id '${sl.id}' is unique`);
+    sliceIds.add(sl.id);
+    assert.ok(sl.starsBonus > 0, `Slice '${sl.id}' guarantees a happy bonus (>0 stars, zero lose slices)`);
+    assert.ok(sl.iconKind && sl.iconId, `Slice '${sl.id}' has an icon definition`);
+  }
+
+  const audio = createAudioEngine();
+  const mem = new Map();
+  const mockStorage = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+  };
+
+  // Verify realistic free spin decelerates cleanly, clicks wooden pegs, fires confetti & always wins!
+  const wheel = createPrizeWheelState();
+  let rngTick = 0;
+  const detRng = () => ((rngTick++ * 0.37) % 1);
+  assert.equal(startWheelSpin(wheel, { rng: detRng }), true, 'startWheelSpin starts a spin');
+  assert.equal(wheel.spinning, true, 'Wheel is spinning');
+  let pegClicks = 0;
+  let winEv = null;
+  for (let i = 0; i < 600 && !winEv; i++) {
+    const evs = stepPrizeWheel(wheel, 1 / 60, { rng: detRng });
+    audio.handleEvents(evs);
+    for (const ev of evs) {
+      if (ev.type === 'wheel_peg') pegClicks++;
+      if (ev.type === 'wheel_win') winEv = ev;
+    }
+  }
+  assert.ok(pegClicks >= 8, `Spinning wheel produces wooden-peg click events (got ${pegClicks})`);
+  assert.ok(winEv && winEv.slice, 'Spinning wheel finishes on a winning slice');
+  assert.equal(wheel.spinning, false, 'Wheel stops cleanly after winning');
+  assert.equal(wheel.celebrating, true, 'Wheel enters confetti celebration state');
+  assert.ok(wheel.confetti.length >= 40, `Confetti fireworks burst on win (${wheel.confetti.length} particles)`);
+  assert.equal(getWheelSliceIndexAtAngle(wheel.angle), winEv.sliceIndex, 'Top pointer angle matches winning slice');
+
+  // Verify ALL 8 slices individually grant happy wins and NEVER shorten Boaz longer stage pacing!
+  for (let idx = 0; idx < WHEEL_SLICES.length; idx++) {
+    const w = createPrizeWheelState();
+    const st = createInitialState({ mode: 'adventure', seed: 1200 + idx });
+    startGame(st, 'adventure');
+    const prog = createDefaultProgress();
+    const sizeBefore = st.player.targetSize;
+    const scoreBefore = st.score;
+
+    startWheelSpin(w, { rng: detRng, targetSliceIndex: idx });
+    let landed = null;
+    for (let i = 0; i < 600 && !landed; i++) {
+      const evs = stepPrizeWheel(w, 1 / 60, { rng: detRng });
+      for (const ev of evs) {
+        if (ev.type === 'wheel_win') landed = ev;
+      }
+    }
+    assert.ok(landed, `Guided spin landed on slice ${idx}`);
+    assert.equal(landed.sliceIndex, idx, `Guided spin landed cleanly on slice ${idx} (${WHEEL_SLICES[idx].id})`);
+    const outcome = applyWheelPrize(landed.slice, {
+      state: st,
+      progress: prog,
+      rng: detRng,
+      storage: mockStorage,
+      callbacks: {
+        spawnStarShower,
+        triggerMegaChomp,
+        triggerDiscoParty,
+        triggerFever,
+        syncPlayerPets,
+      },
+    });
+    assert.equal(outcome.isHappyWin, true, `Slice '${landed.slice.id}' is a guaranteed happy win`);
+    assert.ok(st.score > scoreBefore, `Slice '${landed.slice.id}' awards joyful stars`);
+    assert.equal(st.player.targetSize, sizeBefore, `Slice '${landed.slice.id}' never shortens stage pacing`);
+  }
+
+  // Verify banked Mega-Chomp start bonus activates cleanly when starting a run from Title/Trophy Room!
+  const titleState = createInitialState({ mode: 'adventure', seed: 1255 });
+  const megaSlice = WHEEL_SLICES.find((s) => s.id === 'mega_chomp_bonus');
+  const bankedOutcome = applyWheelPrize(megaSlice, { state: titleState, progress: createDefaultProgress(), rng: detRng });
+  assert.equal(bankedOutcome.bonusQueued, 'mega_chomp', 'Mega-Chomp bonus banks cleanly when won outside active play');
+  startGame(titleState, 'adventure');
+  assert.ok(titleState.megaChompTimer > 4.5, 'Banked Mega-Chomp bonus activates immediately on next play start');
+
+  // Verify mute respected & zero-prose modal markup exists
+  audio.setMuted(true);
+  audio.handleEvents([{ type: 'wheel_peg', speed: 0.8 }, { type: 'wheel_win' }]);
+  assert.equal(audio.isMuted(), true, 'Prize wheel SFX respects master mute');
+  const html = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+  for (const id of ['overlay-wheel', 'prize-wheel-canvas', 'btn-wheel-spin', 'btn-wheel-close', 'wheel-prize-pop', 'btn-trophy-wheel', 'btn-snapshot-wheel']) {
+    assert.match(html, new RegExp(`id="${id}"`), `index.html contains #${id}`);
+  }
+});
+
+test('Chomp Cosmos v12: Tap-to-Warp Journey Map warps cleanly with swirling portal in 1P and 2P Co-op without skipping stage pacing', () => {
+  const audio = createAudioEngine();
+  for (const mode of ['adventure', 'coop']) {
+    const st = createInitialState({ mode, seed: 1210 });
+    startGame(st, mode);
+
+    // Warp straight from Stage 1 (Micro) to Stage 28 (Wheels Monster Truck Mashup) and then Stage 48 (Star Ocean)!
+    for (const targetIdx of [27, 47, 6]) {
+      warpToStage(st, targetIdx);
+      const targetStage = STAGES[targetIdx];
+      assert.equal(st.stageIndex, targetIdx, `[${mode}] warpToStage jumped straight to stage ${targetIdx + 1}`);
+      assert.equal(st.player.size, targetStage.minSize, `[${mode}] warp starts cleanly at stage.minSize (no stage skip)`);
+      assert.equal(st.player.targetSize, targetStage.minSize, `[${mode}] targetSize stays at stage.minSize`);
+      if (mode === 'coop') {
+        assert.ok(st.player2, 'Co-op Player 2 preserved across Journey Map warp');
+        assert.equal(st.player2.size, targetStage.minSize, 'Co-op Player 2 synced on warp');
+      }
+      assert.ok(st.warpPortal && st.warpPortal.timer > 0.9, `[${mode}] swirling warpPortal animation active`);
+      assert.ok(st.tickEvents.some((e) => e.type === 'portal_warp' && e.stageIndex === targetIdx), `[${mode}] portal_warp SFX emitted`);
+      audio.handleEvents(st.tickEvents);
+
+      // Portal smoothly decays over ~1.2s without errors
+      st.entities = [];
+      for (let i = 0; i < 80; i++) stepSimulation(st, 1 / 60);
+      assert.equal(st.warpPortal, null, `[${mode}] warpPortal finishes cleanly`);
+    }
+  }
+  const html = fs.readFileSync(path.join(gameDir, 'index.html'), 'utf8');
+  assert.match(html, /id="map-warp-portal"/, 'Journey Map includes swirling #map-warp-portal overlay');
+});
+
+test('Chomp Cosmos v12: 2-Player Co-op Rainbow Team Magnet Wave triggers on dual-dash & high-five, pulls snacks to BOTH brothers with zero free stage jumps', () => {
+  const audio = createAudioEngine();
+
+  // 1. Trigger via both brothers dashing near each other!
+  const st = createInitialState({ mode: 'coop', seed: 1230, selectedPet: 'none' });
+  startGame(st, 'coop');
+  setStageForTesting(st, 6); // Coral Reef
+  st.entities = [];
+  st.specials = [];
+  st.gimmicks = [];
+  st.highFiveCooldown = 0;
+  st.teamWave = null;
+  st.teamWaveCount = 0;
+
+  const cx = st.worldW * 0.5;
+  const cy = st.worldH * 0.5;
+  st.player.x = cx - 125;
+  st.player.y = cy;
+  st.player.dashEnergy = 1;
+  st.player.dashCooldown = 0;
+  st.player2.x = cx + 125;
+  st.player2.y = cy;
+  st.player2.dashEnergy = 1;
+  st.player2.dashCooldown = 0;
+
+  const sizeBeforeWave = st.player.targetSize;
+  st.input.dashRequested = true;
+  st.input2.dashRequested = true;
+  stepSimulation(st, 1 / 60);
+
+  assert.ok(st.teamWave && st.teamWave.timer > 3.0, 'Dual-dash near each other unleashes Co-op Rainbow Team Magnet Wave');
+  assert.equal(st.teamWaveCount, 1, 'teamWaveCount incremented');
+  assert.ok(st.tickEvents.some((e) => e.type === 'team_wave'), 'Emits cheerful team_wave chime SFX event');
+  assert.equal(st.player.targetSize, sizeBeforeWave, 'Unleashing Rainbow Team Wave grants ZERO free stage jumps');
+  audio.handleEvents(st.tickEvents);
+
+  // 2. Verify edible snacks near BOTH P1 and P2 are drawn smoothly toward their closer brother (while predators are NOT pulled!)
+  st.entities = [];
+  st.specials = [];
+  st.player.x = cx - 150;
+  st.player.y = cy;
+  st.player.vx = 0;
+  st.player.vy = 0;
+  st.player.dashTimer = 0;
+  st.player2.x = cx + 150;
+  st.player2.y = cy;
+  st.player2.vx = 0;
+  st.player2.vy = 0;
+  st.player2.dashTimer = 0;
+
+  const snackP1 = spawnCreature(st, { forcePrey: true, x: cx - 285, y: cy - 35 });
+  snackP1.vx = 0;
+  snackP1.vy = 0;
+  const snackP2 = spawnCreature(st, { forcePrey: true, x: cx + 285, y: cy + 35 });
+  snackP2.vx = 0;
+  snackP2.vy = 0;
+  const pred = spawnCreature(st, { forcePredator: true, size: st.player.size * (DANGER_RATIO + 0.5), x: cx, y: cy - 230 });
+  pred.vx = 0;
+  pred.vy = 0;
+  const specialSnack = spawnSpecial(st, 'treasure_snack', cx + 245, cy - 55);
+  specialSnack.vx = 0;
+  specialSnack.vy = 0;
+
+  const d1Before = Math.hypot(st.player.x - snackP1.x, st.player.y - snackP1.y);
+  const d2Before = Math.hypot(st.player2.x - snackP2.x, st.player2.y - snackP2.y);
+  const dsBefore = Math.hypot(st.player2.x - specialSnack.x, st.player2.y - specialSnack.y);
+
+  for (let i = 0; i < 10; i++) {
+    stepSimulation(st, 1 / 60);
+  }
+  const d1After = Math.hypot(st.player.x - snackP1.x, st.player.y - snackP1.y);
+  const d2After = Math.hypot(st.player2.x - snackP2.x, st.player2.y - snackP2.y);
+  const dsAfter = Math.hypot(st.player2.x - specialSnack.x, st.player2.y - specialSnack.y);
+
+  assert.ok(d1After < d1Before - 12 && snackP1.teamWavePull > 0.2, `Rainbow Team Wave pulls edible snack toward P1 (${Math.round(d1Before)} -> ${Math.round(d1After)})`);
+  assert.ok(d2After < d2Before - 12 && snackP2.teamWavePull > 0.2, `Rainbow Team Wave pulls edible snack toward P2 (${Math.round(d2Before)} -> ${Math.round(d2After)})`);
+  assert.ok(dsAfter < dsBefore - 12 && specialSnack.teamWavePull > 0.2, `Rainbow Team Wave pulls collectible snack specials (${Math.round(dsBefore)} -> ${Math.round(dsAfter)})`);
+  assert.equal(pred.teamWavePull || 0, 0, 'Rainbow Team Wave NEVER magnets dangerous predators onto the brothers');
+  assert.equal(st.player.targetSize, sizeBeforeWave, 'Pulling snacks before eating causes ZERO free stage jumps');
+
+  // 3. Verify High-Five bump ALSO triggers Rainbow Team Wave, while 1-Player never triggers Co-op Team Wave!
+  st.highFiveCooldown = 0;
+  st.teamWave = null;
+  st.player.x = cx - 8;
+  st.player2.x = cx + 8;
+  st.player.y = cy;
+  st.player2.y = cy;
+  stepSimulation(st, 1 / 60);
+  assert.ok(st.teamWave && st.teamWave.timer > 3.0, 'Co-op High-Five bump also unleashes Rainbow Team Wave');
+
+  const solo = createInitialState({ mode: 'adventure', seed: 1235 });
+  startGame(solo, 'adventure');
+  assert.equal(triggerCoopTeamWave(solo), false, '1-Player mode never activates Co-op Rainbow Team Wave');
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v12 (56-stage + Prize Wheel + Tap-to-Warp Journey Map + Co-op Rainbow Team Wave) unit tests PASSED!`);
