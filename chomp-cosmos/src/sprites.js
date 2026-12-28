@@ -95,21 +95,57 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   const emoteHop = emoteFrac > 0 ? Math.abs(Math.sin(emoteProgress * Math.PI * 4)) * visR * 0.34 : 0;
   const emoteSquash = emoteFrac > 0 ? Math.sin(emoteProgress * Math.PI * 6) * 0.11 : 0;
 
+  // Wheels Mega-Jump Ramp cartoon wheelie-jump: grows slightly + lifts off the road while
+  // leaving a crisp grounded drop-shadow below + spraying rainbow wheelie arcs!
+  const jumpH = (player.jumpTimer || 0) > 0 ? Math.max(0, Math.min(1, player.jumpHeight || 0)) : 0;
+  const isJumping = jumpH > 0.01;
+  const jumpLift = isJumping ? jumpH * visR * 1.12 : 0;
+  const jumpScale = isJumping ? 1 + jumpH * 0.28 : 1;
+  const wheelieTilt = isJumping ? -jumpH * 0.34 * (player.facing >= 0 ? 1 : -1) : 0;
+
   ctx.save();
-  ctx.translate(screenX, screenY - emoteHop);
+  // Grounded drop-shadow stays anchored on the road below when jumping!
+  if (isJumping) {
+    const shScale = Math.max(0.62, 1 - jumpH * 0.28);
+    ctx.fillStyle = `rgba(6, 12, 28, ${0.52 - jumpH * 0.14})`;
+    ctx.beginPath();
+    ctx.ellipse(screenX + visR * 0.14, screenY + visR * 0.52 + jumpLift * 0.22, visR * 1.18 * shScale, visR * 0.68 * shScale, 0.08, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.translate(screenX, screenY - emoteHop - jumpLift);
+  if (isJumping) {
+    // Festive rainbow wheelie-jump wind ribbons curving under the soaring tires!
+    const rbCols = ['#ff595e', '#fde047', '#4ade80', '#38f8ff', '#ff52d9'];
+    ctx.lineCap = 'round';
+    for (let b = 0; b < rbCols.length; b++) {
+      ctx.strokeStyle = rbCols[b];
+      ctx.globalAlpha = 0.72 * jumpH;
+      ctx.lineWidth = 4.2;
+      const oy = visR * 0.56 + b * 4.5;
+      ctx.beginPath();
+      ctx.moveTo(-visR * 0.85, oy + 6);
+      ctx.quadraticCurveTo(0, oy - 8 * jumpH, visR * 0.85, oy + 6);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.scale(jumpScale, jumpScale);
+  }
 
   // Soft 3D depth drop shadow + subtle hero spotlight rim so hero pops vividly over painted worlds!
-  if (stage.isTopDown) {
-    // Crisp grounded directional cast shadow for bird's-eye top-down realms!
-    ctx.fillStyle = 'rgba(10, 18, 36, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(visR * 0.16, visR * 0.24, visR * 1.02, visR * 0.86, 0.15, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (!stage.isSpace) {
-    ctx.fillStyle = 'rgba(4, 16, 36, 0.24)';
-    ctx.beginPath();
-    ctx.ellipse(0, visR * 0.88, visR * 0.92, visR * 0.28, 0, 0, Math.PI * 2);
-    ctx.fill();
+  if (!isJumping) {
+    if (stage.isTopDown) {
+      // Crisp grounded directional cast shadow for bird's-eye top-down realms!
+      ctx.fillStyle = 'rgba(10, 18, 36, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(visR * 0.16, visR * 0.24, visR * 1.02, visR * 0.86, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (!stage.isSpace) {
+      ctx.fillStyle = 'rgba(4, 16, 36, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(0, visR * 0.88, visR * 0.92, visR * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   // 2-Player Co-op Unmistakable Glowing Halo Ring (Gold/Cyan for P1, Coral/Magenta for P2!)
@@ -247,7 +283,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
     ctx.scale(sx, sy);
     drawPaintedProcedural(ctx, visR, paintId, t, (pctx) => {
       drawBlackHolePlayer(pctx, visR, t, player, chompPulse);
-    });
+    }, `stage_${stage.index}_${heroShape}`);
     ctx.restore();
     if (accId === 'shades' || accId === 'bowtie') {
       drawPlayerAccessoryFront(ctx, accId, visR, t, 1, true);
@@ -278,13 +314,13 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
   if (hasIllustratedHero) {
     ctx.save();
     if (heroArt.topDownRotate) {
-      ctx.rotate(player.angle + emoteSpin);
-      ctx.scale(sx, sy);
+      ctx.rotate(player.angle + emoteSpin + wheelieTilt);
+      ctx.scale(sx * (isJumping ? 1.06 : 1), sy * (isJumping ? 0.96 : 1));
     } else {
       const tilt = player.facing < 0
         ? Math.atan2(player.vy, -player.vx) * 0.34
         : Math.atan2(player.vy, player.vx) * 0.34;
-      ctx.rotate((isRadialHero ? clampAngle(tilt * 0.28) : clampAngle(tilt)) + emoteSpin);
+      ctx.rotate((isRadialHero ? clampAngle(tilt * 0.28) : clampAngle(tilt)) + emoteSpin + wheelieTilt);
       ctx.scale((isRadialHero ? 1 : player.facing) * sx, sy);
     }
     drawIllustratedSprite(ctx, heroArt.key, visR * heroArt.scale, t, {
@@ -344,7 +380,7 @@ export function drawPlayerCreature(ctx, state, screenX, screenY, visR, playerOve
 
   drawPaintedProcedural(ctx, visR, paintId, t, (pctx) => {
     drawHeroByShape(pctx, heroShape, visR, t, wag, mouth, isRainbow, eyeInfo);
-  });
+  }, `stage_${stage.index}_${heroShape}`);
   ctx.restore();
 
   // Front silly accessories (Cool Sunglasses / Rainbow Bowtie) on BOTH P1 & P2!
@@ -3751,17 +3787,17 @@ function drawBossReactionOverlay(ctx, boss, r, t) {
     const lumpY = -r * 0.98 + Math.sin(t * 32) * 3;
     ctx.save();
     ctx.translate(r * 0.16, lumpY);
-    const lumpG = ctx.createRadialGradient(-4, -6, 2, 0, 0, 22);
-    lumpG.addColorStop(0, '#fecdd3');
-    lumpG.addColorStop(0.55, '#fb7185');
-    lumpG.addColorStop(1, '#e11d48');
-    ctx.fillStyle = lumpG;
+    ctx.fillStyle = '#fb7185';
     ctx.strokeStyle = '#ffffff';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, 0, 20, 16, 0.18, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
+    ctx.fillStyle = 'rgba(254, 205, 211, 0.78)';
+    ctx.beginPath();
+    ctx.ellipse(-5, -5, 8, 5, -0.25, 0, Math.PI * 2);
+    ctx.fill();
     // Little radiating comic bonk lines above the lump
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 3.2;
@@ -4176,7 +4212,41 @@ export function drawSpecialItem(ctx, sp, t) {
   ctx.save();
   ctx.translate(sp.x, sp.y);
 
-  if (sp.type === 'bonus_pearl') {
+  if (sp.type === 'airborne_star') {
+    // Gleaming bonus airborne star hovering visibly above a Wheels Mega-Jump Ramp flight arc!
+    const airH = sp.airHeight ?? 0.85;
+    const lift = 18 + airH * 22 + Math.sin(t * 7 + sp.phase) * 5;
+    // Soft grounded shadow oval on the road directly below the airborne star
+    ctx.fillStyle = 'rgba(10, 18, 36, 0.34)';
+    ctx.beginPath();
+    ctx.ellipse(2, 16, r * 0.72, r * 0.32, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.translate(0, -lift);
+    drawCachedGlow(
+      ctx,
+      'airborne_star_glow',
+      0,
+      0,
+      r * 1.9,
+      [[0, 'rgba(255, 251, 210, 0.92)'], [0.48, 'rgba(253, 224, 71, 0.52)'], [1, 'rgba(56, 248, 255, 0)']]
+    );
+    ctx.save();
+    ctx.rotate(t * 2.8 + sp.phase);
+    drawStarShape(ctx, 0, 0, r * 1.18, '#ffffff');
+    drawStarShape(ctx, 0, 0, r * 0.96, '#fde047');
+    drawStarShape(ctx, 0, 0, r * 0.52, '#fffbeb');
+    ctx.restore();
+    // Cute tiny orbiting rainbow sparkle dots
+    const dotCols = ['#ff595e', '#38f8ff', '#ff52d9'];
+    for (let d = 0; d < 3; d++) {
+      const da = t * 5 + (d * Math.PI * 2) / 3;
+      ctx.fillStyle = dotCols[d];
+      ctx.beginPath();
+      ctx.arc(Math.cos(da) * r * 1.15, Math.sin(da) * r * 1.15, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (sp.type === 'bonus_pearl') {
     const glow = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r * 1.85);
     glow.addColorStop(0, 'rgba(255, 251, 210, 0.95)');
     glow.addColorStop(0.5, 'rgba(253, 224, 71, 0.55)');

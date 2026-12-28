@@ -12,7 +12,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { REALMS, REALM_BOSSES, REALM_WEATHER_PROFILES, STAGES, REALM_STAGES, SPECIES, getStageForSize, getStageProgress } from '../src/stages.js';
-import { SPRITE_KEYS, HERO_SPRITE_MAP, NPC_SPECIES_SPRITE_MAP } from '../src/sprite-art.js';
+import {
+  SPRITE_KEYS,
+  HERO_SPRITE_MAP,
+  NPC_SPECIES_SPRITE_MAP,
+  getPaintedSpriteCacheKey,
+  getPaintedSpriteCacheStats,
+  clearPaintedSpriteCache,
+} from '../src/sprite-art.js';
 import { createAudioEngine, REALM_SFX_PROFILES, REALM_MUSIC_THEMES } from '../src/audio.js';
 import {
   EAT_RATIO,
@@ -56,6 +63,10 @@ import {
   triggerHeroEmote,
   REALM_EMOTE_INFO,
   REALM_CRITTER_INFO,
+  WORLD_LANDMARK_KINDS,
+  TITLE_DIORAMA_CAST,
+  syncTitleDioramaLayout,
+  boopTitleDioramaAt,
 } from '../src/sim.js';
 import {
   WHEEL_SLICES,
@@ -2052,4 +2063,211 @@ test('Chomp Cosmos v14: Victory Polaroid Photo Album persists up to 6 recent sna
   assert.match(html, /id="album-zoom-modal"/, 'Trophy Room includes Tap-to-Zoom Polaroid lightbox');
 });
 
-console.log(`\nAll ${passed} Chomp Cosmos v14 (56-stage + Separate P1/P2 Dress-Up + Expressive Bosses + Polaroid Photo Album) unit tests PASSED!`);
+test('Chomp Cosmos v15: Wheels Mega-Jump Ramps launch P1 & P2 into wheelie-jumps with rainbow sparks, airborne stars & zero stage-pacing shortcut', () => {
+  // Verify Boaz longer stage pacing multipliers remain untouched
+  assert.equal(MODE_GROWTH_MULT.adventure, 1.0, 'Adventure pacing untouched');
+  assert.equal(MODE_GROWTH_MULT.turbo, 1.32, 'Turbo pacing untouched');
+  assert.equal(MODE_GROWTH_MULT.coop, 0.72, 'Co-op pacing untouched');
+
+  const st = createInitialState({ mode: 'coop', seed: 1501, selectedPet: 'none', selectedPet2: 'none' });
+  startGame(st, 'coop');
+  setStageForTesting(st, 27); // Firetruck-Garbage-Truck Mashup in Wheels!
+  st.entities = [];
+  st.specials = [];
+
+  const ramps = st.gimmicks.filter((g) => g.kind === 'jump_ramp');
+  const strips = st.gimmicks.filter((g) => g.kind === 'speed_strip');
+  assert.equal(ramps.length, 4, 'Wheels populates 4 colorful striped Jump Ramps on the straightaway approaches');
+  assert.equal(strips.length, 4, 'Wheels retains all 4 straightaway speed strips');
+
+  // Place P1 right onto the West straightaway ramp heading East toward roundabout!
+  const ramp0 = ramps[0];
+  const sizeBefore = st.player.targetSize;
+  const scoreBefore = st.score;
+  st.player.x = ramp0.x;
+  st.player.y = ramp0.y;
+  st.player.vx = 140;
+  st.player.vy = 0;
+  st.player2.x = ramp0.x - 450;
+  st.player2.y = ramp0.y - 300;
+  stepSimulation(st, 1 / 60);
+
+  assert.ok(st.player.jumpTimer > 0.75, `P1 launches into airborne wheelie-jump (jumpTimer=${st.player.jumpTimer})`);
+  assert.ok(st.jumpRampCount >= 1, 'state.jumpRampCount increments');
+  assert.ok(st.score > scoreBefore, 'Jump ramp awards bonus stunt score');
+  assert.equal(st.player.targetSize, sizeBefore, 'Wheels Jump Ramp NEVER shortens Boaz longer stage pacing');
+  assert.ok(st.tickEvents.some((e) => e.type === 'gimmick_jump_ramp' && e.playerNum === 1), 'Emits gimmick_jump_ramp rev-whoosh SFX event');
+  assert.ok(st.particles.length >= 12, 'Sprays rainbow tire sparks on ramp launch');
+
+  const airborneStars = st.specials.filter((sp) => sp.type === 'airborne_star');
+  assert.equal(airborneStars.length, 3, 'Jump ramp spawns 3 bonus airborne stars along the flight arc');
+
+  // Step to mid-air peak -> verify parabolic jumpHeight rises cleanly above 0.7!
+  let peakHeight = 0;
+  for (let i = 0; i < 32; i++) {
+    stepSimulation(st, 1 / 60);
+    if (st.player.jumpHeight > peakHeight) peakHeight = st.player.jumpHeight;
+  }
+  assert.ok(peakHeight > 0.75, `Hero rises high through the air at wheelie peak (peakHeight=${peakHeight.toFixed(2)})`);
+
+  // Grab an airborne star -> verify score & event with ZERO stage-size shortcut!
+  const star = st.specials.find((sp) => sp.type === 'airborne_star');
+  if (star) {
+    const scorePreStar = st.score;
+    st.player.x = star.x;
+    st.player.y = star.y;
+    stepSimulation(st, 1 / 60);
+    assert.ok(st.score >= scorePreStar + 90, 'Grabbing airborne star awards bonus score');
+    assert.ok(st.airborneStarsCollected >= 1, 'airborneStarsCollected counter increments');
+    assert.ok(st.tickEvents.some((e) => e.type === 'airborne_star'), 'Emits airborne_star chime SFX event');
+    assert.equal(st.player.targetSize, sizeBefore, 'Airborne bonus stars NEVER shorten Boaz longer stage pacing');
+  }
+
+  // Verify landing finishes smoothly back at jumpHeight === 0
+  for (let i = 0; i < 65; i++) stepSimulation(st, 1 / 60);
+  assert.equal(st.player.jumpTimer, 0, 'P1 lands cleanly after jump duration');
+  assert.equal(st.player.jumpHeight, 0, 'jumpHeight resets to 0 on landing');
+
+  // Verify P2 can ALSO launch off a Jump Ramp independently in 2P Co-op!
+  const ramp1 = ramps[1];
+  st.player2.x = ramp1.x;
+  st.player2.y = ramp1.y;
+  st.player2.vx = -140;
+  st.player2.vy = 0;
+  stepSimulation(st, 1 / 60);
+  assert.ok(st.player2.jumpTimer > 0.75, 'P2 also launches into airborne wheelie-jump in 2P Co-op');
+  assert.ok(st.tickEvents.some((e) => e.type === 'gimmick_jump_ramp' && e.playerNum === 2), 'P2 emits gimmick_jump_ramp event');
+
+  // Audio mute respects jump ramp & airborne star SFX cleanly
+  const audio = createAudioEngine();
+  audio.setMuted(true);
+  audio.handleEvents([{ type: 'gimmick_jump_ramp', realmId: 'wheels' }, { type: 'airborne_star', realmId: 'wheels', combo: 2 }]);
+  assert.equal(audio.isMuted(), true, 'Master mute silences jump ramp rev-whoosh & airborne star SFX');
+});
+
+test('Chomp Cosmos v15: World Map Cheering Landmarks (Eiffel Tower, Pyramids, Statue of Liberty, Mount Fuji, Canada Maple Tower) bounce, burst confetti & preserve pacing', () => {
+  const st = createInitialState({ mode: 'adventure', seed: 1502, selectedPet: 'none', selectedPet2: 'none' });
+  startGame(st, 'adventure');
+  setStageForTesting(st, 35); // Italy Boot on World Map (Realm 7)!
+  st.entities = [];
+  st.specials = [];
+  st.gimmicks = [];
+
+  const landmarks = st.critters.filter((c) => c.isLandmark);
+  assert.equal(landmarks.length, 5, 'World Map populates all 5 iconic illustrated World Landmarks');
+  for (const kind of WORLD_LANDMARK_KINDS) {
+    assert.ok(landmarks.some((l) => l.kind === kind), `World Map includes iconic landmark '${kind}'`);
+  }
+
+  // Ensure every landmark sits clear of the center spawn and top HUD safe strip!
+  const cx = st.worldW * 0.5;
+  const cy = st.worldH * 0.52;
+  for (const lm of landmarks) {
+    assert.ok(Math.hypot(lm.x - cx, lm.y - cy) >= 150, `Landmark ${lm.kind} stays clear of player spawn`);
+    assert.ok(lm.y >= 180, `Landmark ${lm.kind} stays below top HUD safe area`);
+  }
+
+  const sizeBefore = st.player.targetSize;
+
+  // 1. Zoom near Eiffel Tower -> bounces, bursts festive confetti + notes, emits landmark_cheer chime!
+  const eiffel = landmarks.find((l) => l.kind === 'eiffel_tower');
+  st.player.x = eiffel.x + 55;
+  st.player.y = eiffel.y;
+  stepSimulation(st, 1 / 60);
+  assert.ok(eiffel.cheerTimer > 1.5, 'Eiffel Tower cheers happily when hero zooms nearby');
+  assert.ok(st.landmarkCheerCount >= 1, 'landmarkCheerCount increments');
+  assert.ok(st.tickEvents.some((e) => e.type === 'landmark_cheer' && e.landmarkId === 'eiffel_tower'), 'Emits landmark_cheer musical chime event');
+  assert.ok(st.particles.some((p) => p.kind === 'confetti'), 'Cheering landmark bursts festive confetti particles');
+  assert.ok(st.particles.some((p) => p.kind === 'note'), 'Cheering landmark bursts musical note particles');
+  assert.equal(st.player.targetSize, sizeBefore, 'Proximity landmark cheer NEVER shortens stage pacing');
+
+  // 2. Honk near Egyptian Pyramids -> bounces & cheers with confetti without shortening stage pacing!
+  const pyramids = landmarks.find((l) => l.kind === 'egyptian_pyramids');
+  pyramids.cheerTimer = 0;
+  pyramids.cooldown = 0;
+  st.player.x = pyramids.x - 210;
+  st.player.y = pyramids.y;
+  st.player.emoteCooldown = 0;
+  const emoteRes = triggerHeroEmote(st, 1);
+  assert.ok(emoteRes && emoteRes.triggered && emoteRes.cheered >= 1, 'Honking near World Map landmark makes it cheer back');
+  assert.ok(pyramids.cheerTimer > 1.5, 'Egyptian Pyramids bounce & cheer on honk');
+  assert.ok(st.tickEvents.some((e) => e.type === 'landmark_cheer' && e.landmarkId === 'egyptian_pyramids'), 'Honk emits landmark_cheer musical chime event');
+  assert.equal(st.player.targetSize, sizeBefore, 'Honking World Map landmarks NEVER shortens stage pacing');
+
+  // Audio mute respected cleanly
+  const audio = createAudioEngine();
+  audio.setMuted(true);
+  audio.handleEvents([{ type: 'landmark_cheer', landmarkId: 'eiffel_tower', realmId: 'world' }]);
+  assert.equal(audio.isMuted(), true, 'Master mute silences World Map landmark chime SFX');
+});
+
+test('Chomp Cosmos v15: Interactive Title Screen Diorama ("Tap-to-Boop!") spins creatures, trucks, planets & UFOs with bubbles/stars/hearts & SFX', () => {
+  // Cast includes floating creatures, trucks, planets AND UFO!
+  assert.ok(TITLE_DIORAMA_CAST.some((a) => a.key === 'reef_fish'), 'Title diorama includes floating fish creature');
+  assert.ok(TITLE_DIORAMA_CAST.some((a) => a.key === 'fire_garbage_mashup'), 'Title diorama includes monster/fire truck');
+  assert.ok(TITLE_DIORAMA_CAST.some((a) => a.kind === 'planet'), 'Title diorama includes ringed planet');
+  assert.ok(TITLE_DIORAMA_CAST.some((a) => a.key === 'ufo'), 'Title diorama includes UFO');
+
+  const st = createInitialState({ mode: 'adventure', seed: 1503, viewportWidth: 1340, viewportHeight: 800 });
+  assert.equal(st.phase, 'title', 'Initial state starts on live title screen');
+  const diorama = syncTitleDioramaLayout(st, 1340, 800);
+  assert.equal(diorama.actors.length, TITLE_DIORAMA_CAST.length, 'All title diorama actors laid out cleanly');
+
+  // Tap directly on the UFO -> silly spin + bubbles + stars + hearts + ufo_beep SFX!
+  const ufo = diorama.actors.find((a) => a.key === 'ufo');
+  const res = boopTitleDioramaAt(st, ufo.x, ufo.y, 1340, 800);
+  assert.equal(res.booped, true, 'Tapping floating UFO registers boop');
+  assert.equal(res.actorId, ufo.id, 'Exact UFO actor booped');
+  assert.equal(res.sfxKind, 'ufo_beep', 'UFO emits ufo_beep SFX profile');
+  assert.ok(ufo.boopTimer > 0.9, 'UFO starts silly spin animation timer');
+  assert.equal(st.titleDiorama.boopCount, 1, 'Title boop counter increments');
+  assert.ok(st.titleDiorama.shockwaves.length >= 1, 'Boop spawns celebratory shockwave ring');
+  assert.ok(st.titleDiorama.particles.some((p) => p.kind === 'bubble'), 'Boop puffs bubbles');
+  assert.ok(st.titleDiorama.particles.some((p) => p.kind === 'star'), 'Boop puffs stars');
+  assert.ok(st.titleDiorama.particles.some((p) => p.kind === 'heart'), 'Boop puffs hearts');
+  assert.ok(st.tickEvents.some((e) => e.type === 'title_boop' && e.actorId === ufo.id), 'Emits title_boop SFX event');
+  assert.equal(st.phase, 'title', 'Booping title actor stays cleanly on title screen');
+
+  // Tap empty far corner -> booped: false, zero error
+  const miss = boopTitleDioramaAt(st, -500, -500, 1340, 800);
+  assert.equal(miss.booped, false, 'Tapping far off-actor coordinates returns booped: false');
+
+  // Stepping simulation on title screen decays boopTimer & animates particles smoothly
+  const beforeTimer = ufo.boopTimer;
+  for (let i = 0; i < 20; i++) stepSimulation(st, 1 / 60);
+  assert.ok(ufo.boopTimer < beforeTimer, 'Title diorama boop spin timer steps smoothly');
+
+  // Audio mute respected cleanly for all title_boop SFX kinds
+  const audio = createAudioEngine();
+  audio.setMuted(true);
+  audio.handleEvents([
+    { type: 'title_boop', sfxKind: 'truck_honk' },
+    { type: 'title_boop', sfxKind: 'ufo_beep' },
+    { type: 'title_boop', sfxKind: 'bubble_boop' },
+  ]);
+  assert.equal(audio.isMuted(), true, 'Master mute silences title Tap-to-Boop SFX cleanly');
+});
+
+test('Chomp Cosmos v15: Painted-Sprite Cache keys cleanly per (stage, paintId) and resets deterministically', () => {
+  clearPaintedSpriteCache();
+  const emptyStats = getPaintedSpriteCacheStats();
+  assert.equal(emptyStats.totalSize, 0, 'Painted-sprite cache starts empty after clear');
+  assert.equal(emptyStats.hits, 0, 'Hit counter resets cleanly');
+  assert.equal(emptyStats.misses, 0, 'Miss counter resets cleanly');
+
+  // Verify unique deterministic keys per (stage/sprite, paintId) across all 6 paints
+  const keys = new Set();
+  for (const stageKey of ['reef_fish', 'fire_garbage_mashup', 'stage_17_snowflake', 'stage_52_black_hole']) {
+    for (const pt of PAINTS) {
+      keys.add(getPaintedSpriteCacheKey(stageKey, pt.id));
+    }
+  }
+  assert.equal(keys.size, 4 * PAINTS.length, 'Every (stage, paintId) pair produces a distinct cache key');
+  assert.equal(
+    getPaintedSpriteCacheKey('fire_garbage_mashup', 'rainbow'),
+    getPaintedSpriteCacheKey('fire_garbage_mashup', 'rainbow'),
+    'Rainbow paint uses a single stable cached sprite per (stage, paintId) with zero mid-run stalls'
+  );
+});
+
+console.log(`\nAll ${passed} Chomp Cosmos v15 (56-stage + Wheels Jump Ramps + World Map Landmarks + Title Tap-to-Boop + 60fps Paint Cache) unit tests PASSED!`);

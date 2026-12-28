@@ -209,12 +209,40 @@ export const NPC_SPECIES_SPRITE_MAP = {
 
 const spriteImages = new Map();
 const tintedSpriteCache = new Map();
+const paintedProceduralCache = new Map();
 const glowSpriteCache = new Map();
 const starSpriteCache = new Map();
 let paintScratchCanvas = null;
 let paintScratchCtx = null;
+let tintedCpuCanvas = null;
+let tintedCpuCtx = null;
 let vignetteSprite = null;
 let preloaded = false;
+const paintedCacheStats = { hits: 0, misses: 0 };
+
+const MAX_TINTED_CACHE = 72;
+const MAX_PROCEDURAL_PAINT_CACHE = 48;
+
+export function getPaintedSpriteCacheKey(stageOrKey, paintId) {
+  return `${stageOrKey}:${paintId || 'original'}`;
+}
+
+export function getPaintedSpriteCacheStats() {
+  return {
+    hits: paintedCacheStats.hits,
+    misses: paintedCacheStats.misses,
+    illustratedSize: tintedSpriteCache.size,
+    proceduralSize: paintedProceduralCache.size,
+    totalSize: tintedSpriteCache.size + paintedProceduralCache.size,
+  };
+}
+
+export function clearPaintedSpriteCache() {
+  tintedSpriteCache.clear();
+  paintedProceduralCache.clear();
+  paintedCacheStats.hits = 0;
+  paintedCacheStats.misses = 0;
+}
 
 // Vivid 3-stop shading ramps [shadow, midtone, highlight] per Hero Paint style!
 // Pixel colorizer maps original sprite luminance onto these ramps while preserving
@@ -334,7 +362,7 @@ function sampleLuminanceRamp(ramp, lum) {
  * Keeps dark outlines/pupils razor-sharp dark and bright white stripes/eye-sclera
  * crisp bright white, while recoloring midtone/colored pixels cleanly with zero mud!
  */
-function colorizeCanvasPixels(octx, sz, paintId, rainbowFrame = 0) {
+function colorizeCanvasPixels(octx, sz, paintId) {
   const style = PAINT_STYLES[paintId];
   if (!style) return;
   let imgData;
@@ -345,7 +373,6 @@ function colorizeCanvasPixels(octx, sz, paintId, rainbowFrame = 0) {
   }
   const data = imgData.data;
   const isSpectrum = Array.isArray(style.spectrum);
-  const phaseShift = rainbowFrame / 6;
   const invSz = 1 / sz;
 
   for (let i = 0; i < data.length; i += 4) {
@@ -376,7 +403,7 @@ function colorizeCanvasPixels(octx, sz, paintId, rainbowFrame = 0) {
       const px = (i >> 2) % sz;
       const py = ((i >> 2) * invSz) | 0;
       // Smooth diagonal rainbow/neon sweep across the hero silhouette
-      const u = (px * invSz * 0.85 + py * invSz * 0.35 + phaseShift);
+      const u = (px * invSz * 0.85 + py * invSz * 0.35);
       const base = sampleSpectrumRgb(style.spectrum, u);
       // Apply clean 3D luminance shading curve (keeps highlights glossy & shadows rich, never muddy!)
       if (lum < 0.52) {
@@ -405,30 +432,47 @@ function colorizeCanvasPixels(octx, sz, paintId, rainbowFrame = 0) {
   octx.putImageData(imgData, 0, 0);
 }
 
-export function getTintedSprite(key, paintId, t = 0) {
+export function getTintedSprite(key, paintId) {
   const img = getLoadedSprite(key);
   if (!img) return null;
   if (!paintId || paintId === 'original' || !PAINT_STYLES[paintId] || typeof document === 'undefined') {
     return img;
   }
-  const rainbowFrame = paintId === 'rainbow' ? (Math.floor(Math.max(0, t) * 2.5) % 6) : 0;
-  const cacheKey = `${key}:${paintId}:${rainbowFrame}`;
+  const cacheKey = getPaintedSpriteCacheKey(key, paintId);
   let off = tintedSpriteCache.get(cacheKey);
-  if (off) return off;
+  if (off) {
+    paintedCacheStats.hits++;
+    return off;
+  }
+  paintedCacheStats.misses++;
 
   // Keep cache bounded so memory stays tiny even across all 56 stages & 6 paints
-  if (tintedSpriteCache.size > 72) {
+  if (tintedSpriteCache.size >= MAX_TINTED_CACHE) {
     const oldest = tintedSpriteCache.keys().next().value;
     tintedSpriteCache.delete(oldest);
   }
+
+  // Run one-time pixel colorization on a reusable CPU scratch canvas (willReadFrequently),
+  // then copy ONCE onto a clean GPU-backed offscreen canvas so every subsequent drawImage
+  // is a pure GPU-to-GPU blit with ZERO CPU->GPU upload overhead!
   const sz = 256;
+  if (!tintedCpuCanvas || tintedCpuCanvas.width !== sz) {
+    tintedCpuCanvas = document.createElement('canvas');
+    tintedCpuCanvas.width = sz;
+    tintedCpuCanvas.height = sz;
+    tintedCpuCtx = tintedCpuCanvas.getContext('2d', { willReadFrequently: true });
+  }
+  if (!tintedCpuCtx) return img;
+  tintedCpuCtx.clearRect(0, 0, sz, sz);
+  tintedCpuCtx.drawImage(img, 0, 0, sz, sz);
+  colorizeCanvasPixels(tintedCpuCtx, sz, paintId);
+
   off = document.createElement('canvas');
   off.width = sz;
   off.height = sz;
-  const octx = off.getContext('2d', { willReadFrequently: true });
-  if (!octx) return img;
-  octx.drawImage(img, 0, 0, sz, sz);
-  colorizeCanvasPixels(octx, sz, paintId, rainbowFrame);
+  const gpuCtx = off.getContext('2d');
+  if (!gpuCtx) return img;
+  gpuCtx.drawImage(tintedCpuCanvas, 0, 0, sz, sz);
   tintedSpriteCache.set(cacheKey, off);
   return off;
 }
@@ -456,11 +500,12 @@ export function drawPaintAura(ctx, paintId, r, t = 0) {
 }
 
 /**
- * Render a procedural hero draw callback with vivid Hero Paint applied via a tiny
- * reusable offscreen scratch canvas (works identically for Trophy Room preview,
- * Polaroid Snapshot, and procedural gameplay stages!).
+ * Render a procedural hero draw callback with vivid Hero Paint applied!
+ * When cacheStageKey is provided (e.g. 'stage_17_snowflake'), caches the colorized
+ * GPU-backed bitmap per (stage, paintId) so subsequent frames are ONE
+ * fast drawImage() with ZERO per-frame getImageData/putImageData or CPU pixel loops!
  */
-export function drawPaintedProcedural(ctx, r, paintId, t, drawFn) {
+export function drawPaintedProcedural(ctx, r, paintId, t, drawFn, cacheStageKey = null) {
   if (!paintId || paintId === 'original' || !PAINT_STYLES[paintId] || typeof document === 'undefined') {
     drawFn(ctx);
     return;
@@ -469,6 +514,53 @@ export function drawPaintedProcedural(ctx, r, paintId, t, drawFn) {
   const half = sz * 0.5;
   const maxExtent = Math.max(1, r * 2.25);
   const scale = (half * 0.86) / maxExtent;
+  const drawHalf = half / scale;
+
+  if (cacheStageKey) {
+    const cacheKey = getPaintedSpriteCacheKey(cacheStageKey, paintId);
+    const cached = paintedProceduralCache.get(cacheKey);
+    if (cached) {
+      paintedCacheStats.hits++;
+      ctx.drawImage(cached, -drawHalf, -drawHalf, drawHalf * 2, drawHalf * 2);
+      return;
+    }
+    paintedCacheStats.misses++;
+    if (paintedProceduralCache.size >= MAX_PROCEDURAL_PAINT_CACHE) {
+      const oldest = paintedProceduralCache.keys().next().value;
+      paintedProceduralCache.delete(oldest);
+    }
+    if (!paintScratchCanvas) {
+      paintScratchCanvas = document.createElement('canvas');
+      paintScratchCanvas.width = sz;
+      paintScratchCanvas.height = sz;
+      paintScratchCtx = paintScratchCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (!paintScratchCtx) {
+      drawFn(ctx);
+      return;
+    }
+    const sctx = paintScratchCtx;
+    sctx.clearRect(0, 0, sz, sz);
+    sctx.save();
+    sctx.translate(half, half);
+    sctx.scale(scale, scale);
+    drawFn(sctx);
+    sctx.restore();
+    colorizeCanvasPixels(sctx, sz, paintId);
+
+    // Promote once to a clean GPU-backed cached canvas (no willReadFrequently!)
+    const gpuOff = document.createElement('canvas');
+    gpuOff.width = sz;
+    gpuOff.height = sz;
+    const gpuCtx = gpuOff.getContext('2d');
+    if (gpuCtx) {
+      gpuCtx.drawImage(paintScratchCanvas, 0, 0, sz, sz);
+      paintedProceduralCache.set(cacheKey, gpuOff);
+      ctx.drawImage(gpuOff, -drawHalf, -drawHalf, drawHalf * 2, drawHalf * 2);
+      return;
+    }
+  }
+
   if (!paintScratchCanvas) {
     paintScratchCanvas = document.createElement('canvas');
     paintScratchCanvas.width = sz;
@@ -487,10 +579,7 @@ export function drawPaintedProcedural(ctx, r, paintId, t, drawFn) {
   drawFn(sctx);
   sctx.restore();
 
-  const rainbowFrame = paintId === 'rainbow' ? (Math.floor(Math.max(0, t) * 2.5) % 6) : 0;
-  colorizeCanvasPixels(sctx, sz, paintId, rainbowFrame);
-
-  const drawHalf = half / scale;
+  colorizeCanvasPixels(sctx, sz, paintId);
   ctx.drawImage(paintScratchCanvas, -drawHalf, -drawHalf, drawHalf * 2, drawHalf * 2);
 }
 

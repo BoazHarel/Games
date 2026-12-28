@@ -39,6 +39,21 @@ function drawCritterArt(ctx, c, t, isCheering, cheerFrac) {
     case 'world_penguin':
       drawWorldPenguin(ctx, c, t, isCheering, cheerFrac);
       break;
+    case 'eiffel_tower':
+      drawEiffelTower(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'egyptian_pyramids':
+      drawEgyptianPyramids(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'statue_of_liberty':
+      drawStatueOfLiberty(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'mount_fuji':
+      drawMountFuji(ctx, c, t, isCheering, cheerFrac);
+      break;
+    case 'canada_maple_tower':
+      drawCanadaMapleTower(ctx, c, t, isCheering, cheerFrac);
+      break;
     case 'dew_snail':
       drawDewSnail(ctx, c, t, isCheering, cheerFrac);
       break;
@@ -66,7 +81,12 @@ const IDLE_CRITTER_BOUNDS = {
   waving_crab:   { w: 94,  h: 78,  ox: 47, oy: 38 },
   soup_pot:      { w: 78,  h: 82,  ox: 39, oy: 42 },
   winking_moon:  { w: 100, h: 100, ox: 50, oy: 50 },
-  world_penguin: { w: 84,  h: 78,  ox: 38, oy: 38 },
+  world_penguin:      { w: 84,  h: 78,  ox: 38, oy: 38 },
+  eiffel_tower:       { w: 120, h: 142, ox: 60, oy: 92 },
+  egyptian_pyramids:  { w: 146, h: 116, ox: 73, oy: 66 },
+  statue_of_liberty:  { w: 122, h: 144, ox: 61, oy: 92 },
+  mount_fuji:         { w: 144, h: 118, ox: 72, oy: 68 },
+  canada_maple_tower: { w: 126, h: 146, ox: 63, oy: 94 },
   dew_snail:     { w: 74,  h: 70,  ox: 37, oy: 30 },
   toy_jackbox:   { w: 72,  h: 80,  ox: 36, oy: 40 },
   cloud_buddy:   { w: 74,  h: 70,  ox: 37, oy: 30 },
@@ -679,6 +699,529 @@ function drawWorldPenguin(ctx, c, t, isCheering) {
   ctx.beginPath(); ctx.arc(-5, -10, 2, 0, Math.PI * 2); ctx.arc(6, -10, 2, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#fb923c';
   ctx.beginPath(); ctx.moveTo(-4, -6); ctx.lineTo(4, -6); ctx.lineTo(0, -1); ctx.closePath(); ctx.fill();
+}
+
+/**
+ * Helper: crisp tiny waving country flag mounted on a golden pole beside each World Map Landmark!
+ */
+function drawWavingLandmarkFlag(ctx, x, y, t, isCheering, style) {
+  const wave = isCheering ? Math.sin(t * 22) * 0.28 : Math.sin(t * 4.5 + x) * 0.08;
+  const flutter = isCheering ? Math.sin(t * 24) * 3.5 : Math.sin(t * 5 + y) * 1.2;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(wave);
+
+  // Pole + shiny golden finial ball
+  ctx.strokeStyle = '#fef3c7';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 14);
+  ctx.lineTo(0, -24);
+  ctx.stroke();
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath();
+  ctx.arc(0, -26, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Waving flag cloth (28x18)
+  const fw = 28;
+  const fh = 18;
+  const fy = -24;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(1, fy);
+  ctx.quadraticCurveTo(fw * 0.5, fy + flutter, fw, fy - flutter * 0.6);
+  ctx.lineTo(fw, fy + fh - flutter * 0.6);
+  ctx.quadraticCurveTo(fw * 0.5, fy + fh + flutter, 1, fy + fh);
+  ctx.closePath();
+  ctx.clip();
+
+  if (style === 'france') {
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(1, fy - 4, fw / 3, fh + 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(1 + fw / 3, fy - 4, fw / 3, fh + 8);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(1 + (fw * 2) / 3, fy - 4, fw / 3 + 2, fh + 8);
+  } else if (style === 'canada') {
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(1, fy - 4, fw * 0.26, fh + 8);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(1 + fw * 0.26, fy - 4, fw * 0.48, fh + 8);
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(1 + fw * 0.74, fy - 4, fw * 0.28, fh + 8);
+    // Crisp iconic red Maple Leaf in center!
+    ctx.fillStyle = '#dc2626';
+    const mx = 1 + fw * 0.5;
+    const my = fy + fh * 0.52;
+    ctx.beginPath();
+    ctx.moveTo(mx, my - 6.2);
+    ctx.lineTo(mx + 2, my - 2.2);
+    ctx.lineTo(mx + 5.4, my - 2.6);
+    ctx.lineTo(mx + 3.6, my + 0.6);
+    ctx.lineTo(mx + 5, my + 2.4);
+    ctx.lineTo(mx + 1, my + 2);
+    ctx.lineTo(mx + 0.8, my + 5.5);
+    ctx.lineTo(mx - 0.8, my + 5.5);
+    ctx.lineTo(mx - 1, my + 2);
+    ctx.lineTo(mx - 5, my + 2.4);
+    ctx.lineTo(mx - 3.6, my + 0.6);
+    ctx.lineTo(mx - 5.4, my - 2.6);
+    ctx.lineTo(mx - 2, my - 2.2);
+    ctx.closePath();
+    ctx.fill();
+  } else if (style === 'usa') {
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(1, fy - 4, fw + 2, fh + 8);
+    ctx.fillStyle = '#ef4444';
+    for (let s = 0; s < 5; s++) {
+      ctx.fillRect(1, fy + s * 4, fw + 2, 2);
+    }
+    ctx.fillStyle = '#1d4ed8';
+    ctx.fillRect(1, fy - 2, fw * 0.44, fh * 0.58);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(5.5, fy + 3.5, 1.1, 0, Math.PI * 2);
+    ctx.arc(10.5, fy + 3.5, 1.1, 0, Math.PI * 2);
+    ctx.arc(8, fy + 6.8, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (style === 'japan') {
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(1, fy - 4, fw + 2, fh + 8);
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(1 + fw * 0.5, fy + fh * 0.5, 5.4, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Egypt tricolor (red, white with golden emblem, dark navy)
+    ctx.fillStyle = '#ef4444'; ctx.fillRect(1, fy - 3, fw + 2, fh * 0.36 + 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(1, fy + fh * 0.34, fw + 2, fh * 0.34);
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(1, fy + fh * 0.66, fw + 2, fh * 0.4 + 2);
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath(); ctx.arc(1 + fw * 0.5, fy + fh * 0.5, 2.3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+
+  // Crisp white sticker outline around the flag cloth
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(1, fy);
+  ctx.quadraticCurveTo(fw * 0.5, fy + flutter, fw, fy - flutter * 0.6);
+  ctx.lineTo(fw, fy + fh - flutter * 0.6);
+  ctx.quadraticCurveTo(fw * 0.5, fy + fh + flutter, 1, fy + fh);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawLandmarkPedestal(ctx, rx, color = '#4ade80') {
+  ctx.fillStyle = color;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.ellipse(0, 26, rx, 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+}
+
+function drawEiffelTower(ctx, c, t, isCheering) {
+  const sway = isCheering ? Math.sin(t * 16 + c.id) * 0.14 : Math.sin(t * 2.2 + c.phase) * 0.025;
+  const scX = isCheering ? 1 + Math.sin(t * 18) * 0.09 : 1;
+  const scY = isCheering ? 1 - Math.sin(t * 18) * 0.08 : 1;
+
+  drawLandmarkPedestal(ctx, 36, '#22c55e');
+
+  ctx.save();
+  ctx.translate(0, 24);
+  ctx.rotate(sway);
+  ctx.scale(scX, scY);
+
+  // Iconic wrought-iron Eiffel Tower silhouette (warm Parisian gold-bronze with crisp white sticker rim!)
+  ctx.fillStyle = '#d97706';
+  ctx.strokeStyle = '#fffbeb';
+  ctx.lineWidth = 2.8;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-26, 0);
+  ctx.quadraticCurveTo(-13, -36, -4.5, -86);
+  ctx.lineTo(0, -104);
+  ctx.lineTo(4.5, -86);
+  ctx.quadraticCurveTo(13, -36, 26, 0);
+  ctx.lineTo(13, 0);
+  ctx.quadraticCurveTo(0, -24, -13, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner golden lattice highlight & criss-cross beams
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-16, -24); ctx.lineTo(16, -24);
+  ctx.moveTo(-11, -50); ctx.lineTo(11, -50);
+  ctx.moveTo(-12, -26); ctx.lineTo(8, -48);
+  ctx.moveTo(12, -26);  ctx.lineTo(-8, -48);
+  ctx.moveTo(-8, -52);  ctx.lineTo(4, -76);
+  ctx.moveTo(8, -52);   ctx.lineTo(-4, -76);
+  ctx.stroke();
+
+  // Observation deck platforms
+  ctx.fillStyle = '#f59e0b';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-20, -27, 40, 6.5, 3);
+  ctx.roundRect(-13, -53, 26, 5.5, 3);
+  ctx.fill();
+  ctx.stroke();
+
+  // Sparkling beacon tip at the top!
+  if (isCheering) {
+    drawCachedStar(ctx, 0, -106, 11, '#fde047');
+  } else {
+    ctx.fillStyle = '#fde047';
+    ctx.beginPath();
+    ctx.arc(0, -105, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cute joyful eyes & grin on the first deck when cheering!
+  if (isCheering) {
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-6, -37, 2.5, 0, Math.PI * 2); ctx.arc(6, -37, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fffbeb'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, -34, 5, 0.15, Math.PI - 0.15); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Tiny waving French tricolor flag beside the base!
+  drawWavingLandmarkFlag(ctx, 25, 10, t, isCheering, 'france');
+}
+
+function drawEgyptianPyramids(ctx, c, t, isCheering) {
+  const hop = isCheering ? Math.sin(t * 16 + c.id) * 0.08 : 0;
+  const scX = 1 + hop;
+  const scY = 1 - hop * 0.85;
+
+  // Warm golden desert sand mound pedestal
+  drawLandmarkPedestal(ctx, 48, '#facc15');
+
+  ctx.save();
+  ctx.translate(0, 24);
+  ctx.scale(scX, scY);
+
+  // Back-left medium Pyramid of Giza
+  ctx.fillStyle = '#f59e0b';
+  ctx.strokeStyle = '#fffbeb';
+  ctx.lineWidth = 2.6;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-46, 0);
+  ctx.lineTo(-18, -46);
+  ctx.lineTo(6, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Shaded right face
+  ctx.fillStyle = '#b45309';
+  ctx.beginPath();
+  ctx.moveTo(-18, -46);
+  ctx.lineTo(-10, 0);
+  ctx.lineTo(6, 0);
+  ctx.closePath();
+  ctx.fill();
+
+  // Hero front-right Great Pyramid!
+  ctx.fillStyle = '#fbbf24';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.8;
+  ctx.beginPath();
+  ctx.moveTo(-16, 4);
+  ctx.lineTo(14, -58);
+  ctx.lineTo(44, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Rich warm shaded right face
+  ctx.fillStyle = '#d97706';
+  ctx.beginPath();
+  ctx.moveTo(14, -58);
+  ctx.lineTo(24, 4);
+  ctx.lineTo(44, 4);
+  ctx.closePath();
+  ctx.fill();
+  // Gleaming golden pyramidion capstone & stone block courses
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath();
+  ctx.moveTo(8.5, -46);
+  ctx.lineTo(14, -58);
+  ctx.lineTo(19.5, -46);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(146, 64, 14, 0.35)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-4, -18); ctx.lineTo(20, -18);
+  ctx.moveTo(2, -32);  ctx.lineTo(18, -32);
+  ctx.stroke();
+
+  // Adorable tiny green oasis palm tree on the left!
+  ctx.strokeStyle = '#92400e';
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-38, 2); ctx.quadraticCurveTo(-44, -14, -36, -24); ctx.stroke();
+  ctx.fillStyle = '#22c55e';
+  for (const ang of [-2.4, -1.4, -0.3, 0.5]) {
+    ctx.save(); ctx.translate(-36, -24); ctx.rotate(ang);
+    ctx.beginPath(); ctx.ellipse(9, 0, 10, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  // Cheerful cartoon sun winking over the pyramids when cheering!
+  if (isCheering) {
+    drawCachedStar(ctx, 14, -66, 10, '#fde047');
+  }
+  ctx.restore();
+
+  // Tiny waving Egyptian flag beside the pyramids!
+  drawWavingLandmarkFlag(ctx, -40, 12, t, isCheering, 'egypt');
+}
+
+function drawStatueOfLiberty(ctx, c, t, isCheering) {
+  const sway = isCheering ? Math.sin(t * 16 + c.id) * 0.13 : Math.sin(t * 2.1 + c.phase) * 0.025;
+  drawLandmarkPedestal(ctx, 34, '#38bdf8');
+
+  ctx.save();
+  ctx.translate(0, 24);
+  ctx.rotate(sway);
+
+  // Stone Liberty Island pedestal
+  ctx.fillStyle = '#cbd5e1';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.roundRect(-20, -20, 40, 22, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillRect(-15, -14, 30, 12);
+
+  // Iconic copper-mint Lady Liberty draped robe!
+  ctx.fillStyle = '#2dd4bf';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(-15, -20);
+  ctx.lineTo(-11, -64);
+  ctx.lineTo(11, -64);
+  ctx.lineTo(15, -20);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Draped toga folds
+  ctx.strokeStyle = '#0f766e';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-8, -56); ctx.lineTo(10, -34);
+  ctx.moveTo(-10, -42); ctx.lineTo(11, -24);
+  ctx.stroke();
+
+  // Tablet held in left arm
+  ctx.fillStyle = '#5eead4';
+  ctx.strokeStyle = '#0f766e';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(-17, -54, 10, 14, 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Raised right arm holding the GOLDEN TORCH high!
+  const armWave = isCheering ? Math.sin(t * 22) * 0.28 : 0;
+  ctx.save();
+  ctx.translate(10, -60);
+  ctx.rotate(-0.18 + armWave);
+  ctx.strokeStyle = '#2dd4bf';
+  ctx.lineWidth = 6.5;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(8, -28); ctx.stroke();
+  // Torch cup
+  ctx.fillStyle = '#f59e0b';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(4, -28); ctx.lineTo(12, -28); ctx.lineTo(10, -21); ctx.lineTo(6, -21); ctx.closePath(); ctx.fill(); ctx.stroke();
+  // Glowing golden flame!
+  ctx.fillStyle = '#fde047';
+  ctx.beginPath(); ctx.moveTo(8, -42); ctx.quadraticCurveTo(15, -33, 8, -28); ctx.quadraticCurveTo(1, -33, 8, -42); ctx.fill();
+  if (isCheering) {
+    drawCachedStar(ctx, 8, -40, 10, '#fde047');
+  }
+  ctx.restore();
+
+  // Head & iconic 7-ray Liberty Crown!
+  ctx.fillStyle = '#2dd4bf';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath(); ctx.arc(0, -73, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = '#99f6e4';
+  ctx.lineWidth = 2.6;
+  for (let s = -2; s <= 2; s++) {
+    const a = -Math.PI * 0.5 + s * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a) * 9, -73 + Math.sin(a) * 9);
+    ctx.lineTo(Math.cos(a) * 18, -73 + Math.sin(a) * 18);
+    ctx.stroke();
+  }
+  // Happy tiny cartoon eyes & smile!
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath(); ctx.arc(-3.5, -73, 1.8, 0, Math.PI * 2); ctx.arc(3.5, -73, 1.8, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#0f766e'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(0, -70, 3.8, 0.15, Math.PI - 0.15); ctx.stroke();
+  ctx.restore();
+
+  // Tiny waving US stars-and-stripes flag!
+  drawWavingLandmarkFlag(ctx, -28, 12, t, isCheering, 'usa');
+}
+
+function drawMountFuji(ctx, c, t, isCheering) {
+  const scX = isCheering ? 1 + Math.sin(t * 16) * 0.08 : 1;
+  const scY = isCheering ? 1 - Math.sin(t * 16) * 0.07 : 1;
+
+  drawLandmarkPedestal(ctx, 48, '#4ade80');
+
+  ctx.save();
+  ctx.translate(0, 24);
+  ctx.scale(scX, scY);
+
+  // Rising warm red-gold Japanese sun peeking cheerfully behind Mount Fuji!
+  ctx.fillStyle = '#fb7185';
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(20, -44, isCheering ? 18 : 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Iconic graceful symmetrical indigo-blue Mount Fuji volcano cone!
+  ctx.fillStyle = '#2563eb';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.8;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-46, 2);
+  ctx.quadraticCurveTo(-24, -18, -10, -56);
+  ctx.lineTo(10, -56);
+  ctx.quadraticCurveTo(24, -18, 46, 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Crisp scalloped white snow-cap on Mount Fuji's peak!
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(-10, -56);
+  ctx.lineTo(10, -56);
+  ctx.lineTo(20, -34);
+  ctx.lineTo(10, -39);
+  ctx.lineTo(0, -31);
+  ctx.lineTo(-10, -39);
+  ctx.lineTo(-20, -34);
+  ctx.closePath();
+  ctx.fill();
+
+  // Pink sakura cherry-blossom tree puffs tucked beside the mountain foot!
+  ctx.strokeStyle = '#78350f';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath(); ctx.moveTo(-36, 4); ctx.lineTo(-34, -14); ctx.stroke();
+  ctx.fillStyle = '#f9a8d4';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(-40, -16, 8, 0, Math.PI * 2);
+  ctx.arc(-28, -16, 7.5, 0, Math.PI * 2);
+  ctx.arc(-34, -23, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  if (isCheering) {
+    // Happy kawaii eyes on Mount Fuji when cheering!
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(-9, -20, 3.2, 0, Math.PI * 2); ctx.arc(9, -20, 3.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(-9, -20, 1.8, 0, Math.PI * 2); ctx.arc(9, -20, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(0, -16, 5, 0.15, Math.PI - 0.15); ctx.stroke();
+  }
+  ctx.restore();
+
+  // Tiny waving Japanese flag!
+  drawWavingLandmarkFlag(ctx, 30, 12, t, isCheering, 'japan');
+}
+
+function drawCanadaMapleTower(ctx, c, t, isCheering) {
+  const sway = isCheering ? Math.sin(t * 16 + c.id) * 0.13 : Math.sin(t * 2.2 + c.phase) * 0.025;
+  drawLandmarkPedestal(ctx, 38, '#22c55e');
+
+  ctx.save();
+  ctx.translate(0, 24);
+  ctx.rotate(sway);
+
+  // Sleek iconic Canadian CN Tower (crisp white concrete spire + glowing red/white SkyPod observation deck!)
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-14, 0);
+  ctx.lineTo(-6, -64);
+  ctx.lineTo(-3, -104);
+  ctx.lineTo(3, -104);
+  ctx.lineTo(6, -64);
+  ctx.lineTo(14, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Iconic CN Tower round saucer observation pod!
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.ellipse(0, -64, 20, 8.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillRect(-13, -66.5, 26, 4.5);
+
+  // Red-and-white spire tip beacon
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath(); ctx.arc(0, -106, 4.2, 0, Math.PI * 2); ctx.fill();
+  if (isCheering) {
+    drawCachedStar(ctx, 0, -106, 11, '#fde047');
+  }
+
+  // Proud bright red Maple Leaf badge gleaming on the tower base!
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(0, -24, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(0, -31);
+  ctx.lineTo(2.4, -26.5);
+  ctx.lineTo(6.5, -27);
+  ctx.lineTo(4.2, -23.5);
+  ctx.lineTo(5.8, -21);
+  ctx.lineTo(1.2, -21.5);
+  ctx.lineTo(1, -17.5);
+  ctx.lineTo(-1, -17.5);
+  ctx.lineTo(-1.2, -21.5);
+  ctx.lineTo(-5.8, -21);
+  ctx.lineTo(-4.2, -23.5);
+  ctx.lineTo(-6.5, -27);
+  ctx.lineTo(-2.4, -26.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Proud waving Canadian Maple Leaf flag right beside the tower!
+  drawWavingLandmarkFlag(ctx, 20, 8, t, isCheering, 'canada');
 }
 
 function drawDewSnail(ctx, c, t, isCheering) {

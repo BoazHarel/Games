@@ -13,7 +13,7 @@ export const REALM_GIMMICK_INFO = {
   reef:       { kind: 'reef_current',     count: 4, sound: 'gimmick_current' },
   livingroom: { kind: 'bouncy_cushion',   count: 4, sound: 'gimmick_boing' },
   ice:        { kind: 'ice_glide',        count: 3, sound: 'gimmick_glide', extraKind: 'rink_bumper', extraCount: 4 },
-  wheels:     { kind: 'speed_strip',      count: 4, sound: 'gimmick_boost' },
+  wheels:     { kind: 'speed_strip',      count: 4, sound: 'gimmick_boost', extraKind: 'jump_ramp', extraCount: 4 },
   kitchen:    { kind: 'lazy_susan',       count: 3, sound: 'gimmick_sizzle' },
   world:      { kind: 'ocean_current',    count: 4, sound: 'gimmick_current' },
   sky:        { kind: 'cloud_trampoline', count: 4, sound: 'gimmick_boing' },
@@ -55,18 +55,33 @@ export function populateRealmGimmicks(state) {
   const cy = clamp(state.player.y, topSafe + 60, skyMaxY - 50);
 
   if (realmId === 'wheels') {
-    // Align flat glowing road-paint chevron strips strictly inside the straight
-    // East/West horizontal asphalt lanes, clear of the roundabout and crosswalks!
-    const roadYOff = isCompact ? 42 : 56;
-    const horizDist = isCompact ? 340 : 495;
+    // Align flat glowing road-paint chevron strips & colorful striped Mega-Jump Ramps
+    // strictly inside the straight asphalt approach lanes to the roundabout (always centered on roundabout)!
+    const rx = W * 0.5;
+    const ry = H * 0.5;
+    const roadYOff = isCompact ? 42 : 58;
+    const horizDist = isCompact ? 370 : 540;
     const wheelStrips = [
-      { x: clamp(cx - horizDist, 140, W - 140), y: clamp(cy + roadYOff, topSafe, botSafe), dir: 0 },
-      { x: clamp(cx + horizDist, 140, W - 140), y: clamp(cy - roadYOff, topSafe, botSafe), dir: Math.PI },
-      { x: clamp(cx - horizDist, 140, W - 140), y: clamp(cy - roadYOff, topSafe, botSafe), dir: Math.PI },
-      { x: clamp(cx + horizDist, 140, W - 140), y: clamp(cy + roadYOff, topSafe, botSafe), dir: 0 },
+      { x: clamp(rx - horizDist, 140, W - 140), y: clamp(ry + roadYOff, topSafe, botSafe), dir: 0 },
+      { x: clamp(rx + horizDist, 140, W - 140), y: clamp(ry - roadYOff, topSafe, botSafe), dir: Math.PI },
+      { x: clamp(rx - horizDist, 140, W - 140), y: clamp(ry - roadYOff, topSafe, botSafe), dir: Math.PI },
+      { x: clamp(rx + horizDist, 140, W - 140), y: clamp(ry + roadYOff, topSafe, botSafe), dir: 0 },
     ];
     for (let i = 0; i < wheelStrips.length; i++) {
       gimmicks.push(createGimmickObject(state, 'speed_strip', wheelStrips[i].x, wheelStrips[i].y, i, wheelStrips[i].dir));
+    }
+
+    // 4 Colorful Striped Mega-Jump Ramps right on the straightaway approaches to the roundabout!
+    const rampHoriz = isCompact ? 255 : 370;
+    const rampVert = isCompact ? 165 : 275;
+    const wheelRamps = [
+      { x: clamp(rx - rampHoriz, 130, W - 130), y: clamp(ry + roadYOff, topSafe, botSafe), dir: 0 },
+      { x: clamp(rx + rampHoriz, 130, W - 130), y: clamp(ry - roadYOff, topSafe, botSafe), dir: Math.PI },
+      { x: clamp(rx - roadYOff, 130, W - 130),  y: clamp(ry - rampVert, topSafe, botSafe), dir: Math.PI * 0.5 },
+      { x: clamp(rx + roadYOff, 130, W - 130),  y: clamp(ry + rampVert, topSafe, botSafe), dir: -Math.PI * 0.5 },
+    ];
+    for (let i = 0; i < wheelRamps.length; i++) {
+      gimmicks.push(createGimmickObject(state, 'jump_ramp', wheelRamps[i].x, wheelRamps[i].y, i, wheelRamps[i].dir));
     }
     state.gimmicks = gimmicks;
     return gimmicks;
@@ -134,6 +149,13 @@ function createGimmickObject(state, kind, x, y, index, dirAngle = 0) {
       base.length = 88;
       base.width = 34;
       base.radius = 44;
+      break;
+    case 'jump_ramp':
+      // Colorful striped stunt Mega-Jump Ramp sized cleanly inside one driving lane!
+      base.angle = dirAngle;
+      base.length = 94;
+      base.width = 44;
+      base.radius = 48;
       break;
     case 'reef_current':
       base.angle = -Math.PI * 0.5 + (index % 2 === 0 ? 0.18 : -0.18);
@@ -221,6 +243,93 @@ export function stepGimmicks(state, dt, helpers) {
     if (g.cooldown > 0) g.cooldown = Math.max(0, g.cooldown - dt);
     if (g.triggerAnim > 0) g.triggerAnim = Math.max(0, g.triggerAnim - dt * 2.4);
     if (g.pearlTimer > 0) g.pearlTimer = Math.max(0, g.pearlTimer - dt);
+
+    // 0. Wheels Colorful Striped Mega-Jump Ramp!
+    // Launches either brother's bike/car/truck into a big cartoon wheelie-jump with
+    // drop-shadow, rainbow tire sparks, funny rev-whoosh SFX, and bonus airborne stars
+    // (pure joyful score/spectacle — NEVER shortens Boaz's longer stage pacing!).
+    if (g.kind === 'jump_ramp') {
+      const cosA = Math.cos(-g.angle);
+      const sinA = Math.sin(-g.angle);
+      const halfL = g.length * 0.5 + pVisR * 0.45;
+      const halfW = g.width * 0.5 + pVisR * 0.45;
+      const dirX = Math.cos(g.angle);
+      const dirY = Math.sin(g.angle);
+
+      for (const player of players) {
+        if ((player.jumpTimer || 0) > 0) continue;
+        const dx = player.x - g.x;
+        const dy = player.y - g.y;
+        const lx = dx * cosA - dy * sinA;
+        const ly = dx * sinA + dy * cosA;
+        if (Math.abs(lx) > halfL || Math.abs(ly) > halfW) continue;
+
+        const jumpDur = 0.96;
+        const launchSpd = Math.max(520, Math.hypot(player.vx, player.vy) * 1.16);
+        player.vx = dirX * launchSpd;
+        player.vy = dirY * launchSpd;
+        player.angle = g.angle;
+        if (Math.abs(dirX) > 0.2) player.facing = dirX >= 0 ? 1 : -1;
+        player.jumpTimer = jumpDur;
+        player.jumpDuration = jumpDur;
+        player.jumpHeight = 0.08;
+        player.jumpDirX = dirX;
+        player.jumpDirY = dirY;
+        player.jumpCount = (player.jumpCount || 0) + 1;
+        player.gimmickBoostTimer = Math.max(player.gimmickBoostTimer || 0, jumpDur);
+        player.joyTimer = Math.max(player.joyTimer || 0, 1.0);
+        player.gulpTimer = 0.34;
+
+        g.triggerAnim = 1.0;
+        g.cooldown = 0.28;
+        state.jumpRampCount = (state.jumpRampCount || 0) + 1;
+        state.score += 75;
+        state.camera.shake = Math.max(state.camera.shake, 8.5);
+
+        spawnShockwave(state, g.x + dirX * (g.length * 0.35), g.y + dirY * (g.length * 0.35), 148, '#fde047', 6);
+        spawnShockwave(state, g.x + dirX * (g.length * 0.35), g.y + dirY * (g.length * 0.35), 104, '#ff52d9', 4.5);
+
+        // Rainbow tire-spark spray bursting off the launch lip!
+        emitParticles(state, player.x - dirX * 18, player.y - dirY * 18, 22, ['#ff595e', '#ffca3a', '#4ade80', '#38f8ff', '#c084fc', '#ff52d9'], {
+          kind: 'star',
+          angle: g.angle + Math.PI,
+          spread: 1.05,
+          minSpeed: 120,
+          maxSpeed: 330,
+          minR: 5,
+          maxR: 10.5,
+          life: 0.72,
+        });
+
+        // Spawn 3 gleaming bonus airborne stars arcing along the flight path ahead of the ramp!
+        if (g.pearlTimer <= 0 && state.specials.length < 24) {
+          g.pearlTimer = 1.25;
+          for (let k = 1; k <= 3; k++) {
+            const distAhead = 110 + k * 82;
+            const sx = clamp(g.x + dirX * distAhead, 76, state.worldW - 76);
+            const sy = clamp(g.y + dirY * distAhead, 96, state.worldH - 76);
+            const star = spawnSpecial(state, 'airborne_star', sx, sy);
+            if (star) {
+              star.vx = 0;
+              star.vy = 0;
+              star.arcIndex = k; // 1, 2 (peak), 3
+              star.airHeight = k === 2 ? 1.0 : 0.65;
+            }
+          }
+        }
+
+        addPopup(state, g.x, g.y - 42, '⭐🚀', '#fde047', 1.4);
+        state.tickEvents.push({
+          type: 'gimmick_jump_ramp',
+          kind: 'jump_ramp',
+          realmId,
+          playerNum: player.playerNum || 1,
+          x: g.x,
+          y: g.y,
+        });
+      }
+      continue;
+    }
 
     // 1. Directional Stream / Strip Toys (Wheels Boost Strip, Reef Updraft, World Compass Current, Ice Glide)
     if (g.kind === 'speed_strip' || g.kind === 'reef_current' || g.kind === 'ocean_current' || g.kind === 'ice_glide') {

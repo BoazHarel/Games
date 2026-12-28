@@ -25,6 +25,14 @@ export const REALM_EMOTE_INFO = {
   multiverse: { id: 'multiverse', kind: 'warp_boing',    bubbleKind: 'prismatic_boing',accent: '#ff52d9', colors: ['#ff52d9', '#38f8ff', '#fde047', '#c084fc'] },
 };
 
+export const WORLD_LANDMARK_KINDS = [
+  'canada_maple_tower',
+  'statue_of_liberty',
+  'eiffel_tower',
+  'egyptian_pyramids',
+  'mount_fuji',
+];
+
 export const REALM_CRITTER_INFO = {
   micro:      { primaryKind: 'dew_snail',     kinds: ['dew_snail', 'dew_snail'],                colors: ['#5ef2ff', '#b7ff70', '#fde047'] },
   reef:       { primaryKind: 'waving_crab',   kinds: ['waving_crab', 'waving_crab'],            colors: ['#ff595e', '#fde047', '#38f8ff'] },
@@ -32,7 +40,7 @@ export const REALM_CRITTER_INFO = {
   ice:        { primaryKind: 'rink_fans',     kinds: ['rink_fans', 'rink_fans'],                colors: ['#ef4444', '#38bdf8', '#fde047'] },
   wheels:     { primaryKind: 'traffic_light', kinds: ['traffic_light', 'traffic_light', 'pit_cone'], colors: ['#22c55e', '#fde047', '#38f8ff'] },
   kitchen:    { primaryKind: 'soup_pot',      kinds: ['soup_pot', 'soup_pot'],                  colors: ['#fb923c', '#fde047', '#f472b6'] },
-  world:      { primaryKind: 'world_penguin', kinds: ['world_penguin', 'world_penguin'],        colors: ['#38bdf8', '#fde047', '#4ade80'] },
+  world:      { primaryKind: 'eiffel_tower',  kinds: WORLD_LANDMARK_KINDS,                      colors: ['#fde047', '#ff595e', '#38bdf8', '#4ade80', '#ff52d9'] },
   sky:        { primaryKind: 'cloud_buddy',   kinds: ['cloud_buddy', 'cloud_buddy'],            colors: ['#fde047', '#f472b6', '#38f8ff'] },
   cosmos:     { primaryKind: 'winking_moon',  kinds: ['winking_moon', 'winking_moon'],          colors: ['#fde047', '#c084fc', '#38f8ff'] },
   multiverse: { primaryKind: 'portal_sprite', kinds: ['portal_sprite', 'portal_sprite'],        colors: ['#ff52d9', '#38f8ff', '#fde047'] },
@@ -94,6 +102,31 @@ export function populateRealmCritters(state) {
     return critters;
   }
 
+  if (realmId === 'world') {
+    // Iconic World Map Cheering Landmarks placed accurately on their real continents/regions,
+    // clear of top HUD and center spawn so they never hide players, snacks, or HUD!
+    const sx = isCompact ? 0.62 : 1.0;
+    const sy = isCompact ? 0.56 : 1.0;
+    const landmarkSpots = [
+      { kind: 'canada_maple_tower', dx: -445, dy: -182, facing: 1 },
+      { kind: 'statue_of_liberty',  dx: -325, dy: -42,  facing: 1 },
+      { kind: 'eiffel_tower',       dx: 28,   dy: -168, facing: -1 },
+      { kind: 'egyptian_pyramids',  dx: 160,  dy: 42,   facing: -1 },
+      { kind: 'mount_fuji',         dx: 485,  dy: -105, facing: -1 },
+    ];
+    for (let i = 0; i < landmarkSpots.length; i++) {
+      const sp = landmarkSpots[i];
+      const lx = clamp(cx + sp.dx * sx, 110, W - 110);
+      const ly = clamp(cy + sp.dy * sy, topSafe + 16, botSafe - 10);
+      const obj = createCritterObject(state, sp.kind, realmId, lx, ly, i, sp.facing);
+      obj.isLandmark = true;
+      obj.landmarkId = sp.kind;
+      critters.push(obj);
+    }
+    state.critters = critters;
+    return critters;
+  }
+
   // Scenic framing offsets near the main arena view so kids spot & delight in them right away!
   const offsets = [
     { dx: isCompact ? 225 : 320, dy: isCompact ? 78 : 118, facing: -1 },
@@ -114,13 +147,16 @@ export function populateRealmCritters(state) {
 }
 
 function createCritterObject(state, kind, realmId, x, y, index, facing = 1) {
+  const isLandmark = WORLD_LANDMARK_KINDS.includes(kind);
   return {
     id: state.nextEntityId++,
     kind,
     realmId,
+    isLandmark,
+    landmarkId: isLandmark ? kind : null,
     x,
     y,
-    radius: kind === 'rink_fans' ? 46 : kind === 'traffic_light' ? 38 : 34,
+    radius: isLandmark ? 44 : kind === 'rink_fans' ? 46 : kind === 'traffic_light' ? 38 : 34,
     facing,
     phase: index * 1.7,
     cheerTimer: 0,
@@ -150,14 +186,30 @@ export function triggerCritterCheer(state, critter, source, helpers) {
   }
 
   state.critterCheerCount = (state.critterCheerCount || 0) + 1;
+  if (critter.isLandmark) {
+    state.landmarkCheerCount = (state.landmarkCheerCount || 0) + 1;
+  }
   state.score = (state.score || 0) + CRITTER_CHEER_SCORE;
 
   if (helpers?.spawnShockwave) {
-    helpers.spawnShockwave(state, critter.x, critter.y, critter.radius * 2.5, cfg.colors[0], 4.5);
+    helpers.spawnShockwave(state, critter.x, critter.y, critter.radius * (critter.isLandmark ? 2.85 : 2.5), cfg.colors[0], critter.isLandmark ? 5.5 : 4.5);
   }
   if (helpers?.emitParticles) {
+    if (critter.isLandmark) {
+      // Festive World Map Landmark confetti fountain + sparkle stars + musical chimes!
+      helpers.emitParticles(state, critter.x, critter.y - critter.radius * 0.5, 16, ['#ff595e', '#fde047', '#38bdf8', '#4ade80', '#ff52d9', '#ffffff'], {
+        kind: 'confetti',
+        angle: -Math.PI * 0.5,
+        spread: Math.PI * 1.35,
+        minSpeed: 95,
+        maxSpeed: 265,
+        minR: 5.5,
+        maxR: 10.5,
+        life: 1.15,
+      });
+    }
     // Toss a few cheerful celebratory sparkle stars & musical notes!
-    helpers.emitParticles(state, critter.x, critter.y - critter.radius * 0.45, 7, cfg.colors, {
+    helpers.emitParticles(state, critter.x, critter.y - critter.radius * 0.45, critter.isLandmark ? 9 : 7, cfg.colors, {
       kind: 'star',
       angle: -Math.PI * 0.5,
       spread: Math.PI * 1.15,
@@ -167,7 +219,7 @@ export function triggerCritterCheer(state, critter, source, helpers) {
       maxR: 9.5,
       life: 0.95,
     });
-    helpers.emitParticles(state, critter.x, critter.y - critter.radius * 0.55, 4, cfg.colors, {
+    helpers.emitParticles(state, critter.x, critter.y - critter.radius * 0.55, critter.isLandmark ? 5 : 4, cfg.colors, {
       kind: 'note',
       ringRadius: critter.radius * 0.65,
       angle: -Math.PI * 0.5,
@@ -187,6 +239,15 @@ export function triggerCritterCheer(state, critter, source, helpers) {
     realmId,
     source,
   });
+  if (critter.isLandmark) {
+    state.tickEvents.push({
+      type: 'landmark_cheer',
+      landmarkId: critter.kind,
+      critterId: critter.id,
+      realmId,
+      source,
+    });
+  }
   return true;
 }
 

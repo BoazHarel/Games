@@ -957,6 +957,52 @@ export function createAudioEngine({ initialMusicMuted = false } = {}) {
           playTone(1046.5, { type: 'sine', duration: 0.12, gain: 0.09, endFreq: 1318.51, delay: 0.05 });
           break;
         }
+        case 'landmark_cheer': {
+          // Festive World Map Landmark celebratory musical chime arpeggio!
+          [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.18, gain: 0.11, delay: idx * 0.045 });
+          });
+          playTone(1567.98, { type: 'sine', duration: 0.24, gain: 0.09, delay: 0.22 });
+          break;
+        }
+        case 'gimmick_jump_ramp': {
+          // Hilarious Wheels Mega-Jump Ramp cartoon rev-whoosh + bouncy airborne whistle!
+          playTone(92, { type: 'sawtooth', duration: 0.26, gain: 0.13, endFreq: 285, filterFreq: 1150 });
+          playNoise({ duration: 0.28, gain: 0.12, filterType: 'bandpass', filterFreq: 520, endFilterFreq: 2600, Q: 1.8 });
+          playTone(290, { type: 'sine', duration: 0.28, gain: 0.14, endFreq: 960, delay: 0.05 });
+          [587.33, 880.0, 1174.66].forEach((f, idx) => {
+            playTone(f, { type: 'triangle', duration: 0.16, gain: 0.1, delay: 0.12 + idx * 0.045 });
+          });
+          break;
+        }
+        case 'airborne_star': {
+          // Twinkling bonus airborne sky-star chime!
+          const lift = 1 + Math.min(0.45, ((ev.combo || 1) % 6) * 0.08);
+          playTone(783.99 * lift, { type: 'triangle', duration: 0.12, gain: 0.12, endFreq: 1046.5 * lift });
+          playTone(1318.51 * lift, { type: 'sine', duration: 0.16, gain: 0.1, delay: 0.04 });
+          break;
+        }
+        case 'title_boop': {
+          // Adorable Interactive Title Screen Tap-to-Boop SFX!
+          const k = ev.sfxKind || 'bubble_boop';
+          if (k === 'truck_honk') {
+            playTone(349.23, { type: 'sawtooth', duration: 0.1, gain: 0.11, filterFreq: 1550 });
+            playTone(440.0, { type: 'sawtooth', duration: 0.1, gain: 0.1, filterFreq: 1550 });
+            playTone(392.0, { type: 'sawtooth', duration: 0.13, gain: 0.11, delay: 0.12, filterFreq: 1650 });
+          } else if (k === 'ufo_beep') {
+            [880, 1318.5, 987.8, 1568].forEach((f, idx) => {
+              playTone(f, { type: 'sine', duration: 0.07, gain: 0.11, endFreq: f * 1.2, delay: idx * 0.05 });
+            });
+          } else if (k === 'cosmic_boing') {
+            playTone(220, { type: 'sine', duration: 0.22, gain: 0.14, endFreq: 720 });
+            playTone(783.99, { type: 'triangle', duration: 0.18, gain: 0.1, endFreq: 1174.66, delay: 0.06 });
+          } else {
+            // Bubbly cute cartoon boop-giggle!
+            playTone(360, { type: 'sine', duration: 0.11, gain: 0.15, endFreq: 860 });
+            playTone(620, { type: 'triangle', duration: 0.13, gain: 0.11, endFreq: 1046.5, delay: 0.055 });
+          }
+          break;
+        }
         case 'heal': {
           playTone(523.25, { type: 'sine', duration: 0.15, gain: 0.14 });
           playTone(783.99, { type: 'sine', duration: 0.24, gain: 0.14, delay: 0.08 });
